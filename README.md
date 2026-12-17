@@ -1,5 +1,7 @@
 # LastCore
 
+[Theo dõi tiến độ giao diện Space Adventure](UI-TODO.md)
+
 Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (F5). Tệp này chứa bản đồ, mã, ảnh thu nhỏ và dữ liệu dựng vật phẩm. Không cần nhập GLB hay chạy Rojo để chơi thử.
 
 ## 0.10 • Khoang cứu hộ và động cơ đuôi tàu
