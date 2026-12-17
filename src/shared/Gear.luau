@@ -1,0 +1,53 @@
+local cfg = {
+    grades={"Thường","Tốt","Hiếm","Sử thi","Huyền thoại","Độc bản"},
+    colors={"D2DFE6","63E6A5","58B5FF","CE91FF","FFD064","FF515C"},
+    chances={Outer={70,25,5,0,0},Inner={20,40,30,9,1},Core={0,0,0,80,20}},
+    items={{{"Dây đồng",200,1,1,1},{"Ốc titan",200,1,1,2},{"Tấm hợp kim",270,2,1,3},{"Vải cách nhiệt",270,1,2,4}},
+        {{"Mạch nguồn",800,1,1,5},{"Cảm biến",1080,1,2,6},{"Bộ lọc khí",1640,2,2,7},{"Mô-tơ nhỏ",1080,2,1,7}},
+        {{"Pin plasma",4320,1,2,8},{"Máy quét",4320,1,2,9},{"Kính quang học",3200,1,1,6},{"Chip giải mã",3200,1,1,5}},
+        {{"Bộ ổn áp",26240,2,2,7},{"Mắt bão",12800,1,1,10},{"Pin phản vật chất",17280,1,2,8},{"Bản đồ vệ tinh",17280,2,1,3}},
+        {{"Tinh thể nhật thực",69120,1,2,10},{"Hạt sao băng",51200,1,1,10},{"Di vật Mặt Trời",104960,2,2,10},{"Trái tim cực quang",104960,2,2,10}}},
+    spec={{"Túi cứu thương",1640,2,2,11},{"Bộ tời cáp",1640,2,2,1},{"Hộp hạt giống",1080,2,1,12},{"Ắc quy công nghiệp",2200,3,2,8},{"Can nhiên liệu",2200,2,3,13},{"Vali chống sốc",2200,3,2,3},{"Máy bộ đàm",1360,1,3,9},{"Quạt tản nhiệt",1640,2,2,7},{"Bộ điều áp",6560,2,2,6},{"Ổn định lõi",26240,2,2,8}},
+    areas={"Bệnh viện","Cảng hàng","Nhà kính","Nhà máy điện","Trạm xăng","Chung cư","Trạm sóng","Bãi phế liệu","Phòng máy","Lõi năng lượng"},
+    labels={"Tủ cấp cứu","Tủ xét nghiệm","Kiện hàng","Hòm vận tải","Tủ hạt giống","Tủ tưới tiêu","Tủ biến áp","Tủ dự phòng","Tủ nhiên liệu","Hòm sửa xe","Tủ đồ cá nhân","Két gia đình","Tủ thu phát","Tủ ăng-ten","Thùng linh kiện","Hòm tái chế"},
+    pix={"..OOOO../.OYYYOOB/OY.O.OOB/OY.O.OOB/OY.O.OOB/.OYYYOB./..OOOB../.....OOO",
+        "..SSSS../.SWWWWB./.SWWWWB./..BBBB../...SSB../..WWWBB./...SSB../..WWWBB.",
+        "......../.SSSSSS./SWWWWWSB/SWSSSWSB/SWSSSWSB/SSSSSSSB/.BBBBBB./........",
+        "..SSSS../.SWWWWB./.SWWWSB./.SBBBSB./.SWWWSB./.SWWWSB./.SSSSSB./..BBBB..",".Y.Y.Y../GGGGGGG./GWGGYYGY/GGBBBGG./YGBSBBGY/GGBBBGG./GGGGGGG./.Y.Y.Y..",
+        "..SSSS../.SWWWSS./SWCCCBSB/SCCWWCBB/SCWWCCBB/SSCCCBBS/.SBBBBS./..SSSS..","SSSSSSSS/SBBWWBBS/SWBSBBBS/SBSWWBWS/SWBWWBBS/SBBBSBWS/SBBWWBBS/SSSSSSSS",
+        "..SSSS../.SBBBBB./.SCCCGG./.SGGGGB./.SCCGGB./.SGGGGB./.SSSSSB./..BBBB..",
+        "....SS../....SS../.SSSSSB./.SCWWCB./.SCCCCB./.SBBBBB./.SYOYYB./.SSSSSB.",
+        "...WW.../..WCCG../.WCCCGG./WCCCCGGG/.CCCGGG./..CCGG../...CG.../........",
+        "..SSSS../.S....S./RRRRRRRR/RRRWWRRB/RWWWWWWB/RRRWWRRB/RRRRRRRB/BBBBBBBB",
+        "..G..GG./..GGGG../...GG.../YYYYYYYB/YOWWWOOB/YOWGWOOB/YOWWWOOB/OOOOOOOB",
+        "..YYY.RR/.Y..YYSS/.YYYYYYB/.YOYYOYB/.YYOOYYB/.YOOYOYB/.YOYYOYB/.OOOOOOB",
+        "......WW/.....WCB/....WCB./...WCB../G.WCB.../.GCB..../.OG...../Y..G....",
+        "...CC.../..CWGC../..GWCG../...GC.../..YBBY../...CS.../...CS.../...C....",
+        "...YY.../..YWWY../.YY..YY./.O.CC.O./..YCCY../...OO.../..Y..Y../.Y....Y."},
+    palette={O="D46B31",Y="FFD064",B="374759",W="F2F7F4",S="99B5BC",G="4DB590",C="8CEDE9",R="D34745"},
+    lead=0.55,
+    scan={0.65,1.15,1.95,3.1,4.6,6.5},
+    packFee={2000,8000,24500},
+    baseFee={1800,7000,23000},
+    weapons={{"Kiếm sao",1400,14},{"Trượng băng",8100,15},{"Cung nhật thực",32000,16}}
+}
+
+cfg.drops = {}
+for _,entry in ipairs(require(script.Parent:WaitForChild("Collection"))) do
+    cfg.pix[entry.row[5]] = entry.pix
+    if entry.chest=="RedDrop" then
+        cfg.red=entry.row
+    else
+        local pool = cfg.drops[entry.chest] or {}
+        table.insert(pool,entry)
+        cfg.drops[entry.chest] = pool
+    end
+end
+
+cfg.showcaseMin = 50000
+local legacy = {["Tinh thể nhật thực"]=1, ["Hạt sao băng"]=2, ["Di vật Mặt Trời"]=3, ["Trái tim cực quang"]=4}
+function cfg.displayId(it)
+    if not it or it.grade<5 or it.value<cfg.showcaseMin then return nil end
+    return legacy[it.name] or (it.icon>=76 and it.icon<=79 and it.icon or nil)
+end
+return cfg

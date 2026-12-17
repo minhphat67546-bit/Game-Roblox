@@ -1,0 +1,347 @@
+-- Lõi cuối cùng • toạ độ lưới bắt đầu từ 1, góc trên bên trái.
+local cfg=require(game:GetService("ReplicatedStorage"):WaitForChild("Gear"))
+local M={period=300,interval=1800,lifetime=120,innerRadius=120,chances=cfg.chances}
+local sizes={bag={6,5},safe={2,2},vault={6,10},loot={6,4}}
+local function integer(v) return type(v)=="number" and v>=1 and v<=1000 and v%1==0 end
+function M.rows(p,k)
+    return (p and k=="bag" and p.packLv+4) or (p and k=="vault" and (p.baseLv+1)*5) or sizes[k][2]
+end
+function M.fits(arr,k,x,y,w,h,skip,p)
+    local sz=sizes[k]
+    if not sz or not integer(x) or not integer(y) or x+w-1>sz[1] or y+h-1>M.rows(p,k) then return false end
+    if k=="vault" and math.floor((y-1)/5)~=math.floor((y+h-2)/5) then return false end
+    for _,a in ipairs(arr) do
+        if a~=skip and x<a.x+a.w and x+w>a.x and y<a.y+a.h and y+h>a.y then return false end
+    end
+    return true
+end
+-- Only the incoming item moves. Try rotation after checking the current orientation.
+local function findSlot(arr,k,it,autoTurn,p)
+    local w,h=it.w,it.h
+    for pass=1,(autoTurn and w~=h) and 2 or 1 do
+        for y=1,M.rows(p,k)-h+1 do
+            for x=1,sizes[k][1]-w+1 do
+                if M.fits(arr,k,x,y,w,h,nil,p) then return x,y,pass==2 end
+            end
+        end
+        w,h=h,w
+    end
+end
+local function put(arr,k,it,autoTurn,p)
+    local x,y,turn=findSlot(arr,k,it,autoTurn,p)
+    if not x then return false end
+    if turn then
+        it.rotated=not it.rotated
+        it.w,it.h=it.h,it.w
+    end
+    it.x,it.y=x,y
+    table.insert(arr,it)
+    return true
+end
+function M.new()
+    return {cash=0,packLv=1,baseLv=1,owned={},weapon=0,scans={},bag={},safe={},vault={},opened={},seq=0,cells=0,delivered=0,core=false}
+end
+function M.clock(t)
+    local slot=math.floor(math.max(0,t)/300)
+    return slot,slot>0 and slot%6==0,(slot+1)*300,(math.floor(slot/6)+1)*1800
+end
+local function item(row,grade,risk)
+    return {name=row[1],value=row[2],w=row[3],h=row[4],icon=row[5],grade=grade,risk=risk}
+end
+-- Only called from the solo Studio branch. No profile is persisted there.
+function M.sample(p)
+    local id=p.nextSample or 76
+    local row=cfg.red
+    if id~=79 then
+        for _,entry in ipairs(cfg.drops.Core_01) do
+            if entry.row[5]==id then row=entry.row break end
+        end
+    end
+    local it=item(row,id==79 and 6 or 5,false)
+    if not put(p.bag,"bag",it,true,p) then return nil,"Balo không đủ chỗ cho "..it.name end
+    p.nextSample=id==79 and 76 or id+1
+    p.seq=p.seq+1
+    return #p.bag,"Thử trong Studio  •  "..it.name
+end
+function M.draw(kind,rand)
+    local r=rand(1,100)
+    for g,p in ipairs(M.chances[kind]) do
+        r=r-p
+        if r<=0 then
+            local options=cfg.items[g]
+            return item(options[rand(1,#options)],g,kind~="Outer")
+        end
+    end
+end
+-- One 1..10000 roll per chest. The remaining 25% uses the original pool.
+function M.collection(key,kind,rand)
+    local entries=cfg.drops[key]
+    if not entries then return end
+    local roll=rand(1,10000)
+    for _,entry in ipairs(entries) do
+        roll=roll-entry.weight
+        if roll<=0 then return item(entry.row,entry.grade,kind~="Outer") end
+    end
+end
+function M.redDrop(world,slot,rand)
+    if slot<=0 or slot%6~=0 then return end
+    local index=rand(1,#cfg.labels)
+    local key=string.format("Outer_%02d",index)
+    local it=item(cfg.red,6,false)
+    it.order,it.x,it.y=1,1,1
+    local area=cfg.areas[math.ceil(index/2)]
+    world[key]={key=key,kind="Outer",slot=slot,items={it},total=1,red=true,
+        label=area.."  /  "..cfg.labels[index],ends={cfg.lead+cfg.scan[6]}}
+    return area
+end
+local function create(key,kind,slot,rand)
+    local index=tonumber(key:sub(-2))
+    local district=kind=="Outer" and math.ceil(index/2) or (kind=="Inner" and 9 or 10)
+    local n=rand(3,5)
+    local features=kind=="Core" and 4 or kind=="Inner" and 3 or 2
+    local box={key=key,kind=kind,slot=slot,items={},total=n,
+        label=cfg.areas[district].."  /  "..(kind=="Outer" and cfg.labels[index] or "Rương "..index)}
+    local extra=M.collection(key,kind,rand)
+    local special=extra and 2 or rand(1,2)
+    for i=1,n do
+        local it
+        if i==1 and extra then it=extra
+        elseif i==special then it=item(cfg.spec[district],features,kind~="Outer")
+        else it=M.draw(kind,rand) end
+        it.order=i
+        if not put(box.items,"loot",it,true) then
+            local short=item(cfg.items[it.grade][2],it.grade,it.risk)
+            if short.w*short.h>1 then short=item(cfg.items[1][1],1,it.risk) end
+            short.order=i
+            assert(put(box.items,"loot",short,true))
+        end
+    end
+    local total=0
+    box.ends={}
+    for i,it in ipairs(box.items) do
+        total=total+cfg.lead+cfg.scan[it.grade]
+        box.ends[i]=total
+    end
+    return box
+end
+function M.progress(p,t)
+    local b=p.search
+    if not b then return end
+    local a=p.scans[b.key]
+    if not a or a.slot~=b.slot then return end
+    if t then a.spent=math.min(b.ends[b.total],a.spent+math.max(0,t-a.at)) a.at=t end
+    local k=0
+    while k<b.total and a.spent>=b.ends[k+1] do k=k+1 end
+    local start=(b.ends[k] or 0)+cfg.lead
+    return k,k<b.total and a.spent>=start,math.max(0,start-a.spent),k<b.total and b.ends[k+1]-a.spent or 0
+end
+function M.close(p)
+    if p.search then
+        p.search=nil
+        p.seq=p.seq+1
+    end
+end
+function M.open(p,world,key,kind,t,rand)
+    local slot,on=M.clock(t)
+    if kind=="Core" and not on then return false,"Chưa tới đợt mở lõi." end
+    if kind~="Outer" and p.cells<2 then return false,"Lấy đồ ở hai rương ngoài để sạc bảo hộ." end
+    if kind=="Core" and p.core and (not world[key] or world[key].owner~=p.uid or world[key].slot~=slot) then
+        return false,"Hãy giao pin lõi trước."
+    end
+    local red=world[key] and world[key].red and world[key].slot==slot
+    local boxes=kind=="Outer" and not red and p.opened or world
+    local b=boxes[key]
+    if not b or b.slot~=slot then
+        b=create(key,kind,slot,rand)
+        boxes[key]=b
+    end
+    if (b.owner and b.owner~=p.uid) or #b.items==0 then return false,"Rương đã có người lấy." end
+    if p.search~=b then
+        M.progress(p,t)
+        local a=p.scans[key]
+        if not a or a.slot~=slot then
+            a={slot=slot,spent=0}
+            p.scans[key]=a
+        end
+        a.at=t
+        p.search=b
+        p.seq=p.seq+1
+    end
+    return true
+end
+function M.current(p,t)
+    local b=p.search
+    return b and b.slot==M.clock(t) and (not b.owner or b.owner==p.uid) and b or nil
+end
+local function transfer(p,cmd,home,t)
+    local src,dst=cmd.src,cmd.dst
+    if not sizes[src] or not sizes[dst] or dst=="loot" then return false,"Không thể chuyển." end
+    if (src=="vault" or dst=="vault") and not home then return false,"Cần ở quầy kho của bạn." end
+    local b=src=="loot" and M.current(p,t) or nil
+    if src=="loot" and (not b or cmd.key~=b.key or cmd.slot~=b.slot or dst~="bag") then
+        return false,"Rương không còn khả dụng."
+    end
+    local arr=b and b.items or p[src]
+    if not integer(cmd.i) or not arr[cmd.i] then return false,"Chọn lại vật phẩm." end
+    local it=arr[cmd.i]
+    if b and it.order>M.progress(p,t) then return false,"Đang tìm món này." end
+    if b and cmd.quick==true then
+        cmd.x,cmd.y,cmd.turn=findSlot(p.bag,"bag",it,true,p)
+        if not cmd.x then return false,"Balo đã đầy. Món đồ vẫn ở trong rương." end
+    end
+    local w,h=it.w,it.h
+    if cmd.turn==true then w,h=h,w end
+    if not M.fits(p[dst],dst,cmd.x,cmd.y,w,h,it,p) then return false,"Không vừa. Xoay hoặc đổi vị trí." end
+    local first=b and not b.owner
+    if first then
+        b.owner=p.uid
+        if b.kind=="Outer" then p.cells=p.cells+1
+        elseif b.kind=="Core" then p.core=true end
+    end
+    table.remove(arr,cmd.i)
+    if cmd.turn==true then it.rotated=not it.rotated end
+    it.x,it.y,it.w,it.h=cmd.x,cmd.y,w,h
+    table.insert(p[dst],it)
+    p.seq=p.seq+1
+    local msg=it.name
+    if first and b.kind=="Outer" then msg=msg.."  +  1 mảnh pin" end
+    if first and b.kind=="Core" then msg=msg.."  +  Pin lõi" end
+    local event=first and (b.red and "red" or b.kind~="Outer" and b.kind) or nil
+    return true,msg,event,b and cfg.displayId(it) and #p.bag or nil
+end
+function M.manage(p,op,cmd,home,seq,t)
+    if seq~=p.seq then return false,"Đồ đã thay đổi, hãy chọn lại." end
+    if op=="hold" and type(cmd)=="table" then
+        local it=(cmd.src=="bag" or cmd.src=="safe") and integer(cmd.i) and p[cmd.src][cmd.i]
+        if not it or not cfg.displayId(it) then return false,"Không thể cầm vật phẩm này." end
+        if p.held==it then p.held=nil else p.held=it end
+        return true,p.held and "Đang cầm "..it.name or "Đã cất vật phẩm."
+    end
+    if op=="move" and type(cmd)=="table" then return transfer(p,cmd,home,t) end
+    if home and op=="sell" and type(cmd)=="table" then
+        local k=cmd.src
+        if (k~="vault" and k~="bag" and k~="safe") or not integer(cmd.i) or not p[k][cmd.i] then
+            return false,"Chọn lại vật phẩm."
+        end
+        local it=table.remove(p[k],cmd.i)
+        p.cash=p.cash+it.value
+        p.seq=p.seq+1
+        return true,"Đã bán "..it.name.."   •   +"..it.value.." xu."
+    end
+    if home and (op=="pack" or op=="base") then
+        local key=op.."Lv"
+        local fee=cfg[op.."Fee"][p[key]]
+        if not fee then return false,"Đã đạt cấp tối đa." end
+        if p.cash<fee then return false,"Còn thiếu "..(fee-p.cash).." xu." end
+        p.cash=p.cash-fee
+        p[key]=p[key]+1
+        p.seq=p.seq+1
+        local size=6*M.rows(p,op=="base" and "vault" or "bag")
+        return true,(op=="pack" and "Balo" or "Căn cứ").." lên cấp "..p[key].."   •   "..size.." ô."
+    end
+    if home and op=="weapon" and integer(cmd) and cfg.weapons[cmd] then
+        local data=cfg.weapons[cmd]
+        if p.weapon==cmd then return false,"Đã trang bị." end
+        if not p.owned[tostring(cmd)] then
+            if p.cash<data[2] then return false,"Còn thiếu "..(data[2]-p.cash).." xu." end
+            p.cash=p.cash-data[2]
+            p.owned[tostring(cmd)]=true
+        end
+        p.weapon=cmd
+        p.seq=p.seq+1
+        return true,"Đã trang bị "..data[1]..". Giữ thêm "..cmd.." món đắt nhất khi bị hạ."
+    end
+    if op=="discard" and integer(cmd) and p.bag[cmd] then
+        local it=table.remove(p.bag,cmd)
+        p.seq=p.seq+1
+        return true,"Đã bỏ "..it.name
+    end
+    if op=="all" and home then
+        local n=0
+        local keep={}
+        for _,it in ipairs(p.bag) do
+            if put(p.vault,"vault",it,true,p) then n=n+1 else table.insert(keep,it) end
+        end
+        p.bag=keep
+        local pin=p.core
+        if pin then p.core=false p.delivered=p.delivered+1 end
+        p.seq=p.seq+1
+        return true,(pin and "Đã giao pin. " or "").."Gửi "..n.." món. Còn "..#keep.." món trong balo.",pin and "delivered" or nil
+    end
+    return false,"Không thể thực hiện."
+end
+function M.loss(p,inside)
+    M.close(p)
+    p.held=nil
+    local d={items={},core=p.core}
+    local keep={}
+    for _,it in ipairs(p.bag) do
+        if inside and it.risk then table.insert(d.items,it) else table.insert(keep,it) end
+    end
+    if #d.items==0 and not d.core then return nil end
+    table.sort(d.items,function(a,b) return a.value>b.value end)
+    for i=1,math.min(#d.items,p.weapon) do table.insert(keep,table.remove(d.items,1)) end
+    p.bag=keep
+    if #d.items==0 and not d.core then return nil end
+    p.core=false
+    p.seq=p.seq+1
+    return d
+end
+function M.pickup(p,d)
+    local n=0
+    local keep={}
+    for _,it in ipairs(d.items) do
+        if put(p.bag,"bag",it,true,p) then n=n+1 else table.insert(keep,it) end
+    end
+    d.items=keep
+    local pin=d.core and not p.core
+    if pin then d.core=false p.core=true end
+    if not pin and n==0 then return false,"Không có chỗ vừa món đồ." end
+    p.seq=p.seq+1
+    return true,"Nhặt lại "..n.." món"..(pin and " và pin lõi" or "")
+end
+function M.heldId(p)
+    if p.held and not table.find(p.bag,p.held) and not table.find(p.safe,p.held) then
+        p.held=nil
+    end
+    return cfg.displayId(p.held)
+end
+function M.view(p,world,t)
+    local slot,on,reset,coreNext=M.clock(t)
+    local s={cash=p.cash,packLv=p.packLv,baseLv=p.baseLv,weapon=p.weapon,owned=p.owned,bag=p.bag,safe=p.safe,vault=p.vault,seq=p.seq,core=p.core,cells=p.cells,delivered=p.delivered,
+        active=on,reset=reset,coreNext=coreNext,claimed={}}
+    for _,boxes in ipairs({world,p.opened}) do
+        for key,b in pairs(boxes) do
+            if b.slot==slot and (#b.items==0 or (b.owner and b.owner~=p.uid)) then s.claimed[key]=true end
+        end
+    end
+    if M.heldId(p) then
+        s.heldBag=table.find(p.bag,p.held)
+        s.heldSafe=table.find(p.safe,p.held)
+    end
+    local b=M.current(p,t)
+    if b then
+        local k,glass,lead,remaining=M.progress(p,t)
+        s.shapes={}
+        s.key=b.key
+        s.slot=b.slot
+        s.label=b.label
+        s.loot={}
+        s.total=b.total
+        s.found=k
+        for i,it in ipairs(b.items) do
+            if it.order<=k then table.insert(s.loot,it)
+            else
+                local mask={}
+                for row in cfg.pix[it.icon]:gmatch("[^/]+") do table.insert(mask,(row:gsub("[A-Z]","#"))) end
+                local shadow={x=it.x,y=it.y,w=it.w,h=it.h,mask=table.concat(mask,"/"),rotated=it.rotated,order=it.order}
+                table.insert(s.shapes,shadow)
+                if it.order==k+1 then
+                    s.scan={glass=glass,remaining=glass and remaining or nil,duration=glass and cfg.scan[it.grade] or nil}
+                end
+            end
+        end
+    end
+    return s
+end
+return M

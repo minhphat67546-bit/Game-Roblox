@@ -1,0 +1,110 @@
+-- Run the HUD's real event handlers with deterministic GUI geometry, no Studio needed.
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local r = require("@lune/roblox")
+local E = r.Enum
+local function signal()
+    return {Connect=function(self,fn) self.fire=fn end}
+end
+local function mock(obj)
+    obj.WaitForChild=function(self,k) return self[k] end
+    return obj
+end
+local ghost
+local planes={}
+local function new(class,parent)
+    local obj={ClassName=class,Parent=parent,AbsoluteSize=r.Vector2.new(900,710),
+        Activated=signal(),InputBegan=signal(),GetPropertyChangedSignal=signal,
+        ClearAllChildren=function() end,Destroy=function() end}
+    return setmetatable(obj,{__newindex=function(self,k,v)
+        rawset(self,k,v)
+        if k=="ZIndex" and v==40 then ghost=self end
+        if k=="Parent" and class=="Frame" and self.Size and self.Size.X.Offset==354 then
+            if self.Size.Y.Offset==236 then planes.left=self end
+            if self.Size.Y.Offset==295 then planes.right=self end
+        end
+    end})
+end
+local net={OnClientEvent=signal(), FireServer=function(self,op,cmd,seq)
+    if op=="move" then self.cmd=cmd self.seq=seq end
+end}
+local rs=mock({Gear={colors={"ffffff"},grades={"Thường"},displayId=function() end},
+    SlotGrid=require("../src/shared/SlotGrid"),LastCoreEvents=net})
+local input={InputBegan=signal(), InputChanged=signal(),InputEnded=signal(),WindowFocusReleased=signal()}
+local world=mock({LastCore={GetDescendants=function()return {}end,DescendantAdded=signal()},
+    LastCoreDrops={GetChildren=function()return {}end,ChildAdded=signal()}})
+local services={Players={LocalPlayer=mock({PlayerGui={}})},ReplicatedStorage=rs,UserInputService=input,
+    ProximityPromptService={},RunService={RenderStepped=signal()}}
+local env=table.clone(r)
+env.Instance={new=new}
+env.game={GetService=function(_,k) return services[k] end}
+env.script={Parent=mock({ItemModels={thumbnail=function()return true end}})}
+env.task={spawn=function()end}
+env.workspace=world
+env.require=function(m) return m end
+local source=fs.readFile("src/client/LootHUD.client.luau")
+luau.load(source,{environment=env,debugName="LootHUD"})()
+local state={event="search",seq=1,unit="A",bag={},safe={},claimed={},loot={},label="Outer_01",
+    key="Outer_01",slot=0,total=1,found=1,cash=0,weapon=0,cells=0,packLv=1,baseLv=1}
+local cases=0
+for _,device in {E.UserInputType.MouseButton1,E.UserInputType.Touch} do
+    for _,pitch in {28,47.5,59,70} do
+        local function layout()
+            for k,f in planes do
+                f.AbsoluteSize=r.Vector2.new(6*pitch,(k=="left" and 4 or 5)*pitch)
+                f.AbsolutePosition=r.Vector2.new(k=="left" and 10 or 480,75)
+            end
+        end
+        for row=1,5 do
+            local height=if row==5 then 1 else 2
+            state.loot={{name="Test",icon=1,x=1,y=1,w=1,h=height,value=1,grade=1}}
+            state.event="search"
+            net.OnClientEvent.fire(state)
+            layout()
+            -- Grab the bottom of a tall item. Its top should snap to the pointer's row.
+            local down={Position=r.Vector3.new(10+pitch*.5,75+pitch*(height-.25),0),UserInputType=device}
+            input.InputBegan.fire(down,false)
+            layout()
+            local motion=if device==E.UserInputType.Touch then down else {UserInputType=E.UserInputType.MouseMovement}
+            motion.Position=r.Vector3.new(480+pitch*2.3,75+pitch*(row-.5),0)
+            input.InputChanged.fire(motion)
+            assert(ghost.Visible and ghost.Parent==planes.right)
+            assert(ghost.Position.Y.Offset==59*(row-1)+1)
+            down.Position=motion.Position
+            net.cmd=nil
+            input.InputEnded.fire(down)
+            assert(net.cmd and net.cmd.y==row and net.cmd.x==3 and net.seq==1)
+            assert(not ghost.Visible)
+            cases+=1
+        end
+    end
+end
+print("PASS:",cases,"HUD mouse and touch drags from press to preview to server request")
+
+-- Two items swept before the first response. Second changes from index 2 to 1.
+local delayed
+env.task.delay=function(t,fn) if t<1 then delayed=fn end end
+input.GetFocusedTextBox=function()return nil end
+state.loot={
+    {name="A",x=1,y=1,w=1,h=1,grade=1,value=1,icon=1,order=1},
+    {name="B",x=2,y=1,w=1,h=1,grade=1,value=1,icon=2,order=2},
+}
+state.event="search"
+state.found=2 state.total=2
+net.OnClientEvent.fire(state)
+planes.left.AbsolutePosition=r.Vector2.new(10,75)
+planes.left.AbsoluteSize=r.Vector2.new(354,236)
+local function point(x)
+    input.InputChanged.fire({UserInputType=E.UserInputType.MouseMovement,Position=r.Vector3.new(x,95,0)})
+end
+point(30)
+input.InputBegan.fire({KeyCode=E.KeyCode.E,UserInputType=E.UserInputType.Keyboard},false)
+assert(net.cmd.quick and net.cmd.i==1 and net.seq==1)
+point(95)
+assert(net.cmd.i==1 and net.seq==1)
+table.remove(state.loot,1)
+state.event="moved" state.seq=2
+net.OnClientEvent.fire(state)
+delayed()
+assert(net.cmd.quick and net.cmd.i==1 and net.seq==2)
+print("PASS: rapid E sweep waits for server and resolves shifted indices")

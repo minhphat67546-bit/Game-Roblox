@@ -6,3 +6,6 @@
 sourcemap.json
 .DS_Store
 /DaoMay.rbxlx
+
+__pycache__/
+/examples/race/build/

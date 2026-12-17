@@ -1,0 +1,67 @@
+-- Chủ động tách bản thử Studio khỏi dữ liệu của người chơi thật.
+local M={}
+local online=not game:GetService("RunService"):IsStudio() and (game.PlaceId or 0)>0
+local db
+local keys={"cash","weapon","owned","packLv","baseLv","vault","safe","bag","delivered"}
+local function snapshot(p)
+    local d={version=1}
+    for _,k in ipairs(keys) do
+        if type(p[k])=="table" then
+            d[k]={}
+            for a,b in pairs(p[k]) do
+                if type(b)=="table" then
+                    local row={}
+                    for c,v in pairs(b) do row[c]=v end
+                    d[k][a]=row
+                else d[k][a]=b end
+            end
+        else d[k]=p[k] end
+    end
+    return d
+end
+local function change(p,load,release)
+    local copy=not load and snapshot(p) or nil
+    local ok,d=pcall(function()
+        db=db or game:GetService("DataStoreService"):GetDataStore("LastCore_Player_04")
+        return db:UpdateAsync("p."..p.uid,function(old)
+            if old and old.version~=1 then return nil end
+            if load then
+                if old and old.lock and old.lock~=p.lock and old.untilTime>os.time() then return nil end
+            elseif not old or old.lock~=p.lock then return nil end
+            local data=copy or old or snapshot(p)
+            if release then data.lock=nil data.untilTime=nil
+            else data.lock=p.lock data.untilTime=os.time()+150 end
+            return data
+        end)
+    end)
+    if not ok then warn("LastCore: "..tostring(d)) return false end
+    if not d then return false end
+    if load then for _,k in ipairs(keys) do if d[k]~=nil then p[k]=d[k] end end end
+    p.saved=os.time()
+    return true
+end
+function M.enter(p)
+    if not online then return true end
+    p.lock=game.JobId.."_"..tostring(p.uid).."_"..tostring(os.clock())
+    for i=1,4 do
+        if change(p,true,false) then p.persist=true return true end
+        if i<4 then task.wait(2) end
+    end
+    return false
+end
+function M.save(p,release)
+    if not p.persist then return true end
+    while p.writing do task.wait(.08) end
+    if p.released or (p.exiting and not release) then return true end
+    p.writing=true
+    local ok=false
+    for i=1,3 do
+        ok=change(p,false,release)
+        if ok then break end
+        if i<3 then task.wait(1.5) end
+    end
+    p.writing=false
+    if ok and release then p.released=true end
+    return ok
+end
+return M

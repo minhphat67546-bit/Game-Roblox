@@ -1,0 +1,314 @@
+-- Last Core | Quản lý lượt mở, kho tại căn cứ và đồ rơi. 8 căn cứ, mỗi người một căn cứ.
+local Players=game:GetService("Players")
+local Run=game:GetService("RunService")
+local RS=game:GetService("ReplicatedStorage")
+local Map=workspace:WaitForChild("LastCore")
+local Loot=require(script.Parent:WaitForChild("Loot"))
+local Career=require(script.Parent:WaitForChild("Career"))
+local net=RS:WaitForChild("LastCoreEvents")
+local rng=Random.new()
+local started=workspace:GetServerTimeNow()
+local function clock() return workspace:GetServerTimeNow()-started end
+local function random(a,b) return rng:NextInteger(a,b) end
+local profiles,shared,homes={}, {}, {}
+local occupied,waiting={},{}
+local function reserve(plr)
+    -- Tách các người chơi đầu tiên ra các phía của đảo.
+    for _,n in ipairs({1,5,3,7,2,6,4,8}) do
+        local unit=string.char(64+n)
+        if homes[unit] and not occupied[unit] then occupied[unit]=plr return unit end
+    end
+end
+local packs=Instance.new("Folder")
+packs.Name="LastCoreDrops"
+packs.Parent=workspace
+local function alive(plr)
+    local ch=plr.Character
+    local hum=ch and ch:FindFirstChildOfClass("Humanoid")
+    local root=ch and ch:FindFirstChild("HumanoidRootPart")
+    if hum and hum.Health>0 and root and root:IsDescendantOf(workspace) then return root end
+end
+local function near(plr,part,dist)
+    local root=alive(plr)
+    return root and part and part:IsDescendantOf(workspace) and (root.Position-part.Position).Magnitude<=dist or false
+end
+local function isHome(plr)
+    local p=profiles[plr]
+    return p and occupied[p.unit]==plr and near(plr,homes[p.unit].part,13) or false
+end
+local lids={}
+local function reachable(plr,key)
+    local lid=lids[key]
+    if not near(plr,lid,10) then return false end
+    local v=lid.CFrame:PointToObjectSpace(alive(plr).Position)
+    if key:sub(1,5)=="Outer" then
+        local side=tonumber(key:sub(-2))%2==1 and -1 or 1
+        return math.abs(v.X+16.5*side)<22.5 and v.Z> -5 and v.Z<9.7
+    elseif key:sub(1,5)=="Inner" then
+        return math.abs(v.X+5)<14 and v.Z> -4.9 and v.Z<7.3
+    end
+    return true
+end
+local function send(plr,msg,special,inspect)
+    local p=profiles[plr]
+    if not p or plr.Parent~=Players then return end
+    local s=Loot.view(p,shared,clock())
+    s.reset=s.reset+started
+    s.coreNext=s.coreNext+started
+    s.home=isHome(plr)
+    s.unit=p.unit
+    s.persist=p.persist==true
+    p.glass=s.scan and s.scan.glass
+    s.test=Run:IsStudio() and #Players:GetPlayers()==1
+    s.msg=msg
+    s.event=special
+    s.inspect=inspect
+    plr:SetAttribute("LastCoreHeld",Loot.heldId(p))
+    p.lastFound=s.found
+    p.home=s.home
+    net:FireClient(plr,s)
+end
+local function all(except,msg)
+    for plr in pairs(profiles) do if plr~=except then send(plr,msg) end end
+end
+local function makeDrop(drop,position)
+    local bag=Instance.new("Part")
+    bag.Name="LostPack"
+    bag.Size=Vector3.new(3.6,2.5,2.6)
+    bag.Anchored=true
+    bag.CanCollide=false
+    bag.CanTouch=false
+    bag.Material=Enum.Material.Metal
+    bag.Color=Color3.fromRGB(78,55,64)
+    bag.Position=Vector3.new(position.X,math.max(2,position.Y-1.45),position.Z)
+    bag.Parent=packs
+    local bar=Instance.new("Part")
+    bar.Name="Signal"
+    bar.Anchored=true
+    bar.CanCollide=false
+    bar.CanTouch=false
+    bar.Size=Vector3.new(3.77,0.45,2.74)
+    bar.CFrame=bag.CFrame
+    bar.Material=Enum.Material.Neon
+    bar.Color=Color3.fromRGB(255,175,76)
+    bar.Parent=bag
+    local prompt=Instance.new("ProximityPrompt")
+    prompt.Name="Salvage"
+    prompt.HoldDuration=0.55
+    prompt.MaxActivationDistance=11
+    prompt.RequiresLineOfSight=false
+    prompt.ActionText="Nhặt đồ rơi"
+    prompt.Parent=bag
+    -- Vòng đời đồ rơi dùng đồng hồ thực, độc lập với nút tua thử rương.
+    local deadline=os.clock()+Loot.lifetime
+    local function update()
+        prompt.ObjectText=(drop.core and "Pin lõi + " or "")..#drop.items.." món  •  "..math.max(0,math.ceil(deadline-os.clock())).."s"
+    end
+    update()
+    prompt.Triggered:Connect(function(plr)
+        local p=profiles[plr]
+        if not p or os.clock()>=deadline or not near(plr,bag,12) then return end
+        local ok,msg=Loot.pickup(p,drop)
+        if ok and #drop.items==0 and not drop.core then bag:Destroy() else update() end
+        send(plr,msg)
+    end)
+    task.spawn(function()
+        while bag.Parent and os.clock()<deadline do update() task.wait(1) end
+        if bag.Parent then bag:Destroy() end
+    end)
+end
+local function bindPlayer(plr)
+    if profiles[plr] or waiting[plr] then return end
+    local p=Loot.new()
+    p.uid=plr.UserId
+    p.unit=reserve(plr)
+    if not p.unit then plr:Kick("8 căn cứ đã có chủ. Hãy vào máy chủ khác.") return end
+    local spawn=homes[p.unit].spawn
+    plr.RespawnLocation=spawn
+    waiting[plr]=p
+    local ok=Career.enter(p)
+    waiting[plr]=nil
+    if not ok or plr.Parent~=Players then
+        if occupied[p.unit]==plr then occupied[p.unit]=nil end
+        if ok then Career.save(p,true)
+        elseif plr.Parent==Players then plr:Kick("Chưa thể tải kho. Vui lòng thử lại sau để bảo toàn đồ.") end
+        return
+    end
+    profiles[plr]=p
+    local function lost(ch,leaving)
+        if p.character~=ch or p.dead then return end
+        p.dead=true
+        local root=ch:FindFirstChild("HumanoidRootPart")
+        local v=root and root.Position or p.last
+        if not v then return end
+        if v.Y< -5 and p.last then v=p.last end
+        local inside=v.X*v.X+v.Z*v.Z<=Loot.innerRadius*Loot.innerRadius
+        local drop=Loot.loss(p,inside)
+        if drop then
+            makeDrop(drop,v)
+            if not leaving then send(plr,"Rơi "..#drop.items.." món"..(drop.core and " và pin lõi" or "")..". Có 120 giây để nhặt lại.","death") end
+        elseif not leaving then send(plr,"Đồ trong túi và kho vẫn an toàn.","death") end
+    end
+    local function attach(ch)
+        if p.character==ch then return end
+        p.character=ch
+        p.dead=false
+        p.last=nil
+        local hum=ch:WaitForChild("Humanoid",15)
+        if hum and profiles[plr]==p and p.character==ch then
+            local root=ch:WaitForChild("HumanoidRootPart",10)
+            if not root or profiles[plr]~=p or p.character~=ch then return end
+            ch:PivotTo(spawn.CFrame+Vector3.new(0,4,0))
+            hum.Died:Connect(function() lost(ch,false) end)
+            if hum.Health<=0 then lost(ch,false) end
+            send(plr)
+        end
+    end
+    p.onExit=function()
+        if p.character then lost(p.character,true) end
+    end
+    plr.CharacterAdded:Connect(attach)
+    plr.CharacterRemoving:Connect(function(ch) lost(ch,false) end)
+    if plr.Character then task.spawn(attach,plr.Character) end
+    task.defer(function() all(nil) end)
+end
+local function mount(model,kind)
+    local key=model.Name
+    local lid=model:FindFirstChild("Lid")
+    lids[key]=lid
+    local prompt=lid:WaitForChild("OpenChest")
+    prompt.Triggered:Connect(function(plr)
+        local p=profiles[plr]
+        if not p or not reachable(plr,key) then return end
+        local ok,msg=Loot.open(p,shared,key,kind,clock(),random)
+        send(plr,msg,ok and "search" or "notice")
+    end)
+end
+local function locker(base)
+    local key=base.Name:sub(-1)
+    local part=base:WaitForChild("Shelter"):WaitForChild("Store")
+    homes[key]={part=part,spawn=base:WaitForChild("Landing"):WaitForChild("Spawn_"..key)}
+    local prompt=part:WaitForChild("Locker")
+    prompt.Triggered:Connect(function(plr)
+        if not profiles[plr] or not near(plr,part,13) then return end
+        if profiles[plr].unit~=key or not isHome(plr) then send(plr,"Căn cứ riêng của người khác.") return end
+        Loot.close(profiles[plr])
+        send(plr,nil,"locker")
+    end)
+end
+for _,model in ipairs(Map:GetDescendants()) do
+    if model:IsA("Model") then
+        local kind=model.Name:match("^(%a+)_%d%d$")
+        if kind and Loot.chances[kind] then mount(model,kind)
+        elseif model.Name:match("^Base_[A-H]$") then locker(model) end
+    end
+end
+Players.PlayerAdded:Connect(bindPlayer)
+local closing=0
+local function release(plr)
+    local p=profiles[plr]
+    if not p or p.exiting then return end
+    closing=closing+1
+    p.exiting=true
+    if p.onExit then p.onExit() end
+    if occupied[p.unit]==plr then occupied[p.unit]=nil end
+    profiles[plr]=nil
+    if not Career.save(p,true) then warn("LastCore: chưa lưu được hồ sơ khi rời đảo.") end
+    closing=closing-1
+end
+Players.PlayerRemoving:Connect(release)
+game:BindToClose(function()
+    for plr in pairs(profiles) do task.spawn(release,plr) end
+    local limit=os.clock()+25
+    while (closing>0 or next(waiting)) and os.clock()<limit do task.wait(.1) end
+end)
+task.spawn(function()
+    while true do
+        task.wait(12)
+        for plr,p in pairs(profiles) do
+            if p.persist and not p.writing and os.time()-p.saved>=45 then
+                task.spawn(function(p1,u)
+                    if not Career.save(p1,false) and profiles[u]==p1 then
+                        send(u,"Tạm mất kết nối với kho. Đang lưu lại.")
+                        if os.time()-p1.saved>105 then u:Kick("Kết nối kho gián đoạn. Vui lòng vào lại.") end
+                    end
+                end,p,plr)
+            end
+        end
+    end
+end)
+for _,plr in ipairs(Players:GetPlayers()) do task.spawn(bindPlayer,plr) end
+local slot=0
+local warned=-1
+local function refresh()
+    local t=clock()
+    local current,on,_,nextCore=Loot.clock(t)
+    if current~=slot then
+        slot=current
+        local district=Loot.redDrop(shared,current,random)
+        all(nil,on and ("Lõi mở 5 phút! Đồ đỏ xuất hiện tại "..district..".") or "Đợt rương mới đã xuất hiện.")
+    elseif nextCore-t<=60 and warned~=nextCore then
+        warned=nextCore
+        all(nil,"Còn 1 phút tới đợt mở lõi.")
+    end
+end
+net.OnServerEvent:Connect(function(plr,op,i,seq)
+    local p=profiles[plr]
+    if not p or type(op)~="string" then return end
+    local t=os.clock()
+    if op=="sync" then
+        if not p.synced or t-p.synced>0.35 then p.synced=t send(plr) end
+        return
+    end
+    if op=="close" then
+        if p.search then Loot.close(p) send(plr) end
+        return
+    end
+    if p.request and t-p.request<0.045 then return end
+    p.request=t
+    if not alive(plr) then send(plr,"Hãy đợi hồi sinh.") return end
+    if op=="sample" then
+        if Run:IsStudio() and #Players:GetPlayers()==1 and not p.persist and not p.search then
+            local index,msg=Loot.sample(p)
+            send(plr,msg,index and "sample" or "notice",index)
+        end
+        return
+    end
+    if op=="skip" then
+        if Run:IsStudio() and #Players:GetPlayers()==1 then
+            local _,_,upcoming=Loot.clock(clock())
+            started=workspace:GetServerTimeNow()-upcoming-0.1
+            refresh()
+        end
+        return
+    end
+    if p.search and (not Loot.current(p,clock()) or not reachable(plr,p.search.key)) then
+        Loot.close(p)
+        send(plr,"Bạn đã rời rương.","end")
+        return
+    end
+    local ok,msg,event,inspect=Loot.manage(p,op,i,isHome(plr),seq,clock())
+    send(plr,msg,ok and "moved" or "notice",inspect)
+    if event=="delivered" then all(plr,"Căn cứ "..p.unit.." đã giao pin lõi!")
+    elseif event=="red" then all(plr,"Lõi Xích Nhật đã có chủ.")
+    elseif event then all(plr,event=="Core" and "Có người vừa lấy pin lõi!" or nil) end
+end)
+task.spawn(function()
+    while true do
+        task.wait(0.08)
+        refresh()
+        for plr,p in pairs(profiles) do
+            local root=alive(plr)
+            if root and root.Position.Y>0 then p.last=root.Position end
+            local b=p.search
+            if b and (not Loot.current(p,clock()) or not reachable(plr,b.key)) then
+                Loot.close(p)
+                send(plr,"Lượt tìm đã kết thúc.","end")
+            elseif b then
+                local k,glass=Loot.progress(p,clock())
+                if k~=p.lastFound or (k<b.total and p.glass~=glass) then send(plr) end
+            elseif isHome(plr)~=p.home then send(plr)
+            end
+        end
+    end
+end)

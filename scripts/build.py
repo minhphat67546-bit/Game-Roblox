@@ -1,0 +1,63 @@
+"""Synchronize Luau sources with the LastCore place without reserializing the map."""
+import argparse
+import re
+from pathlib import Path
+from xml.etree import ElementTree as ET
+from uuid import NAMESPACE_URL, uuid5
+
+ROOT = Path(__file__).resolve().parents[1]
+PLACE = ROOT / "LastCore.rbxlx"
+SERVICES = {
+    "server": "ServerScriptService",
+    "shared": "ReplicatedStorage",
+    "client": "StarterPlayerScripts",
+}
+
+
+def sync(xml, service, path):
+    name = path.name.split(".")[0]
+    source = path.read_text(encoding="utf-8")
+    if "]]>" in source:
+        raise ValueError(f"CDATA terminator in {path}")
+    prefix = f'<string name="Name">{name}</string><ProtectedString name="Source"><![CDATA['
+    suffix = "]]></ProtectedString>"
+    if prefix in xml:
+        if xml.count(prefix) != 1:
+            raise ValueError(f"Ambiguous script {name}")
+        before, rest = xml.split(prefix)
+        return before + prefix + source + suffix + rest.split(suffix, 1)[1]
+
+    # New modules only. Never replace a missing entry script with a module.
+    if path.name != name + ".luau":
+        raise ValueError(f"Missing entry point {name}")
+    header = re.search(r'<Item class="' + service + r'" [^>]+><Properties>.*?</Properties>', xml, re.S)
+    if not header:
+        raise ValueError(f"Missing service {service}")
+    ref = "RBX" + uuid5(NAMESPACE_URL, f"LastCore/{service}/{name}").hex.upper()
+    item = (f'<Item class="ModuleScript" referent="{ref}"><Properties>'
+            + prefix + source + suffix + "</Properties></Item>")
+    return xml[:header.end()] + item + xml[header.end():]
+
+
+def build(check):
+    original = PLACE.read_bytes()
+    xml = original.decode("utf-8")
+    for folder, service in SERVICES.items():
+        for path in sorted((ROOT / "src" / folder).glob("*.luau")):
+            xml = sync(xml, service, path)
+    root = ET.fromstring(xml)
+    refs = [i.attrib["referent"] for i in root.iter("Item")]
+    if len(set(refs)) != len(refs):
+        raise ValueError("Duplicate Roblox referent")
+    data = xml.encode("utf-8")
+    if data != original:
+        if check:
+            raise SystemExit("LastCore.rbxlx needs updating. Run python3 scripts/build.py")
+        PLACE.write_bytes(data)
+    print(f"{PLACE.name}: {len(refs)} instances, {len(list(root.iter('ProtectedString')))} scripts")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true")
+    build(parser.parse_args().check)

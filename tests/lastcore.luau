@@ -1,0 +1,159 @@
+-- Exercise scripts as shipped inside the actual Studio place.
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
+local xml = fs.readFile("LastCore.rbxlx")
+local game = roblox.deserializePlace(xml)
+local rs = game.ReplicatedStorage
+local client = game.StarterPlayer.StarterPlayerScripts
+local modules = {}
+local function run(module)
+    if not modules[module] then
+        local env = {
+            script={Parent={WaitForChild=function(_,name) return rs[name] end}},
+            game={GetService=function(_,service)
+                assert(service=="ReplicatedStorage")
+                return {WaitForChild=function(_,name) return rs[name] end}
+            end},
+            require=run,
+        }
+        modules[module]=luau.load(module.Source,{environment=env,debugName=module.Name})()
+    end
+    return modules[module]
+end
+local Grid = run(rs.SlotGrid)
+local cfg = run(rs.Gear)
+local Loot = run(game.ServerScriptService.Loot)
+local count = 0
+for _,obj in game:GetDescendants() do
+    if obj:IsA("LuaSourceContainer") then
+        luau.compile(obj.Source)
+        count+=1
+    end
+end
+assert(count==8 and client.LootHUD and client.ItemModels)
+assert(#game.Workspace.LastCore:GetDescendants()==7482)
+assert(#rs.ItemArt:GetChildren()==36)
+print("PASS: place, map, modules and packed assets")
+
+local points=0
+for _,inset in {0,36,58,81} do
+    for _,scale in {.3,.6,.83,1,1.23} do
+        for _,layout in {{6,5,0},{6,6,0},{6,7,0},{6,8,0},{2,2,0},{6,5,5},{6,5,15}} do
+            local cols,rows,off=table.unpack(layout)
+            local left,top=119.5,231-inset
+            local width,height=math.round(scale*59*cols),math.round(scale*59*rows)
+            local function at(x,y)
+                return Grid.cell(x,y,left,top,width,height,cols,rows,off)
+            end
+            for x=1,cols do
+                for y=1,rows do
+                    for _,f in {.02,.5,.98} do
+                        local a,b=at(left+(x-1+f)*width/cols,top+(y-1+f)*height/rows)
+                        assert(a==x and b==y+off)
+                        local l,t=Grid.rect(a,b,1,1,off)
+                        assert(l==(x-1)*59+1 and t==(y-1)*59+1)
+                        points+=1
+                    end
+                end
+            end
+            assert(not at(left,top-1) and not at(left+width,top) and not at(left,top+height))
+        end
+    end
+end
+print("PASS:",points,"pointer/preview coordinates, including scaled and paged grids")
+
+local function profile(uid)
+    local p=Loot.new()
+    p.uid=uid or 1
+    p.cells=2
+    return p
+end
+local function minRoll(lo) return lo end
+local function move(p,cmd,t)
+    return Loot.manage(p,"move",cmd,false,p.seq,t)
+end
+local function take(p,i)
+    return {src="loot",dst="bag",i=i or 1,quick=true,key=p.search.key,slot=p.search.slot}
+end
+
+local total=0
+for key,entries in cfg.drops do
+    local kind=key:match("^(%a+)")
+    local weight=0
+    for _,entry in entries do
+        local p=profile()
+        local start=if kind=="Outer" then 0 else 1800
+        local function draw(lo,hi)
+            if hi==10000 then return weight+1 end
+            return lo
+        end
+        local world={}
+        assert(Loot.open(p,world,key,kind,start,draw))
+        local first=p.search.items[1]
+        assert(first.name==entry.row[1] and first.grade==entry.grade)
+        assert(first.icon==entry.row[5] and first.value==entry.row[2])
+        assert(p.search.ends[1]==cfg.lead+cfg.scan[first.grade])
+        local view=Loot.view(p,world,start)
+        assert(#view.loot==0 and #view.shapes==view.total and view.shapes[1].name==nil)
+        assert(not move(p,take(p),start+.1))
+        local cmd=take(p)
+        cmd.quick=false cmd.x=7-first.w cmd.y=6-first.h
+        local ok,_,_,inspect=move(p,cmd,start+12)
+        assert(ok and p.bag[1].x==cmd.x and p.bag[1].y==cmd.y)
+        assert((inspect~=nil)==(entry.grade==5))
+        assert(#rs.ItemArt[entry.code].Value>30000)
+        if entry.grade==5 then assert(#rs.ItemArt[entry.code.."Mesh"].Value>10000) end
+        weight+=entry.weight
+        total+=1
+    end
+    assert(weight==7500)
+    assert(Loot.collection(key,kind,function() return 7501 end)==nil)
+end
+assert(total==31)
+print("PASS:",total,"collection items, drops, scan duration, visibility and lower-right placement")
+
+local p=profile()
+assert(Loot.open(p,{},"Outer_01","Outer",0,minRoll))
+p.bag={{w=6,h=4,x=1,y=1},{w=3,h=1,x=1,y=5}}
+local cmd=take(p)
+assert(move(p,cmd,20))
+assert(p.bag[3].w==3 and p.bag[3].h==1 and p.bag[3].x==4 and p.bag[3].y==5)
+assert(p.bag[2].x==1 and p.bag[2].y==5)
+local old=p.search.items[1]
+assert(not move(p,take(p),21) and p.search.items[1]==old)
+assert(not move(p,{src="bag",i=3,dst="safe",x=1,y=1},22))
+assert(not Loot.manage(p,"hold",{src="bag",i=3},false,p.seq,22))
+assert(not Loot.fits({},"vault",1,5,1,2,nil,p))
+assert(Loot.fits({},"vault",1,6,1,2,nil,p))
+print("PASS: auto rotation, full bag, safe size, vault page boundary")
+
+local world={}
+assert(not Loot.redDrop(world,5,minRoll))
+assert(Loot.redDrop(world,6,minRoll))
+local a,b=profile(1),profile(2)
+assert(Loot.open(a,world,"Outer_01","Outer",1800,minRoll))
+assert(Loot.open(b,world,"Outer_01","Outer",1800,minRoll))
+local other=take(b)
+assert(not move(a,take(a),1807))
+local ok,_,event,index=move(a,take(a),1808)
+assert(ok and event=="red" and index==1)
+assert(not move(b,other,1808) and #b.bag==0)
+assert(Loot.manage(a,"hold",{src="bag",i=1},false,a.seq,1809))
+assert(Loot.heldId(a)==79)
+assert(Loot.manage(a,"sell",{src="bag",i=1},true,a.seq,1810))
+assert(not Loot.heldId(a) and a.cash==cfg.red[2])
+assert(Loot.open(b,world,"Outer_01","Outer",2100,minRoll))
+assert(b.search.items[1].grade~=6)
+print("PASS: timed shared red chest, ownership, sale, expiry")
+
+local solo=profile()
+for id=76,79 do
+    local index=assert(Loot.sample(solo))
+    assert(solo.bag[index].icon==id and cfg.displayId(solo.bag[index])==id)
+    assert(Loot.manage(solo,"hold",{src="bag",i=index},false,solo.seq,1))
+    assert(Loot.heldId(solo)==id)
+end
+assert(Loot.manage(solo,"all",0,true,solo.seq,2))
+assert(not Loot.heldId(solo) and #solo.vault==4)
+print("PASS: Studio sample cycle, display and release when stored")
