@@ -4,6 +4,23 @@
 
 Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (F5). Tệp này chứa bản đồ, mã, ảnh thu nhỏ và dữ liệu dựng vật phẩm. Không cần nhập GLB hay chạy Rojo để chơi thử.
 
+## 0.11 • Space Adventure
+
+[![Giao diện điện thoại ngang](docs/UI-Landscape.png)](UI-TODO.md)
+
+[Tiến độ và kiểm thử](UI-TODO.md) · [Máy tính](docs/UI-Desktop.png) · [Điện thoại dọc](docs/UI-Portrait.png) · [Rương và ba lô](docs/UI-Loot.png)
+
+Ảnh trên minh họa bố cục từ mã giao diện và cảnh dựng căn cứ A. Mở tệp game trong Studio, nhấn **F5** để thử.
+
+1. Theo mũi tên vàng đến rương ngoài. Đứng phía trước và giữ **E** hoặc nút **Lục tìm** trên màn hình cảm ứng.
+2. Chờ kính lúp soi xong. Chạm vào một món hoặc kéo vào ba lô để nhận mảnh pin. Lấy thêm đồ từ cùng rương sẽ không cho thêm pin trong đợt đó.
+3. Lấy đồ từ rương thứ hai để đủ **2/2**. Khi đã lấy được pin lõi, đi theo chỉ dẫn về quầy kho của mình và gửi pin.
+4. Muốn tìm một món cụ thể, mở **Index** và ghim món đó. Bỏ ghim để tiếp tục tìm rương gần nhất. Khi mang pin lõi, giao diện ưu tiên đường về căn cứ.
+
+**Ba lô** hiện tổng giá từng món. Bật **Tùy chọn → Giá mỗi ô** để so giá theo diện tích. Mức độ hiếm thể hiện bằng màu viền. Ổ khóa vàng báo món đã khóa bán và bỏ.
+
+Trong lượt thử một người, bấm **Studio** phía dưới màn hình để mở nhóm nút tua thời gian và thử vật phẩm.
+
 ## 0.10 • Khoang cứu hộ và động cơ đuôi tàu
 
 [![Căn cứ A nhìn từ cầu dẫn](docs/LastCore-Dock-A.png)](docs/LastCore-Dock-A.png)
@@ -50,7 +67,7 @@ Trong **Tùy chọn**, bạn có thể bật hoặc tắt tự xếp, giá mỗi
 | Xếp theo kích thước | **G** xếp gọn. Bấm lại để hoàn tác khi trạng thái đồ chưa đổi. Bật **Tự xếp khi nhặt nhanh** nếu muốn xếp lại mỗi lần nhặt nhanh. |
 | Bảo vệ món | **L** khóa bán và bỏ. **Q** chuyển giữa ba lô và túi an toàn 2 × 2. Khóa không ngăn rơi đồ trong PvP. |
 | Tìm chỗ | Nếu hiện **Cất gợi ý**, xem món được viền vàng rồi bấm nút hoặc **Q** để cất. Chọn lại món trong rương để nhặt. |
-| So giá | Số trên mỗi món là xu/ô. Tắt **Giá mỗi ô** để hiện tên hoặc kích thước. Chọn món để xem cả giá bán và giá mỗi ô. |
+| So giá | Bật **Giá mỗi ô** để đổi từ tổng giá sang xu/ô. Chọn món để xem cả giá bán và giá mỗi ô. |
 | Ngắm đồ quý | Đồ vàng và đỏ đủ 50.000 xu có nút **Ngắm 3D** trong ba lô và túi an toàn. Xoay bằng cách kéo, thu phóng bằng con lăn, hai ngón hoặc nút **− / +**. |
 
 ## Tranh tài nguyên và PvP

@@ -32,6 +32,9 @@ local function new(class,parent)
             props[k]=v
         end,
     })
+    function t:FindFirstChildOfClass(kind)
+        for _,child in self.children do if child.ClassName==kind then return child end end
+    end
     function t:GetPropertyChangedSignal() return resize end
     function t:Destroy() self:ClearAllChildren() self.Parent=nil end
     function t:ClearAllChildren()
@@ -48,17 +51,19 @@ function net:FireServer(op,cmd,seq) self.op=op self.cmd=cmd self.seq=seq end
 local input={InputBegan=signal(),InputChanged=signal(),InputEnded=signal(),
     WindowFocusReleased=signal(),GetFocusedTextBox=function()return nil end}
 local playerGui=new("PlayerGui")
+local notch=0
 local services={
     Players={LocalPlayer=wrap({PlayerGui=playerGui})},
-    UserInputService=input,ProximityPromptService={},GuiService={GetGuiInset=function()return r.Vector2.new(0,36),r.Vector2.zero end},
+    UserInputService=input,ProximityPromptService={},GuiService={GetGuiInset=function()return r.Vector2.new(notch,36),r.Vector2.new(notch,0) end},
     ReplicatedStorage=wrap({LastCoreEvents=net,Gear=place.ReplicatedStorage.Gear,SlotGrid=place.ReplicatedStorage.SlotGrid}),
     RunService={RenderStepped=signal()},SoundService=new("SoundService"),
     TweenService={Create=function() return {Play=function()end} end},
 }
+local mockMap={GetDescendants=function()return {} end,DescendantAdded=signal()}
 local env=table.clone(r)
 env.Instance={new=new}
 env.TweenInfo={new=function() return {} end}
-env.workspace=wrap({LastCore={GetDescendants=function()return {} end,DescendantAdded=signal()},
+env.workspace=wrap({LastCore=mockMap,
     LastCoreDrops={GetChildren=function()return {} end,ChildAdded=signal()}})
 env.workspace.GetServerTimeNow=function()return now end
 env.game={GetService=function(_,name) return services[name] end}
@@ -108,7 +113,10 @@ local function layout(obj,x,y,w,h,scale,out)
         if obj.AnchorPoint then x-=w*obj.AnchorPoint.X y-=h*obj.AnchorPoint.Y end
         obj.AbsolutePosition=r.Vector2.new(x,y)
         obj.AbsoluteSize=r.Vector2.new(w,h)
-        if obj.ClassName=="TextButton" and obj.Text~="" then
+        if input.TouchEnabled and obj.Text then
+            assert(not obj.Text:match("%[%u%]"),"touch shortcut "..obj.Text)
+        end
+        if obj.ClassName=="TextButton" then
             assert(x>=-1 and x+w<=screen.AbsoluteSize.X+1 and y>=-1 and y+h<=screen.AbsoluteSize.Y+1,
                 string.format("%s: (%.1f,%.1f) %.1fx%.1f",obj.Text,x,y,w,h))
         end
@@ -167,7 +175,7 @@ local function sample()
     bag[2].locked=true
     local loot={specimen(79,1,1),specimen(68,4,1)}
     loot[1].order=1 loot[2].order=2
-    return {event="search",seq=1,unit="C",bag=bag,safe={},vault={},claimed={},loot=loot,label="Nhà máy điện  /  Tủ biến áp",
+    return {event="search",reset=300,coreNext=1800,seq=1,unit="C",bag=bag,safe={},vault={},claimed={},loot=loot,label="Nhà máy điện  /  Tủ biến áp",
         key="Outer_07",slot=1,total=4,found=2,cash=374020,weapon=2,owned={},cells=3,delivered=2,packLv=1,baseLv=2,discovered={LC48=true,LC49=true,LC54=true},
         scan={glass=true,duration=3.1,remaining=1.7},shapes={
             {x=1,y=3,w=2,h=2,mask=cfg.pix[76]:gsub("%a","#"),order=3},
@@ -182,6 +190,87 @@ local function commands(maximum)
     assert(visible>0 and visible<=maximum,"crowded action bar")
     return visible
 end
+-- Two real HUD prompt listeners and a moving local character, including a
+-- partly looted chest that is deliberately absent from the claimed set.
+local root={Position=r.Vector3.new(0,4,-305)}
+services.Players.LocalPlayer.Character={FindFirstChild=function() return root end}
+local function chest(key,x,z)
+    local model={Name=key,GetChildren=function()return {} end,Parent={FindFirstChild=function()end}}
+    local lid=new("Part")
+    model.children={}
+    lid.Parent=model
+    lid.Position=r.Vector3.new(x,4,z)
+    lid.CFrame=r.CFrame.new(lid.Position)
+    local prompt={Name="OpenChest",Parent=lid,IsA=function(_,k)return k=="ProximityPrompt" end}
+    mockMap.DescendantAdded.fire(prompt)
+    return lid
+end
+local one=chest("Outer_01",0,-240)
+local two=chest("Outer_02",86,-240)
+chest("Inner_01",0,-104)
+chest("Core_01",0,0)
+env.workspace.CurrentCamera={CFrame=r.CFrame.identity}
+local function notify(s)
+    net.OnClientEvent.fire(s)
+    services.RunService.RenderStepped.fire(.016)
+end
+local function line(name)return assert(find(screen,name),name).Text end
+local first=sample()
+first.seq=0 first.event=nil first.key=nil first.cells=0 first.unit="A" first.cash=0 first.bag={}
+notify(first)
+assert(line("Capacity")=="0/30 ô" and line("Cells")=="0/2")
+assert(line("NextStep"):find("65 stud") and find(one,"LocationTag"))
+frame("first")
+assert(math.abs(math.abs(find(screen,"Direction").Rotation)-180)<.1)
+env.workspace.CurrentCamera.CFrame=r.CFrame.Angles(0,math.pi,0)
+services.RunService.RenderStepped.fire(.016)
+assert(math.abs(find(screen,"Direction").Rotation%360)<.1 or find(screen,"Direction").Rotation%360>359.9)
+click("PackButton")
+assert(find(screen,"Grid_bag"))
+key("B")
+click("IndexButton")
+click("Tín hiệu đỏ")
+click("Lõi Xích Nhật")
+click("Đóng  [J]")
+notify(first)
+assert(line("Objective")=="Đang ghim" and not find(one,"LocationTag"))
+key("J")
+click("Bỏ ghim")
+click("Bệnh viện")
+key("J")
+notify(first)
+assert(find(one,"LocationTag"))
+root.Position=r.Vector3.new(0,4,-237)
+notify(first)
+assert(line("NextStep"):find("Giữ E"))
+local pickup=sample()
+pickup.cells=0 pickup.key="Outer_01"
+notify(pickup)
+assert(find(screen,"Kéo một món vào ba lô để lấy 1 mảnh pin."))
+pickup=table.clone(pickup)
+pickup.cells=1 pickup.event="moved"
+notify(pickup)
+assert(find(screen,"Đã nhận 1 mảnh pin! Tìm rương khác nhé."))
+key("B")
+pickup.key=nil pickup.event=nil
+notify(pickup)
+assert(line("Cells")=="1/2" and not find(one,"LocationTag") and find(two,"LocationTag"))
+local enough=table.clone(pickup)
+enough.cells=2
+notify(enough)
+assert(line("NextStep"):find("phòng máy"))
+root.Position=r.Vector3.new(0,4,45)
+enough.active=true
+notify(enough)
+assert(line("NextStep"):find("rương lõi") and line("Risk"):find("PvP"))
+enough.core=true
+notify(enough)
+assert(line("Objective"):find("Giao pin"))
+first.reset=600
+notify(first)
+assert(find(one,"LocationTag"))
+root.Position=r.Vector3.new(0,4,-305)
+print("PASS: first chest, cell earned, next chest, room, PvP, core return and reset")
 local state=sample()
 state.event=nil
 net.OnClientEvent.fire(state)
@@ -203,6 +292,8 @@ assert(not find(screen,"Tự xếp khi nhặt nhanh") and not find(screen,"Kho C
 print("PASS: two default actions, standalone Index button and J return directly to island")
 services.RunService.RenderStepped.fire(.016)
 frame("loot")
+assert(find(find(screen,"Grid_bag"),"104.960"))
+assert(find(find(screen,"Grid_bag"),"Locked") and find(find(screen,"Grid_bag"),"Rarity"))
 click("An toàn")
 frame("pack")
 click("Rương")
@@ -215,8 +306,10 @@ click("Tín hiệu đỏ")
 frame("signal")
 click("Lõi Xích Nhật")
 assert(find(screen,"Bỏ ghim"))
+local beforeKey=net.op
 key("G")
-assert(net.op=="sync")
+assert(net.op==beforeKey)
+click("Lõi Xích Nhật")
 key("J")
 key("G")
 assert(net.op=="sort" and net.seq==1)
@@ -235,7 +328,8 @@ state.seq+=1
 net.OnClientEvent.fire(state)
 assert(find(find(screen,"AutoPack"),"Bật"))
 click("Giá mỗi ô")
-assert(find(find(screen,"ShowPrices"),"Tắt"))
+assert(find(find(screen,"ShowPrices"),"Bật"))
+assert(find(find(screen,"Grid_bag"),"26.240"))
 click("Giá mỗi ô")
 click("Âm thanh tìm đồ")
 click("Ánh sáng đồ vàng, đỏ")
@@ -297,14 +391,15 @@ click("Cất [Q]")
 assert(net.op=="move" and net.cmd.dst=="safe" and net.seq==state.seq)
 print("PASS: selecting a locked gold item, blocked discard, Q, lock state refresh and quick safe button")
 
-local sizes={{1366,768},{1024,768},{812,375},{390,844},{360,740},{320,568},{640,360}}
+local sizes={{1366,768},{1024,768},{812,375},{390,844},{360,740},{320,480},{320,568},{640,360},{568,320,44},{896,414,44}}
 for _,size in ipairs(sizes) do
+    notch=size[3] or 0
     screen.AbsoluteSize=r.Vector2.new(size[1],size[2])
     input.TouchEnabled=size[1]<900
     resize.fire()
     key("B")
     assert(find(screen,"IndexButton"))
-    frame("index"..size[1])
+    frame()
     -- Left-side shortcut must never cover the Studio controls or event banner.
     for _,testing in {false,true} do
         for _,weather in {false,true} do
@@ -312,23 +407,55 @@ for _,size in ipairs(sizes) do
             idle.event=nil
             idle.test=testing
             if weather then idle.disaster=1 end
-            net.OnClientEvent.fire(idle)
+            notify(idle)
             frame()
             local index=find(screen,"IndexButton")
             local a,w=index.AbsolutePosition,index.AbsoluteSize
             assert(a.X>=0 and a.Y>=0 and a.X+w.X<=size[1] and a.Y+w.Y<=size[2])
-            local hud=find(screen,"BALO   [B]").Parent
-            local function separate(obj)
-                local b,h=obj.AbsolutePosition,obj.AbsoluteSize
-                assert(a.X>=b.X+h.X or a.Y>=b.Y+h.Y or a.X+w.X<=b.X or a.Y+w.Y<=b.Y)
+            local controls={"PackButton","IndexButton","Wallet","Mission","Risk"}
+            if weather then table.insert(controls,"Event") end
+            if testing then table.insert(controls,"Studio") end
+            table.insert(controls,"FieldAction")
+            for i,id in ipairs(controls) do
+                local item=assert(find(screen,id),id)
+                local pos,sz=item.AbsolutePosition,item.AbsoluteSize
+                assert(pos.X>=notch and pos.Y>=36 and pos.X+sz.X<=size[1]-notch+.01 and pos.Y+sz.Y<=size[2]+.01,id)
+                if id=="IndexButton" or id=="PackButton" or id=="FieldAction" then
+                    assert(sz.Y>=44 and sz.X>=44,"small "..id)
+                end
+                for j=1,i-1 do
+                    local other=find(screen,controls[j])
+                    local origin,extent=other.AbsolutePosition,other.AbsoluteSize
+                    assert(pos.X>=origin.X+extent.X or pos.Y>=origin.Y+extent.Y or
+                        origin.X>=pos.X+sz.X or origin.Y>=pos.Y+sz.Y,id.." overlaps "..controls[j])
+                end
             end
-            separate(hud)
-            for _,c in ipairs(hud.children) do if c.Visible and c.Size then separate(c) end end
+            if testing then
+                click("Studio")
+                frame()
+                click("Tua 1 đợt")
+                assert(net.op=="skip")
+            end
         end
+    end
+    notify(first)
+    frame("index"..size[1])
+    if input.TouchEnabled then
+        root.Position=r.Vector3.new(0,4,-237)
+        notify(first)
+        assert(line("NextStep")=="Giữ nút Lục tìm")
+        local pick=sample()
+        pick.seq=state.seq+1
+        pick.key="Outer_01"
+        pick.cells=0
+        notify(pick)
+        assert(find(screen,"Chạm vào món vừa soi để lấy 1 mảnh pin."))
+        key("B")
+        root.Position=r.Vector3.new(0,4,-305)
     end
     click("IndexButton")
     frame()
-    click("Đóng  [J]")
+    click(input.TouchEnabled and "Đóng" or "Đóng  [J]")
     assert(not find(screen,"PackActions"))
     for level=1,4 do
         state.packLv=level
@@ -377,7 +504,7 @@ for _,size in ipairs(sizes) do
         state.home=false
     end
 end
-print("PASS: drag targets and control bounds on 7 screens and 4 bag levels")
+print("PASS: drag targets and control bounds on 10 screens including two cutouts and 4 bag levels")
 
 -- After a failed touch pickup, a suggestion must require a second, deliberate tap.
 local full=sample()

@@ -23,7 +23,13 @@ ui.DisplayOrder=20
 ui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
 ui.Parent=plr:WaitForChild("PlayerGui")
 local hex=Color3.fromHex
-local deep,card,slot,accent,white,dim,red,gold=hex("10191E"),hex("1B2B34"),hex("253A42"),hex("81F3CA"),hex("EEF8F6"),hex("AEC3CB"),hex("FF9479"),hex("FFD169")
+local FlightHUD=require(script.Parent:WaitForChild("FlightHUD"))
+local theme=FlightHUD.theme
+local deep,card,slot,accent,white,dim,red,gold=theme.deep,theme.card,theme.slot,theme.accent,theme.white,theme.dim,theme.red,theme.gold
+local function shortcut(s)
+    if input.TouchEnabled then return (s:gsub("%s*%[%u%]$","")) end
+    return s
+end
 local function el(parent,x,y,w,h,bg,cls)
     local f=Instance.new(cls or "Frame")
     f.BorderSizePixel=0
@@ -80,35 +86,28 @@ local page=1
 local grids={}
 local bagPlane,bagRevision,bagPrices
 local render,close,show,selectTab,rotate,displaySelection,stopSweep,toggleJournal,backJournal,cancelDrag,drain
-local hud=el(ui,14,58,331,120,deep)
-local hs=Instance.new("UIScale",hud)
-local zone=text(hud,"ĐANG KẾT NỐI",12,6,202,23,15,accent)
-local timer=text(hud,"",12,35,306,22,14,white)
-local help=text(hud,"",12,60,306,30,13,gold)
-local cash=text(hud,"",12,89,306,24,13,accent)
-btn(hud,"BALO   [B]",216,7,105,28,accent,deep,function() show("safe") end)
-local skip=btn(hud,"Studio  /  Tua 1 đợt",0,126,179,29,card,accent,function() net:FireServer("skip") end)
-skip.Visible=false
-local sample=btn(hud,"Thử LC76–79",184,126,147,29,card,gold,function() net:FireServer("sample") end)
-sample.Visible=false
-local hour=btn(hud,"Thử sự kiện 1 giờ",0,160,179,29,card,gold,function() net:FireServer("hour") end)
-hour.Visible=false
-local eventText=text(hud,"",0,126,331,30,14,gold,true)
-eventText.BackgroundColor3=deep
-eventText.BackgroundTransparency=.08
-eventText.Visible=false
-local index,positionIndex=Journal.launcher(ui,el,text,btn,function() toggleJournal() end)
+local flight=FlightHUD.new(ui,el,text,btn,{
+    bag=function() show("safe") end,
+    index=function() toggleJournal() end,
+    test=function(op) net:FireServer(op) end,
+    insignia=Journal.insignia,money=money,
+})
+local hud,index=flight.root,flight.index
+index.Visible=false
 local ready,actionDelay=0,1
 local function act()
     if not st or active or input:GetFocusedTextBox() or workspace:GetServerTimeNow()<ready then return end
     net:FireServer("act")
 end
-local action=btn(ui,"Va chạm  [F]",0,0,145,51,card,accent,act)
+local action=btn(hud,shortcut("Va chạm  [F]"),0,0,145,51,card,accent,act)
+action.Name="FieldAction"
 action.Visible=false
 action.AnchorPoint=Vector2.new(1,.5)
 action.Position=UDim2.new(1,-22,.53,0)
 local actionScale=Instance.new("UIScale",action)
-local refill=el(action,0,48,145,3,accent)
+Instance.new("UICorner",action).CornerRadius=UDim.new(0,14)
+local refill=el(action,10,43,125,4,accent)
+Instance.new("UICorner",refill).CornerRadius=UDim.new(0,2)
 local function updateAction()
     local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
     action.Visible=st~=nil and not active and root~=nil
@@ -121,7 +120,7 @@ local function updateAction()
     action.TextColor3=remaining>0 and dim or color
     action.BackgroundColor3=style.damage>0 and hex("542431") or card
     refill.BackgroundColor3=color
-    refill.Size=UDim2.new(math.clamp(1-remaining/actionDelay,0,1),0,0,3)
+    refill.Size=UDim2.fromOffset(125*math.clamp(1-remaining/actionDelay,0,1),4)
 end
 local curtain=el(ui,0,0,0,0,hex("030C12"))
 curtain.Size=UDim2.fromScale(1,1)
@@ -134,6 +133,7 @@ local main=el(panel,0,0,776,544,deep)
 main.AnchorPoint=Vector2.new(.5,.5)
 main.Position=UDim2.fromScale(.5,.5)
 main.Active=true
+Instance.new("UICorner",main).CornerRadius=UDim.new(0,14)
 local scale=Instance.new("UIScale",main)
 local layout,layoutMode
 local function resize()
@@ -145,10 +145,9 @@ local function resize()
     if layout then
         layoutMode=Layout.apply(layout,available,st and st.packLv or 1,tab)
     end
-    actionScale.Scale=math.clamp(sz.X/700,.78,1)
-    hs.Scale=math.max(.66,math.min(1,(sz.X-40)/331,sz.Y/490))
-    positionIndex(sz,inset,hs.Scale,st and st.test,st and st.disaster)
-
+    flight:resize(available,inset,input.TouchEnabled)
+    actionScale.Scale=math.clamp(available.X/800,.87,1)
+    action.Position=UDim2.new(1,-10,0,math.max(flight.minActionY,available.Y*.53))
 end
 ui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
     if active and render then render() else resize() end
@@ -158,10 +157,12 @@ local bar=el(main,0,0,776,48,card)
 local title=text(bar,"HÀNH TRANG",16,0,486,48,16,white)
 local balance=text(bar,"",502,0,157,48,16,gold,true)
 local closeButton=btn(bar,"ĐÓNG  ×",666,7,99,34,slot,white,function() close(true) end)
+Instance.new("UICorner",closeButton).CornerRadius=UDim.new(0,9)
 local tabs={}
 for i,k in ipairs({"loot","safe","vault","shop"}) do
     local idx=k
     tabs[k]=btn(main,({"Rương","An toàn","Kho","Mua đồ"})[i],16+(i-1)*89,60,86,35,card,white,function() selectTab(idx) end)
+    Instance.new("UICorner",tabs[k]).CornerRadius=UDim.new(0,8)
 end
 local bagLabel=text(main,"BALO",405,60,352,35,16,accent)
 local left=el(main,16,108,354,295,nil)
@@ -170,7 +171,7 @@ local glints=el(main,16,108,354,236,nil)
 glints.ZIndex=6
 local leftBottom=text(main,"",17,350,350,48,13,dim)
 local info=text(main,"",16,405,742,30,14,white)
-local journal=Journal.new(panel,{cfg=cfg,el=el,text=text,btn=btn,deep=deep,card=card,slot=slot,white=white,
+local journal=Journal.new(panel,{shortcut=shortcut,cfg=cfg,el=el,text=text,btn=btn,deep=deep,card=card,slot=slot,white=white,
     dim=dim,accent=accent,art=Art,icon=icon,money=money,back=function()backJournal()end})
 local footer=el(main,0,0,354,40,nil)
 footer.Name="PackActions"
@@ -215,7 +216,7 @@ local flip=command("Kho 1/2",card,white,function()
         render()
     else secure() end
 end)
-local showPrices=true
+local perCell=false
 local soundEnabled,lightEnabled=true,true
 local function toggleLock()
     if not sel or sel.src=="loot" or (sel.src=="vault" and not st.home) then
@@ -230,11 +231,12 @@ local function sortBag()
 end
 local sort=command("Xếp gọn [G]",hex("23453F"),accent,sortBag)
 local menu=Menu.new(panel,{
+    shortcut=shortcut,
     el=el,text=text,btn=btn,deep=deep,card=card,slot=slot,white=white,dim=dim,accent=accent,red=red,
     sort=sortBag,lock=toggleLock,journal=function() toggleJournal() end,
     clear=function() sel=nil cancelDrag() render() end,
     auto=function() net:FireServer("auto",0,st.seq) end,
-    price=function() showPrices=not showPrices render() end,
+    price=function() perCell=not perCell render() end,
     sound=function()
         soundEnabled=not soundEnabled
         if not soundEnabled then Feedback.silence() end
@@ -273,7 +275,9 @@ floatingEdge.Thickness=2
 cancelDrag=function()
     press=nil ghost.Visible=false floating.Visible=false
 end
-local toast=text(ui,"",0,0,386,39,15,gold,true)
+local toast=text(ui,"",0,0,386,48,14,gold,true)
+toast.TextWrapped=true
+Instance.new("UICorner",toast).CornerRadius=UDim.new(0,12)
 toast.AnchorPoint=Vector2.new(.5,.5) toast.Position=UDim2.fromScale(.5,.81)
 toast.BackgroundColor3=deep toast.BackgroundTransparency=.05 toast.Visible=false toast.ZIndex=41
 local serial=0
@@ -281,6 +285,7 @@ local function say(s)
     if active then info.Text=s return end
     serial=serial+1
     local code=serial
+    toast.Size=UDim2.fromOffset(math.min(386,panel.Size.X.Offset-16),48)
     toast.Text=s toast.Visible=true
     task.delay(3,function() if serial==code then toast.Visible=false end end)
 end
@@ -462,7 +467,7 @@ local function commands(own,locked)
     Layout.commands(layout,layoutMode,list)
     local count=Journal.progress(cfg,st.discovered)
     local removable=own and not locked and (st.home or sel.src=="bag")
-    menu:update(st,sel,own,removable,showPrices,soundEnabled,lightEnabled,count,#cfg.collection)
+    menu:update(st,sel,own,removable,perCell,soundEnabled,lightEnabled,count,#cfg.collection)
 end
 
 displaySelection=function()
@@ -474,7 +479,7 @@ displaySelection=function()
     suggestedEdge.Parent=if suggestion then tiles.bag[suggestion] else nil
     if tab=="loot" then
         if suggestion then
-            leftBottom.Text="Q  •  Cất "..st.bag[suggestion].name.." để có chỗ"
+            leftBottom.Text=(input.TouchEnabled and "Cất " or "Q  •  Cất ")..st.bag[suggestion].name.." để có chỗ"
             leftBottom.TextColor3=gold
         else
             leftBottom.Text=leftBottom:GetAttribute("NormalText") or ""
@@ -482,11 +487,11 @@ displaySelection=function()
         end
     end
     if tab~="vault" then
-        flip.Text=if sel and sel.src=="safe" then "Lấy ra [Q]" else "Cất [Q]"
+        flip.Text=shortcut(sel and sel.src=="safe" and "Lấy ra [Q]" or "Cất [Q]")
         flip.TextColor3=own and accent or dim
         if suggestion then flip.Text="Cất gợi ý" flip.TextColor3=gold end
     end
-    lock.Text=locked and "Mở khóa [L]" or "Khóa [L]"
+    lock.Text=shortcut(locked and "Mở khóa [L]" or "Khóa [L]")
     lock.TextColor3=locked and gold or own and white or dim
     lock.BackgroundColor3=locked and hex("51412B") or card
     confirmation=nil
@@ -510,6 +515,13 @@ displaySelection=function()
             elseif tab=="vault" then "Về quầy căn cứ "..st.unit.." để chuyển đồ."
             elseif input.TouchEnabled then "Chạm để nhặt nhanh  •  Kéo để chọn ô"
             else "Kéo để đặt  •  E nhặt nhanh  •  Chuột phải hủy"
+        if tab=="loot" and st.key:match("^Outer_") and st.cells<2 then
+            if flight.visited[st.key] then help="Đã nhận 1 mảnh pin! Tìm rương khác nhé."
+            elseif #st.loot==0 and st.scan then help="Chờ kính lúp soi xong món đầu tiên."
+            elseif #st.loot>0 then
+                help=if input.TouchEnabled then "Chạm vào món vừa soi để lấy 1 mảnh pin." else "Kéo một món vào ba lô để lấy 1 mảnh pin."
+            end
+        end
         info.Text=st.core and "Đang giữ pin lõi. Về kho để giao." or (st.home and "Chọn món rồi bấm Thêm để bán hoặc khóa." or help)
     end
 end
@@ -529,22 +541,35 @@ local function grid(frame,k,w,h,off)
             local tx,ty,tw,th=Grid.rect(it.x,it.y,it.w,it.h,off)
             local tile=el(plane,tx,ty,tw,th,slot:Lerp(color,.21))
             tiles[k][i]=tile
-            el(tile,0,th-3,tw,3,color)
+            Instance.new("UICorner",tile).CornerRadius=UDim.new(0,7)
+            -- Keep the rarity frame separate from the selection and safe-slot strokes.
+            local outline=el(tile,0,0,tw,th,nil)
+            Instance.new("UICorner",outline).CornerRadius=UDim.new(0,7)
+            local border=Instance.new("UIStroke",outline)
+            border.Name="Rarity"
+            border.Color=color
+            border.Thickness=if it.grade>=5 then 2 else 1
+            border.Transparency=if it.grade>=4 then .08 else .32
             local S=math.min(7,math.floor((math.min(tw,th)-16)/8))
             if not Art.thumbnail(tile,it.icon,tw,th,it.rotated) then
                 icon(tile,it.icon,math.floor(tw/2)-4*S,math.floor(th/2)-4*S-3,S,it.rotated)
             end
-            local nm=showPrices and money(Grid.unitValue(it)) or (it.w>=2 and it.name or it.w.."×"..it.h)
-            local caption=text(tile,nm,1,th-19,tw-2,16,if showPrices and tw<60 and #nm>=6 then 11 else 12,showPrices and color or white,true)
+            local amount=money(if perCell then Grid.unitValue(it) else it.value)
+            local priceSize=if tw<60 then (if #amount>=6 then 11 elseif #amount>=5 then 13 else 15) else 16
+            local caption=text(tile,amount,2,th-21,tw-4,19,priceSize,if it.grade==6 then red else white,true)
+            caption.Name="Price"
+            caption.Font=Enum.Font.GothamBold
             caption.BackgroundColor3=deep
-            caption.BackgroundTransparency=.15
+            caption.BackgroundTransparency=.06
+            Instance.new("UICorner",caption).CornerRadius=UDim.new(0,5)
             if it.locked then
-                -- A small padlock, independent of device emoji support.
-                local badge=el(tile,3,3,17,18,deep)
-                el(badge,3,8,11,8,gold)
-                el(badge,5,3,7,5,gold)
-                el(badge,7,5,3,3,deep)
-                el(badge,8,10,2,4,deep)
+                local badge=el(tile,3,3,23,23,deep)
+                badge.Name="Locked"
+                Instance.new("UICorner",badge).CornerRadius=UDim.new(0,6)
+                el(badge,4,10,15,10,gold)
+                el(badge,6,3,11,8,gold)
+                el(badge,9,6,5,4,deep)
+                el(badge,10,12,3,5,deep)
             end
         end
     end
@@ -596,7 +621,9 @@ render=function()
     if tab=="loot" and not st.key then tab="safe" end
     if tab=="shop" and not st.home then tab="vault" end
     resize()
-    sort.Text=st.canUndo and "Hoàn tác [G]" or "Xếp gọn [G]"
+    sort.Text=shortcut(st.canUndo and "Hoàn tác [G]" or "Xếp gọn [G]")
+    rot.Text=shortcut("Xoay [R]")
+    take.Text=shortcut("Nhặt [E]")
     sort.TextColor3=st.canUndo and gold or accent
     balance.Text=money(st.cash).." xu"
     -- Scan progress never changes the bag revision. Preserve its hit targets
@@ -605,7 +632,7 @@ render=function()
     suggestedEdge.Parent=nil
     ghost.Parent=nil
     ghost.Visible=false
-    local reuse=bagPlane and bagRevision==st.seq and bagPrices==showPrices
+    local reuse=bagPlane and bagRevision==st.seq and bagPrices==perCell
     left:ClearAllChildren()
     if not reuse then right:ClearAllChildren() end
     grids={}
@@ -613,7 +640,7 @@ render=function()
     scanner=nil
     local used,total=0,0
     for _,it in ipairs(st.bag) do used=used+it.w*it.h total=total+it.value end
-    bagLabel.Text="BA LÔ "..st.packLv.."  •  "..used.."/"..((4+st.packLv)*6).." ô  •  "..money(total).." xu"
+    bagLabel.Text="Ba lô "..st.packLv.."  •  "..used.."/"..((4+st.packLv)*6).." ô  •  "..money(total).." xu"..(perCell and "  /  xu/ô" or "")
     for k,b in pairs(tabs) do
         b.BackgroundColor3=tab==k and accent or card
         b.TextColor3=tab==k and deep or (k=="loot" and not st.key and dim or white)
@@ -623,7 +650,7 @@ render=function()
     flip.TextColor3=white
     flip.Text="Kho "..page.."/"..(st.baseLv+1)
     store.Text=st.core and "Gửi + pin" or "Gửi cả balo"
-    bar.BackgroundColor3=tab=="loot" and st.scan and hex("652D31") or card
+    bar.BackgroundColor3=tab=="loot" and st.scan and hex("174969") or card
     if tab=="loot" then
         local location=if layoutMode=="standard" then st.label else st.label:gsub("^.-/%s*","")
         title.Text=location.."   /   "..(st.scan and (st.scan.glass and "Đang soi " or "Phát hiện ") or "Đã tìm ")..st.found.."/"..st.total
@@ -658,7 +685,7 @@ render=function()
         table.insert(grids,bagPlane)
     else
         grid(right,"bag",6,4+st.packLv,0)
-        bagPlane,bagRevision,bagPrices=grids[#grids],st.seq,showPrices
+        bagPlane,bagRevision,bagPrices=grids[#grids],st.seq,perCell
     end
     if layoutMode=="portrait" and tab=="shop" then title.Text="CỬA HÀNG  •  "..balance.Text end
     displaySelection()
@@ -666,7 +693,7 @@ render=function()
 end
 selectTab=function(k)
     if k=="shop" and not st.home then say("Về quầy căn cứ "..st.unit.." để mua và nâng cấp.") return end
-    if k=="loot" and not st.key then say("Hãy tới gần rương và giữ E.") return end
+    if k=="loot" and not st.key then say(input.TouchEnabled and "Đến gần rương và giữ nút mở." or "Hãy tới gần rương và giữ E.") return end
     if sel and sel.src~="bag" then sel=nil end
     glints:ClearAllChildren()
     tab=k page=1 render()
@@ -879,7 +906,8 @@ local function tag(part,txt,color,range,offset)
     gui.AlwaysOnTop=true gui.MaxDistance=range
     gui.StudsOffsetWorldSpace=Vector3.new(0,offset,0)
     local t=text(gui,txt,0,0,138,26,13,color,true)
-    t.BackgroundTransparency=.18 t.BackgroundColor3=deep
+    t.BackgroundTransparency=.12 t.BackgroundColor3=deep
+    Instance.new("UICorner",t).CornerRadius=UDim.new(0,9)
     gui.Parent=part
     return gui
 end
@@ -893,14 +921,23 @@ local function update()
         m.tag.Enabled=st.unit==k and lid~=nil and (not root or (root.Position-lid.Position).Magnitude>65)
         m.prompt.Enabled=st.unit==k
     end
-    local target=journal.target
-    local key=target and target.chest
-    if marker and (key~=markerKey or not marker.Parent) then
+    local pin=journal.target
+    local target=not st.core and pin or nil
+    local nearest
+    if root and not target and not st.core then
+        nearest=FlightHUD.nearest(st,flight.visited,chests,root.Position)
+    end
+    local key=target and target.chest or nearest and nearest.key
+    local canOpen=false
+    local destination=st.core and lockers[st.unit] and lockers[st.unit].tag.Adornee or nil
+    if marker and (active or key~=markerKey or not marker.Parent) then
         marker:Destroy()
         marker=nil
     end
     for _,v in ipairs(chests) do
-        if v.key==key and not marker and v.lid.Parent then
+        if not v.lid.Parent or not v.prompt.Parent then continue end
+        if v.key==key then destination=v.lid end
+        if not active and v.key==key and not marker then
             marker=tag(v.lid,"ĐÃ GHIM",gold,820,5.5)
             markerKey=key
             marker.Size=UDim2.fromOffset(212,30)
@@ -908,7 +945,12 @@ local function update()
         end
         if v.key==key and marker then
             local distance=root and math.floor((v.lid.Position-root.Position).Magnitude+.5)
-            local status=if st.claimed[key] then "Đã lấy" elseif v.kind=="Core" and not st.active then "Lõi đóng" else target.source
+            local status
+            if target then
+                status=if st.claimed[key] then "Đã lấy" elseif v.kind=="Core" and not st.active then "Lõi đóng" else target.source
+            else
+                status=if v.kind=="Outer" then "▼  RƯƠNG" elseif v.kind=="Core" then "▼  LÕI" else "▼  PHÒNG MÁY"
+            end
             marker:FindFirstChildOfClass("TextLabel").Text=status..(distance and "  •  "..distance.." stud" or "")
         end
         local ok=not st.claimed[v.key]
@@ -920,11 +962,14 @@ local function update()
                 good=math.abs(pt.X+16.5*v.side)<22.5 and pt.Z> -5 and pt.Z<9.7
             elseif v.kind=="Inner" then good=math.abs(pt.X+5)<14 and pt.Z> -4.9 and pt.Z<7.3 end
         end
+        if v.key==key then canOpen=ok and good and not off end
         v.prompt.Enabled=ok and good
         v.prompt.ActionText=off and "Chưa đến giờ" or v.kind~="Outer" and st.cells<2 and "Cần 2 mảnh pin" or "Lục tìm"
         v.lid.Color=(not ok or off) and slot or v.base
         for _,part in ipairs(v.neon) do part.LocalTransparencyModifier=(not ok or off) and .95 or 0 end
     end
+    flight:render(st,cfg,workspace:GetServerTimeNow(),root and cfg.field.inCore(root.Position),
+        destination,root,input.TouchEnabled,target,canOpen)
 end
 net.OnClientEvent:Connect(function(data)
     if data.effect then
@@ -959,16 +1004,9 @@ net.OnClientEvent:Connect(function(data)
             sel={src="loot",i=attempt.i,it=it,turn=false}
         end
     end
+    FlightHUD.record(flight.visited,st,data)
     st=data
-    if not active then
-        index.Visible=true
-        positionIndex(ui.AbsoluteSize,guiService:GetGuiInset(),hs.Scale,data.test,data.disaster)
-    end
-    skip.Visible=data.test
-    sample.Visible=data.test
-    hour.Visible=data.test
-    eventText.Position=UDim2.fromOffset(0,data.test and 194 or 126)
-    eventText.Visible=data.disaster~=nil
+    if not active then index.Visible=true end
     FieldView.weather(data.disaster,data.coreNext)
     if data.event=="search" then show("loot")
     elseif data.event=="sample" then show("safe")
@@ -993,12 +1031,9 @@ net.OnClientEvent:Connect(function(data)
     end
 end)
 net:FireServer("sync")
-local function mm(n)
-    local t=math.max(0,math.ceil(n))
-    return string.format("%02d:%02d",math.floor(t/60),t%60)
-end
 game:GetService("RunService").RenderStepped:Connect(function(dt)
     updateAction()
+    flight:turn(workspace.CurrentCamera)
     if model then
         cam.CFrame=CFrame.new(0,0,orbit:step(dt))
         model:PivotTo(CFrame.Angles(orbit.pitch,orbit.yaw,0))
@@ -1011,29 +1046,6 @@ task.spawn(function()
     while ui.Parent do
         task.wait(.35)
         if st then
-            local t=workspace:GetServerTimeNow()
-            local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-            local v=root and root.Position or Vector3.new(500,0,500)
-            local inside=cfg.field.inCore(v)
-            zone.Text="CĂN CỨ "..st.unit.."  /  "..(st.home and "KHO" or inside and "LÕI • PVP" or "VÒNG NGOÀI")
-            zone.TextColor3=inside and red or accent
-            if st.disaster then
-                local event=cfg.field.events[st.disaster]
-                eventText.Text=event.name.."    •    Tiếp tế  "..mm(st.reset-t)
-                eventText.TextColor3=hex(event.color)
-            end
-            timer.Text="Rương  "..mm(st.reset-t).."    •    "..(st.active and "Lõi mở  "..mm(st.reset-t) or "Lõi sau  "..mm(st.coreNext-t))
-            cash.Text=money(st.cash).." xu    •    "..(st.weapon>0 and cfg.weapons[st.weapon][1] or "Chưa trang bị").."    •    Balo cấp "..st.packLv
-            help.Text=st.core and "Giao pin lõi ở căn cứ "..st.unit or st.cells<2 and ("Tìm trong các tòa nhà   •   "..st.cells.."/2 mảnh pin") or "Đã sạc bảo hộ  •  Tìm phòng máy"
-            if journal.target and journal.target.chest=="RedDrop" and not st.core then
-                help.Text=if st.redArea then "Tín hiệu đỏ  •  "..st.redArea
-                    elseif st.active then "Đã có người nhặt Lõi Xích Nhật" else "Tín hiệu đỏ sau  "..mm(st.coreNext-t)
-            end
-            if inside then
-                help.Text=st.core and "PvP • Giao pin lõi ở căn cứ "..st.unit or "PvP • Hướng về đối thủ để tấn công"
-            elseif (st.protectedUntil or 0)>t then
-                help.Text="Bảo vệ balo   •   "..mm(st.protectedUntil-t)
-            end
             update()
         else net:FireServer("sync") end
     end

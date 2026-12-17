@@ -77,7 +77,8 @@ function Menu.new(panel,ui)
         ui.journal()
     end),8)
     book.Name="OpenIndex"
-    text(book,"Index   [J]",14,0,145,48,16,Color3.fromHex("57DFFF")).Font=Enum.Font.GothamBold
+    local indexLabel=text(book,"Index   [J]",14,0,145,48,16,Color3.fromHex("57DFFF"))
+    indexLabel.Font=Enum.Font.GothamBold
     local progress=text(book,"",188,0,136,48,14,white,true)
     function self:resize(sz)
         self.size=sz
@@ -95,14 +96,15 @@ function Menu.new(panel,ui)
         body.Size=UDim2.fromOffset(364,if selected then y+158 else 336)
         if self.size then self:resize(self.size) end
     end
-    function self:update(st,selection,canLock,canRemove,showPrices,sound,light,count,total)
+    function self:update(st,selection,canLock,canRemove,perCell,sound,light,count,total)
         switches.AutoPack(st.autoPack)
-        switches.ShowPrices(showPrices)
+        switches.ShowPrices(perCell)
         switches.DiscoverySound(sound)
         switches.DiscoveryGlow(light)
         progress.Text=count.." / "..total.." món   ›"
         self.itemName=selection and selection.it.name
-        self.sort.Text=st.canUndo and "Hoàn tác [G]" or "Xếp gọn [G]"
+        indexLabel.Text=ui.shortcut("Index   [J]")
+        self.sort.Text=ui.shortcut(st.canUndo and "Hoàn tác [G]" or "Xếp gọn [G]")
         self.lock.Visible=canLock==true
         self.trash.Visible=canRemove==true
         self.lock.Size=UDim2.fromOffset(if canRemove then 149 else 332,42)

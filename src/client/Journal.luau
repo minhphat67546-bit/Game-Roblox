@@ -29,37 +29,7 @@ local function insignia(parent,el,text,x,y)
     outline.Thickness=2.5
 end
 
-function Journal.launcher(parent,el,text,btn,open)
-    local hex=Color3.fromHex
-    local button=round(btn(parent,"",16,0,160,58,hex("062336"),hex("FFFFFF"),open),10)
-    button.Name="IndexButton"
-    button.AnchorPoint=Vector2.new(0,.5)
-    button.Visible=false
-    local face=round(el(button,3,3,154,52,hex("0085B3")),7)
-    round(el(face,0,0,154,48,hex("15CEF1")),7)
-    round(el(face,4,2,146,4,hex("87F6FF")),2)
-    for i=0,6 do
-        local s=round(el(face,4+21*i,30,15,14,hex("069FC6")),3)
-        s.BackgroundTransparency=.62
-    end
-    insignia(face,el,text,9,7)
-    local scale=Instance.new("UIScale",button)
-    local function resize(sz,inset,hs,testing,weather)
-        local factor=math.clamp(math.min(sz.X/1180,sz.Y/740),.68,1.12)
-        scale.Scale=factor
-        local top=58+hs*(testing and (weather and 224 or 189) or weather and 156 or 120)
-        local x=math.max(14,inset.X+6)
-        local y=math.max(sz.Y*.48,top+10+29*factor)
-        -- The last Studio simulation control only uses the left half.
-        if testing and sz.Y<440 then
-            x=14+184*hs
-            y=58+(weather and 224 or 155)*hs+29*factor+5
-        end
-        button.Position=UDim2.fromOffset(x,math.min(y,sz.Y-36*factor))
-    end
-    return button,resize
-end
-
+Journal.insignia=insignia
 
 function Journal.progress(cfg,known)
     local total,counts=0,{}
@@ -121,7 +91,7 @@ function Journal.new(parent,ui)
         local blue=Color3.fromHex("2CDAF6")
         local track=round(el(bar,narrow and 0 or 290,narrow and 56 or 23,narrow and width or 328,narrow and 5 or 10,deep),6)
         round(el(track,0,0,0,0,blue),6).Size=UDim2.fromScale(total/#cfg.collection,1)
-        round(btn(bar,"Đóng  [J]",width-128,8,116,40,slot,white,ui.back),8)
+        round(btn(bar,ui.shortcut("Đóng  [J]"),width-128,8,116,40,slot,white,ui.back),8)
 
         -- Six source areas with at most seven specimens each.
         for i,section in ipairs(cfg.chapters) do
