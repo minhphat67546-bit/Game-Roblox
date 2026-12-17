@@ -1,4 +1,4 @@
-# LastCore 0.8 · Kiểm tra gameplay GP-01 đến GP-06
+# LastCore 0.9 · Kiểm tra gameplay GP-01 đến GP-06
 
 **Hai lỗi đã sửa trên máy chủ.** Người vừa nhặt pin rơi không thể chiếm thêm rương lõi khi lấy món đầu tiên. Người mở rương hoặc vào trận ngay lúc chuyển đợt nhận được trạng thái đợt mới. Bản đồ, giao diện, giá, xác suất, dữ liệu lưu và tên trường của `LastCoreEvents` giữ nguyên.
 
@@ -88,6 +88,6 @@ Chưa áp dụng mức thử. Người mới trong nhóm 8 kẹt ở 95,8% chuy�
 
 ## Kiểm chứng và bàn giao
 
-Đã chạy `python3 scripts/build.py`, `bash scripts/check.sh`, `lune run tests/timeline.luau` và `lune run tests/soak.luau 8311 128`. Timeline nhanh có 8 người, 2 LC79, 2 lần giao pin và 1 sự kiện qua 9 đợt. Thử ngẫu nhiên bổ sung có 20.235 lệnh. Hai lần đo kinh tế cùng hạt giống cho kết quả trùng khớp. Tệp game có 7.546 đối tượng, 17 script. So với mốc 0.8, chỉ nội dung của Loot và LootServer trong XML thay đổi.
+Đã chạy `python3 scripts/build.py`, `bash scripts/check.sh`, `lune run tests/timeline.luau` và `lune run tests/soak.luau 8311 128`. Timeline nhanh có 8 người, 2 LC79, 2 lần giao pin và 1 sự kiện qua 9 đợt. Thử ngẫu nhiên bổ sung có 20.235 lệnh. Hai lần đo kinh tế cùng hạt giống cho kết quả trùng khớp. Đã ghép thay đổi của [bản 0.9](https://github.com/minhphat67546-bit/Game-Roblox/commit/98d18d45e49f6fda81e6dcef5798294ed1394c7e) sau khi đối chiếu bản đồ với 0.8. Tệp mới có 7.596 đối tượng, 18 script và đủ 16 ảnh không gian. So với 0.9 trên main, chỉ nội dung của Loot và LootServer trong XML thay đổi. Đã chạy lại toàn bộ kiểm tra, kể cả Orbit. Số liệu kinh tế vẫn khớp.
 
 **Chưa chạy Roblox Studio.** Cần thử Server & Clients với hai người cho thao tác tranh rương, nhặt gói và giao pin. Để tái hiện GP-01 với hai người, một người giữ pin qua đợt tiếp theo rồi bị hạ cạnh rương khi người kia đang soi. Người còn sống nhặt pin, thử nhặt nhanh và kéo món đầu tiên. Kiểm tra thông báo, số món còn lại và quyền lấy của người hồi sinh. Cần xác minh thêm độ trễ, thứ tự tín hiệu thực, tia va chạm với bản đồ và lưu/tải qua DataStore thật trên môi trường thử riêng.
