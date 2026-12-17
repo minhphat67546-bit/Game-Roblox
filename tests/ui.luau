@@ -55,13 +55,27 @@ local notch=0
 local services={
     Players={LocalPlayer=wrap({PlayerGui=playerGui})},
     UserInputService=input,ProximityPromptService={},GuiService={GetGuiInset=function()return r.Vector2.new(notch,36),r.Vector2.new(notch,0) end},
-    ReplicatedStorage=wrap({LastCoreEvents=net,Gear=place.ReplicatedStorage.Gear,SlotGrid=place.ReplicatedStorage.SlotGrid}),
+    ReplicatedStorage=wrap({PackArt=place.ReplicatedStorage.PackArt,LastCoreEvents=net,Gear=place.ReplicatedStorage.Gear,SlotGrid=place.ReplicatedStorage.SlotGrid}),
     RunService={RenderStepped=signal()},SoundService=new("SoundService"),
     TweenService={Create=function() return {Play=function()end} end},
 }
+local atlases=0
+services.EncodingService={Base64Decode=require("./base64"),DecompressBuffer=function(_,data,method)
+    assert(method==E.CompressionAlgorithm.Zstd)
+    local packed=buffer.tostring(data)
+    assert(packed==fs.readFile("assets/ui/Pack.zst"))
+    return buffer.fromstring(serde.decompress("zstd",packed))
+end}
+services.AssetService={CreateEditableImage=function(_,options)
+    return {WritePixelsBuffer=function(_,_,size,data)
+        assert(options.Size==size and buffer.len(data)==size.X*size.Y*4)
+        atlases+=1
+    end}
+end}
 local mockMap={GetDescendants=function()return {} end,DescendantAdded=signal()}
 local env=table.clone(r)
 env.Instance={new=new}
+env.Content={fromObject=function(image)return image end}
 env.TweenInfo={new=function() return {} end}
 env.workspace=wrap({LastCore=mockMap,
     LastCoreDrops={GetChildren=function()return {} end,ChildAdded=signal()}})
@@ -70,11 +84,12 @@ env.game={GetService=function(_,name) return services[name] end}
 env.task={spawn=function()end,delay=function()end}
 env.os={clock=function()return now end}
 local cache={
-    [client.FieldView]={weather=function()end},
-    [client.ItemModels]={thumbnail=function(parent,id,w,h,rotated)
+    [client.FieldView]={weather=function()end,award=function()end},
+    [client.ItemModels]={thumbnail=function(parent,id,w,h,rotated,silhouette)
         if id<48 then return false end
         local f=new("ImageLabel",parent)
         f.icon=id
+        f.silhouette=silhouette
         f.BackgroundTransparency=1
         f.Position=r.UDim2.fromOffset(w/2,(h-15)/2)
         f.AnchorPoint=r.Vector2.new(.5,.5)
@@ -121,11 +136,19 @@ local function layout(obj,x,y,w,h,scale,out)
                 string.format("%s: (%.1f,%.1f) %.1fx%.1f",obj.Text,x,y,w,h))
         end
         if out then
-            local record={x=x,y=y,w=w,h=h,text=obj.Text,align=obj.TextXAlignment~=E.TextXAlignment.Left,
+            local record={x=x,y=y,w=w,h=h,text=if obj.TextTransparency==1 then "" else obj.Text,align=obj.TextXAlignment~=E.TextXAlignment.Left,
                 cls=obj.ClassName,alpha=1-obj.BackgroundTransparency,bg=color(obj.BackgroundColor3),
-                font=(obj.TextSize or 14)*scale,icon=obj.icon,rotation=obj.Rotation,fg=color(obj.TextColor3),
+                font=(obj.TextSize or 14)*scale,icon=obj.icon,silhouette=obj.silhouette,rotation=obj.Rotation,fg=color(obj.TextColor3),
                 wrap=obj.TextWrapped,bold=obj.Font==E.Font.GothamBlack or obj.Font==E.Font.GothamBold}
+            if obj.ImageRectOffset then
+                local off,rect=obj.ImageRectOffset,obj.ImageRectSize
+                record.sheet={off.X,off.Y,rect.X,rect.Y}
+            end
             for _,c in ipairs(obj.children) do
+                if c.ClassName=="UIGradient" then
+                    record.gradient={color(c.Color.Keypoints[1].Value),color(c.Color.Keypoints[2].Value),c.Rotation}
+                end
+                if c.ApplyStrokeMode==E.ApplyStrokeMode.Border then record.rim=true end
                 if c.ClassName=="UICorner" then
                     record.corner=math.min(w/2,h/2,scale*c.CornerRadius.Offset+math.min(w,h)*c.CornerRadius.Scale)
                 end
@@ -220,6 +243,7 @@ first.seq=0 first.event=nil first.key=nil first.cells=0 first.unit="A" first.cas
 notify(first)
 assert(line("Capacity")=="0/30 ô" and line("Cells")=="0/2")
 assert(line("NextStep"):find("65 stud") and find(one,"LocationTag"))
+assert(find(screen,"Lumi"))
 frame("first")
 assert(math.abs(math.abs(find(screen,"Direction").Rotation)-180)<.1)
 env.workspace.CurrentCamera.CFrame=r.CFrame.Angles(0,math.pi,0)
@@ -292,6 +316,10 @@ assert(not find(screen,"Tự xếp khi nhặt nhanh") and not find(screen,"Kho C
 print("PASS: two default actions, standalone Index button and J return directly to island")
 services.RunService.RenderStepped.fire(.016)
 frame("loot")
+assert(atlases==1 and find(screen,"PackIcon0").ImageContent)
+assert(line("BagSpace")=="26 / 30 ô" and line("BagValue")=="418.710 xu")
+assert(math.abs(find(screen,"CapacityMeter").Size.X.Scale-26/30)<.001)
+
 assert(find(find(screen,"Grid_bag"),"104.960"))
 assert(find(find(screen,"Grid_bag"),"Locked") and find(find(screen,"Grid_bag"),"Rarity"))
 click("An toàn")
@@ -299,6 +327,9 @@ frame("pack")
 click("Rương")
 key("J")
 assert(find(screen,"CollectionJournal"))
+assert(find(screen,"Card_LC48") and not find(screen,"MỚI"))
+assert(find(find(screen,"Card_LC51"),"?"))
+assert(line("CrystalHint")=="Thêm 5 món mới")
 frame("journal")
 click("Bình oxy y tế")
 assert(find(screen,"Bỏ ghim"))
@@ -321,6 +352,11 @@ click("Hoàn tác [G]")
 assert(net.op=="undo")
 click("Tùy chọn")
 frame("options")
+click("Giảm chuyển động")
+click("Lời nhắc của Lumi")
+assert(find(find(screen,"ReduceMotion"),"Bật") and find(find(screen,"LumiHints"),"Tắt"))
+click("Giảm chuyển động")
+click("Lời nhắc của Lumi")
 click("Tự xếp khi nhặt nhanh")
 assert(net.op=="auto")
 state.autoPack=true
@@ -469,8 +505,9 @@ for _,size in ipairs(sizes) do
         click("Xong")
         touchDrag(level)
         click("An toàn")
-        frame()
+        frame(if level==1 then "safe"..size[1] else nil)
         key("J")
+        if not find(screen,"Card_LC48") then click("Bệnh viện") end
         frame(if level==4 then "journal"..size[1] else nil)
         key("J")
         state.event="sample" state.inspect=2
@@ -480,7 +517,7 @@ for _,size in ipairs(sizes) do
         key("B")
         state.inspect=nil state.event="locker" state.home=true
         net.OnClientEvent.fire(state)
-        frame()
+        frame(if level==1 then "store"..size[1] else nil)
         assert(commands(4)==4)
         click("Kho 1/3")
         frame()
@@ -500,7 +537,19 @@ for _,size in ipairs(sizes) do
         click("Thêm")
         click("Bỏ chọn")
         click("Mua đồ")
-        frame()
+        frame(if level==1 then "shop"..size[1] else nil)
+        if level==1 then
+            net.op=nil
+            click("Buy_pack0")
+            assert(not net.op and find(screen,"Xác nhận"))
+            click("Buy_base0")
+            assert(not net.op and find(find(screen,"Buy_pack0"),"2.000 xu"))
+            click("Buy_pack0")
+            assert(line("PackHint"):find("Còn lại 372.020 xu",1,true))
+            frame("buy"..size[1])
+            click("Buy_pack0")
+            assert(net.op=="pack" and net.seq==state.seq)
+        end
         state.home=false
     end
 end
@@ -535,3 +584,34 @@ full.seq+=1
 net.OnClientEvent.fire(full)
 assert(not find(screen,"Cất gợi ý"))
 print("PASS: explicit quick-safe suggestion after touch rejection, stale response ignored")
+
+assert(atlases==1 and line("BagSpace")=="Đầy  30/30")
+print("PASS: shared bag icons, wallet and capacity indicators")
+
+key("B")
+local fresh=sample()
+fresh.seq=full.seq+1
+fresh.event=nil
+fresh.discovered.LC51=true
+notify(fresh)
+click("IndexButton")
+if not find(screen,"Card_LC51") then click("Bệnh viện") end
+assert(find(find(screen,"Card_LC51"),"MỚI") and line("CrystalHint")=="Thêm 4 món mới")
+key("J")
+click("IndexButton")
+assert(not find(screen,"MỚI"))
+key("J")
+local award=env.require(client.Journal).award
+for n,expected in pairs({[0]=0,[1]=1,[7]=1,[8]=2,[15]=2,[16]=3,[31]=3,[32]=4}) do
+    assert(award(n)==expected)
+end
+fresh.event="locker"
+fresh.home=true
+fresh.cash=100
+fresh.seq+=1
+notify(fresh)
+click("Mua đồ")
+net.op=nil
+click("Buy_pack0")
+assert(not net.op and not find(screen,"Xác nhận") and line("PackHint"):find("Thiếu 1.900 xu",1,true))
+print("PASS: album badges and ranks, Lumi and motion toggles, shop price change, confirmation and insufficient funds")

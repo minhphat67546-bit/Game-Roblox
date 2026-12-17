@@ -4,6 +4,21 @@
 
 Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (F5). Tệp này chứa bản đồ, mã, ảnh thu nhỏ và dữ liệu dựng vật phẩm. Không cần nhập GLB hay chạy Rojo để chơi thử.
 
+## 0.12 • Ba lô và album Index
+
+[![Túi an toàn và ba lô](docs/UI-Pack.png)](UI-TODO.md)
+
+[Rương](docs/UI-Loot.png) · [Ba lô dọc](docs/UI-Bag.png) · [Album](docs/UI-Album.png) · [Album dọc](docs/UI-Album-Phone.png) · [Cửa hàng](docs/UI-Shop.png) · [Tùy chọn](docs/UI-Options.png)
+
+Ảnh minh họa được dựng từ mã giao diện trong bài kiểm tra. Để thử trong Studio, mở tệp game và nhấn **F5**.
+
+1. Nhấn **B** để mở ba lô. Số xu cạnh đồng tiền là số dư chi tiêu. Giá trị trong túi là tổng giá các món trong ba lô. Chạm hoặc kéo món đồ vào ô trống, chọn **Thêm** để khóa món.
+2. Mở **Tùy chọn** để bật giá mỗi ô, tự xếp khi nhặt nhanh, chỉnh âm thanh, ánh sáng, giảm chuyển động hoặc tắt lời nhắc của Lumi.
+3. Nhấn **J** để xem Index. Chạm thẻ để ghim nơi tìm món đồ. Mỗi mốc 1, 8, 16 và 32 món khác nhau mở thêm một pha lê tại quầy kho. Hiện chỉ chủ căn cứ thấy phần trang trí.
+4. Ở quầy căn cứ, chọn **Mua đồ**. Chạm giá để xem số dư dự kiến rồi **Xác nhận** nếu muốn mua.
+
+Khi sửa biểu tượng trong `assets/ui/Pack.svg`, dùng `node scripts/pack_icons.cjs` với `@napi-rs/canvas` và Python `zstandard` để tạo lại `Pack.zst`. Sau đó chạy `python3 scripts/build.py`. Bản dựng bình thường dùng tệp nén có sẵn.
+
 ## 0.11 • Space Adventure
 
 [![Giao diện điện thoại ngang](docs/UI-Landscape.png)](UI-TODO.md)

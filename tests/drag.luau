@@ -49,7 +49,7 @@ local services={Players={LocalPlayer=mock({PlayerGui={}})},ReplicatedStorage=rs,
 local env=table.clone(r)
 env.Instance={new=new}
 env.game={GetService=function(_,k) return services[k] end}
-env.script={Parent=mock({FlightHUD=luau.load(fs.readFile("src/client/FlightHUD.luau"),{environment=env})(),PackMenu=luau.load(fs.readFile("src/client/PackMenu.luau"),{environment=env})(),PackLayout=luau.load(fs.readFile("src/client/PackLayout.luau"),{environment=env})(),Journal=luau.load(fs.readFile("src/client/Journal.luau"),{environment=env})(),Inspection=require("../src/client/Inspection"),LootFeedback={discovery=function()end,silence=function()end},FieldView={weather=function()end},ItemModels={thumbnail=function()return true end}})}
+env.script={Parent=mock({PackStyle=luau.load(fs.readFile("src/client/PackStyle.luau"),{environment=env})(),FlightHUD=luau.load(fs.readFile("src/client/FlightHUD.luau"),{environment=env})(),PackMenu=luau.load(fs.readFile("src/client/PackMenu.luau"),{environment=env})(),PackLayout=luau.load(fs.readFile("src/client/PackLayout.luau"),{environment=env})(),Journal=luau.load(fs.readFile("src/client/Journal.luau"),{environment=env})(),Inspection=require("../src/client/Inspection"),LootFeedback={pickup=function()end,discovery=function()end,silence=function()end},FieldView={weather=function()end,award=function()end},ItemModels={thumbnail=function()return true end}})}
 env.task={spawn=function()end}
 env.workspace=world
 env.require=function(m) return m end

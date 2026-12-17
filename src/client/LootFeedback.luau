@@ -53,6 +53,21 @@ function Feedback.discovery(previous,current)
     return nil
 end
 
+-- Match the order removed by a successful transfer. New grid coordinates
+-- alone can also mean sorting or rotating, which are not pickups.
+function Feedback.pickup(previous,current)
+    if not previous or current.event~="moved" or not current.key
+        or previous.key~=current.key or previous.slot~=current.slot
+        or #current.bag~=#previous.bag+1 then return end
+    local remaining={}
+    for _,it in ipairs(current.loot) do
+        if it.order then remaining[it.order]=true end
+    end
+    for _,it in ipairs(previous.loot) do
+        if it.order and not remaining[it.order] then return it end
+    end
+end
+
 local function block(parent,color,x,y,width,height)
     local f=Instance.new("Frame")
     f.BackgroundColor3=color
@@ -63,7 +78,7 @@ local function block(parent,color,x,y,width,height)
     return f
 end
 
-function Feedback.lens(tile,w,h,timing,accent)
+function Feedback.lens(tile,w,h,timing,accent,reduced)
     local white=Color3.fromHex("F0FFFC")
     local wash=block(tile,accent,0,0,w,1)
     wash.BackgroundTransparency=.35
@@ -84,13 +99,18 @@ function Feedback.lens(tile,w,h,timing,accent)
     -- Trace horizontal passes, then settle near the center for the reveal.
     return function()
         local t=math.clamp((os.clock()-start)/timing.duration,0,1)
+        fill.Size=UDim2.fromScale(t,1)
+        if reduced then
+            wash.Visible=false
+            lens.Position=UDim2.fromOffset(w/2,h/2)
+            return
+        end
         local settle=math.clamp((1-t)*9,0,1)
         local passes=math.clamp(math.ceil(timing.duration*1.6),2,9)
         local x=.5-.31*math.cos(t*math.pi*passes)*settle
         local y=.5+(t-.5)*.62*settle
         lens.Position=UDim2.fromOffset(11+(w-28)*x,11+(h-31)*y)
         wash.Position=UDim2.fromScale(0,t*.9+.035)
-        fill.Size=UDim2.fromScale(t,1)
     end
 end
 

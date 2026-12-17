@@ -44,6 +44,16 @@ function Journal.progress(cfg,known)
     return total,counts
 end
 
+-- Cumulative collection only. Selling or dropping an item does not lower rank.
+local milestones={1,8,16,32}
+local titles={"Nhà thám hiểm","Nhà sưu tập","Thợ săn tinh tú","Bậc thầy quỹ đạo"}
+function Journal.award(count)
+    for i=#milestones,1,-1 do
+        if count>=milestones[i] then return i,titles[i] end
+    end
+    return 0,"Tân binh"
+end
+
 function Journal.new(parent,ui)
     local cfg,el,text,btn=ui.cfg,ui.el,ui.text,ui.btn
     local hex=Color3.fromHex
@@ -62,20 +72,60 @@ function Journal.new(parent,ui)
     local scale=Instance.new("UIScale",shell)
     local body=el(shell,0,0,0,0,deep)
     body.Size=UDim2.fromScale(1,1)
-    local state={page=1,overlay=overlay}
+    local state={page=1,overlay=overlay,fresh={}}
+    -- Only discoveries since the first full profile in this session get a badge.
+    function state:record(previous,known)
+        if not previous or not known then return end
+        for code in pairs(known) do
+            if not previous[code] then self.fresh[code]=true end
+        end
+    end
+    local function seenPage()
+        if not overlay.Visible or not cfg.chapters[state.page] then return end
+        for _,entry in ipairs(cfg.chapters[state.page].items) do state.fresh[entry.code]=nil end
+    end
     function state:resize(sz,portrait)
-        local w,h=if portrait then 400 else 776,if portrait then 882 else 544
-        shell.Size=UDim2.fromOffset(w,h)
-        scale.Scale=math.clamp(math.min((sz.X-14)/w,(sz.Y-18)/h),.1,1.25)
+        self.w,self.h=if portrait then 408 else 806,if portrait then 838 else 560
+        shell.Size=UDim2.fromOffset(self.w,self.h)
+        scale.Scale=math.clamp(math.min((sz.X-14)/self.w,(sz.Y-18)/self.h),.1,1.25)
         if self.portrait~=portrait then
             self.portrait=portrait
             if overlay.Visible then self:show(self.known) end
         end
     end
     function state:hide()
+        seenPage()
         overlay.Visible=false
     end
-
+    round(body,18)
+    shell.BackgroundTransparency=1
+    local function bold(parent,s,x,y,w,h,size,color)
+        local label=text(parent,s,x,y,w,h,size,color,true)
+        label.Font=Enum.Font.GothamBold
+        return label
+    end
+    -- Use the remaining space below each district for a non-interactive
+    -- preview of the crystals on the home counter. No separate reward claim.
+    local function crystals(x,y,w,h,total,rank)
+        local panel=round(el(body,x,y,w,h,hex("382C66")),13)
+        panel.Name="CrystalGoals"
+        local gold=hex("FFE28C")
+        bold(panel,"Pha lê căn cứ",0,9,w,26,16,gold)
+        local yMid=math.floor(h/2)-8
+        for i,goal in ipairs(milestones) do
+            local earned=total>=goal
+            local tone=hex(({"73E5FC","AF87FF","FFCD55","FF536A"})[i])
+            local center=w/2+(i-2.5)*40
+            local gem=round(el(panel,center-11,yMid-11,22,22,earned and tone or hex("675D91")),4)
+            gem.Rotation=45
+            round(el(gem,3,3,16,16,earned and white or hex("382C66")),3)
+            if earned then round(el(gem,6,6,13,13,tone),2) end
+            bold(panel,tostring(goal),center-19,yMid+16,38,21,13,earned and tone or dim)
+        end
+        local nextGoal=milestones[rank+1]
+        local hint=if nextGoal then "Thêm "..(nextGoal-total).." món mới" else "Đủ 4 pha lê!"
+        bold(panel,hint,3,h-30,w-6,24,14,white).Name="CrystalHint"
+    end
     function state:show(known)
         self.known=known or {}
         local total,counts=Journal.progress(cfg,self.known)
@@ -83,75 +133,93 @@ function Journal.new(parent,ui)
         if not chapter then return end
         overlay.Visible=true
         body:ClearAllChildren()
-        local narrow=self.portrait
-        local width=narrow and 400 or 776
-        local bar=el(body,0,0,width,56,Color3.fromHex("0B394B"))
-        insignia(bar,el,text,15,10)
-        text(bar,total.." / "..#cfg.collection.." món",164,0,108,56,15,accent)
-        local blue=Color3.fromHex("2CDAF6")
-        local track=round(el(bar,narrow and 0 or 290,narrow and 56 or 23,narrow and width or 328,narrow and 5 or 10,deep),6)
-        round(el(track,0,0,0,0,blue),6).Size=UDim2.fromScale(total/#cfg.collection,1)
-        round(btn(bar,ui.shortcut("Đóng  [J]"),width-128,8,116,40,slot,white,ui.back),8)
-
-        -- Six source areas with at most seven specimens each.
+        local narrow,width=self.portrait,self.w
+        local blue=hex("68ECFF")
+        local bar=round(el(body,8,8,width-16,54,hex("14568C")),12)
+        insignia(bar,el,text,10,9)
+        bold(bar,total.." / "..#cfg.collection,153,3,103,31,18,white)
+        local track=round(el(bar,162,36,narrow and 90 or 466,9,deep),5)
+        round(el(track,0,0,0,0,blue),5).Size=UDim2.fromScale(total/#cfg.collection,1)
+        round(btn(bar,ui.shortcut("Đóng  [J]"),width-140,6,112,42,card,white,ui.back),10)
         for i,section in ipairs(cfg.chapters) do
             local current=i==self.page
-            local finished=counts[i]==#section.items
             local columns=narrow and 3 or 6
-            local x=16+((i-1)%columns)*125
-            local button=btn(body,"",x,68+math.floor((i-1)/columns)*62,119,56,current and blue or card,white,function()
-                self.page=i
-                self:show(self.known)
-            end)
-            round(button,7)
-            text(button,section.title,0,4,119,24,13,current and deep or white,true)
-            text(button,finished and "Đã đủ" or counts[i].." / "..#section.items,0,27,119,24,13,
-                current and deep or finished and accent or dim,true)
+            local pitch=narrow and 130 or 131
+            local x=14+((i-1)%columns)*pitch
+            local button=round(btn(body,"",x,72+math.floor((i-1)/columns)*58,pitch-7,52,
+                current and blue or card,white,function()
+                    seenPage()
+                    self.page=i
+                    self:show(self.known)
+                end),10)
+            bold(button,section.title,0,3,pitch-7,24,14,current and deep or white)
+            local fresh=false
+            for _,entry in ipairs(section.items) do
+                if self.fresh[entry.code] then fresh=true break end
+            end
+            local amount=counts[i].." / "..#section.items..(if fresh then " • Mới" else "")
+            bold(button,amount,0,26,pitch-7,22,13,current and deep or fresh and hex("FFDC70") or accent)
         end
+        local top=narrow and 193 or 136
+        local columns=narrow and 2 or 4
+        local dx,dy=if narrow then 193 else 196,if narrow then 141 else 171
+        local w,h=dx-10,dy-10
         for i,entry in ipairs(chapter.items) do
             local row=entry.row
             local found=self.known[entry.code]
             local tracked=self.target==entry
-            local color=hex(cfg.colors[entry.grade])
-            local x,y=16+((i-1)%2)*376,136+math.floor((i-1)/2)*87
-            if narrow then x,y=16,196+(i-1)*87 end
-            local tile=btn(body,"",x,y,368,81,tracked and hex("255349") or card,white,function()
+            local tone=hex(cfg.colors[entry.grade])
+            local x,y=16+((i-1)%columns)*dx,top+math.floor((i-1)/columns)*dy
+            local tile=round(btn(body,"",x,y,w,h,found and card:Lerp(tone,.21) or hex("263051"),white,function()
                 self.target=if self.target==entry then nil else entry
                 self:show(self.known)
-            end)
-            round(tile,8)
-            round(el(tile,0,7,4,67,found and color or slot),2)
-            local picture=el(tile,10,9,63,63,found and slot or deep)
-            round(picture,6)
-            if found then
-                if not ui.art.thumbnail(picture,row[5],63,78,false) then ui.icon(picture,row[5],7,7,6,false) end
-            else
-                text(picture,"?",0,0,63,63,28,dim,true)
+            end),13)
+            tile.Name="Card_"..entry.code
+            local outline=Instance.new("UIStroke",tile)
+            outline.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+            outline.Thickness=tracked and 3 or 1.5
+            outline.Color=tracked and blue or found and tone or hex("405483")
+            local pictureSize=h-62
+            local picture=el(tile,(w-pictureSize)/2,7,pictureSize,pictureSize,nil)
+            if not ui.art.thumbnail(picture,row[5],pictureSize,pictureSize+15,false,not found) then
+                local step=math.floor(pictureSize/8)
+                local offset=(pictureSize-step*8)/2
+                ui.icon(picture,found and row[5] or entry.pix:gsub("%a","#"),offset,offset,step,false)
             end
-            text(tile,row[1],84,5,209,25,15,found and color or white)
-            text(tile,entry.code,293,5,68,25,13,dim,true)
-            text(tile,entry.source.."  •  "..row[3].."×"..row[4],84,30,276,22,13,dim)
-            text(tile,found and "Đã nhặt" or "Chưa có",84,52,95,23,13,found and accent or dim)
-            text(tile,ui.money(row[2]).." xu",179,52,108,23,13,color)
-            text(tile,tracked and "Bỏ ghim" or "Ghim",285,52,79,23,13,accent,true)
+            bold(tile,entry.code,5,5,51,19,12,dim)
+            local status=if tracked then "Ghim" elseif self.fresh[entry.code] then "MỚI" elseif found then "Đã có" else "?"
+            local tag=bold(tile,status,w-55,6,48,21,12,white)
+            tag.TextColor3=if tracked or found then deep else white
+            tag.BackgroundTransparency=0
+            tag.BackgroundColor3=tracked and blue or self.fresh[entry.code] and hex("FFDE77") or found and tone or slot
+            round(tag,8)
+            bold(tile,row[1],3,h-55,w-6,31,15,white).TextWrapped=true
+            bold(tile,ui.money(row[2]).." xu  •  "..row[3].."×"..row[4],3,h-24,w-6,22,13,found and tone or dim)
         end
-        if #chapter.items==1 and chapter.items[1].chest=="RedDrop" then
-            text(body,"LÕI XÍCH NHẬT",22,297,width-40,34,18,hex(cfg.colors[6]))
-            text(body,"Mỗi 30 phút, một rương ngoài rìa được chọn ngẫu nhiên. Hãy theo dõi thông báo khu vực.",22,340,width-40,62,14,white).TextWrapped=true
-            text(body,"Món này chiếm 3 × 2 ô. Hãy chừa chỗ trong balo trước khi đi săn.",22,405,width-40,54,14,dim).TextWrapped=true
+        local rank,title=Journal.award(total)
+        local remaining=8-#chapter.items
+        if chapter.items[1].chest=="RedDrop" then
+            local x,y=if narrow then 16 else 224,if narrow then top+dy+12 else top
+            local story=round(el(body,x,y,width-x-20,159,hex("422344")),14)
+            bold(story,"LÕI XÍCH NHẬT",12,10,width-x-44,33,21,hex("FF98A4"))
+            text(story,"Cứ 30 phút, một rương ngoài có thể phát tín hiệu đỏ. Ghim thẻ để biết khu vực khi tín hiệu xuất hiện. Dành sẵn 3 × 2 ô trống nhé!",20,44,width-x-60,105,16,white).TextWrapped=true
+        elseif remaining>0 then
+            local span=math.min(remaining,columns)
+            crystals(16+(columns-span)*dx,top+(8/columns-1)*dy,span*dx-10,h,total,rank)
         end
-        local footer=el(body,16,narrow and 810 or 490,width-32,narrow and 58 or 40,slot)
+        local footer=round(el(body,14,self.h-72,width-28,58,slot),12)
         local target=self.target
         if target then
-            local tip=target.chest=="RedDrop" and "Chờ thông báo khu vực" or "Đã đánh dấu rương trên đảo"
-            text(footer,target.row[1].."    /    "..tip,12,0,width-181,narrow and 58 or 40,14,accent).TextWrapped=true
-            btn(footer,"Bỏ ghim",width-156,narrow and 12 or 3,121,34,card,white,function()
+            text(footer,target.row[1].."  •  "..target.source,12,0,width-174,58,14,accent).TextWrapped=true
+            round(btn(footer,"Bỏ ghim",width-150,9,110,40,card,white,function()
                 self.target=nil
                 self:show(self.known)
-            end)
+            end),10)
         else
-            text(footer,total==#cfg.collection and "Bộ sưu tập đã hoàn thành!" or
-                "Chạm một món để ghim nơi tìm. Bán hoặc làm rơi đồ vẫn giữ dấu đã nhặt.",10,0,width-52,narrow and 58 or 40,14,accent,true).TextWrapped=true
+            local nextGoal=milestones[rank+1]
+            local detail=if nextGoal then "  •  Mốc tiếp theo "..nextGoal.." món" else "  •  Đủ bộ!"
+            bold(footer,title..detail,7,2,width-42,26,15,hex("FFE28C")).Name="CollectorTitle"
+            bold(footer,"Chạm thẻ để ghim nơi tìm món đồ.",7,28,width-42,25,14,white)
         end
     end
     return state

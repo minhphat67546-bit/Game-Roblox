@@ -143,6 +143,15 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     round(alert,10)
     alert.Visible=false
 
+    local guide=box(goal,0,94,310,30,hex("31295E"),10)
+    guide.Name="Lumi"
+    guide.Visible=false
+    local advice=label(guide,"Advice","",38,0,269,30,13,T.white)
+    function self:attachGuide(sprite)
+        local avatar=sprite(guide,2,3,-2,33)
+        if not avatar.Visible then advice.Position=UDim2.fromOffset(12,0) end
+    end
+
     local debugPanel=box(root,0,0,284,143,ink,12)
     debugPanel.Visible=false
     debugPanel.ZIndex=5
@@ -198,7 +207,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         self.minActionY=if small then row+35 else 142
     end
 
-    function self:render(s,cfg,now,inside,target,rootPart,touch,pin,canOpen)
+    function self:render(s,cfg,now,inside,target,rootPart,touch,pin,canOpen,lumi)
         local used=0
         for _,it in ipairs(s.bag) do used+=it.w*it.h end
         local total=6*(s.packLv+4)
@@ -266,6 +275,16 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             alert.Text="Rương có đồ mới sau  "..clock(untilReset)
             alert.Visible=true
         end
+        -- The strip is reserved for a single message. Events take priority.
+        local tip
+        if used>=total then tip="Túi đầy! Về kho hoặc cất đồ."
+        elseif s.core then tip="Về quầy kho để giao pin nhé!"
+        elseif inside then tip="Trong lõi có thể bị tấn công."
+        elseif not pin and cells==0 then tip="Lấy đồ từ 2 rương khác nhau."
+        elseif not pin and cells==1 then tip="Giỏi lắm! Tìm thêm 1 rương."
+        end
+        guide.Visible=lumi and not alert.Visible and tip~=nil
+        if guide.Visible then advice.Text=tip end
     end
     function self:turn(camera)
         if not self.delta or not camera or not root.Visible then return end

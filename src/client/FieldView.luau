@@ -6,7 +6,9 @@ local Field = require(game:GetService("ReplicatedStorage"):WaitForChild("Field")
 local View = {}
 local Orbit = require(script.Parent:WaitForChild("Orbit"))
 task.defer(Orbit.start)
-task.defer(function() require(script.Parent:WaitForChild("Outposts")).start() end)
+local Outposts = require(script.Parent:WaitForChild("Outposts"))
+View.award = Outposts.award
+task.defer(Outposts.start)
 local v = Vector3.new
 local amber = Color3.fromHex("FF9960")
 local blue = Color3.fromHex("80D7FF")

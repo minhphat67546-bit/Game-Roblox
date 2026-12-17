@@ -1,6 +1,6 @@
 # LastCore • Tiến độ giao diện Space Adventure
 
-**Tiến độ 7/12 (58%) · P0 6/6 · P1 1/3 · P2 0/3**
+**Tiến độ 11/12 (92%) · P0 6/6 · P1 3/3 · P2 2/3**
 
 Mỗi dòng được tính một lần. Dấu tích có nghĩa là mã đã có trên `main` và qua kiểm tra tự động. Thử trong Studio, trên điện thoại thật và quan sát người chơi là các bước riêng ở cuối trang.
 
@@ -16,23 +16,43 @@ Mỗi dòng được tính một lần. Dấu tích có nghĩa là mã đã có 
 ## P1 • Nhặt đồ và sưu tập
 
 - [x] **UI-07 · Ba lô và rương.** Hiển thị tổng giá trước, cho phép xem giá mỗi ô. Tăng độ rõ của trạng thái khóa và độ hiếm.
-- [ ] **UI-08 · Album Index.** Thẻ vật phẩm, bóng hình chưa khám phá, nhãn mới và tiến độ từng khu. Giữ tính năng ghim.
-- [ ] **UI-09 · Phản hồi nhặt đồ.** Phân biệt hiệu ứng theo độ hiếm, giảm chuyển động, tắt âm và giữ ngắm 3D cho đồ vàng hoặc đỏ đủ điều kiện.
+- [x] **UI-08 · Album Index.** Thẻ vật phẩm, bóng hình chưa khám phá, nhãn mới và tiến độ từng khu. Giữ tính năng ghim.
+- [x] **UI-09 · Phản hồi nhặt đồ.** Phân biệt hiệu ứng theo độ hiếm, giảm chuyển động, tắt âm và giữ ngắm 3D cho đồ vàng hoặc đỏ đủ điều kiện.
 
 ## P2 • Cá nhân hóa
 
-- [ ] **UI-10 · Lumi.** Robot đồng hành tùy chọn, có thể tắt lời nhắc.
-- [ ] **UI-11 · Cửa hàng.** So sánh nâng cấp, số xu cần và số dư sau mua.
+- [x] **UI-10 · Lumi.** Robot đồng hành tùy chọn, có thể tắt lời nhắc.
+- [x] **UI-11 · Cửa hàng.** So sánh nâng cấp, số xu cần và số dư sau mua.
 - [ ] **UI-12 · Thành tích.** Danh hiệu và đồ trang trí căn cứ, phối hợp với nhóm gameplay về quyền sở hữu.
 
-## Bằng chứng kiểm tra bản 0.11
+## Giao diện chính và chỉ dẫn từ bản 0.11
 
 - **UI-01–03** · [Máy tính](docs/UI-Desktop.png) · [Điện thoại ngang](docs/UI-Landscape.png) · [Điện thoại dọc](docs/UI-Portrait.png). Ảnh minh họa ghép giao diện từ bài kiểm tra với cảnh dựng căn cứ A, chưa có nút hệ thống Roblox.
 - **UI-04–05** · `tests/ui.luau` mô phỏng hai rương ngoài, xoay camera, mở rương, chuyển mục tiêu sau khi nhận pin, thay đổi vùng, ghim, bỏ ghim và đưa pin về căn cứ. Mũi tên chỉ hướng thẳng đến mục tiêu, người chơi vẫn cần tìm cửa vào.
 - **UI-06** · `scripts/check.sh` kiểm tra gói Studio và chạy 12 nhóm kiểm tra. Phần giao diện thử 10 cấu hình màn hình, gồm hai cấu hình chừa chỗ cho tai thỏ, và 4 cấp ba lô.
-- **UI-07** · [Rương và ba lô](docs/UI-Loot.png) · [Ba lô trên điện thoại](docs/UI-Bag.png). Bài kiểm tra xác nhận giá La bàn thời gian đổi từ 104.960 xu sang 26.240 xu/ô, khóa món và chặn thao tác bán nhầm.
 
-**Tiếp theo** · UI-08, làm album Index. Cần giữ thao tác ghim và trở về đúng màn hình trước đó.
+## Ba lô và sưu tập trong bản 0.12
+
+Ảnh dưới đây mô phỏng giao diện từ các đối tượng mà Luau tạo trong bài kiểm tra. Font chữ, khoảng cách và hiệu ứng trên thiết bị thật có thể khác.
+
+- **UI-07** · [Túi an toàn](docs/UI-Pack.png) · [Rương và ba lô](docs/UI-Loot.png) · [Ba lô trên điện thoại](docs/UI-Bag.png). Bài kiểm tra xác nhận giá La bàn thời gian đổi từ 104.960 xu sang 26.240 xu/ô, khóa món và chặn thao tác bán nhầm.
+- **UI-08** · [Album](docs/UI-Album.png) · [Album dọc](docs/UI-Album-Phone.png). Có 32 thẻ trong 6 nhóm. Nhãn Mới xuất hiện khi máy chủ ghi nhận khám phá trong phiên và mất sau khi rời trang đã xem. Thử cả ghim, đổi mục tiêu và bỏ ghim.
+- **UI-09** · [Tùy chọn](docs/UI-Options.png). Kiểm tra 6 giai điệu, 6 thời gian soi và thông báo nhặt đồ theo kết quả máy chủ. Giảm chuyển động giữ thanh tiến độ, dừng kính lúp, tắt lóe sáng và dừng tự xoay khi ngắm 3D. Người chơi vẫn có thể xoay bằng tay. Điều kiện ngắm vẫn giới hạn ở đồ vàng và đỏ đủ điều kiện.
+- **UI-10** · Lumi xuất hiện cạnh nhiệm vụ khi có mẹo và nhường chỗ cho thông báo sự kiện. Đã thử công tắc lời nhắc. Lựa chọn này và giảm chuyển động chỉ áp dụng trong phiên.
+- **UI-11** · [Xác nhận nâng cấp trên điện thoại ngang](docs/UI-Shop.png). Nâng ba lô từ 30 lên 36 ô với 374.020 xu sẽ còn 372.020 xu. Nếu có 100 xu thì báo thiếu 1.900 xu. Chọn giá khác hủy lựa chọn cũ. Chỉ gửi yêu cầu mua khi xác nhận đủ tiền.
+
+## UI-12 • Bàn giao cho nhóm gameplay
+
+**Đã làm trên máy người chơi** · Cứ đạt 1, 8, 16 và 32 món khác nhau sẽ đổi danh hiệu và thêm một pha lê ở quầy kho. Index hiển thị mốc tiếp theo. Trang trí chỉ hiện với chủ căn cứ, không có va chạm và không tăng chỉ số.
+
+| Dữ liệu máy chủ gửi qua `LastCoreEvents` | Cách giao diện sử dụng |
+|---|---|
+| `unit` là chữ A đến H | Đặt biển tại đúng căn cứ. Ẩn biển cũ khi đổi căn cứ và dựng lại khi bản đồ tải lại khu vực. |
+| `discovered` là bảng mã LC48 đến LC79 có giá trị `true` | Đếm mỗi mã hợp lệ một lần. Khi chưa có dữ liệu, số món bằng 0. Bán đồ vẫn giữ tiến độ đã khám phá. |
+
+Giao diện đọc hồ sơ máy chủ sau mỗi lần cập nhật. Không có lệnh cấp thưởng từ máy người chơi hay thay đổi định dạng lưu. Đã thử `tests/inventory.luau` và `tests/ui.luau` trên bản dựng tạm dùng `src/server` và `src/shared` từ [gameplay 965da48](https://github.com/minhphat67546-bit/Game-Roblox/commit/965da48b0b151cf983ecbb83fb644080dc60d05d). Cả hai đều qua. Thử thêm `tests/outposts.luau` trên main cho việc đổi chủ và tải lại căn cứ.
+
+**Còn chờ** · Nhóm gameplay xác nhận quyền trưng bày theo bộ sưu tập cá nhân và phạm vi hiển thị. Nếu muốn khách tới thăm cũng thấy thành tích, máy chủ cần gửi cấp trưng bày 0–4 theo từng căn cứ và xóa cấp khi chủ rời máy chủ. Không cần công khai danh sách vật phẩm. Chỉ đánh dấu UI-12 sau khi thống nhất.
 
 ## Kiểm chứng thực tế sau khi triển khai
 
