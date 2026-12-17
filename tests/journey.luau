@@ -1,0 +1,216 @@
+-- GP-02/03: drive the shipped server through prompts, remotes and lifecycle events.
+local server=require("./server")
+local v=require("@lune/roblox").Vector3.new
+local function item(name,w,h,x,y,value)
+    return {name=name,w=w,h=h,x=x,y=y,value=value or 200,icon=1,grade=1}
+end
+local function full()
+    return {item("A",6,5,1,1),item("B",6,5,1,6)}
+end
+local function close(sim,p)
+    assert(not sim:request(p,"close").key)
+end
+local function charge(sim,players)
+    for n,key in {"Outer_01","Outer_02"} do
+        sim:step(n*30)
+        for _,p in players do
+            assert(p.state.cells==n-1)
+            assert(sim:open(p,"Inner_01").event=="notice")
+            assert(sim:open(p,key).event=="search")
+        end
+        sim:step(n*30+20)
+        for _,p in players do
+            assert(p.state.found==3 and p.state.cells==n-1)
+            close(sim,p)
+            assert(p.state.cells==n-1 and sim:open(p,key).found==3)
+            assert(sim:take(p).cells==n and p.state.event=="moved")
+            close(sim,p)
+        end
+    end
+end
+
+local sim=server(false)
+local a,b=sim:join(1),sim:join(2)
+assert(a.state.unit=="A" and b.state.unit=="E" and #a.state.bag==0 and a.state.persist)
+charge(sim,{a,b})
+sim:step(81)
+assert(sim:open(a,"Outer_02").found==3)
+assert(sim:take(a).cells==2 and #a.state.bag==3)
+close(sim,a)
+assert(sim:open(a,"Inner_01").event=="search" and sim.field.inCore(a.root.Position))
+sim:step(105)
+assert(sim:take(a).cells==2 and #a.state.bag==4)
+close(sim,a)
+sim:step(1799.99)
+assert(sim:open(a,"Core_01").event=="notice" and not a.state.active)
+sim:step(1800)
+for _,p in {a,b} do assert(sim:open(p,"Core_01").event=="search") end
+sim:step(1830)
+assert(sim:take(a).core and #a.state.bag==5)
+assert(not sim:take(b).core and #b.state.bag==2 and not b.state.key)
+close(sim,a)
+local function locker(player,unit)
+    local store=sim.stores[unit]
+    player.root.Position=store.Position
+    store.Locker.Triggered.dispatch(player)
+end
+sim:step(1850)
+locker(a,"E")
+assert(not a.state.home and sim:request(a,"all",0).event=="notice")
+assert(a.state.core and a.state.delivered==0 and #a.state.bag==5)
+sim:step(1860)
+locker(a,"A")
+assert(a.state.home and a.state.event=="locker")
+local seq=a.state.seq
+a.root.Position+=v(13.1,0,0) -- leave after opening the locker, before the remote
+assert(sim:request(a,"all",0,seq).event=="notice" and not a.state.home)
+assert(a.state.core and #a.state.bag==5 and a.state.seq==seq)
+sim:step(1861)
+locker(a,"A")
+local done=sim:request(a,"all",0,seq)
+assert(done.delivered==1 and not done.core and #done.vault==5 and #done.bag==0)
+sim:step(1862)
+assert(sim:request(a,"all",0,seq).event=="notice")
+sim:step(1863)
+assert(sim:request(a,"all",0).delivered==1 and #a.state.vault==5)
+sim:leave(a)
+local again=sim:join(1)
+assert(again.state.delivered==1 and not again.state.core and again.state.cells==0 and #again.state.vault==5)
+print("PASS: GP-02 first trip, private outer chests, shared core, own counter, distance, replay and saved delivery")
+
+local blocked=server(false)
+blocked.data["p.3"]={version=1,bag={item("Full",6,5,1,1)}}
+local stuck=blocked:join(3)
+blocked:open(stuck,"Outer_03")
+blocked:step(25)
+assert(blocked:take(stuck).event=="notice" and stuck.state.cells==0 and #stuck.state.loot==3)
+close(blocked,stuck)
+blocked:step(1800)
+local one=blocked:join(4)
+for _,p in {stuck,one} do
+    assert(blocked:open(p,"Core_01").event=="notice" and p.state.active and blocked.field.inCore(p.root.Position))
+end
+blocked:open(one,"Outer_02")
+blocked:step(1820)
+assert(blocked:take(one).cells==1)
+close(blocked,one)
+assert(blocked:open(one,"Core_01").event=="notice")
+print("PASS: GP-02 full bag, zero and one cell inside PvP during an active window")
+
+local function start()
+    local s=server(false)
+    local rare=item("Protected",1,1,1,1,50000)
+    rare.risk=true
+    local loose=item("Loose",1,1,2,1,500)
+    loose.risk=true
+    local locked=item("Locked",1,1,3,1)
+    locked.locked=true
+    s.data["p.10"]={version=1,bag={rare,loose,locked},safe={item("Safe",1,1,1,1)},vault=full(),
+        cash=3210,weapon=1,owned={["1"]=true},delivered=7,discovered={LC79=true}}
+    local p=s:join(10)
+    charge(s,{p})
+    s:step(1801)
+    assert(s:open(p,"Core_01").event=="search")
+    s:step(1830)
+    assert(s:take(p).core and #p.state.bag==6 and p.state.discovered.LC73)
+    close(s,p)
+    return s,p
+end
+local fullSim,owner=start()
+fullSim:step(1850)
+owner.root.Position=fullSim.stores.A.Position
+local before=owner.state.bag
+local stored=fullSim:request(owner,"all",0)
+assert(not stored.core and stored.delivered==8 and #stored.vault==2 and #stored.bag==6)
+for i,it in before do
+    local kept=stored.bag[i]
+    assert(it.name==kept.name and it.x==kept.x and it.y==kept.y and it.locked==kept.locked)
+end
+print("PASS: GP-02 delivery counts with full vault and preserves unsent items")
+
+local function die(ch)
+    ch.Humanoid.Health=0
+    ch.Humanoid.Died.dispatch()
+end
+for _,order in {"death","character","exit"} do
+    local s,p=start()
+    local ch=p.Character
+    if order=="death" then
+        die(ch)
+        p.CharacterRemoving.dispatch(ch)
+        s:spawn(p)
+        assert(not p.state.core and p.state.cells==2 and #p.state.bag==4)
+        die(ch) -- stale callback for the previous life
+        s:leave(p)
+    elseif order=="character" then
+        p.CharacterRemoving.dispatch(ch)
+        s:leave(p)
+        die(ch)
+    else
+        s:leave(p)
+        p.CharacterRemoving.dispatch(ch)
+        die(ch)
+    end
+    assert(#s.drops==1 and s.drops[1].Parent)
+    local pack=s.drops[1]
+    -- Only the 1x1 fits. The core and one item go to the first player,
+    -- the other item to the second, even with both callbacks in one tick.
+    s.data["p.20"]={version=1,bag={item("Top",6,4,1,1),item("Bottom",5,1,1,5)}}
+    local first,second=s:join(20),s:join(30)
+    local claim=s:pickup(first,pack)
+    assert(claim.core and #claim.bag==3 and claim.bag[3].name=="Loose" and pack.Parent)
+    local rest=s:pickup(second,pack)
+    assert(not rest.core and #rest.bag==1 and rest.bag[1].icon==73 and not pack.Parent)
+    assert(#s:pickup(first,pack).bag==3 and #s:pickup(second,pack).bag==1)
+    local restored=s:join(10).state
+    assert(not restored.core and restored.cells==0 and restored.delivered==7 and #restored.bag==4)
+    assert(restored.weapon==1 and restored.owned["1"] and restored.cash==3210)
+    assert(restored.discovered.LC73 and restored.discovered.LC79 and restored.discovered.LC48 and restored.discovered.LC52)
+    assert(#restored.safe==1 and restored.safe[1].name=="Safe" and #restored.vault==2)
+    assert(restored.vault[1].name=="A" and restored.vault[2].name=="B" and not restored.autoPack)
+    local byName={}
+    for _,it in restored.bag do byName[it.name]=it end
+    assert(byName.Protected and byName.Locked.locked and not byName.Loose)
+    assert(byName["Bình oxy y tế"] and byName["Lọ sát khuẩn"])
+    assert(not s.data["p.10"].core and not s.data["p.10"].cells)
+end
+print("PASS: GP-03 death, removal or exit first, respawn, one pack, split pickup, profile and Index reload")
+
+for _,elapsed in {119.999,120,120.001} do
+    local s,p=start()
+    p.root.Position=s.stores.A.Position
+    die(p.Character)
+    assert(#p.state.bag==6 and not p.state.core and #s.drops==1)
+    local visitor=s:join(11)
+    local pack=s.drops[1]
+    s.time+=elapsed -- trigger before the cleanup coroutine gets its next tick
+    assert(s:pickup(visitor,pack).core==(elapsed<120))
+    s:step(s.time)
+    assert(not pack.Parent and #visitor.state.bag==0)
+end
+print("PASS: GP-03 outside death drops only the core, strict 120-second cutoff and cleanup")
+
+-- GP-01 under server prompts: carry last window's core to the next window.
+local race=server(false)
+local donor,carrier,rival=race:join(41),race:join(42),race:join(43)
+charge(race,{donor,carrier,rival})
+race:step(1801)
+race:open(donor,"Core_01")
+race:step(1830)
+assert(race:take(donor).core)
+close(race,donor)
+race:step(3601)
+race:open(carrier,"Core_01")
+race:open(rival,"Core_01")
+die(donor.Character)
+assert(#race.drops==4) -- three supplies and one player drop
+local received=race:pickup(carrier,race.drops[4])
+assert(received.core and received.key=="Core_01" and #received.bag==3)
+race:leave(donor)
+local rejoined=race:join(41)
+assert(#rejoined.state.bag==2 and not rejoined.state.core)
+race:step(3630)
+local denied=race:take(carrier)
+assert(denied.event=="notice" and denied.msg:find("giao pin") and #denied.loot==3 and #denied.bag==3)
+assert(race:take(rival).core and #rival.state.loot==2)
+print("PASS: GP-01 carried core across two windows, real server prompt, notice, rival and donor reload")
