@@ -2,6 +2,20 @@
 
 Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (F5). Tệp này chứa bản đồ, mã, ảnh thu nhỏ và dữ liệu dựng vật phẩm. Không cần nhập GLB hay chạy Rojo để chơi thử.
 
+## Ba lô và sưu tập trong bản 0.7
+
+Xem [danh sách thay đổi và kiểm tra](CAP-NHAT-0.7.md). Mở **B** để quản lý ba lô hoặc **J** để xem 32 món LC48–LC79 và ghim nơi tìm trên đảo.
+
+| Thao tác | Cách dùng |
+|---|---|
+| Đặt đúng ô | Kéo bằng chuột hoặc ngón tay. Góc trên bên trái của vật phẩm bám ô dưới con trỏ. Nhấn **R** để đổi chiều. |
+| Nhặt nhanh | Giữ **E** rồi rê qua món đã soi, hoặc chạm một lần trên điện thoại. |
+| Xếp theo kích thước | **G** xếp gọn. Bấm lại để hoàn tác khi trạng thái đồ chưa đổi. Bật **Tự xếp** nếu muốn xếp lại mỗi lần nhặt nhanh. |
+| Bảo vệ món | **L** khóa bán và bỏ. **Q** chuyển giữa ba lô và túi an toàn 2 × 2. Khóa không ngăn rơi đồ trong PvP. |
+| Tìm chỗ | Nếu hiện **Cất gợi ý**, xem món được viền vàng rồi bấm nút hoặc **Q** để cất. Chọn lại món trong rương để nhặt. |
+| So giá | Số trên mỗi món là xu/ô. Tắt **Giá/ô** để hiện tên hoặc kích thước. Chọn món để xem cả giá bán và giá mỗi ô. |
+| Ngắm đồ quý | Đồ vàng và đỏ đủ 50.000 xu có nút **Ngắm 3D** trong ba lô và túi an toàn. Xoay bằng cách kéo, thu phóng bằng con lăn, hai ngón hoặc nút **− / +**. |
+
 ## Tranh tài nguyên và PvP
 
 Quay nhân vật về phía người chơi gần nhất rồi nhấn **F**, **R2** trên tay cầm hoặc nút hành động bên phải màn hình. Máy chủ kiểm tra khoảng cách, hướng nhìn, vật cản và vị trí của cả hai người. Đóng ba lô trước khi hành động.
@@ -29,7 +43,7 @@ Quay nhân vật về phía người chơi gần nhất rồi nhấn **F**, **R2
 1. Chạy một người. Bấm **Thử LC76–79** để nhận lần lượt La bàn thời gian, Trụ nhật hoa, Lò phản ứng sao và Lõi Xích Nhật. Mỗi lần bấm thêm một món vào ba lô nếu còn chỗ. Nút chỉ hoạt động khi thử một mình trong Studio và không lưu đồ thử vào hồ sơ thật.
 2. Kéo trong khung **Ngắm 3D** để xoay. Bấm **Cầm trên tay** rồi mở **B** và chọn lại món để cất. Đồ vẫn chiếm ô trong túi. Khi bán, bỏ, cất vào kho hoặc chết, mô hình trên tay biến mất.
 3. Đến bệnh viện và giữ **E** để mở tủ. Sau khi soi xong, kéo món từ bất kỳ ô nào của nó. Góc trên trái sẽ vào ô dưới con trỏ. Kiểm tra bằng món cao hai ô, đặc biệt khi cầm nửa dưới. Khung xanh cho biết vị trí sẽ nhận đồ, khung đỏ báo không vừa.
-4. Bấm **R** khi chọn để xoay. Nếu chỉ chiều kia vừa, game tự xoay. Giữ **E** và rê qua các món đã hiện để lấy nhanh, hoặc chạm để lấy trên điện thoại. Chuột phải hủy chọn. Nhặt nhanh chỉ tìm chỗ trống cho món mới. Nếu không vừa, đồ vẫn ở rương.
+4. Bấm **R** khi chọn để xoay. Nếu chỉ chiều kia vừa, game tự xoay. Giữ **E** và rê qua các món đã hiện để lấy nhanh, hoặc chạm để lấy trên điện thoại. Chuột phải hủy chọn. Theo mặc định, nhặt nhanh giữ nguyên vị trí đồ cũ. Khi bật **Tự xếp**, game có thể xoay và xếp lại các món trong ba lô. Nếu không vừa, đồ vẫn ở rương.
 5. Mở **B**, chuyển qua **An toàn** và kéo món từ ba lô vào túi 2 × 2. Món quá lớn vẫn ở ba lô. Kiểm tra chuyển đồ qua các trang kho tại quầy căn cứ.
 
 ## Vật phẩm
@@ -53,13 +67,10 @@ Chỉnh Luau trong `src/` rồi chạy từ thư mục gốc. Giữ một bản 
 
 ```sh
 python3 scripts/build.py
-python3 scripts/build.py --check
-lune run tests/lastcore.luau
-lune run tests/drag.luau
-lune run tests/field.luau
-lune run tests/hour.luau
+bash scripts/check.sh
 ```
 
 - `scripts/build.py` đồng bộ mã vào tệp LastCore hiện có, giữ nguyên phần bản đồ và ánh sáng. Các bài kiểm tra dùng Lune 0.11.2 để đọc tệp, chạy logic máy chủ và mô phỏng sự kiện của giao diện.
+- Đặt `lune`, `luau-compile` và `luau-analyze` trong `PATH` trước khi chạy kiểm tra. Chạy `lune run tests/timeline.luau --realtime` để theo dõi tám hồ sơ mô phỏng theo đồng hồ thực trong 37 phút 50 giây.
 - Khi đổi dữ liệu vật phẩm, chạy `python3 scripts/assets.py` trước lệnh build. Cần ImageMagick 7. Bộ đóng gói dùng ảnh PNG nền trong và cấu trúc GLB một mesh với bảng màu của bộ LC76–79. Nó tạo lại `Collection.luau` và các bộ đệm trong `ReplicatedStorage/ItemArt`.
 - Bản mẫu Đảo Mây trước đây nằm ở `examples/race/`, tách khỏi LastCore.

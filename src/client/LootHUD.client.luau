@@ -175,7 +175,15 @@ local trash=btn(main,"Bỏ",288,445,210,39,card,red,function() end)
 local store=btn(main,"Gửi cả balo",505,445,154,39,card,accent,function()
     if st.home then sel=nil net:FireServer("all",0,st.seq) else info.Text="Hãy về quầy kho của bạn." end
 end)
+local suggestion
+local suggestedEdge=Instance.new("UIStroke")
+suggestedEdge.Color=gold
+suggestedEdge.Thickness=2.5
 local function secure()
+    if suggestion and sel and sel.src=="loot" and tab=="loot" then
+        net:FireServer("move",{src="bag",dst="safe",i=suggestion,quick=true},st.seq)
+        return
+    end
     if sel and (sel.src=="bag" or sel.src=="safe") then
         local dst=if sel.src=="bag" then "safe" else "bag"
         net:FireServer("move",{src=sel.src,dst=dst,i=sel.i,quick=true},st.seq)
@@ -418,9 +426,22 @@ local function displaySelection()
     focus.Parent=sel and tiles[sel.src] and tiles[sel.src][sel.i] or nil
     local own=sel and sel.src~="loot" and (sel.src~="vault" or st.home)
     local locked=own and sel.it.locked
+    suggestion=if sel and tab=="loot" and sel.src=="loot"
+        then Grid.suggest(st.bag,st.packLv+4,st.safe,sel.it) else nil
+    suggestedEdge.Parent=if suggestion then tiles.bag[suggestion] else nil
+    if tab=="loot" then
+        if suggestion then
+            leftBottom.Text="Q  •  Cất "..st.bag[suggestion].name.." để có chỗ"
+            leftBottom.TextColor3=gold
+        else
+            leftBottom.Text=leftBottom:GetAttribute("NormalText") or ""
+            leftBottom.TextColor3=leftBottom:GetAttribute("NormalColor") or dim
+        end
+    end
     if tab~="vault" then
         flip.Text=if sel and sel.src=="safe" then "Lấy ra [Q]" else "Cất [Q]"
         flip.TextColor3=own and accent or dim
+        if suggestion then flip.Text="Cất gợi ý" flip.TextColor3=gold end
     end
     lock.Text=locked and "Mở khóa [L]" or "Khóa [L]"
     lock.TextColor3=locked and gold or own and white or dim
@@ -540,6 +561,7 @@ render=function()
     -- Scan progress never changes the bag revision. Preserve its hit targets
     -- and existing thumbnails through each discovery and tab change.
     focus.Parent=nil
+    suggestedEdge.Parent=nil
     ghost.Parent=nil
     ghost.Visible=false
     local reuse=bagPlane and bagRevision==st.seq and bagPrices==showPrices
@@ -573,6 +595,8 @@ render=function()
             leftBottom.Text=(new and "MỚI  •  " or "")..recent.name.."  •  "..cfg.grades[recent.grade].."  •  "..money(recent.value).." xu"
             leftBottom.TextColor3=hex(cfg.colors[recent.grade])
         end
+        leftBottom:SetAttribute("NormalText",leftBottom.Text)
+        leftBottom:SetAttribute("NormalColor",leftBottom.TextColor3)
     elseif tab=="safe" then
         title.Text="TÚI AN TOÀN   /   2 × 2"
         grid(left,"safe",2,2,0)
@@ -679,9 +703,10 @@ local function drain()
         for i,it in ipairs(st.loot) do
             if it.order==order then
                 local request={src="loot",dst="bag",i=i,key=st.key,slot=st.slot,quick=true}
-                pending=request
+                local attempt={request=request,order=order,seq=st.seq}
+                pending=attempt
                 net:FireServer("move",request,st.seq)
-                task.delay(2,function() if pending==request then stopSweep() end end)
+                task.delay(2,function() if pending==attempt then stopSweep() end end)
                 return
             end
         end
@@ -856,6 +881,15 @@ net.OnClientEvent:Connect(function(data)
             sel.it=data[sel.src][sel.i]
         else
             sel=nil
+        end
+    end
+    -- A rejected quick pickup leaves the attempted item selected so touch
+    -- players can see its value and any safe-pocket option.
+    if data.event=="notice" and pending and pending.seq==data.seq and active and not press and not sel and tab=="loot" then
+        local attempt=pending.request
+        local it=data.loot and data.loot[attempt.i]
+        if attempt.key==data.key and attempt.slot==data.slot and it and it.order==pending.order then
+            sel={src="loot",i=attempt.i,it=it,turn=false}
         end
     end
     st=data

@@ -405,8 +405,9 @@ function M.loss(p,inside)
     if #d.items==0 and not d.core then return nil end
     table.sort(d.items,function(a,b) return a.value>b.value end)
     for i=1,math.min(#d.items,p.weapon) do table.insert(keep,table.remove(d.items,1)) end
-    p.bag=keep
+    -- With every risky item protected, keep indices stable for cached tiles.
     if #d.items==0 and not d.core then return nil end
+    p.bag=keep
     p.core=false
     p.seq=p.seq+1
     return d

@@ -268,3 +268,33 @@ for _,size in ipairs(sizes) do
     end
 end
 print("PASS: drag targets and control bounds on 7 screens and 4 bag levels")
+
+-- After a failed touch pickup, a suggestion must require a second, deliberate tap.
+local full=sample()
+full.seq=state.seq+1
+full.bag={}
+for y=1,5 do for x=1,6 do table.insert(full.bag,specimen(49,x,y)) end end
+full.bag[23].value=500
+full.loot={specimen(49,1,1)}
+full.loot[1].order=1
+full.total,full.found,full.scan=1,1,nil
+local function tapChest()
+    full.event="search"
+    net.OnClientEvent.fire(full)
+    frame()
+    local tap={UserInputType=E.UserInputType.Touch,Position=coordinate("loot",1,1,4)}
+    input.InputBegan.fire(tap,false)
+    input.InputEnded.fire(tap)
+    assert(net.cmd.quick and net.cmd.src=="loot" and net.cmd.dst=="bag")
+    full.event="notice"
+end
+tapChest()
+net.OnClientEvent.fire(full)
+assert(find(screen,"Cất gợi ý") and net.cmd.src=="loot")
+click("Cất gợi ý")
+assert(net.cmd.src=="bag" and net.cmd.i==23 and net.cmd.dst=="safe" and net.seq==full.seq)
+tapChest()
+full.seq+=1
+net.OnClientEvent.fire(full)
+assert(not find(screen,"Cất gợi ý"))
+print("PASS: explicit quick-safe suggestion after touch rejection, stale response ignored")

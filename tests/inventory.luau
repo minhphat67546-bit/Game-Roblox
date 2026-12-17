@@ -191,3 +191,33 @@ runner.bag={item(6,5,1,1)}
 assert(not command(runner,"move",withdraw) and #runner.bag==1 and #runner.safe==3)
 assert(not command(runner,"move",{src="safe",dst="vault",i=1,quick=true}))
 print("PASS: quick safe transfer, rotation, locked item, duplicate command, oversize and full destinations")
+
+local Grid=run(place.ReplicatedStorage.SlotGrid)
+assert(Grid.unitValue(entry(79))==54167 and Grid.unitValue(entry(78))==21618)
+local packed=profile()
+for y=1,5 do
+    for x=1,6 do
+        table.insert(packed.bag,item(1,1,x,y,100*(y*6+x)))
+    end
+end
+local incoming=entry(49)
+local suggested=Grid.suggest(packed.bag,5,packed.safe,incoming)
+assert(suggested==30 and #packed.bag==30 and #packed.safe==0)
+assert(not Grid.suggest(packed.bag,5,{item(2,2,1,1)},incoming))
+assert(not Grid.suggest(packed.bag,5,packed.safe,entry(79)))
+assert(command(packed,"move",{src="bag",dst="safe",i=suggested,quick=true}))
+assert(not Grid.suggest(packed.bag,5,packed.safe,incoming))
+assert(Loot.pickup(packed,{items={incoming}}) and #packed.bag==30 and incoming.x==6 and incoming.y==5)
+local sideways={item(4,5,1,1),item(2,4,5,2)}
+assert(not Grid.suggest(sideways,5,{},entry(50))) -- fits after rotation
+local turn={item(4,5,1,1),item(2,4,5,2),item(2,1,5,1)}
+assert(Grid.suggest(turn,5,{item(1,2,1,1)},entry(50))==3)
+assert(not Grid.suggest(turn,5,{item(1,1,1,1),item(1,1,2,2)},entry(50)))
+local survivor=profile()
+survivor.weapon=1
+local first,second=entry(49),entry(50)
+first.risk=true
+second.x=2
+survivor.bag={first,second}
+assert(not Loot.loss(survivor,true) and survivor.bag[1]==first and survivor.seq==0)
+print("PASS: value per cell, safe advice for full bags, both rotations, gaps and stable item indices")

@@ -584,8 +584,9 @@ function M.loss(p,inside)
     if #d.items==0 and not d.core then return nil end
     table.sort(d.items,function(a,b) return a.value>b.value end)
     for i=1,math.min(#d.items,p.weapon) do table.insert(keep,table.remove(d.items,1)) end
-    p.bag=keep
+    -- With every risky item protected, keep indices stable for cached tiles.
     if #d.items==0 and not d.core then return nil end
+    p.bag=keep
     p.core=false
     p.seq=p.seq+1
     return d
@@ -1181,6 +1182,55 @@ end
 -- Display only. Sale values always remain the original item price.
 function Grid.unitValue(it:{value:number, w:number, h:number}):number
     return math.floor(it.value/(it.w*it.h)+0.5)
+end
+
+type Tile = {x:number,y:number,w:number,h:number,value:number}
+
+-- Returns zero if clear, the index if exactly one item is in the way,
+-- or nil when the rectangle touches multiple items.
+local function blocker(items:{Tile},x:number,y:number,w:number,h:number):number?
+    local hit=0
+    for i,it in ipairs(items) do
+        if x<it.x+it.w and x+w>it.x and y<it.y+it.h and y+h>it.y then
+            if hit~=0 then return nil end
+            hit=i
+        end
+    end
+    return hit
+end
+
+local function canProtect(safe:{Tile},it:Tile):boolean
+    local w,h=it.w,it.h
+    if w>2 or h>2 then return false end
+    for _=1,if w==h then 1 else 2 do
+        for y=1,3-h do
+            for x=1,3-w do
+                if blocker(safe,x,y,w,h)==0 then return true end
+            end
+        end
+        w,h=h,w
+    end
+    return false
+end
+
+-- Highlight one move that creates enough contiguous space. Prefer protecting
+-- the most valuable item, and never suggest a sale or a discard.
+function Grid.suggest(bag:{Tile},rows:number,safe:{Tile},incoming:Tile):number?
+    local best:number?=nil
+    local w,h=incoming.w,incoming.h
+    for _=1,if w==h then 1 else 2 do
+        for y=1,rows-h+1 do
+            for x=1,7-w do
+                local index=blocker(bag,x,y,w,h)
+                if index==0 then return nil end
+                if index and (not best or bag[index].value>bag[best].value) and canProtect(safe,bag[index]) then
+                    best=index
+                end
+            end
+        end
+        w,h=h,w
+    end
+    return best
 end
 
 return Grid
@@ -2233,7 +2283,15 @@ local trash=btn(main,"Bỏ",288,445,210,39,card,red,function() end)
 local store=btn(main,"Gửi cả balo",505,445,154,39,card,accent,function()
     if st.home then sel=nil net:FireServer("all",0,st.seq) else info.Text="Hãy về quầy kho của bạn." end
 end)
+local suggestion
+local suggestedEdge=Instance.new("UIStroke")
+suggestedEdge.Color=gold
+suggestedEdge.Thickness=2.5
 local function secure()
+    if suggestion and sel and sel.src=="loot" and tab=="loot" then
+        net:FireServer("move",{src="bag",dst="safe",i=suggestion,quick=true},st.seq)
+        return
+    end
     if sel and (sel.src=="bag" or sel.src=="safe") then
         local dst=if sel.src=="bag" then "safe" else "bag"
         net:FireServer("move",{src=sel.src,dst=dst,i=sel.i,quick=true},st.seq)
@@ -2476,9 +2534,22 @@ local function displaySelection()
     focus.Parent=sel and tiles[sel.src] and tiles[sel.src][sel.i] or nil
     local own=sel and sel.src~="loot" and (sel.src~="vault" or st.home)
     local locked=own and sel.it.locked
+    suggestion=if sel and tab=="loot" and sel.src=="loot"
+        then Grid.suggest(st.bag,st.packLv+4,st.safe,sel.it) else nil
+    suggestedEdge.Parent=if suggestion then tiles.bag[suggestion] else nil
+    if tab=="loot" then
+        if suggestion then
+            leftBottom.Text="Q  •  Cất "..st.bag[suggestion].name.." để có chỗ"
+            leftBottom.TextColor3=gold
+        else
+            leftBottom.Text=leftBottom:GetAttribute("NormalText") or ""
+            leftBottom.TextColor3=leftBottom:GetAttribute("NormalColor") or dim
+        end
+    end
     if tab~="vault" then
         flip.Text=if sel and sel.src=="safe" then "Lấy ra [Q]" else "Cất [Q]"
         flip.TextColor3=own and accent or dim
+        if suggestion then flip.Text="Cất gợi ý" flip.TextColor3=gold end
     end
     lock.Text=locked and "Mở khóa [L]" or "Khóa [L]"
     lock.TextColor3=locked and gold or own and white or dim
@@ -2598,6 +2669,7 @@ render=function()
     -- Scan progress never changes the bag revision. Preserve its hit targets
     -- and existing thumbnails through each discovery and tab change.
     focus.Parent=nil
+    suggestedEdge.Parent=nil
     ghost.Parent=nil
     ghost.Visible=false
     local reuse=bagPlane and bagRevision==st.seq and bagPrices==showPrices
@@ -2631,6 +2703,8 @@ render=function()
             leftBottom.Text=(new and "MỚI  •  " or "")..recent.name.."  •  "..cfg.grades[recent.grade].."  •  "..money(recent.value).." xu"
             leftBottom.TextColor3=hex(cfg.colors[recent.grade])
         end
+        leftBottom:SetAttribute("NormalText",leftBottom.Text)
+        leftBottom:SetAttribute("NormalColor",leftBottom.TextColor3)
     elseif tab=="safe" then
         title.Text="TÚI AN TOÀN   /   2 × 2"
         grid(left,"safe",2,2,0)
@@ -2737,9 +2811,10 @@ local function drain()
         for i,it in ipairs(st.loot) do
             if it.order==order then
                 local request={src="loot",dst="bag",i=i,key=st.key,slot=st.slot,quick=true}
-                pending=request
+                local attempt={request=request,order=order,seq=st.seq}
+                pending=attempt
                 net:FireServer("move",request,st.seq)
-                task.delay(2,function() if pending==request then stopSweep() end end)
+                task.delay(2,function() if pending==attempt then stopSweep() end end)
                 return
             end
         end
@@ -2914,6 +2989,15 @@ net.OnClientEvent:Connect(function(data)
             sel.it=data[sel.src][sel.i]
         else
             sel=nil
+        end
+    end
+    -- A rejected quick pickup leaves the attempted item selected so touch
+    -- players can see its value and any safe-pocket option.
+    if data.event=="notice" and pending and pending.seq==data.seq and active and not press and not sel and tab=="loot" then
+        local attempt=pending.request
+        local it=data.loot and data.loot[attempt.i]
+        if attempt.key==data.key and attempt.slot==data.slot and it and it.order==pending.order then
+            sel={src="loot",i=attempt.i,it=it,turn=false}
         end
     end
     st=data
