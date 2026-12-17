@@ -1,5 +1,6 @@
 -- Lõi cuối cùng • toạ độ lưới bắt đầu từ 1, góc trên bên trái.
 local cfg=require(game:GetService("ReplicatedStorage"):WaitForChild("Gear"))
+local Packing=require(script.Parent:WaitForChild("Packing"))
 local M={period=300,interval=1800,lifetime=120,chances=cfg.chances}
 local sizes={bag={6,5},safe={2,2},vault={6,10},loot={6,4}}
 local function integer(v) return type(v)=="number" and v>=1 and v<=1000 and v%1==0 end
@@ -28,6 +29,14 @@ local function findSlot(arr,k,it,autoTurn,p)
     end
 end
 local function put(arr,k,it,autoTurn,p)
+    if k=="bag" and p and p.autoPack then
+        local plan=Packing.plan(arr,M.rows(p,k),it)
+        if plan then
+            Packing.apply(plan)
+            table.insert(arr,it)
+            return true
+        end
+    end
     local x,y,turn=findSlot(arr,k,it,autoTurn,p)
     if not x then return false end
     if turn then
@@ -39,7 +48,20 @@ local function put(arr,k,it,autoTurn,p)
     return true
 end
 function M.new()
-    return {cash=0,packLv=1,baseLv=1,owned={},weapon=0,scans={},bag={},safe={},vault={},opened={},seq=0,cells=0,delivered=0,core=false}
+    return {cash=0,discovered={},autoPack=false,packLv=1,baseLv=1,owned={},weapon=0,scans={},bag={},safe={},vault={},opened={},seq=0,cells=0,delivered=0,core=false}
+end
+-- Only verified acquisitions and existing inventory grant journal entries.
+-- Keys are stable LC codes so this also works with DataStore dictionaries.
+local function record(p,it)
+    local entry=cfg.byIcon[it.icon]
+    if not entry or entry.row[1]~=it.name or p.discovered[entry.code] then return false end
+    p.discovered[entry.code]=true
+    return true
+end
+function M.restoreJournal(p)
+    for _,items in ipairs({p.bag,p.safe,p.vault}) do
+        for _,it in ipairs(items) do record(p,it) end
+    end
 end
 function M.clock(t)
     local slot=math.floor(math.max(0,t)/300)
@@ -185,32 +207,91 @@ local function transfer(p,cmd,home,t)
     if not integer(cmd.i) or not arr[cmd.i] then return false,"Chọn lại vật phẩm." end
     local it=arr[cmd.i]
     if b and it.order>M.progress(p,t) then return false,"Đang tìm món này." end
-    if b and cmd.quick==true then
-        cmd.x,cmd.y,cmd.turn=findSlot(p.bag,"bag",it,true,p)
-        if not cmd.x then return false,"Balo đã đầy. Món đồ vẫn ở trong rương." end
+    -- Quick pickups may compact the bag if explicitly enabled. A manual drop
+    -- always commits the exact coordinates shown in the preview.
+    if cmd.quick==true then
+        if src=="bag" and dst=="safe" then
+            if it.w>2 or it.h>2 then return false,"Món này quá lớn cho túi an toàn 2 × 2." end
+            if not put(p.safe,"safe",it,true,p) then return false,"Túi an toàn không còn chỗ vừa món này." end
+        elseif dst=="bag" and (src=="safe" or b) then
+            if not put(p.bag,"bag",it,true,p) then
+                return false,b and "Balo chưa đủ chỗ. Món đồ vẫn ở trong rương." or "Balo chưa đủ chỗ. Món đồ vẫn ở túi an toàn."
+            end
+        else
+            return false,"Chỉ có thể chuyển nhanh giữa balo và túi an toàn."
+        end
+    else
+        local w,h=it.w,it.h
+        if cmd.turn==true then w,h=h,w end
+        if not M.fits(p[dst],dst,cmd.x,cmd.y,w,h,it,p) then return false,"Không vừa. Xoay hoặc đổi vị trí." end
+        if cmd.turn==true then it.rotated=not it.rotated end
+        it.x,it.y,it.w,it.h=cmd.x,cmd.y,w,h
+        table.insert(p[dst],it)
     end
-    local w,h=it.w,it.h
-    if cmd.turn==true then w,h=h,w end
-    if not M.fits(p[dst],dst,cmd.x,cmd.y,w,h,it,p) then return false,"Không vừa. Xoay hoặc đổi vị trí." end
+    table.remove(arr,cmd.i)
     local first=b and not b.owner
     if first then
         b.owner=p.uid
         if b.kind=="Outer" then p.cells=p.cells+1
         elseif b.kind=="Core" then p.core=true end
     end
-    table.remove(arr,cmd.i)
-    if cmd.turn==true then it.rotated=not it.rotated end
-    it.x,it.y,it.w,it.h=cmd.x,cmd.y,w,h
-    table.insert(p[dst],it)
     p.seq=p.seq+1
-    local msg=it.name
+    local msg=if b and record(p,it) then "Mới trong sổ  •  "..it.name else it.name
+    if cmd.quick and not b then
+        msg=(dst=="safe" and "Đã cất an toàn  •  " or "Đã chuyển về balo  •  ")..it.name
+    end
     if first and b.kind=="Outer" then msg=msg.."  +  1 mảnh pin" end
     if first and b.kind=="Core" then msg=msg.."  +  Pin lõi" end
     local event=first and (b.red and "red" or b.kind~="Outer" and b.kind) or nil
     return true,msg,event,b and cfg.displayId(it) and #p.bag or nil
 end
+function M.sortBag(p)
+    if #p.bag==0 then return false,"Balo đang trống." end
+    local plan=Packing.plan(p.bag,M.rows(p,"bag"))
+    if not plan then return false,"Không tìm thấy cách xếp tốt hơn. Balo giữ nguyên." end
+    local before={}
+    local changed=false
+    for _,entry in ipairs(plan) do
+        local it=entry.item
+        if it.x~=entry.x or it.y~=entry.y or it.w~=entry.w then changed=true end
+        table.insert(before,{item=it,x=it.x,y=it.y,w=it.w,h=it.h})
+    end
+    if not changed then return false,"Balo đã được xếp gọn." end
+    Packing.apply(plan)
+    p.seq+=1
+    p.previousLayout={seq=p.seq,plan=before}
+    return true,"Đã xếp món lớn trước. Có thể hoàn tác."
+end
+
+local function personalItem(p,cmd)
+    if type(cmd)~="table" or not integer(cmd.i) then return nil end
+    if cmd.src=="bag" or cmd.src=="safe" or cmd.src=="vault" then return p[cmd.src][cmd.i] end
+    return nil
+end
+
 function M.manage(p,op,cmd,home,seq,t)
     if seq~=p.seq then return false,"Đồ đã thay đổi, hãy chọn lại." end
+    if op=="sort" then return M.sortBag(p) end
+    if op=="undo" then
+        local old=p.previousLayout
+        if not old or old.seq~=p.seq then return false,"Balo đã thay đổi." end
+        Packing.apply(old.plan)
+        p.previousLayout=nil
+        p.seq+=1
+        return true,"Đã khôi phục cách xếp trước."
+    end
+    if op=="auto" then
+        p.autoPack=not p.autoPack
+        p.seq+=1
+        return true,p.autoPack and "Nhặt nhanh sẽ tự xếp balo." or "Nhặt nhanh sẽ giữ nguyên đồ cũ."
+    end
+    if op=="lock" then
+        local it=personalItem(p,cmd)
+        if not it or (cmd.src=="vault" and not home) then return false,"Chọn lại món thuộc túi hoặc kho của bạn." end
+        it.locked=not it.locked
+        p.seq+=1
+        return true,it.locked and "Đã khóa bán và bỏ. Đồ trong balo vẫn có thể rơi." or "Đã mở khóa."
+    end
     if op=="hold" and type(cmd)=="table" then
         local it=(cmd.src=="bag" or cmd.src=="safe") and integer(cmd.i) and p[cmd.src][cmd.i]
         if not it or not cfg.displayId(it) then return false,"Không thể cầm vật phẩm này." end
@@ -223,6 +304,7 @@ function M.manage(p,op,cmd,home,seq,t)
         if (k~="vault" and k~="bag" and k~="safe") or not integer(cmd.i) or not p[k][cmd.i] then
             return false,"Chọn lại vật phẩm."
         end
+        if p[k][cmd.i].locked then return false,"Mở khóa trước khi bán." end
         local it=table.remove(p[k],cmd.i)
         p.cash=p.cash+it.value
         p.seq=p.seq+1
@@ -252,6 +334,7 @@ function M.manage(p,op,cmd,home,seq,t)
         return true,"Đã trang bị "..data[1]..". Giữ thêm "..cmd.." món đắt nhất khi bị hạ."
     end
     if op=="discard" and integer(cmd) and p.bag[cmd] then
+        if p.bag[cmd].locked then return false,"Mở khóa trước khi bỏ." end
         local it=table.remove(p.bag,cmd)
         p.seq=p.seq+1
         return true,"Đã bỏ "..it.name
@@ -329,17 +412,20 @@ function M.loss(p,inside)
     return d
 end
 function M.pickup(p,d)
-    local n=0
+    local n,new=0,0
     local keep={}
     for _,it in ipairs(d.items) do
-        if put(p.bag,"bag",it,true,p) then n=n+1 else table.insert(keep,it) end
+        if put(p.bag,"bag",it,true,p) then
+            n+=1
+            if record(p,it) then new+=1 end
+        else table.insert(keep,it) end
     end
     d.items=keep
     local pin=d.core and not p.core
     if pin then d.core=false p.core=true end
     if not pin and n==0 then return false,"Không có chỗ vừa món đồ." end
     p.seq=p.seq+1
-    return true,"Nhặt lại "..n.." món"..(pin and " và pin lõi" or "")
+    return true,"Nhặt lại "..n.." món"..(pin and " và pin lõi" or "")..(new>0 and "  •  +"..new.." mục mới" or "")
 end
 function M.heldId(p)
     if p.held and not table.find(p.bag,p.held) and not table.find(p.safe,p.held) then
@@ -349,10 +435,14 @@ function M.heldId(p)
 end
 function M.view(p,world,t)
     local slot,on,reset,coreNext=M.clock(t)
-    local s={cash=p.cash,packLv=p.packLv,baseLv=p.baseLv,weapon=p.weapon,owned=p.owned,bag=p.bag,safe=p.safe,vault=p.vault,seq=p.seq,core=p.core,cells=p.cells,delivered=p.delivered,
+    if p.previousLayout and p.previousLayout.seq~=p.seq then p.previousLayout=nil end
+    local s={discovered=p.discovered,autoPack=p.autoPack,canUndo=p.previousLayout~=nil,cash=p.cash,packLv=p.packLv,baseLv=p.baseLv,weapon=p.weapon,owned=p.owned,bag=p.bag,safe=p.safe,vault=p.vault,seq=p.seq,core=p.core,cells=p.cells,delivered=p.delivered,
         active=on,reset=reset,coreNext=coreNext,claimed={}}
     for _,boxes in ipairs({world,p.opened}) do
         for key,b in pairs(boxes) do
+            if b.slot==slot and b.red and #b.items>0 and not b.owner then
+                s.redArea=cfg.areas[math.ceil(tonumber(key:sub(-2))/2)]
+            end
             if b.slot==slot and (#b.items==0 or (b.owner and b.owner~=p.uid)) then s.claimed[key]=true end
         end
     end

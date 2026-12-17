@@ -169,6 +169,7 @@ local function bindPlayer(plr)
         elseif plr.Parent==Players then plr:Kick("Chưa thể tải kho. Vui lòng thử lại sau để bảo toàn đồ.") end
         return
     end
+    Loot.restoreJournal(p)
     profiles[plr]=p
     local function lost(ch,leaving)
         if p.character~=ch or p.dead then return end
@@ -331,7 +332,7 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
         return
     end
     local ok,msg,event,inspect=Loot.manage(p,op,i,isHome(plr),seq,clock())
-    send(plr,msg,ok and "moved" or "notice",inspect)
+    send(plr,msg,ok and (op=="lock" and "locked" or "moved") or "notice",inspect)
     if event=="delivered" then all(plr,"Căn cứ "..p.unit.." đã giao pin lõi!")
     elseif event=="red" then all(plr,"Lõi Xích Nhật đã có chủ.")
     elseif event then all(plr,event=="Core" and "Có người vừa lấy pin lõi!" or nil) end

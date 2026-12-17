@@ -18,4 +18,9 @@ function Grid.rect(x: number, y: number, w: number, h: number, off: number): (nu
 	return (x - 1) * step + 1, (y - off - 1) * step + 1, w * step - 3, h * step - 3
 end
 
+-- Display only. Sale values always remain the original item price.
+function Grid.unitValue(it:{value:number, w:number, h:number}):number
+    return math.floor(it.value/(it.w*it.h)+0.5)
+end
+
 return Grid

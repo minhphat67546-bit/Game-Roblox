@@ -2,12 +2,17 @@
 local plr=game:GetService("Players").LocalPlayer
 local RS=game:GetService("ReplicatedStorage")
 local input=game:GetService("UserInputService")
+local guiService=game:GetService("GuiService")
 local prompts=game:GetService("ProximityPromptService")
 local net=RS:WaitForChild("LastCoreEvents")
 local cfg=require(RS:WaitForChild("Gear"))
 local Grid=require(RS:WaitForChild("SlotGrid"))
 local Art=require(script.Parent:WaitForChild("ItemModels"))
 local FieldView=require(script.Parent:WaitForChild("FieldView"))
+local Feedback=require(script.Parent:WaitForChild("LootFeedback"))
+local Layout=require(script.Parent:WaitForChild("PackLayout"))
+local Journal=require(script.Parent:WaitForChild("Journal"))
+local orbit=require(script.Parent:WaitForChild("Inspection")).new()
 local ui=Instance.new("ScreenGui")
 ui.Name="PackHUD"
 ui.ResetOnSpawn=false
@@ -67,11 +72,12 @@ local function money(n)
     local s=tostring(n):reverse():gsub("(%d%d%d)","%1.")
     return (s:reverse():gsub("^%.",""))
 end
-local st,sel,press,scanner,scanFill,scanEnd,scanStart
+local st,sel,press,scanner
 local active=false
 local tab="safe"
 local page=1
 local grids={}
+local bagPlane,bagRevision,bagPrices
 local render,close,show,selectTab,rotate
 local hud=el(ui,14,58,331,120,deep)
 local hs=Instance.new("UIScale",hud)
@@ -119,25 +125,35 @@ local curtain=el(ui,0,0,0,0,hex("030C12"))
 curtain.Size=UDim2.fromScale(1,1)
 curtain.BackgroundTransparency=.33
 curtain.Visible=false
-local main=el(curtain,0,0,776,501,deep)
+-- Reserve the engine's top bar once for the whole panel. The pointer and
+-- the grid remain in the same screen space even on phones with a cutout.
+local panel=el(curtain,0,0,0,0,nil)
+local main=el(panel,0,0,776,544,deep)
 main.AnchorPoint=Vector2.new(.5,.5)
 main.Position=UDim2.fromScale(.5,.5)
 main.Active=true
 local scale=Instance.new("UIScale",main)
+local layout,layoutMode
 local function resize()
-    local extra=st and (st.packLv-1)*59 or 0
-    main.Size=UDim2.fromOffset(776,501+extra)
     local sz=ui.AbsoluteSize
-    scale.Scale=math.max(.3,math.min((sz.X-18)/776,(sz.Y-28)/(501+extra),1.23))
+    local inset,edge=guiService:GetGuiInset()
+    local available=sz-inset-edge
+    panel.Position=UDim2.fromOffset(inset.X,inset.Y)
+    panel.Size=UDim2.fromOffset(available.X,available.Y)
+    if layout then
+        layoutMode=Layout.apply(layout,available,st and st.packLv or 1,tab)
+    end
     actionScale.Scale=math.clamp(sz.X/700,.78,1)
     hs.Scale=math.max(.66,math.min(1,(sz.X-40)/331,sz.Y/490))
 end
-ui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+ui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+    if active and render then render() else resize() end
+end)
 resize()
 local bar=el(main,0,0,776,48,card)
 local title=text(bar,"HÀNH TRANG",16,0,486,48,16,white)
 local balance=text(bar,"",502,0,157,48,16,gold,true)
-btn(bar,"ĐÓNG  ×",666,7,99,34,slot,white,function() close(true) end)
+local closeButton=btn(bar,"ĐÓNG  ×",666,7,99,34,slot,white,function() close(true) end)
 local tabs={}
 for i,k in ipairs({"loot","safe","vault","shop"}) do
     local idx=k
@@ -146,19 +162,90 @@ end
 local bagLabel=text(main,"BALO",405,60,352,35,16,accent)
 local left=el(main,16,108,354,295,nil)
 local right=el(main,403,108,354,295,nil)
+local glints=el(main,16,108,354,236,nil)
+glints.ZIndex=6
 local leftBottom=text(main,"",17,350,350,48,13,dim)
 local info=text(main,"",16,405,742,30,14,white)
-local hint=text(main,"",16,445,168,39,13,dim)
+local journal=Journal.new(panel,{cfg=cfg,el=el,text=text,btn=btn,deep=deep,card=card,slot=slot,white=white,
+    dim=dim,accent=accent,art=Art,icon=icon,money=money})
+local toggleJournal
+local hint=btn(main,"Sổ tay  [J]",16,445,168,39,card,accent,function() toggleJournal() end)
 local rot=btn(main,"Xoay  [R]",190,445,92,39,card,accent,function() rotate() end)
 local trash=btn(main,"Bỏ",288,445,210,39,card,red,function() end)
 local store=btn(main,"Gửi cả balo",505,445,154,39,card,accent,function()
     if st.home then sel=nil net:FireServer("all",0,st.seq) else info.Text="Hãy về quầy kho của bạn." end
 end)
+local function secure()
+    if sel and (sel.src=="bag" or sel.src=="safe") then
+        local dst=if sel.src=="bag" then "safe" else "bag"
+        net:FireServer("move",{src=sel.src,dst=dst,i=sel.i,quick=true},st.seq)
+    else
+        info.Text="Chọn món trong balo để cất vào túi an toàn 2 × 2, hoặc chọn trong túi để lấy ra."
+    end
+end
 local flip=btn(main,"Kho 1/2",666,445,94,39,card,white,function()
-    if tab=="vault" then page=page%(st.baseLv+1)+1 if sel and sel.src~="bag" then sel=nil end render() end
+    if tab=="vault" then
+        page=page%(st.baseLv+1)+1
+        if sel and sel.src~="bag" then sel=nil end
+        render()
+    else secure() end
 end)
+local showPrices=true
+local soundEnabled,lightEnabled=true,true
+local function toggleLock()
+    if not sel or sel.src=="loot" or (sel.src=="vault" and not st.home) then
+        info.Text="Chọn một món của bạn để khóa bán và bỏ."
+        return
+    end
+    net:FireServer("lock",{src=sel.src,i=sel.i},st.seq)
+end
+local function sortBag()
+    if #st.bag==0 then info.Text="Balo đang trống." return end
+    net:FireServer(st.canUndo and "undo" or "sort",0,st.seq)
+end
+local sort=btn(main,"Xếp gọn [G]",16,444,121,34,card,accent,sortBag)
+local auto=btn(main,"",143,444,132,34,card,white,function()
+    net:FireServer("auto",0,st.seq)
+end)
+local lock=btn(main,"Khóa [L]",281,444,124,34,card,dim,toggleLock)
+local price=btn(main,"",411,444,127,34,card,white,function()
+    showPrices=not showPrices
+    render()
+end)
+local sound=btn(main,"",544,444,103,34,card,white,function()
+    soundEnabled=not soundEnabled
+    if not soundEnabled then Feedback.silence() end
+    render()
+end)
+local light=btn(main,"",653,444,107,34,card,white,function()
+    lightEnabled=not lightEnabled
+    if not lightEnabled then glints:ClearAllChildren() end
+    render()
+end)
+local function switch(button,on,label)
+    button.Text=label..(on and " • Bật" or " • Tắt")
+    button.BackgroundColor3=on and hex("23453F") or card
+    button.TextColor3=on and accent or dim
+end
+local tiles={}
+local focus=Instance.new("UIStroke")
+focus.Color=accent
+focus.Thickness=2.5
 local ghost=el(ui,0,0,1,1,accent)
-ghost.BackgroundTransparency=.53 ghost.Visible=false ghost.ZIndex=40
+ghost.BackgroundTransparency=.63 ghost.Visible=false ghost.ZIndex=40
+local ghostEdge=Instance.new("UIStroke",ghost)
+ghostEdge.Thickness=2
+local floating=el(ui,0,0,52,52,deep)
+floating.Visible=false
+floating.ZIndex=42
+floating.AnchorPoint=Vector2.new(0,1)
+local floatingScale=Instance.new("UIScale",floating)
+local floatingIcon=el(floating,0,0,52,52,nil)
+local floatingEdge=Instance.new("UIStroke",floating)
+floatingEdge.Thickness=2
+local function cancelDrag()
+    press=nil ghost.Visible=false floating.Visible=false
+end
 local toast=text(ui,"",0,0,386,39,15,gold,true)
 toast.AnchorPoint=Vector2.new(.5,.5) toast.Position=UDim2.fromScale(.5,.81)
 toast.BackgroundColor3=deep toast.BackgroundTransparency=.05 toast.Visible=false toast.ZIndex=41
@@ -171,16 +258,17 @@ local function say(s)
     task.delay(3,function() if serial==code then toast.Visible=false end end)
 end
 -- Inspection uses a separate camera. Never place the held model in the inventory state.
-local modal=el(main,0,0,0,0,deep,"TextButton")
+local modal=el(panel,0,0,0,0,deep,"TextButton")
 modal.Size=UDim2.fromScale(1,1)
 modal.Text=""
 modal.ZIndex=45
 modal.AutoButtonColor=false
 modal.Visible=false
 modal.BackgroundTransparency=.05
-local inspectCard=el(modal,0,0,418,442,card)
+local inspectCard=el(modal,0,0,418,478,card)
 inspectCard.AnchorPoint=Vector2.new(.5,.5)
 inspectCard.Position=UDim2.fromScale(.5,.5)
+local inspectScale=Instance.new("UIScale",inspectCard)
 local ribbon=el(inspectCard,0,0,418,4,gold)
 local heading=text(inspectCard,"",14,13,390,28,19,white,true)
 local subtitle=text(inspectCard,"",14,43,390,24,14,gold,true)
@@ -193,15 +281,23 @@ viewport.CurrentCamera=cam
 viewport.Ambient=Color3.fromRGB(185,189,209)
 viewport.LightColor=Color3.fromRGB(255,243,218)
 viewport.LightDirection=Vector3.new(-1,-1,-.7)
-text(inspectCard,"Kéo để xoay  •  Món đồ vẫn ở trong túi",8,343,402,26,14,dim,true)
-local viewed,model,spin,yaw,pitch
+local viewed,model
+local function magnify(amount)
+    orbit:magnify(amount)
+end
+btn(inspectCard,"−",16,343,47,36,slot,white,function() magnify(1/1.2) end)
+local zoomText=text(inspectCard,"100%",64,343,67,36,14,white,true)
+btn(inspectCard,"+",132,343,47,36,slot,white,function() magnify(1.2) end)
+local spinButton=btn(inspectCard,"Tạm dừng",186,343,111,36,slot,accent,function() orbit.auto=not orbit.auto end)
+btn(inspectCard,"Đặt lại",304,343,98,36,slot,white,function() orbit:reset() end)
+text(inspectCard,"Kéo để xoay • Cuộn hoặc chụm hai ngón để thu phóng",6,382,406,26,13,dim,true)
 local function dismiss()
     modal.Visible=false
-    viewed=nil spin=nil
+    viewed=nil orbit:clear()
     if model then model:Destroy() model=nil end
 end
-btn(inspectCard,"Quay lại",16,383,154,43,slot,white,dismiss)
-local hold=btn(inspectCard,"Cầm trên tay",179,383,223,43,accent,deep,function()
+btn(inspectCard,"Quay lại",16,416,154,45,slot,white,dismiss)
+local hold=btn(inspectCard,"Cầm trên tay",179,416,223,45,accent,deep,function()
     if viewed then
         net:FireServer("hold",{src=viewed.src,i=viewed.i},st.seq)
         close(true)
@@ -214,15 +310,18 @@ local function inspect(src,i)
     dismiss()
     local request={src=src,i=i}
     viewed=request
-    press=nil ghost.Visible=false
+    cancelDrag()
     heading.Text=it.name
     subtitle.Text=cfg.grades[it.grade].."    /    "..money(it.value).." xu    /    "..it.w.." × "..it.h
     subtitle.TextColor3=hex(cfg.colors[it.grade])
     ribbon.BackgroundColor3=subtitle.TextColor3
     local held=src=="bag" and st.heldBag==i or src=="safe" and st.heldSafe==i
     hold.Text=held and "Cất khỏi tay" or "Cầm trên tay"
+    journal:hide()
     modal.Visible=true
-    yaw,pitch=-.3,.18
+    orbit:reset()
+    cam.CFrame=CFrame.new(0,0,3.68)
+    zoomText.Text="100%"
     task.spawn(function()
         local m=Art.model(id)
         if viewed~=request then m:Destroy() return end
@@ -233,12 +332,18 @@ end
 viewport.Active=true
 viewport.InputBegan:Connect(function(ev)
     if ev.UserInputType==Enum.UserInputType.MouseButton1 or ev.UserInputType==Enum.UserInputType.Touch then
-        spin={key=ev,pos=ev.Position}
+        local key=if ev.UserInputType==Enum.UserInputType.MouseButton1 then "mouse" else ev
+        orbit:begin(key,ev.Position.X,ev.Position.Y)
     end
 end)
 local inspectButton=btn(main,"Ngắm 3D",505,445,154,39,gold,deep,function()
     if sel then inspect(sel.src,sel.i) end
 end)
+
+layout={main=main,bar=bar,title=title,close=closeButton,balance=balance,tabs={tabs.loot,tabs.safe,tabs.vault,tabs.shop},
+    left=left,right=right,leftBottom=leftBottom,bagLabel=bagLabel,info=info,sort=sort,auto=auto,lock=lock,price=price,
+    sound=sound,light=light,hint=hint,rot=rot,trash=trash,store=store,flip=flip,glints=glints,inspect=inspectButton,
+    scale=scale,inspectScale=inspectScale,journal=journal}
 
 local function sizeOf(a)
     if a.turn then return a.it.h,a.it.w end
@@ -246,6 +351,7 @@ local function sizeOf(a)
 end
 local function fits(g,x,y,w,h)
     if not sel or g.k=="loot" or (sel.src=="loot" and g.k~="bag") then return false end
+    if not st.home and (sel.src=="vault" or g.k=="vault") then return false end
     if x<1 or y<=g.off or x+w-1>g.cols or y+h-1>g.off+g.rows then return false end
     for i,a in ipairs(st[g.k]) do
         if not (g.k==sel.src and i==sel.i) and x<a.x+a.w and x+w>a.x and y<a.y+a.h and y+h>a.y then return false end
@@ -268,14 +374,34 @@ local function cursor(pos)
 end
 local function preview(pos)
     local g,x,y=cursor(pos)
+    -- One sprite follows the actual pointer continuously. The rectangle snaps
+    -- independently and always mirrors the coordinates sent on release.
+    local valid,turn,w,h=false,sel.turn,0,0
+    if g and g.k~="loot" then valid,turn,w,h=placement(g,x,y) end
+    if not floating.Visible or floating:GetAttribute("Turn")~=turn then
+        floatingIcon:ClearAllChildren()
+        floating:SetAttribute("Turn",turn)
+        local it=sel.it
+        local rotated=(it.rotated==true)~=turn
+        floatingEdge.Color=hex(cfg.colors[it.grade])
+        if not Art.thumbnail(floatingIcon,it.icon,52,67,rotated) then
+            icon(floatingIcon,it.icon,6,6,5,rotated)
+        end
+        floating.Visible=true
+    end
+    floatingScale.Scale=math.clamp(scale.Scale,.7,1.1)
+    local origin=ui.AbsolutePosition
+    local cx=pos.X-origin.X
+    local cy=pos.Y-origin.Y
+    floating.Position=UDim2.fromOffset(cx+(cx>ui.AbsoluteSize.X-79 and -70 or 14),cy+(cy<76 and 70 or -14))
     ghost.Visible=g~=nil and g.k~="loot"
     if not ghost.Visible then return end
-    local valid,_,w,h=placement(g,x,y)
     local leftPx,topPx,width,height=Grid.rect(x,y,w,h,g.off)
     ghost.Parent=g.f
     ghost.Position=UDim2.fromOffset(leftPx,topPx)
     ghost.Size=UDim2.fromOffset(width,height)
     ghost.BackgroundColor3=valid and accent or red
+    ghostEdge.Color=ghost.BackgroundColor3
 end
 local function at(g,x,y)
     for i,it in ipairs(st[g.k] or {}) do
@@ -289,6 +415,16 @@ local function commit(g,x,y)
     net:FireServer("move",cmd,st.seq)
 end
 local function displaySelection()
+    focus.Parent=sel and tiles[sel.src] and tiles[sel.src][sel.i] or nil
+    local own=sel and sel.src~="loot" and (sel.src~="vault" or st.home)
+    local locked=own and sel.it.locked
+    if tab~="vault" then
+        flip.Text=if sel and sel.src=="safe" then "Lấy ra [Q]" else "Cất [Q]"
+        flip.TextColor3=own and accent or dim
+    end
+    lock.Text=locked and "Mở khóa [L]" or "Khóa [L]"
+    lock.TextColor3=locked and gold or own and white or dim
+    lock.BackgroundColor3=locked and hex("51412B") or card
     inspectButton.Position=store.Position
     inspectButton.Visible=sel~=nil and (sel.src=="bag" or sel.src=="safe") and cfg.displayId(sel.it)~=nil
     store.Visible=not inspectButton.Visible
@@ -296,16 +432,28 @@ local function displaySelection()
     trash.TextColor3=st.home and deep or red
     trash.Text=st.home and (sel and sel.src~="loot" and ("Bán  •  "..money(sel.it.value).." xu") or "Chọn món để bán") or "Bỏ"
 
+    if locked then
+        trash.Text="Đã khóa"
+        trash.BackgroundColor3=card
+        trash.TextColor3=dim
+    end
     if sel then
         local w,h=sizeOf(sel)
-        info.Text=sel.it.name.."   •   "..cfg.grades[sel.it.grade].."   •   "..w.." × "..h.."   •   "..money(sel.it.value).." xu"..(sel.it.risk and "   /   Có thể rơi khi bị hạ trong lõi" or "")
+        info.Text=sel.it.name.."  •  "..cfg.grades[sel.it.grade].."  •  "..w.." × "..h..
+            "  •  "..money(sel.it.value).." xu  •  "..money(Grid.unitValue(sel.it)).." xu/ô"..
+            (sel.it.risk and "  •  Có thể rơi trong lõi" or "")
     else
-        info.Text=st.core and "Đang giữ pin lõi. Về kho để giao." or (st.home and "Chọn món từ kho hoặc balo để bán. Bấm Mua đồ để nâng cấp và trang bị." or "Kéo tới ô đặt • E hoặc chạm để nhặt nhanh • R xoay • Chuột phải hủy")
+        local help=if input.TouchEnabled then "Chạm để nhặt nhanh • Kéo để chọn ô • Bấm Xoay để đổi chiều"
+            else "Kéo tới ô đặt • E nhặt nhanh • R xoay • Chuột phải hủy"
+        info.Text=st.core and "Đang giữ pin lõi. Về kho để giao." or (st.home and "Chọn món trong kho hoặc balo để bán. Mua đồ để nâng cấp." or help)
     end
 end
 local function grid(frame,k,w,h,off)
     local step=Grid.step
     local plane=el(frame,0,0,w*step,h*step,hex("0A1319"))
+    plane.Name="Grid_"..k
+    plane.ClipsDescendants=true
+    tiles[k]={}
     table.insert(grids,{k=k,cols=w,rows=h,off=off,f=plane})
     for y=0,h-1 do for x=0,w-1 do
         el(plane,x*step+1,y*step+1,step-2,step-2,card)
@@ -315,16 +463,23 @@ local function grid(frame,k,w,h,off)
             local color=hex(cfg.colors[it.grade])
             local tx,ty,tw,th=Grid.rect(it.x,it.y,it.w,it.h,off)
             local tile=el(plane,tx,ty,tw,th,slot:Lerp(color,.21))
+            tiles[k][i]=tile
             el(tile,0,th-3,tw,3,color)
             local S=math.min(7,math.floor((math.min(tw,th)-16)/8))
             if not Art.thumbnail(tile,it.icon,tw,th,it.rotated) then
                 icon(tile,it.icon,math.floor(tw/2)-4*S,math.floor(th/2)-4*S-3,S,it.rotated)
             end
-            local nm=it.w>=2 and it.name or (it.w.."×"..it.h)
-            text(tile,nm,2,th-18,tw-4,16,11,white,true)
-            if sel and sel.src==k and sel.i==i then
-                local stroke=Instance.new("UIStroke",tile)
-                stroke.Color=accent stroke.Thickness=2.5
+            local nm=showPrices and money(Grid.unitValue(it)) or (it.w>=2 and it.name or it.w.."×"..it.h)
+            local caption=text(tile,nm,1,th-19,tw-2,16,12,showPrices and color or white,true)
+            caption.BackgroundColor3=deep
+            caption.BackgroundTransparency=.15
+            if it.locked then
+                -- A small padlock, independent of device emoji support.
+                local badge=el(tile,3,3,17,18,deep)
+                el(badge,3,8,11,8,gold)
+                el(badge,5,3,7,5,gold)
+                el(badge,7,5,3,3,deep)
+                el(badge,8,10,2,4,deep)
             end
         end
     end
@@ -339,15 +494,8 @@ local function grid(frame,k,w,h,off)
                 local ed=Instance.new("UIStroke",f) ed.Color=dim ed.Thickness=1
             end
             if focus and st.scan.glass then
-                scanner=el(f,0,0,26,26,nil)
-                scanner.AnchorPoint=Vector2.new(.5,.5)
-                local ring=el(scanner,1,1,17,17,nil)
-                local arc=Instance.new("UICorner",ring) arc.CornerRadius=UDim.new(1,0)
-                local stroke=Instance.new("UIStroke",ring) stroke.Color=white stroke.Thickness=2
-                local grip=el(scanner,14,18,13,3,white) grip.Rotation=45
-                scanFill=el(f,0,h1-3,0,3,accent)
-                scanEnd=os.clock()+st.scan.remaining
-                scanStart=scanEnd-st.scan.duration
+                scanner=Feedback.lens(f,w1,h1,st.scan,accent)
+                scanner()
             end
         end
     end
@@ -381,38 +529,48 @@ render=function()
     if not active or not st then return end
     if tab=="loot" and not st.key then tab="safe" end
     if tab=="shop" and not st.home then tab="vault" end
-    local extra=(st.packLv-1)*59
     resize()
-    right.Size=UDim2.fromOffset(354,295+extra)
-    info.Position=UDim2.fromOffset(16,405+extra)
-    for _,v in ipairs({{hint,16},{rot,190},{trash,288},{store,505},{flip,666}}) do
-        v[1].Position=UDim2.fromOffset(v[2],445+extra)
-    end
+    sort.Text=st.canUndo and "Hoàn tác [G]" or "Xếp gọn [G]"
+    sort.TextColor3=st.canUndo and gold or accent
+    switch(auto,st.autoPack,"Tự xếp")
+    switch(price,showPrices,"Giá/ô")
+    switch(sound,soundEnabled,"Âm")
+    switch(light,lightEnabled,"Sáng")
     balance.Text=money(st.cash).." xu"
-    -- A scan update can rebuild both grids while an item is being dragged.
+    -- Scan progress never changes the bag revision. Preserve its hit targets
+    -- and existing thumbnails through each discovery and tab change.
+    focus.Parent=nil
     ghost.Parent=nil
     ghost.Visible=false
-    left:ClearAllChildren() right:ClearAllChildren()
-    grids={} scanner=nil
+    local reuse=bagPlane and bagRevision==st.seq and bagPrices==showPrices
+    left:ClearAllChildren()
+    if not reuse then right:ClearAllChildren() end
+    grids={}
+    tiles=if reuse then {bag=tiles.bag} else {}
+    scanner=nil
     local used,total=0,0
     for _,it in ipairs(st.bag) do used=used+it.w*it.h total=total+it.value end
-    bagLabel.Text="BALO CẤP "..st.packLv.."    "..used.."/"..((4+st.packLv)*6).." Ô   •   "..money(total).." xu"
+    bagLabel.Text="BALO "..st.packLv.."  •  "..used.."/"..((4+st.packLv)*6).." ô  •  "..money(total).." xu"..(showPrices and "   /   xu/ô" or "")
     for k,b in pairs(tabs) do
         b.BackgroundColor3=tab==k and accent or card
         b.TextColor3=tab==k and deep or (k=="loot" and not st.key and dim or white)
     end
     leftBottom.TextColor3=dim
     leftBottom.Visible=tab~="vault" and tab~="shop"
-    flip.Visible=tab=="vault" flip.Text="Kho "..page.."/"..(st.baseLv+1)
+    flip.TextColor3=white
+    flip.Text="Kho "..page.."/"..(st.baseLv+1)
     store.Text=st.home and (st.core and "Giao pin + gửi" or "Gửi cả balo") or "Kho "..st.unit.." ở xa"
     bar.BackgroundColor3=tab=="loot" and st.scan and hex("652D31") or card
     if tab=="loot" then
-        title.Text=st.label.."   /   "..(st.scan and (st.scan.glass and "Đang soi " or "Phát hiện ") or "Đã tìm ")..st.found.."/"..st.total
+        local location=if layoutMode=="standard" then st.label else st.label:gsub("^.-/%s*","")
+        title.Text=location.."   /   "..(st.scan and (st.scan.glass and "Đang soi " or "Phát hiện ") or "Đã tìm ")..st.found.."/"..st.total
         grid(left,"loot",6,4,0)
         leftBottom.Text=st.scan and "Đồ càng hiếm, thời gian soi càng lâu." or (#st.loot==0 and "Rương trống." or "Đồ chưa lấy ở lại đến đợt tiếp theo.")
         local recent=st.loot[#st.loot]
         if recent and recent.order==st.found then
-            leftBottom.Text=recent.name.."  •  "..cfg.grades[recent.grade].."  •  "..money(recent.value).." xu"
+            local entry=cfg.byIcon[recent.icon]
+            local new=entry and not (st.discovered and st.discovered[entry.code])
+            leftBottom.Text=(new and "MỚI  •  " or "")..recent.name.."  •  "..cfg.grades[recent.grade].."  •  "..money(recent.value).." xu"
             leftBottom.TextColor3=hex(cfg.colors[recent.grade])
         end
     elseif tab=="safe" then
@@ -431,8 +589,15 @@ render=function()
         title.Text="CĂN CỨ "..st.unit.."  /  KHO CẤP "..st.baseLv.."  •  "..filled.."/"..((st.baseLv+1)*30).." ô"..(st.home and "" or "  •  Chỉ xem")
         grid(left,"vault",6,5,(page-1)*5)
     end
-    grid(right,"bag",6,4+st.packLv,0)
-    hint.Text=st.weapon>0 and (cfg.weapons[st.weapon][1].."   +"..st.weapon) or ("Pin "..st.cells.."  •  Chưa trang bị")
+    if reuse then
+        table.insert(grids,bagPlane)
+    else
+        grid(right,"bag",6,4+st.packLv,0)
+        bagPlane,bagRevision,bagPrices=grids[#grids],st.seq,showPrices
+    end
+    local count=Journal.progress(cfg,st.discovered)
+    hint.Text="Sổ tay [J]   "..count.."/"..#cfg.collection
+    if layoutMode=="portrait" and tab=="shop" then title.Text="CỬA HÀNG  •  "..balance.Text end
     displaySelection()
     if sel and press and press.last then preview(press.last) end
 end
@@ -440,6 +605,7 @@ selectTab=function(k)
     if k=="shop" and not st.home then say("Về quầy căn cứ "..st.unit.." để mua và nâng cấp.") return end
     if k=="loot" and not st.key then say("Hãy tới gần rương và giữ E.") return end
     if sel and sel.src~="bag" then sel=nil end
+    glints:ClearAllChildren()
     tab=k page=1 render()
 end
 rotate=function()
@@ -450,6 +616,7 @@ rotate=function()
 end
 local confirm=0
 trash.Activated:Connect(function()
+    if sel and sel.it.locked then say("Mở khóa trước khi bán hoặc bỏ.") return end
     if st.home then
         if not sel or sel.src=="loot" then say("Chọn món trong kho hoặc balo trước.") return end
         if trash.Text=="Xác nhận bán" and os.clock()<confirm then
@@ -473,19 +640,31 @@ local function stopSweep()
 end
 show=function(k)
     stopSweep()
+    journal:hide()
     dismiss()
     if not st then return end
     action.Visible=false
-    active=true tab=k page=1 sel=nil press=nil ghost.Visible=false
+    active=true tab=k page=1 sel=nil cancelDrag()
     curtain.Visible=true hud.Visible=false toast.Visible=false prompts.Enabled=false
     render()
 end
 close=function(tell)
+    Feedback.silence()
+    glints:ClearAllChildren()
     stopSweep()
+    journal:hide()
     dismiss()
     active=false curtain.Visible=false hud.Visible=true prompts.Enabled=true
-    sel=nil press=nil ghost.Visible=false scanner=nil
+    sel=nil cancelDrag() scanner=nil
     if tell and st and st.key then net:FireServer("close") end
+end
+toggleJournal=function()
+    if not st then return end
+    if journal.overlay.Visible then journal:hide() return end
+    if not active then show("safe") end
+    stopSweep()
+    cancelDrag()
+    journal:show(st.discovered)
 end
 local function point(k)
     return k==Enum.UserInputType.MouseButton1 or k==Enum.UserInputType.Touch
@@ -515,7 +694,8 @@ local function quick(pos)
     local i,it=at(g,x,y)
     if not it or it.order==lastOrder then return end
     lastOrder=it.order
-    sel=nil press=nil ghost.Visible=false
+    sel=nil cancelDrag()
+    displaySelection()
     table.insert(queue,it.order)
     drain()
 end
@@ -524,13 +704,23 @@ input.InputBegan:Connect(function(ev,used)
         if ev.KeyCode==Enum.KeyCode.B or ev.UserInputType==Enum.UserInputType.MouseButton2 then dismiss() end
         return
     end
+    if ev.KeyCode==Enum.KeyCode.J and not used and not input:GetFocusedTextBox() then toggleJournal() return end
+    if journal.overlay.Visible then
+        if ev.KeyCode==Enum.KeyCode.B or ev.UserInputType==Enum.UserInputType.MouseButton2 then journal:hide() end
+        return
+    end
     if active and ev.UserInputType==Enum.UserInputType.MouseButton2 then
         stopSweep()
-        sel=nil press=nil ghost.Visible=false render() return
+        sel=nil cancelDrag() render() return
+    end
+    if active and not press and not input:GetFocusedTextBox() then
+        if ev.KeyCode==Enum.KeyCode.Q then secure() return end
+        if ev.KeyCode==Enum.KeyCode.L then toggleLock() return end
+        if ev.KeyCode==Enum.KeyCode.G then sortBag() return end
     end
     if active and ev.KeyCode==Enum.KeyCode.E and not input:GetFocusedTextBox() then
         sweeping=true lastOrder=nil
-        if not mouse then mouse=input:GetMouseLocation()-game:GetService("GuiService"):GetGuiInset() end
+        if not mouse then mouse=input:GetMouseLocation()-guiService:GetGuiInset() end
         quick(mouse)
         return
     end
@@ -552,7 +742,7 @@ input.InputBegan:Connect(function(ev,used)
         if i then
             if not sel or sel.src~=g.k or sel.i~=i then sel={src=g.k,i=i,it=it,turn=false} end
             press={input=ev,pos=ev.Position}
-            render()
+            displaySelection()
         elseif g.k=="loot" then say("Đợi kính lúp quét xong rồi chọn món.") end
     end
 end)
@@ -563,11 +753,10 @@ input.InputChanged:Connect(function(ev)
     local isMouse=ev.UserInputType==Enum.UserInputType.MouseMovement
     if isMouse then mouse=ev.Position end
     if modal.Visible then
-        if spin and (ev==spin.key or (isMouse and spin.key.UserInputType==Enum.UserInputType.MouseButton1)) then
-            local d=ev.Position-spin.pos
-            spin.pos=ev.Position
-            yaw+=d.X*.013
-            pitch=math.clamp(pitch+d.Y*.013,-1.45,1.45)
+        if ev.UserInputType==Enum.UserInputType.MouseWheel then
+            magnify(1.16^ev.Position.Z)
+        else
+            orbit:move(if isMouse then "mouse" else ev,ev.Position.X,ev.Position.Y,viewport.AbsoluteSize.X)
         end
         return
     end
@@ -578,7 +767,7 @@ input.InputChanged:Connect(function(ev)
     preview(ev.Position)
 end)
 input.InputEnded:Connect(function(ev)
-    if spin and spin.key==ev then spin=nil end
+    if modal.Visible then orbit:finish(if ev.UserInputType==Enum.UserInputType.MouseButton1 then "mouse" else ev) end
     if ev.KeyCode==Enum.KeyCode.E then sweeping=false lastOrder=nil end
     if not press or ev~=press.input then return end
     if sel and press.last and ev.UserInputState~=Enum.UserInputState.Cancel then
@@ -589,11 +778,11 @@ input.InputEnded:Connect(function(ev)
         lastOrder=nil
         quick(ev.Position)
     end
-    press=nil ghost.Visible=false
+    cancelDrag()
 end)
 input.WindowFocusReleased:Connect(function()
-    spin=nil stopSweep()
-    press=nil ghost.Visible=false
+    orbit:clear() stopSweep()
+    cancelDrag()
 end)
 local chests,lockers,signs={},{},{}
 local function tag(part,txt,color,range,offset)
@@ -608,11 +797,29 @@ local function tag(part,txt,color,range,offset)
     gui.Parent=part
     return gui
 end
+local marker,markerKey
 local function update()
     if not st then return end
     for k,m in pairs(lockers) do m.tag.Enabled=st.unit==k m.prompt.Enabled=st.unit==k end
     local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+    local target=journal.target
+    local key=target and target.chest
+    if marker and (key~=markerKey or not marker.Parent) then
+        marker:Destroy()
+        marker=nil
+    end
     for _,v in ipairs(chests) do
+        if v.key==key and not marker and v.lid.Parent then
+            marker=tag(v.lid,"ĐÃ GHIM",gold,820,5.5)
+            markerKey=key
+            marker.Size=UDim2.fromOffset(212,30)
+            marker:FindFirstChildOfClass("TextLabel").Size=UDim2.fromScale(1,1)
+        end
+        if v.key==key and marker then
+            local distance=root and math.floor((v.lid.Position-root.Position).Magnitude+.5)
+            local status=if st.claimed[key] then "Đã lấy" elseif v.kind=="Core" and not st.active then "Lõi đóng" else target.source
+            marker:FindFirstChildOfClass("TextLabel").Text=status..(distance and "  •  "..distance.." stud" or "")
+        end
         local ok=not st.claimed[v.key]
         local off=v.kind=="Core" and not st.active
         local good=true
@@ -641,7 +848,16 @@ net.OnClientEvent:Connect(function(data)
         end
         return
     end
-    if not st or st.seq~=data.seq then dismiss() sel=nil press=nil ghost.Visible=false end
+    local reveal=active and tab=="loot" and not journal.overlay.Visible and not modal.Visible and Feedback.discovery(st,data)
+    if not st or st.seq~=data.seq then
+        if journal.overlay.Visible then journal:show(data.discovered) end
+        dismiss() cancelDrag()
+        if data.event=="locked" and sel and data[sel.src] and data[sel.src][sel.i] then
+            sel.it=data[sel.src][sel.i]
+        else
+            sel=nil
+        end
+    end
     st=data
     skip.Visible=data.test
     sample.Visible=data.test
@@ -656,6 +872,13 @@ net.OnClientEvent:Connect(function(data)
     elseif active then render() end
     update()
     if data.msg then say(data.msg) end
+    if reveal then
+        if soundEnabled then Feedback.play(reveal.grade) end
+        if lightEnabled and reveal.grade>=5 then
+            local x,y,w,h=Grid.rect(reveal.x,reveal.y,reveal.w,reveal.h,0)
+            Feedback.glow(glints,x,y,w,h,hex(cfg.colors[reveal.grade]),reveal.grade)
+        end
+    end
     if active and data.inspect then stopSweep() inspect("bag",data.inspect) end
     if pending and (data.event=="moved" or data.event=="notice") then
         local request=pending
@@ -672,16 +895,12 @@ end
 game:GetService("RunService").RenderStepped:Connect(function(dt)
     updateAction()
     if model then
-        if not spin then yaw+=dt*.38 end
-        model:PivotTo(CFrame.Angles(pitch,yaw,0))
+        cam.CFrame=CFrame.new(0,0,orbit:step(dt))
+        model:PivotTo(CFrame.Angles(orbit.pitch,orbit.yaw,0))
+        zoomText.Text=math.round(orbit.shownZoom*100).."%"
+        spinButton.Text=orbit.auto and "Tạm dừng" or "Tự xoay"
     end
-    if scanner then
-        local age=os.clock()-scanStart
-        local a=age*6.3
-        local u=math.clamp(1-age/.22,0,1)
-        scanner.Position=UDim2.fromScale(.5+math.cos(a)*.15-.45*u,.5+math.sin(a)*.15-.21*u)
-        scanFill.Size=UDim2.new(math.clamp(age/(scanEnd-scanStart),0,1),0,0,3)
-    end
+    if scanner then scanner() end
 end)
 task.spawn(function()
     while ui.Parent do
@@ -701,6 +920,10 @@ task.spawn(function()
             timer.Text="Rương  "..mm(st.reset-t).."    •    "..(st.active and "Lõi mở  "..mm(st.reset-t) or "Lõi sau  "..mm(st.coreNext-t))
             cash.Text=money(st.cash).." xu    •    "..(st.weapon>0 and cfg.weapons[st.weapon][1] or "Chưa trang bị").."    •    Balo cấp "..st.packLv
             help.Text=st.core and "Giao pin lõi ở căn cứ "..st.unit or st.cells<2 and ("Tìm trong các tòa nhà   •   "..st.cells.."/2 mảnh pin") or "Đã sạc bảo hộ  •  Tìm phòng máy"
+            if journal.target and journal.target.chest=="RedDrop" and not st.core then
+                help.Text=if st.redArea then "Tín hiệu đỏ  •  "..st.redArea
+                    elseif st.active then "Đã có người nhặt Lõi Xích Nhật" else "Tín hiệu đỏ sau  "..mm(st.coreNext-t)
+            end
             if inside then
                 help.Text=st.core and "PvP • Giao pin lõi ở căn cứ "..st.unit or "PvP • Hướng về đối thủ để tấn công"
             elseif (st.protectedUntil or 0)>t then

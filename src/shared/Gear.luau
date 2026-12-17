@@ -34,7 +34,24 @@ local cfg = {
 }
 
 cfg.drops = {}
-for _,entry in ipairs(require(script.Parent:WaitForChild("Collection"))) do
+cfg.collection = require(script.Parent:WaitForChild("Collection"))
+cfg.byIcon = {}
+cfg.chapters = {}
+local chapters = {}
+for _,entry in ipairs(cfg.collection) do
+    local index=tonumber(entry.chest:sub(-2))
+    local district=if entry.chest=="RedDrop" then "Tín hiệu đỏ"
+        elseif entry.chest=="Core_01" then cfg.areas[10] else cfg.areas[math.ceil(index/2)]
+    entry.source=if entry.chest=="RedDrop" then "Rương đỏ • Mỗi 30 phút"
+        elseif entry.chest=="Core_01" then "Rương lõi số 1" else cfg.labels[index]
+    local chapter=chapters[district]
+    if not chapter then
+        chapter={title=district,items={}}
+        table.insert(cfg.chapters,chapter)
+        chapters[district]=chapter
+    end
+    table.insert(chapter.items,entry)
+    cfg.byIcon[entry.row[5]]=entry
     cfg.pix[entry.row[5]] = entry.pix
     if entry.chest=="RedDrop" then
         cfg.red=entry.row
@@ -48,7 +65,7 @@ end
 cfg.showcaseMin = 50000
 local legacy = {["Tinh thể nhật thực"]=1, ["Hạt sao băng"]=2, ["Di vật Mặt Trời"]=3, ["Trái tim cực quang"]=4}
 function cfg.displayId(it)
-    if not it or it.grade<5 or it.value<cfg.showcaseMin then return nil end
+    if not it or (it.grade~=5 and it.grade~=6) or it.value<cfg.showcaseMin then return nil end
     return legacy[it.name] or (it.icon>=76 and it.icon<=79 and it.icon or nil)
 end
 return cfg

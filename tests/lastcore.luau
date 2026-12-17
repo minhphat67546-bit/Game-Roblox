@@ -10,7 +10,7 @@ local modules = {}
 local function run(module)
     if not modules[module] then
         local env = {
-            script={Parent={WaitForChild=function(_,name) return rs[name] end}},
+            script={Parent={WaitForChild=function(_,name) return module.Parent[name] end}},
             game={GetService=function(_,service)
                 assert(service=="ReplicatedStorage")
                 return {WaitForChild=function(_,name) return rs[name] end}
@@ -31,7 +31,8 @@ for _,obj in game:GetDescendants() do
         count+=1
     end
 end
-assert(count==11 and client.LootHUD and client.ItemModels and client.FieldView and rs.Field and game.ServerScriptService.Encounter)
+assert(count==16 and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
+    and game.ServerScriptService.Packing and client.LootHUD and client.ItemModels and client.FieldView and rs.Field and game.ServerScriptService.Encounter)
 assert(#game.Workspace.LastCore:GetDescendants()==7482)
 assert(#rs.ItemArt:GetChildren()==36)
 print("PASS: place, map, modules and packed assets")

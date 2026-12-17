@@ -1,0 +1,270 @@
+-- Run the packaged LocalScript with a small GUI tree. Exercise real button
+-- callbacks on both form factors. This does not simulate fonts or 3D rendering.
+local fs=require("@lune/fs")
+local r=require("@lune/roblox")
+local luau=require("@lune/luau")
+local serde=require("@lune/serde")
+local dump=require("@lune/process").args[1]
+local place=r.deserializePlace(fs.readFile("LastCore.rbxlx"))
+local client=place.StarterPlayer.StarterPlayerScripts
+local E=r.Enum
+local function signal()
+    return {Connect=function(self,f)self.fire=f end}
+end
+local function wrap(p)
+    return {WaitForChild=function(_,name)return assert(p[name],name) end}
+end
+local screen,resize,now=nil,signal(),0
+local function new(class,parent)
+    local props={ClassName=class,Name=class,children={},Activated=signal(),InputBegan=signal(),
+        AbsolutePosition=r.Vector2.zero,AbsoluteSize=r.Vector2.new(1120,720),
+        Visible=true,BackgroundTransparency=0,ZIndex=1}
+    local t=setmetatable({},{
+        __index=props,
+        __newindex=function(self,k,v)
+            if k=="Parent" then
+                if props.Parent then
+                    local old=props.Parent.children
+                    table.remove(old,assert(table.find(old,self)))
+                end
+                if v then table.insert(v.children,self) end
+            end
+            props[k]=v
+        end,
+    })
+    function t:GetPropertyChangedSignal() return resize end
+    function t:Destroy() self:ClearAllChildren() self.Parent=nil end
+    function t:ClearAllChildren()
+        while #self.children>0 do self.children[#self.children]:Destroy() end
+    end
+    function t:GetAttribute(key) return props[key] end
+    function t:SetAttribute(key,value) props[key]=value end
+    if class=="ScreenGui" then screen=t end
+    t.Parent=parent
+    return t
+end
+local net={OnClientEvent=signal()}
+function net:FireServer(op,cmd,seq) self.op=op self.cmd=cmd self.seq=seq end
+local input={InputBegan=signal(),InputChanged=signal(),InputEnded=signal(),
+    WindowFocusReleased=signal(),GetFocusedTextBox=function()return nil end}
+local playerGui=new("PlayerGui")
+local services={
+    Players={LocalPlayer=wrap({PlayerGui=playerGui})},
+    UserInputService=input,ProximityPromptService={},GuiService={GetGuiInset=function()return r.Vector2.new(0,36),r.Vector2.zero end},
+    ReplicatedStorage=wrap({LastCoreEvents=net,Gear=place.ReplicatedStorage.Gear,SlotGrid=place.ReplicatedStorage.SlotGrid}),
+    RunService={RenderStepped=signal()},SoundService=new("SoundService"),
+    TweenService={Create=function() return {Play=function()end} end},
+}
+local env=table.clone(r)
+env.Instance={new=new}
+env.TweenInfo={new=function() return {} end}
+env.workspace=wrap({LastCore={GetDescendants=function()return {} end,DescendantAdded=signal()},
+    LastCoreDrops={GetChildren=function()return {} end,ChildAdded=signal()}})
+env.workspace.GetServerTimeNow=function()return now end
+env.game={GetService=function(_,name) return services[name] end}
+env.task={spawn=function()end,delay=function()end}
+env.os={clock=function()return now end}
+local cache={
+    [client.FieldView]={weather=function()end},
+    [client.ItemModels]={thumbnail=function(parent,id,w,h,rotated)
+        if id<48 then return false end
+        local f=new("ImageLabel",parent)
+        f.icon=id
+        f.BackgroundTransparency=1
+        f.Position=r.UDim2.fromOffset(w/2,(h-15)/2)
+        f.AnchorPoint=r.Vector2.new(.5,.5)
+        local side=math.min(w-4,h-14)
+        f.Size=r.UDim2.fromOffset(side,side)
+        f.Rotation=rotated and 90 or 0
+        return true
+    end},
+}
+env.require=function(obj)
+    if not cache[obj] then
+        local scope=table.clone(env)
+        scope.script={Parent=wrap(obj.Parent)}
+        cache[obj]=luau.load(obj.Source,{debugName=obj.Name,environment=scope})()
+    end
+    return cache[obj]
+end
+local cfg=env.require(place.ReplicatedStorage.Gear)
+env.require(client.LootHUD)
+local function color(c)
+    if c then return "#"..c:ToHex() end
+    return "#FFFFFF"
+end
+local function layout(obj,x,y,w,h,scale,out)
+    if not obj.Visible then return end
+    local parentScale=scale
+    for _,f in ipairs(obj.children) do
+        if f.ClassName=="UIScale" then scale*=f.Scale end
+    end
+    if obj.Size then
+        local pos,sz=obj.Position,obj.Size
+        x+=w*pos.X.Scale+parentScale*pos.X.Offset
+        y+=h*pos.Y.Scale+parentScale*pos.Y.Offset
+        w=(w*sz.X.Scale+parentScale*sz.X.Offset)*scale/parentScale
+        h=(h*sz.Y.Scale+parentScale*sz.Y.Offset)*scale/parentScale
+        if obj.AnchorPoint then x-=w*obj.AnchorPoint.X y-=h*obj.AnchorPoint.Y end
+        obj.AbsolutePosition=r.Vector2.new(x,y)
+        obj.AbsoluteSize=r.Vector2.new(w,h)
+        if obj.ClassName=="TextButton" and obj.Text~="" then
+            assert(x>=-1 and x+w<=screen.AbsoluteSize.X+1 and y>=-1 and y+h<=screen.AbsoluteSize.Y+1,
+                string.format("%s: (%.1f,%.1f) %.1fx%.1f",obj.Text,x,y,w,h))
+        end
+        if out then
+            local record={x=x,y=y,w=w,h=h,text=obj.Text,align=obj.TextXAlignment~=E.TextXAlignment.Left,
+                cls=obj.ClassName,alpha=1-obj.BackgroundTransparency,bg=color(obj.BackgroundColor3),
+                font=(obj.TextSize or 14)*scale,icon=obj.icon,rotation=obj.Rotation,fg=color(obj.TextColor3),
+                wrap=obj.TextWrapped}
+            for _,c in ipairs(obj.children) do
+                if c.ClassName=="UICorner" then record.corner=true end
+                if c.ClassName=="UIStroke" then record.stroke=color(c.Color) record.line=scale*c.Thickness end
+            end
+            table.insert(out,record)
+        end
+    end
+    for z=0,50 do
+        for _,child in ipairs(obj.children) do
+            if child.ZIndex==z then layout(child,x,y,w,h,scale,out) end
+        end
+    end
+end
+local function frame(name)
+    local out=dump and {} or nil
+    local sz=screen.AbsoluteSize
+    layout(screen,0,0,sz.X,sz.Y,1,out)
+    if dump and name then
+        fs.writeFile(dump.."/"..name..".json",serde.encode("json",{w=sz.X,h=sz.Y,items=out}))
+    end
+end
+local function find(obj,label)
+    if not obj.Visible then return nil end
+    if obj.Text==label or obj.Name==label then return obj end
+    for _,f in ipairs(obj.children) do
+        local hit=find(f,label)
+        if hit then return hit end
+    end
+end
+local function click(label)
+    local b=assert(find(screen,label),label)
+    if b.ClassName=="TextLabel" then b=b.Parent end
+    b.Activated.fire()
+end
+local function key(code)
+    input.InputBegan.fire({KeyCode=E.KeyCode[code],UserInputType=E.UserInputType.Keyboard},false)
+end
+local function specimen(id,x,y)
+    local entry=cfg.byIcon[id]
+    local a=entry.row
+    return {x=x,y=y,name=a[1],value=a[2],w=a[3],h=a[4],icon=id,grade=entry.grade}
+end
+local function sample()
+    local bag={specimen(78,1,1),specimen(76,4,1),specimen(77,6,1),specimen(74,1,4),
+        specimen(48,5,3),specimen(49,4,3),specimen(70,3,4)}
+    bag[2].locked=true
+    local loot={specimen(79,1,1),specimen(68,4,1)}
+    loot[1].order=1 loot[2].order=2
+    return {event="search",seq=1,unit="C",bag=bag,safe={},vault={},claimed={},loot=loot,label="Nhà máy điện  /  Tủ biến áp",
+        key="Outer_07",slot=1,total=4,found=2,cash=374020,weapon=2,owned={},cells=3,delivered=2,packLv=1,baseLv=2,discovered={LC48=true,LC49=true,LC54=true},
+        scan={glass=true,duration=3.1,remaining=1.7},shapes={
+            {x=1,y=3,w=2,h=2,mask=cfg.pix[76]:gsub("%a","#"),order=3},
+            {x=5,y=1,w=2,h=3,mask=cfg.pix[54]:gsub("%a","#"),order=4}}}
+end
+local state=sample()
+net.OnClientEvent.fire(state)
+services.RunService.RenderStepped.fire(.016)
+frame("loot")
+key("J")
+assert(find(screen,"CollectionJournal"))
+frame("journal")
+click("Bình oxy y tế")
+assert(find(screen,"Bỏ ghim"))
+click("Tín hiệu đỏ")
+frame("signal")
+click("Lõi Xích Nhật")
+assert(find(screen,"Bỏ ghim"))
+key("G")
+assert(net.op=="sync")
+key("J")
+key("G")
+assert(net.op=="sort" and net.seq==1)
+state.event="moved"
+state.seq+=1
+state.canUndo=true
+net.OnClientEvent.fire(state)
+click("Hoàn tác [G]")
+assert(net.op=="undo")
+click("Tự xếp • Tắt")
+assert(net.op=="auto")
+click("Giá/ô • Bật")
+assert(find(screen,"Giá/ô • Tắt"))
+click("Giá/ô • Tắt")
+click("Âm • Bật")
+click("Sáng • Bật")
+assert(find(screen,"Âm • Tắt") and find(screen,"Sáng • Tắt"))
+print("PASS: packaged controls, journal, tracking, modal keyboard capture, sort/undo and toggles")
+local function coordinate(name,col,row,rows)
+    local g=assert(find(screen,"Grid_"..name))
+    local origin,sz=g.AbsolutePosition,g.AbsoluteSize
+    return r.Vector3.new(origin.X+(col-.5)*sz.X/6,origin.Y+(row-.5)*sz.Y/rows,0)
+end
+local function touchDrag(level)
+    local finger={UserInputType=E.UserInputType.Touch,Position=coordinate("loot",4,2,4)}
+    input.InputBegan.fire(finger,false)
+    finger.Position=coordinate("bag",6,level+3,level+4)
+    input.InputChanged.fire(finger)
+    net.op=nil
+    input.InputEnded.fire(finger)
+    assert(net.op=="move" and net.cmd.i==2 and net.cmd.x==6 and net.cmd.y==level+3 and not net.cmd.quick)
+    assert(net.seq==state.seq)
+end
+frame()
+local selectFinger={UserInputType=E.UserInputType.Touch,Position=coordinate("bag",4,1,5)}
+input.InputBegan.fire(selectFinger,false)
+input.InputEnded.fire(selectFinger)
+assert(find(screen,"Đã khóa") and find(screen,"Ngắm 3D"))
+key("Q")
+assert(net.op=="move" and net.cmd.dst=="safe" and net.cmd.i==2 and net.cmd.quick)
+key("L")
+assert(net.op=="lock" and net.cmd.src=="bag" and net.cmd.i==2)
+click("Đã khóa")
+assert(net.op=="lock")
+state.event="locked" state.seq+=1 state.bag[2].locked=false
+net.OnClientEvent.fire(state)
+assert(find(screen,"Khóa [L]"))
+click("Cất [Q]")
+assert(net.op=="move" and net.cmd.dst=="safe" and net.seq==state.seq)
+print("PASS: selecting a locked gold item, blocked discard, Q, lock state refresh and quick safe button")
+
+local sizes={{1366,768},{1024,768},{812,375},{390,844},{360,740},{320,568},{640,360}}
+for _,size in ipairs(sizes) do
+    screen.AbsoluteSize=r.Vector2.new(size[1],size[2])
+    input.TouchEnabled=size[1]<900
+    resize.fire()
+    for level=1,4 do
+        state.packLv=level
+        state.seq+=1
+        state.event="search"
+        net.OnClientEvent.fire(state)
+        frame(if level==4 then "bag"..size[1] else nil)
+        touchDrag(level)
+        click("An toàn")
+        frame()
+        key("J")
+        frame(if level==4 then "journal"..size[1] else nil)
+        key("J")
+        state.event="sample" state.inspect=2
+        net.OnClientEvent.fire(state)
+        assert(find(screen,"Đặt lại"))
+        frame(if level==4 then "view"..size[1] else nil)
+        key("B")
+        state.inspect=nil state.event="locker" state.home=true
+        net.OnClientEvent.fire(state)
+        frame()
+        click("Mua đồ")
+        frame()
+        state.home=false
+    end
+end
+print("PASS: drag targets and control bounds on 7 screens and 4 bag levels")

@@ -10,18 +10,27 @@ local function mock(obj)
     obj.WaitForChild=function(self,k) return self[k] end
     return obj
 end
-local ghost,actionButton
+local ghost,actionButton,floating
 local planes={}
 local function new(class,parent)
-    local obj={ClassName=class,Parent=parent,AbsoluteSize=r.Vector2.new(900,710),
+    local obj={ClassName=class,Parent=parent,AbsolutePosition=r.Vector2.zero,
+        GetAttribute=function(self,key)return self["attr"..key] end,
+        SetAttribute=function(self,key,value) self["attr"..key]=value end,AbsoluteSize=r.Vector2.new(900,710),
         Activated=signal(),InputBegan=signal(),GetPropertyChangedSignal=signal,
         ClearAllChildren=function() end,Destroy=function() end}
     return setmetatable(obj,{__newindex=function(self,k,v)
         rawset(self,k,v)
         if k=="Text" and v=="Va chạm  [F]" then actionButton=self end
         if k=="ZIndex" and v==40 then ghost=self end
+        if k=="ZIndex" and v==42 then floating=self end
         if k=="Parent" and class=="Frame" and self.Size and self.Size.X.Offset==354 then
-            if self.Size.Y.Offset==236 then planes.left=self end
+            if self.Size.Y.Offset==236 then
+                if planes.left then
+                    self.AbsoluteSize=planes.left.AbsoluteSize
+                    self.AbsolutePosition=planes.left.AbsolutePosition
+                end
+                planes.left=self
+            end
             if self.Size.Y.Offset==295 then planes.right=self end
         end
     end})
@@ -30,17 +39,17 @@ local net={OnClientEvent=signal(), FireServer=function(self,op,cmd,seq)
     self.op=op
     if op=="move" then self.cmd=cmd self.seq=seq end
 end}
-local rs=mock({Gear={field=require("../src/shared/Field"),colors={"ffffff"},grades={"Thường"},displayId=function() end},
+local rs=mock({Gear={byIcon={},chapters={},collection={},field=require("../src/shared/Field"),colors={"ffffff"},grades={"Thường"},displayId=function() end},
     SlotGrid=require("../src/shared/SlotGrid"),LastCoreEvents=net})
-local input={InputBegan=signal(), InputChanged=signal(),InputEnded=signal(),WindowFocusReleased=signal()}
+local input={GetFocusedTextBox=function()return nil end,InputBegan=signal(), InputChanged=signal(),InputEnded=signal(),WindowFocusReleased=signal()}
 local world=mock({GetServerTimeNow=function() return 101 end,LastCore={GetDescendants=function()return {}end,DescendantAdded=signal()},
     LastCoreDrops={GetChildren=function()return {}end,ChildAdded=signal()}})
 local services={Players={LocalPlayer=mock({PlayerGui={}})},ReplicatedStorage=rs,UserInputService=input,
-    ProximityPromptService={},RunService={RenderStepped=signal()}}
+    ProximityPromptService={},GuiService={GetGuiInset=function()return r.Vector2.new(0,36),r.Vector2.zero end},RunService={RenderStepped=signal()}}
 local env=table.clone(r)
 env.Instance={new=new}
 env.game={GetService=function(_,k) return services[k] end}
-env.script={Parent=mock({FieldView={weather=function()end},ItemModels={thumbnail=function()return true end}})}
+env.script={Parent=mock({PackLayout=luau.load(fs.readFile("src/client/PackLayout.luau"),{environment=env})(),Journal=luau.load(fs.readFile("src/client/Journal.luau"),{environment=env})(),Inspection=require("../src/client/Inspection"),LootFeedback={discovery=function()end,silence=function()end},FieldView={weather=function()end},ItemModels={thumbnail=function()return true end}})}
 env.task={spawn=function()end}
 env.workspace=world
 env.require=function(m) return m end
@@ -72,11 +81,18 @@ for _,device in {E.UserInputType.MouseButton1,E.UserInputType.Touch} do
             input.InputChanged.fire(motion)
             assert(ghost.Visible and ghost.Parent==planes.right)
             assert(ghost.Position.Y.Offset==59*(row-1)+1)
+            -- A discovery packet can arrive during a gesture. It must not
+            -- recreate the bag, move the preview or clear the active finger.
+            local cached=planes.right
+            state.event=nil
+            net.OnClientEvent.fire(state)
+            assert(planes.right==cached and ghost.Visible and ghost.Parent==cached)
+            assert(ghost.Position.Y.Offset==59*(row-1)+1 and floating.Visible)
             down.Position=motion.Position
             net.cmd=nil
             input.InputEnded.fire(down)
             assert(net.cmd and net.cmd.y==row and net.cmd.x==3 and net.seq==1)
-            assert(not ghost.Visible)
+            assert(not ghost.Visible and not floating.Visible)
             cases+=1
         end
     end

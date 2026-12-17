@@ -2,7 +2,7 @@
 local M={}
 local online=not game:GetService("RunService"):IsStudio() and (game.PlaceId or 0)>0
 local db
-local keys={"cash","weapon","owned","packLv","baseLv","vault","safe","bag","delivered"}
+local keys={"discovered","autoPack","cash","weapon","owned","packLv","baseLv","vault","safe","bag","delivered"}
 local function snapshot(p)
     local d={version=1}
     for _,k in ipairs(keys) do

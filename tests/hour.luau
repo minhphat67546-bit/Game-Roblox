@@ -57,7 +57,7 @@ env.task={
     end,
     wait=coroutine.yield,
 }
-env.script={Parent=mock({Career="Career",Encounter="Encounter",Loot="Loot"})}
+env.script={Parent=mock({Packing="Packing",Career="Career",Encounter="Encounter",Loot="Loot"})}
 env.Random={new=function()return {NextInteger=function(_,a)return a end}end}
 env.os={clock=function()return clock end}
 local mods={}
