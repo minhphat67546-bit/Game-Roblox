@@ -1,0 +1,202 @@
+-- Exercise the shipped encounter code. Only the engine raycast, health, time and
+-- network sinks are simulated. Positions and directions use Roblox value types.
+local fs=require("@lune/fs")
+local luau=require("@lune/luau")
+local roblox=require("@lune/roblox")
+local place=roblox.deserializePlace(fs.readFile("LastCore.rbxlx"))
+local rs=place.ReplicatedStorage
+local server=place.ServerScriptService
+local v=roblox.Vector3.new
+local now,wall=0,false
+local world={}
+function world:GetServerTimeNow() return now end
+function world:Raycast(_,_,params)
+    assert(params.RespectCanCollide and #params.FilterDescendantsInstances==1)
+    if wall then return {Instance={IsDescendantOf=function() return false end}} end
+    return nil
+end
+
+local function service(container)
+    return {WaitForChild=function(_,key) return container[key] end}
+end
+local modules={}
+local function loadModule(obj)
+    if not modules[obj] then
+        local env={
+            game={GetService=function(_,name) assert(name=="ReplicatedStorage") return service(rs) end},
+            script={Parent=service(obj.Parent)}, require=loadModule, workspace=world,
+            RaycastParams={new=function() return {} end}, Enum=roblox.Enum,
+        }
+        modules[obj]=luau.load(obj.Source,{environment=env,debugName=obj.Name})()
+    end
+    return modules[obj]
+end
+local Loot=loadModule(server.Loot)
+local Field=loadModule(rs.Field)
+local Encounter=loadModule(server.Encounter)
+local function item(price,x)
+    return {value=price,w=1,h=1,name="A"..price,x=x or 1,y=1,icon=1,grade=1}
+end
+local function values(prices)
+    local list={}
+    for i,price in ipairs(prices) do list[i]=item(price,i) end
+    return list
+end
+for _,case in ipairs({
+    {{107},107},{{400,200},200},{{300,300,300},300},
+    {{100,200,400,900},400},{{200,100,500,700},500},{{101,105,111},105},
+    {{600,200,100,700},200},
+}) do
+    local p=Loot.new()
+    p.bag=values(case[1])
+    local d=Loot.jostle(p,10)
+    assert(#d.items==1 and d.items[1].value==case[2])
+    assert(#p.bag==#case[1]-1 and p.seq==1)
+end
+assert(not Loot.jostle(Loot.new(),1))
+print("PASS: mean price, ties, non-integral mean, single and empty bags")
+
+local actors={}
+local function actor(uid)
+    local plr={DisplayName="Player "..uid,UserId=uid}
+    local p=Loot.new()
+    local hum={Health=100}
+    function hum:TakeDamage(amount) self.Health=math.max(0,self.Health-amount) end
+    local character={FindFirstChildOfClass=function(self,cls)
+        if cls=="Humanoid" then return hum end
+        if cls=="ForceField" then return self.shield end
+    end}
+    p.character=character
+    p.root={Parent=character,CFrame=roblox.CFrame.identity}
+    actors[plr]=p
+    return plr,p,hum
+end
+local user,a=actor(1)
+local victim,b,health=actor(2)
+local drops,events,updates={},{},{}
+local remote={
+    FireAllClients=function(_,event) table.insert(events,event) end,
+    FireClient=function(_,who,event) assert(actors[who] and event.effect=="miss") end,
+}
+local act=Encounter(actors,function(plr) return actors[plr].root end,remote,
+    function(plr,_,reason) table.insert(updates,{plr,reason}) end,
+    function(drop,pos) table.insert(drops,{drop,pos}) end)
+
+local function try(z1,z2)
+    a.root.Position=v(0,3,z1)
+    b.root.Position=v(0,3,z2)
+    act(user)
+end
+b.bag=values({200,1000,2000,800})
+b.safe=values({99999})
+b.vault=values({70000})
+b.core=true
+b.weapon=3
+b.held=b.bag[2]
+local kept=b.bag[3]
+try(175,171)
+assert(health.Health==100 and #events==1 and #drops==1 and #updates==1)
+assert(drops[1][1].items[1].value==1000 and updates[1][1]==victim and updates[1][2]=="jostle")
+assert(not b.held and b.core and b.safe[1].value==99999 and b.vault[1].value==70000)
+assert(kept==b.bag[2] and kept.x==3 and #b.bag==3)
+assert(not Loot.manage(b,"discard",1,false,0,1))
+local dropped=drops[1][1]
+a.bag={{x=1,y=1,w=6,h=5}}
+assert(not Loot.pickup(a,dropped) and #dropped.items==1)
+a.bag={}
+assert(Loot.pickup(a,dropped) and a.bag[1].value==1000)
+assert(not Loot.pickup(b,dropped) and #b.bag==3)
+now=1 try(175,171)
+now=4 try(175,171)
+assert(#drops==1 and health.Health==100)
+now=10 try(175,171)
+assert(#drops==2 and health.Health==100)
+print("PASS: no outer damage, safe/vault/core retained, immunity, stale request, one pickup")
+
+for _,pair in {{122,120},{-120,-122},{174,175},{175,165},{120,121}} do
+    now+=12 try(pair[1],pair[2])
+end
+wall=true
+now+=12 try(175,171)
+now+=12 try(50,48)
+wall=false
+b.character.shield=true
+now+=12 try(50,48)
+b.character.shield=false
+b.dead=true
+now+=12 try(50,48)
+b.dead=false
+a.search={}
+now+=12 try(50,48)
+a.search=nil
+assert(#events==2 and #drops==2 and health.Health==100)
+assert(Field.inCore(v(120,0,0)) and not Field.inCore(v(121,0,0)))
+print("PASS: both directions across boundary, wall, facing, range, force field, death and search")
+
+a.held=a.bag[1]
+for weapon=0,3 do
+    a.weapon=weapon
+    local stats=Field.combat[weapon]
+    now+=5
+    try(80,80-stats.range-1)
+    assert(health.Health==100)
+    now+=1
+    try(80,80-stats.range)
+    assert(health.Health==100-stats.damage and events[#events].weapon==weapon and not a.held)
+    now+=stats.cooldown*.9
+    try(80,78)
+    assert(health.Health==100-stats.damage)
+    health.Health=100
+end
+local third,c=actor(3)
+c.root.Position=v(0,3,79)
+now+=3 try(80,75)
+assert(events[#events].target==third.UserId and #drops==2)
+local dead=Loot.new()
+dead.bag=values({4200,500,700,900})
+dead.bag[1].risk=true dead.bag[2].risk=true
+dead.weapon=1 dead.core=true
+local loss=Loot.loss(dead,true)
+assert(loss.core and #loss.items==1 and loss.items[1].value==500)
+assert(#dead.bag==3 and not dead.core and table.find(dead.bag,loss.items[1])==nil)
+print("PASS: core melee, sword, staff, bow, nearest target, cooldowns and death protection")
+
+local function low(lo) return lo end
+local function high(_,hi) return hi end
+for i=0,36 do
+    local wave=Loot.disaster(i,low)
+    assert((wave~=nil)==(i==12 or i==24 or i==36))
+end
+for i,roll in {low,high} do
+    local wave=Loot.disaster(12,roll)
+    assert(wave.kind==i and #wave.sites==3)
+    local seen={}
+    for _,site in wave.sites do
+        assert(not seen[site.district] and site.drop.slot==12)
+        seen[site.district]=true
+        assert(not Field.inCore(v(site.x,2,site.z)) and #site.drop.items==2)
+        local p=Loot.new()
+        assert(Loot.pickup(p,site.drop) and #p.bag==2)
+        assert(not Loot.pickup(p,site.drop))
+    end
+end
+print("PASS: hourly slots, both events, distinct sites outside core, single-use supplies")
+
+-- Build the shop weapons through the same local model cache as the client.
+local visuals=table.clone(roblox)
+local services={
+    ReplicatedStorage=service(rs),
+    Players={PlayerAdded={Connect=function() end},GetPlayers=function() return {} end},
+}
+visuals.game={GetService=function(_,key) return services[key] end}
+local art=luau.load(place.StarterPlayer.StarterPlayerScripts.ItemModels.Source,
+    {environment=visuals,debugName="ItemModels"})()
+for _,weapon in ipairs(loadModule(rs.Gear).weapons) do
+    local id=weapon[3]
+    local model=art.model(id)
+    assert(model~=art.model(id) and #model:GetChildren()>1)
+    for _,piece in ipairs(model:GetChildren()) do
+        assert(piece.Massless and not piece.CanCollide and not piece.CanTouch and not piece.CanQuery)
+    end
+end
+print("PASS: three noncolliding weapon models, independent clones")

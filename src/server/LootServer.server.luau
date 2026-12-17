@@ -5,6 +5,9 @@ local RS=game:GetService("ReplicatedStorage")
 local Map=workspace:WaitForChild("LastCore")
 local Loot=require(script.Parent:WaitForChild("Loot"))
 local Career=require(script.Parent:WaitForChild("Career"))
+local Field=require(RS:WaitForChild("Field"))
+local Encounter=require(script.Parent:WaitForChild("Encounter"))
+local disaster=nil
 local net=RS:WaitForChild("LastCoreEvents")
 local rng=Random.new()
 local started=workspace:GetServerTimeNow()
@@ -56,6 +59,10 @@ local function send(plr,msg,special,inspect)
     s.reset=s.reset+started
     s.coreNext=s.coreNext+started
     s.home=isHome(plr)
+    s.protectedUntil=p.protectedUntil
+    if disaster and disaster.slot==Loot.clock(clock()) then
+        s.disaster=disaster.kind
+    end
     s.unit=p.unit
     s.persist=p.persist==true
     p.glass=s.scan and s.scan.glass
@@ -64,6 +71,7 @@ local function send(plr,msg,special,inspect)
     s.event=special
     s.inspect=inspect
     plr:SetAttribute("LastCoreHeld",Loot.heldId(p))
+    plr:SetAttribute("LastCoreWeapon",p.weapon)
     p.lastFound=s.found
     p.home=s.home
     net:FireClient(plr,s)
@@ -72,51 +80,78 @@ local function all(except,msg)
     for plr in pairs(profiles) do if plr~=except then send(plr,msg) end end
 end
 local function makeDrop(drop,position)
+    local event=drop.kind and Field.events[drop.kind]
+    local color=event and Color3.fromHex(event.color) or Color3.fromRGB(255,175,76)
     local bag=Instance.new("Part")
     bag.Name="LostPack"
     bag.Size=Vector3.new(3.6,2.5,2.6)
     bag.Anchored=true
     bag.CanCollide=false
     bag.CanTouch=false
+    bag.CanQuery=false
     bag.Material=Enum.Material.Metal
     bag.Color=Color3.fromRGB(78,55,64)
     bag.Position=Vector3.new(position.X,math.max(2,position.Y-1.45),position.Z)
-    bag.Parent=packs
+    if event then
+        bag:SetAttribute("District",drop.area)
+        bag:SetAttribute("Weather",drop.kind)
+    end
     local bar=Instance.new("Part")
     bar.Name="Signal"
     bar.Anchored=true
     bar.CanCollide=false
     bar.CanTouch=false
+    bar.CanQuery=false
     bar.Size=Vector3.new(3.77,0.45,2.74)
     bar.CFrame=bag.CFrame
     bar.Material=Enum.Material.Neon
-    bar.Color=Color3.fromRGB(255,175,76)
+    bar.Color=color
     bar.Parent=bag
+    if event then
+        local light=Instance.new("PointLight")
+        light.Color=color
+        light.Brightness=2
+        light.Range=18
+        light.Parent=bag
+        for _,sign in ipairs({-1,1}) do
+            local strap=bar:Clone()
+            strap.Size=Vector3.new(.24,2.58,2.66)
+            strap.CFrame=bag.CFrame*CFrame.new(1.2*sign,0,0)
+            strap.Parent=bag
+        end
+    end
     local prompt=Instance.new("ProximityPrompt")
     prompt.Name="Salvage"
     prompt.HoldDuration=0.55
     prompt.MaxActivationDistance=11
-    prompt.RequiresLineOfSight=false
-    prompt.ActionText="Nhặt đồ rơi"
+    prompt.RequiresLineOfSight=true
+    prompt.ActionText=event and "Nhận tiếp tế" or "Nhặt đồ rơi"
     prompt.Parent=bag
     -- Vòng đời đồ rơi dùng đồng hồ thực, độc lập với nút tua thử rương.
     local deadline=os.clock()+Loot.lifetime
+    local function remaining()
+        if event then return (drop.slot+1)*Loot.period-clock() end
+        return deadline-os.clock()
+    end
     local function update()
-        prompt.ObjectText=(drop.core and "Pin lõi + " or "")..#drop.items.." món  •  "..math.max(0,math.ceil(deadline-os.clock())).."s"
+        local contents=#drop.items==1 and drop.items[1].name or #drop.items.." món"
+        prompt.ObjectText=(drop.core and "Pin lõi + " or "")..contents.."  •  "..math.max(0,math.ceil(remaining())).."s"
     end
     update()
     prompt.Triggered:Connect(function(plr)
         local p=profiles[plr]
-        if not p or os.clock()>=deadline or not near(plr,bag,12) then return end
+        if not p or p.dead or p.exiting or not bag.Parent or remaining()<=0 or not near(plr,bag,12) then return end
         local ok,msg=Loot.pickup(p,drop)
         if ok and #drop.items==0 and not drop.core then bag:Destroy() else update() end
         send(plr,msg)
     end)
+    bag.Parent=packs
     task.spawn(function()
-        while bag.Parent and os.clock()<deadline do update() task.wait(1) end
+        while bag.Parent and remaining()>0 do update() task.wait(1) end
         if bag.Parent then bag:Destroy() end
     end)
 end
+local act=Encounter(profiles,alive,net,send,makeDrop)
 local function bindPlayer(plr)
     if profiles[plr] or waiting[plr] then return end
     local p=Loot.new()
@@ -142,7 +177,7 @@ local function bindPlayer(plr)
         local v=root and root.Position or p.last
         if not v then return end
         if v.Y< -5 and p.last then v=p.last end
-        local inside=v.X*v.X+v.Z*v.Z<=Loot.innerRadius*Loot.innerRadius
+        local inside=Field.inCore(v)
         local drop=Loot.loss(p,inside)
         if drop then
             makeDrop(drop,v)
@@ -245,6 +280,12 @@ local function refresh()
     local current,on,_,nextCore=Loot.clock(t)
     if current~=slot then
         slot=current
+        disaster=Loot.disaster(current,random)
+        if disaster then
+            for _,site in ipairs(disaster.sites) do
+                makeDrop(site.drop,Vector3.new(site.x,3,site.z))
+            end
+        end
         local district=Loot.redDrop(shared,current,random)
         all(nil,on and ("Lõi mở 5 phút! Đồ đỏ xuất hiện tại "..district..".") or "Đợt rương mới đã xuất hiện.")
     elseif nextCore-t<=60 and warned~=nextCore then
@@ -267,6 +308,7 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     if p.request and t-p.request<0.045 then return end
     p.request=t
     if not alive(plr) then send(plr,"Hãy đợi hồi sinh.") return end
+    if op=="act" then act(plr) return end
     if op=="sample" then
         if Run:IsStudio() and #Players:GetPlayers()==1 and not p.persist and not p.search then
             local index,msg=Loot.sample(p)
@@ -274,9 +316,10 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
         end
         return
     end
-    if op=="skip" then
+    if op=="skip" or op=="hour" then
         if Run:IsStudio() and #Players:GetPlayers()==1 then
             local _,_,upcoming=Loot.clock(clock())
+            if op=="hour" then upcoming=(math.floor(clock()/3600)+1)*3600 end
             started=workspace:GetServerTimeNow()-upcoming-0.1
             refresh()
         end

@@ -1,4 +1,5 @@
 local cfg = {
+    field=require(script.Parent:WaitForChild("Field")),
     grades={"Thường","Tốt","Hiếm","Sử thi","Huyền thoại","Độc bản"},
     colors={"D2DFE6","63E6A5","58B5FF","CE91FF","FFD064","FF515C"},
     chances={Outer={70,25,5,0,0},Inner={20,40,30,9,1},Core={0,0,0,80,20}},

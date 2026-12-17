@@ -31,7 +31,7 @@ for _,obj in game:GetDescendants() do
         count+=1
     end
 end
-assert(count==8 and client.LootHUD and client.ItemModels)
+assert(count==11 and client.LootHUD and client.ItemModels and client.FieldView and rs.Field and game.ServerScriptService.Encounter)
 assert(#game.Workspace.LastCore:GetDescendants()==7482)
 assert(#rs.ItemArt:GetChildren()==36)
 print("PASS: place, map, modules and packed assets")

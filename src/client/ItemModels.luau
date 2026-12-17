@@ -84,7 +84,43 @@ local function nativeModel(id)
             shape(v(2*radius*math.tan(math.pi/n)+.01,.055,.07),frame*rot(0,0,a)*cf(0,radius,0),color)
         end
     end
-    if id==76 then
+    -- Shop icons 14..16 also identify the hand models. Their origin is the grip.
+    if id==14 then
+        shape(v(.19,1.12,.19),cf(),dark)
+        for y=-2,2 do shape(v(.21,.042,.21),cf(0,y*.19,0),gold) end
+        shape(v(.33,.33,.33),cf(0,-.61,0),gold,Enum.PartType.Ball)
+        shape(v(1.18,.14,.25),cf(0,.54,0),gold)
+        shape(v(.41,.41,.26),cf(0,.57,0)*rot(0,0,.785),dark)
+        shape(v(.23,.23,.29),cf(0,.57,0)*rot(0,0,.785),ivory,nil,true)
+        shape(v(.32,2.44,.12),cf(0,1.94,0),"B4CCD5")
+        shape(v(.09,2.43,.15),cf(0,1.94,0),ivory,nil,true)
+        for _,s in {-1,1} do
+            shape(v(.055,2.45,.08),cf(s*.17,1.94,0),gold)
+            shape(v(.32,.09,.21),cf(s*.59,.64,0)*rot(0,0,s*.68),gold)
+        end
+        shape(v(.27,.27,.11),cf(0,3.16,0)*rot(0,0,.785),ivory,nil,true)
+    elseif id==15 then
+        shape(v(.13,3.62,.13),cf(0,.45,0),dark)
+        for _,s in {-1,1} do
+            shape(v(.04,3.36,.04),cf(0,.5,s*.07),"92EBFF",nil,true)
+            shape(v(.23,.12,.23),cf(0,s*.44,0),gold)
+            shape(v(.14,.92,.15),cf(s*.31,2.56,0)*rot(0,0,-s*.55),"70B5DB")
+            shape(v(.16,.52,.17),cf(s*.45,3.09,0)*rot(0,0,s*.53),ivory)
+        end
+        for i=0,2 do shape(v(.3-i*.04,.09,.3-i*.04),cf(0,2.1-i*.14,0),gold) end
+        shape(v(.51,.51,.51),cf(0,2.86,0)*rot(.58,.1,.785),"6EEBFF",nil,true)
+        shape(v(.18,.18,.18),cf(0,-1.36,0),gold)
+    elseif id==16 then
+        shape(v(.17,.89,.18),cf(),dark)
+        for _,s in {-1,1} do
+            shape(v(.24,.22,.25),cf(0,s*.45,0),gold)
+            shape(v(.17,.84,.18),cf(0,s*.86,-.10)*rot(-s*.29,0,0),dark)
+            shape(v(.16,.82,.15),cf(0,s*1.54,.02)*rot(s*.68,0,0),gold)
+            shape(v(.12,.54,.12),cf(0,s*1.98,.44)*rot(s*.9,0,0),"CB97FF",nil,true)
+            shape(v(.035,2.15,.035),cf(0,s*1.07,.65),ivory,nil,true)
+        end
+        shape(v(.27,.27,.27),cf(0,0,-.15)*rot(.7,0,0),"D99BFF",nil,true)
+    elseif id==76 then
         disk(1.44,.3,cf(),gold)
         disk(1.32,.32,cf(),dark)
         ring(.25,cf(0,.8,0),gold,14)
@@ -139,6 +175,39 @@ function Art.model(id)
     return models[id]:Clone()
 end
 
+local function equipWeapon(model,hand,weapon)
+    local grip=Instance.new("Part")
+    grip.Name="Grip"
+    grip.Size=Vector3.new(.1,.1,.1)
+    grip.Transparency=1
+    grip.CanCollide,grip.CanQuery,grip.CanTouch,grip.Massless=false,false,false,true
+    local offset=CFrame.new(0,-hand.Size.Y*.34,-.36)*CFrame.Angles(weapon==1 and -.92 or -.28,0,0)
+    grip.CFrame=hand.CFrame*offset
+    model:PivotTo(grip.CFrame)
+    for _,part in model:GetChildren() do
+        part.Anchored=false
+        local link=Instance.new("WeldConstraint")
+        link.Part0,link.Part1,link.Parent=grip,part,grip
+    end
+    grip.Parent=model
+    local joint=Instance.new("Weld")
+    joint.Name="Swing"
+    joint.C0=offset
+    joint.Part0,joint.Part1,joint.Parent=hand,grip,model
+end
+
+function Art.swing(uid,weapon)
+    if weapon<=0 then return end
+    local owner=players:GetPlayerByUserId(uid)
+    local char=owner and owner.Character
+    local model=char and char:FindFirstChild("HeldRelic")
+    local joint=model and model:FindFirstChild("Swing")
+    if not joint then return end
+    local turn=if weapon==1 then CFrame.Angles(-.65,.9,0) else CFrame.Angles(-.32,0,0)
+    local info=TweenInfo.new(.14,Enum.EasingStyle.Quad,Enum.EasingDirection.Out,0,true)
+    game:GetService("TweenService"):Create(joint,info,{C0=joint.C0*turn}):Play()
+end
+
 local function watch(player)
     local revision = 0
     local function refresh()
@@ -149,12 +218,18 @@ local function watch(player)
         local old = char:FindFirstChild("HeldRelic")
         if old then old:Destroy() end
         local id = player:GetAttribute("LastCoreHeld")
-        if not id then return end
+        local weapon=player:GetAttribute("LastCoreWeapon") or 0
+        if not id and weapon==0 then return end
         local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
         if not hand then return end
-        local model = Art.model(id)
+        local model = Art.model(id or 13+weapon)
         if current~=revision or char~=player.Character or not hand.Parent then model:Destroy() return end
         model.Name = "HeldRelic"
+        if not id then
+            equipWeapon(model,hand,weapon)
+            model.Parent=char
+            return
+        end
         model:PivotTo(hand.CFrame*CFrame.new(0,-hand.Size.Y*.42,-.86)*CFrame.Angles(0,math.pi,0))
         for _,part in model:GetChildren() do
             part.Anchored = false
@@ -171,6 +246,7 @@ local function watch(player)
         refresh()
     end
     player:GetAttributeChangedSignal("LastCoreHeld"):Connect(refresh)
+    player:GetAttributeChangedSignal("LastCoreWeapon"):Connect(refresh)
     player.CharacterAdded:Connect(attach)
     if player.Character then attach(player.Character) end
 end

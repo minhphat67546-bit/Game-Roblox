@@ -7,6 +7,7 @@ local net=RS:WaitForChild("LastCoreEvents")
 local cfg=require(RS:WaitForChild("Gear"))
 local Grid=require(RS:WaitForChild("SlotGrid"))
 local Art=require(script.Parent:WaitForChild("ItemModels"))
+local FieldView=require(script.Parent:WaitForChild("FieldView"))
 local ui=Instance.new("ScreenGui")
 ui.Name="PackHUD"
 ui.ResetOnSpawn=false
@@ -83,6 +84,37 @@ local skip=btn(hud,"Studio  /  Tua 1 đợt",0,126,179,29,card,accent,function()
 skip.Visible=false
 local sample=btn(hud,"Thử LC76–79",184,126,147,29,card,gold,function() net:FireServer("sample") end)
 sample.Visible=false
+local hour=btn(hud,"Thử sự kiện 1 giờ",0,160,179,29,card,gold,function() net:FireServer("hour") end)
+hour.Visible=false
+local eventText=text(hud,"",0,126,331,30,14,gold,true)
+eventText.BackgroundColor3=deep
+eventText.BackgroundTransparency=.08
+eventText.Visible=false
+local ready,actionDelay=0,1
+local function act()
+    if not st or active or input:GetFocusedTextBox() or workspace:GetServerTimeNow()<ready then return end
+    net:FireServer("act")
+end
+local action=btn(ui,"Va chạm  [F]",0,0,145,51,card,accent,act)
+action.Visible=false
+action.AnchorPoint=Vector2.new(1,.5)
+action.Position=UDim2.new(1,-22,.53,0)
+local actionScale=Instance.new("UIScale",action)
+local refill=el(action,0,48,145,3,accent)
+local function updateAction()
+    local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+    action.Visible=st~=nil and not active and root~=nil
+    if not action.Visible then return end
+    local style=cfg.field.action(root.Position,st.weapon)
+    local remaining=math.max(0,ready-workspace:GetServerTimeNow())
+    local color=hex(style.color)
+    local suffix=input.TouchEnabled and "" or "   [F]"
+    action.Text=remaining>0 and string.format("%.1f s",remaining) or style.label..suffix
+    action.TextColor3=remaining>0 and dim or color
+    action.BackgroundColor3=style.damage>0 and hex("542431") or card
+    refill.BackgroundColor3=color
+    refill.Size=UDim2.new(math.clamp(1-remaining/actionDelay,0,1),0,0,3)
+end
 local curtain=el(ui,0,0,0,0,hex("030C12"))
 curtain.Size=UDim2.fromScale(1,1)
 curtain.BackgroundTransparency=.33
@@ -97,6 +129,7 @@ local function resize()
     main.Size=UDim2.fromOffset(776,501+extra)
     local sz=ui.AbsoluteSize
     scale.Scale=math.max(.3,math.min((sz.X-18)/776,(sz.Y-28)/(501+extra),1.23))
+    actionScale.Scale=math.clamp(sz.X/700,.78,1)
     hs.Scale=math.max(.66,math.min(1,(sz.X-40)/331,sz.Y/490))
 end
 ui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
@@ -265,7 +298,7 @@ local function displaySelection()
 
     if sel then
         local w,h=sizeOf(sel)
-        info.Text=sel.it.name.."   •   "..cfg.grades[sel.it.grade].."   •   "..w.." × "..h.."   •   "..money(sel.it.value).." xu"..(sel.it.risk and "   /   Rơi nếu để ở balo trong nhà máy" or "")
+        info.Text=sel.it.name.."   •   "..cfg.grades[sel.it.grade].."   •   "..w.." × "..h.."   •   "..money(sel.it.value).." xu"..(sel.it.risk and "   /   Có thể rơi khi bị hạ trong lõi" or "")
     else
         info.Text=st.core and "Đang giữ pin lõi. Về kho để giao." or (st.home and "Chọn món từ kho hoặc balo để bán. Bấm Mua đồ để nâng cấp và trang bị." or "Kéo tới ô đặt • E hoặc chạm để nhặt nhanh • R xoay • Chuột phải hủy")
     end
@@ -341,7 +374,7 @@ local function shop()
     text(left,"VŨ KHÍ   /   Giữ món đắt nhất khi bị hạ",2,106,351,26,13,gold)
     for i,rowInfo in ipairs(cfg.weapons) do
         local owned=st.owned[tostring(i)]
-        row(136+(i-1)*53,rowInfo[3],rowInfo[1],"Giữ thêm "..i.." món",st.weapon==i and "Đang dùng" or owned and "Trang bị" or (money(rowInfo[2]).." xu"),st.weapon~=i,"weapon",i)
+        row(136+(i-1)*53,rowInfo[3],rowInfo[1],cfg.field.combat[i].damage.." HP  •  Giữ "..i.." món",st.weapon==i and "Đang dùng" or owned and "Trang bị" or (money(rowInfo[2]).." xu"),st.weapon~=i,"weapon",i)
     end
 end
 render=function()
@@ -442,6 +475,7 @@ show=function(k)
     stopSweep()
     dismiss()
     if not st then return end
+    action.Visible=false
     active=true tab=k page=1 sel=nil press=nil ghost.Visible=false
     curtain.Visible=true hud.Visible=false toast.Visible=false prompts.Enabled=false
     render()
@@ -498,6 +532,10 @@ input.InputBegan:Connect(function(ev,used)
         sweeping=true lastOrder=nil
         if not mouse then mouse=input:GetMouseLocation()-game:GetService("GuiService"):GetGuiInset() end
         quick(mouse)
+        return
+    end
+    if not active and not used and (ev.KeyCode==Enum.KeyCode.F or ev.KeyCode==Enum.KeyCode.ButtonR2) then
+        act()
         return
     end
     if ev.KeyCode==Enum.KeyCode.B and not used then
@@ -591,10 +629,26 @@ local function update()
     end
 end
 net.OnClientEvent:Connect(function(data)
+    if data.effect then
+        if data.effect=="strike" then
+            FieldView.strike(data)
+            Art.swing(data.actor,data.weapon)
+        end
+        if not data.actor or data.actor==plr.UserId then
+            ready=data.ready
+            actionDelay=math.max(.01,ready-workspace:GetServerTimeNow())
+            say(data.msg)
+        end
+        return
+    end
     if not st or st.seq~=data.seq then dismiss() sel=nil press=nil ghost.Visible=false end
     st=data
     skip.Visible=data.test
     sample.Visible=data.test
+    hour.Visible=data.test
+    eventText.Position=UDim2.fromOffset(0,data.test and 194 or 126)
+    eventText.Visible=data.disaster~=nil
+    FieldView.weather(data.disaster)
     if data.event=="search" then show("loot")
     elseif data.event=="sample" then show("safe")
     elseif data.event=="locker" then show("vault")
@@ -616,6 +670,7 @@ local function mm(n)
     return string.format("%02d:%02d",math.floor(t/60),t%60)
 end
 game:GetService("RunService").RenderStepped:Connect(function(dt)
+    updateAction()
     if model then
         if not spin then yaw+=dt*.38 end
         model:PivotTo(CFrame.Angles(pitch,yaw,0))
@@ -635,10 +690,22 @@ task.spawn(function()
             local t=workspace:GetServerTimeNow()
             local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
             local v=root and root.Position or Vector3.new(500,0,500)
-            zone.Text="CĂN CỨ "..st.unit.."  /  "..(st.home and "KHO" or v.X*v.X+v.Z*v.Z<=14400 and "VÒNG TRONG" or "VÒNG NGOÀI")
+            local inside=cfg.field.inCore(v)
+            zone.Text="CĂN CỨ "..st.unit.."  /  "..(st.home and "KHO" or inside and "LÕI • PVP" or "VÒNG NGOÀI")
+            zone.TextColor3=inside and red or accent
+            if st.disaster then
+                local event=cfg.field.events[st.disaster]
+                eventText.Text=event.name.."    •    Tiếp tế  "..mm(st.reset-t)
+                eventText.TextColor3=hex(event.color)
+            end
             timer.Text="Rương  "..mm(st.reset-t).."    •    "..(st.active and "Lõi mở  "..mm(st.reset-t) or "Lõi sau  "..mm(st.coreNext-t))
             cash.Text=money(st.cash).." xu    •    "..(st.weapon>0 and cfg.weapons[st.weapon][1] or "Chưa trang bị").."    •    Balo cấp "..st.packLv
             help.Text=st.core and "Giao pin lõi ở căn cứ "..st.unit or st.cells<2 and ("Tìm trong các tòa nhà   •   "..st.cells.."/2 mảnh pin") or "Đã sạc bảo hộ  •  Tìm phòng máy"
+            if inside then
+                help.Text=st.core and "PvP • Giao pin lõi ở căn cứ "..st.unit or "PvP • Hướng về đối thủ để tấn công"
+            elseif (st.protectedUntil or 0)>t then
+                help.Text="Bảo vệ balo   •   "..mm(st.protectedUntil-t)
+            end
             update()
         else net:FireServer("sync") end
     end
@@ -669,7 +736,19 @@ end
 local map=workspace:WaitForChild("LastCore")
 for _,o in ipairs(map:GetDescendants()) do watch(o) end
 map.DescendantAdded:Connect(watch)
-local function dropped(o) if o.Name=="LostPack" then tag(o,"ĐỒ RƠI",gold,330,5) end end
+local function dropped(o)
+    if o.Name~="LostPack" then return end
+    local kind=o:GetAttribute("Weather")
+    if kind then
+        local event=cfg.field.events[kind]
+        local marker=tag(o,"TIẾP TẾ • "..o:GetAttribute("District"),hex(event.color),750,6)
+        marker.Size=UDim2.fromOffset(212,26)
+        marker:FindFirstChildOfClass("TextLabel").Size=UDim2.fromScale(1,1)
+        FieldView.beacon(o,kind)
+    else
+        tag(o,"ĐỒ RƠI",gold,330,5)
+    end
+end
 local packs=workspace:WaitForChild("LastCoreDrops")
 for _,o in ipairs(packs:GetChildren()) do dropped(o) end
 packs.ChildAdded:Connect(dropped)

@@ -1,6 +1,6 @@
 -- Lõi cuối cùng • toạ độ lưới bắt đầu từ 1, góc trên bên trái.
 local cfg=require(game:GetService("ReplicatedStorage"):WaitForChild("Gear"))
-local M={period=300,interval=1800,lifetime=120,innerRadius=120,chances=cfg.chances}
+local M={period=300,interval=1800,lifetime=120,chances=cfg.chances}
 local sizes={bag={6,5},safe={2,2},vault={6,10},loot={6,4}}
 local function integer(v) return type(v)=="number" and v>=1 and v<=1000 and v%1==0 end
 function M.rows(p,k)
@@ -270,6 +270,47 @@ function M.manage(p,op,cmd,home,seq,t)
     end
     return false,"Không thể thực hiện."
 end
+-- Compare scaled values to avoid rounding the mean. Break a tie in the
+-- owner's favor. This does not invoke the death rules or touch the core.
+function M.jostle(p,now)
+    if now<(p.protectedUntil or 0) then return nil,"Đối thủ đang được bảo vệ." end
+    local count=#p.bag
+    if count==0 then return nil,"Balo đối thủ trống." end
+    local total=0
+    for _,it in ipairs(p.bag) do total+=it.value end
+    local closest,distance=1,math.huge
+    for index,it in ipairs(p.bag) do
+        local diff=math.abs(it.value*count-total)
+        if diff<distance or (diff==distance and it.value<p.bag[closest].value) then
+            closest,distance=index,diff
+        end
+    end
+    local it=table.remove(p.bag,closest)
+    if p.held==it then p.held=nil end
+    p.seq+=1
+    p.protectedUntil=now+cfg.field.protection
+    return {items={it},core=false}
+end
+
+-- Every twelfth five-minute cycle, three different districts receive supplies.
+function M.disaster(slot,rand)
+    if slot<=0 or slot%12~=0 then return nil end
+    local kind=rand(1,#cfg.field.events)
+    local wave={kind=kind,slot=slot,sites={}}
+    local choices={1,2,3,4,5,6,7,8}
+    for _=1,3 do
+        local district=table.remove(choices,rand(1,#choices))
+        local items={item(cfg.spec[district],2,false)}
+        local grade=if rand(1,100)<=20 then 5 else rand(3,4)
+        local pool=cfg.items[grade]
+        table.insert(items,item(pool[rand(1,#pool)],grade,false))
+        local angle=(2*district-1)*math.pi/8
+        table.insert(wave.sites,{district=district, x=188*math.sin(angle), z=-188*math.cos(angle),
+            drop={items=items,core=false,slot=slot,kind=kind,area=cfg.areas[district]}})
+    end
+    return wave
+end
+
 function M.loss(p,inside)
     M.close(p)
     p.held=nil

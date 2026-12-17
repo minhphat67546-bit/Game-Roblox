@@ -1,0 +1,68 @@
+-- Clients request one action without specifying a victim, weapon, item or damage.
+local Field = require(game:GetService("ReplicatedStorage"):WaitForChild("Field"))
+local Loot = require(script.Parent:WaitForChild("Loot"))
+
+local function unobstructed(root,target)
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {root.Parent}
+    params.RespectCanCollide = true
+    local hit = workspace:Raycast(root.Position,target.Position-root.Position,params)
+    return not hit or hit.Instance:IsDescendantOf(target.Parent)
+end
+
+return function(profiles,alive,net,send,makeDrop)
+    return function(player)
+        local p = profiles[player]
+        local now = workspace:GetServerTimeNow()
+        if not p or p.dead or p.exiting or p.search or now < (p.nextAction or 0) then return end
+        local root = alive(player)
+        if not root or root.Parent ~= p.character then return end
+        local action = Field.action(root.Position,p.weapon)
+        local candidates = {}
+        for other,profile in pairs(profiles) do
+            if other~=player and not profile.dead and not profile.exiting then
+                local target = alive(other)
+                if target and target.Parent==profile.character and not target.Parent:FindFirstChildOfClass("ForceField") then
+                    table.insert(candidates,{root=target,player=other,profile=profile})
+                end
+            end
+        end
+        local selected = Field.target(root,action,candidates,function(target)
+            return unobstructed(root,target)
+        end)
+        local function miss(msg)
+            p.nextAction = now + 0.45
+            net:FireClient(player,{effect="miss",ready=p.nextAction,msg=msg})
+        end
+        if not selected then
+            miss("Hướng về đối thủ cùng vùng, trong "..action.range.." stud.")
+            return
+        end
+
+        local target = selected.player
+        local position = selected.root.Position
+        local feedback
+        p.nextAction = now + action.cooldown
+        if action == Field.outside then
+            local drop,err = Loot.jostle(selected.profile,now)
+            if not drop then miss(err) return end
+            makeDrop(drop,position)
+            local name = drop.items[1].name
+            send(target,"Bạn làm rơi "..name.." • Bảo vệ "..Field.protection.." giây.","jostle")
+            feedback = target.DisplayName.." làm rơi "..name
+        else
+            -- Reveal the equipped weapon when attacking with a relic on display.
+            if p.held then
+                p.held = nil
+                send(player)
+            end
+            local hum = selected.root.Parent:FindFirstChildOfClass("Humanoid")
+            local before = hum.Health
+            hum:TakeDamage(action.damage)
+            feedback = target.DisplayName.."  −"..math.ceil(before-hum.Health).." HP"
+        end
+        net:FireAllClients({effect="strike",from=root.Position,to=position,actor=player.UserId,
+            target=target.UserId,ready=p.nextAction,weapon=action==Field.outside and -1 or p.weapon,msg=feedback})
+    end
+end

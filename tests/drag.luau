@@ -10,7 +10,7 @@ local function mock(obj)
     obj.WaitForChild=function(self,k) return self[k] end
     return obj
 end
-local ghost
+local ghost,actionButton
 local planes={}
 local function new(class,parent)
     local obj={ClassName=class,Parent=parent,AbsoluteSize=r.Vector2.new(900,710),
@@ -18,6 +18,7 @@ local function new(class,parent)
         ClearAllChildren=function() end,Destroy=function() end}
     return setmetatable(obj,{__newindex=function(self,k,v)
         rawset(self,k,v)
+        if k=="Text" and v=="Va chạm  [F]" then actionButton=self end
         if k=="ZIndex" and v==40 then ghost=self end
         if k=="Parent" and class=="Frame" and self.Size and self.Size.X.Offset==354 then
             if self.Size.Y.Offset==236 then planes.left=self end
@@ -26,19 +27,20 @@ local function new(class,parent)
     end})
 end
 local net={OnClientEvent=signal(), FireServer=function(self,op,cmd,seq)
+    self.op=op
     if op=="move" then self.cmd=cmd self.seq=seq end
 end}
-local rs=mock({Gear={colors={"ffffff"},grades={"Thường"},displayId=function() end},
+local rs=mock({Gear={field=require("../src/shared/Field"),colors={"ffffff"},grades={"Thường"},displayId=function() end},
     SlotGrid=require("../src/shared/SlotGrid"),LastCoreEvents=net})
 local input={InputBegan=signal(), InputChanged=signal(),InputEnded=signal(),WindowFocusReleased=signal()}
-local world=mock({LastCore={GetDescendants=function()return {}end,DescendantAdded=signal()},
+local world=mock({GetServerTimeNow=function() return 101 end,LastCore={GetDescendants=function()return {}end,DescendantAdded=signal()},
     LastCoreDrops={GetChildren=function()return {}end,ChildAdded=signal()}})
 local services={Players={LocalPlayer=mock({PlayerGui={}})},ReplicatedStorage=rs,UserInputService=input,
     ProximityPromptService={},RunService={RenderStepped=signal()}}
 local env=table.clone(r)
 env.Instance={new=new}
 env.game={GetService=function(_,k) return services[k] end}
-env.script={Parent=mock({ItemModels={thumbnail=function()return true end}})}
+env.script={Parent=mock({FieldView={weather=function()end},ItemModels={thumbnail=function()return true end}})}
 env.task={spawn=function()end}
 env.workspace=world
 env.require=function(m) return m end
@@ -108,3 +110,36 @@ net.OnClientEvent.fire(state)
 delayed()
 assert(net.cmd.quick and net.cmd.i==1 and net.seq==2)
 print("PASS: rapid E sweep waits for server and resolves shifted indices")
+
+
+-- Pressing F while looting must not attack another player. Combat packets
+-- must neither replace the inventory state nor interrupt pending transfers.
+local key={KeyCode=E.KeyCode.F,UserInputType=E.UserInputType.Keyboard}
+input.InputBegan.fire(key,false)
+assert(net.op=="move")
+input.InputBegan.fire({KeyCode=E.KeyCode.B},false)
+assert(net.op=="close")
+local localPlayer=services.Players.LocalPlayer
+localPlayer.UserId=7
+local root={Position=r.Vector3.new(0,2,121)}
+localPlayer.Character=mock({HumanoidRootPart=root})
+localPlayer.Character.FindFirstChild=localPlayer.Character.WaitForChild
+local draw=services.RunService.RenderStepped.fire
+draw(.016)
+assert(actionButton.Visible and actionButton.Text=="Va chạm   [F]")
+input.InputBegan.fire(key,false)
+assert(net.op=="act")
+net.op=nil
+state.weapon=2
+root.Position=r.Vector3.new(0,2,119)
+draw(.016)
+assert(actionButton.Text=="Trượng băng   [F]")
+actionButton.Activated.fire()
+assert(net.op=="act")
+net.op=nil
+net.OnClientEvent.fire({effect="miss",ready=101.4,msg="Miss"})
+draw(.016)
+assert(actionButton.Text=="0.4 s")
+input.InputBegan.fire(key,false)
+assert(net.op==nil)
+print("PASS: inventory input isolation, zone-based button, F, tap and cooldown")
