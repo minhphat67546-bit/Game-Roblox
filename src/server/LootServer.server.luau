@@ -151,6 +151,26 @@ local function makeDrop(drop,position)
         if bag.Parent then bag:Destroy() end
     end)
 end
+-- Prompts and joins can arrive at a slot boundary before the next timer tick.
+local slot=0
+local warned=-1
+local function refresh(t)
+    local current,on,_,nextCore=Loot.clock(t)
+    if current~=slot then
+        slot=current
+        disaster=Loot.disaster(current,random)
+        if disaster then
+            for _,site in ipairs(disaster.sites) do
+                makeDrop(site.drop,Vector3.new(site.x,3,site.z))
+            end
+        end
+        local district=Loot.redDrop(shared,current,random)
+        all(nil,on and ("Lõi mở 5 phút! Đồ đỏ xuất hiện tại "..district..".") or "Đợt rương mới đã xuất hiện.")
+    elseif nextCore-t<=60 and warned~=nextCore then
+        warned=nextCore
+        all(nil,"Còn 1 phút tới đợt mở lõi.")
+    end
+end
 local act=Encounter(profiles,alive,net,send,makeDrop)
 local function bindPlayer(plr)
     if profiles[plr] or waiting[plr] then return end
@@ -170,6 +190,7 @@ local function bindPlayer(plr)
         return
     end
     Loot.restoreJournal(p)
+    refresh(clock())
     profiles[plr]=p
     local function lost(ch,leaving)
         if p.character~=ch or p.dead then return end
@@ -216,7 +237,9 @@ local function mount(model,kind)
     prompt.Triggered:Connect(function(plr)
         local p=profiles[plr]
         if not p or not reachable(plr,key) then return end
-        local ok,msg=Loot.open(p,shared,key,kind,clock(),random)
+        local t=clock()
+        refresh(t)
+        local ok,msg=Loot.open(p,shared,key,kind,t,random)
         send(plr,msg,ok and "search" or "notice")
     end)
 end
@@ -274,26 +297,6 @@ task.spawn(function()
     end
 end)
 for _,plr in ipairs(Players:GetPlayers()) do task.spawn(bindPlayer,plr) end
-local slot=0
-local warned=-1
-local function refresh()
-    local t=clock()
-    local current,on,_,nextCore=Loot.clock(t)
-    if current~=slot then
-        slot=current
-        disaster=Loot.disaster(current,random)
-        if disaster then
-            for _,site in ipairs(disaster.sites) do
-                makeDrop(site.drop,Vector3.new(site.x,3,site.z))
-            end
-        end
-        local district=Loot.redDrop(shared,current,random)
-        all(nil,on and ("Lõi mở 5 phút! Đồ đỏ xuất hiện tại "..district..".") or "Đợt rương mới đã xuất hiện.")
-    elseif nextCore-t<=60 and warned~=nextCore then
-        warned=nextCore
-        all(nil,"Còn 1 phút tới đợt mở lõi.")
-    end
-end
 net.OnServerEvent:Connect(function(plr,op,i,seq)
     local p=profiles[plr]
     if not p or type(op)~="string" then return end
@@ -322,7 +325,7 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
             local _,_,upcoming=Loot.clock(clock())
             if op=="hour" then upcoming=(math.floor(clock()/3600)+1)*3600 end
             started=workspace:GetServerTimeNow()-upcoming-0.1
-            refresh()
+            refresh(clock())
         end
         return
     end
@@ -340,7 +343,7 @@ end)
 task.spawn(function()
     while true do
         task.wait(0.08)
-        refresh()
+        refresh(clock())
         for plr,p in pairs(profiles) do
             local root=alive(plr)
             if root and root.Position.Y>0 then p.last=root.Position end
