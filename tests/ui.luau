@@ -116,9 +116,11 @@ local function layout(obj,x,y,w,h,scale,out)
             local record={x=x,y=y,w=w,h=h,text=obj.Text,align=obj.TextXAlignment~=E.TextXAlignment.Left,
                 cls=obj.ClassName,alpha=1-obj.BackgroundTransparency,bg=color(obj.BackgroundColor3),
                 font=(obj.TextSize or 14)*scale,icon=obj.icon,rotation=obj.Rotation,fg=color(obj.TextColor3),
-                wrap=obj.TextWrapped}
+                wrap=obj.TextWrapped,bold=obj.Font==E.Font.GothamBlack or obj.Font==E.Font.GothamBold}
             for _,c in ipairs(obj.children) do
-                if c.ClassName=="UICorner" then record.corner=true end
+                if c.ClassName=="UICorner" then
+                    record.corner=math.min(w/2,h/2,scale*c.CornerRadius.Offset+math.min(w,h)*c.CornerRadius.Scale)
+                end
                 if c.ClassName=="UIStroke" then record.stroke=color(c.Color) record.line=scale*c.Thickness end
             end
             table.insert(out,record)
@@ -171,10 +173,39 @@ local function sample()
             {x=1,y=3,w=2,h=2,mask=cfg.pix[76]:gsub("%a","#"),order=3},
             {x=5,y=1,w=2,h=3,mask=cfg.pix[54]:gsub("%a","#"),order=4}}}
 end
+local function commands(maximum)
+    local bar=assert(find(screen,"PackActions"))
+    local visible=0
+    for _,b in ipairs(bar.children) do
+        if b.Visible then visible+=1 end
+    end
+    assert(visible>0 and visible<=maximum,"crowded action bar")
+    return visible
+end
 local state=sample()
+state.event=nil
 net.OnClientEvent.fire(state)
+frame("index")
+assert(find(screen,"IndexButton") and not find(screen,"PackActions"))
+click("IndexButton")
+frame("standalone")
+assert(find(screen,"CollectionJournal") and not find(screen,"Grid_bag"))
+click("Đóng  [J]")
+assert(find(screen,"IndexButton") and not find(screen,"PackActions"))
+key("J")
+assert(find(screen,"CollectionJournal"))
+key("B")
+assert(find(screen,"IndexButton") and services.ProximityPromptService.Enabled)
+state.event="search"
+net.OnClientEvent.fire(state)
+assert(commands(2)==2 and not find(screen,"IndexButton"))
+assert(not find(screen,"Tự xếp khi nhặt nhanh") and not find(screen,"Kho C ở xa"))
+print("PASS: two default actions, standalone Index button and J return directly to island")
 services.RunService.RenderStepped.fire(.016)
 frame("loot")
+click("An toàn")
+frame("pack")
+click("Rương")
 key("J")
 assert(find(screen,"CollectionJournal"))
 frame("journal")
@@ -195,14 +226,26 @@ state.canUndo=true
 net.OnClientEvent.fire(state)
 click("Hoàn tác [G]")
 assert(net.op=="undo")
-click("Tự xếp • Tắt")
+click("Tùy chọn")
+frame("options")
+click("Tự xếp khi nhặt nhanh")
 assert(net.op=="auto")
-click("Giá/ô • Bật")
-assert(find(screen,"Giá/ô • Tắt"))
-click("Giá/ô • Tắt")
-click("Âm • Bật")
-click("Sáng • Bật")
-assert(find(screen,"Âm • Tắt") and find(screen,"Sáng • Tắt"))
+state.autoPack=true
+state.seq+=1
+net.OnClientEvent.fire(state)
+assert(find(find(screen,"AutoPack"),"Bật"))
+click("Giá mỗi ô")
+assert(find(find(screen,"ShowPrices"),"Tắt"))
+click("Giá mỗi ô")
+click("Âm thanh tìm đồ")
+click("Ánh sáng đồ vàng, đỏ")
+assert(find(find(screen,"DiscoverySound"),"Tắt") and find(find(screen,"DiscoveryGlow"),"Tắt"))
+key("G")
+assert(net.op=="auto")
+click("OpenIndex")
+assert(find(screen,"CollectionJournal") and not find(screen,"PackOptions"))
+key("J")
+assert(find(screen,"PackActions") and not find(screen,"IndexButton"))
 print("PASS: packaged controls, journal, tracking, modal keyboard capture, sort/undo and toggles")
 local function coordinate(name,col,row,rows)
     local g=assert(find(screen,"Grid_"..name))
@@ -223,16 +266,33 @@ frame()
 local selectFinger={UserInputType=E.UserInputType.Touch,Position=coordinate("bag",4,1,5)}
 input.InputBegan.fire(selectFinger,false)
 input.InputEnded.fire(selectFinger)
-assert(find(screen,"Đã khóa") and find(screen,"Ngắm 3D"))
+assert(find(screen,"Ngắm 3D") and not find(screen,"Bỏ") and commands(3)==3)
+frame("selected")
 key("Q")
 assert(net.op=="move" and net.cmd.dst=="safe" and net.cmd.i==2 and net.cmd.quick)
 key("L")
 assert(net.op=="lock" and net.cmd.src=="bag" and net.cmd.i==2)
-click("Đã khóa")
+click("Thêm")
+assert(find(screen,"Mở khóa [L]") and not find(screen,"Bỏ"))
+frame("locked")
+assert(not find(screen,"AutoPack"))
+click("Tùy chọn")
+assert(find(screen,"AutoPack") and not find(screen,"Mở khóa [L]"))
+click("Xong")
+click("Thêm")
 assert(net.op=="lock")
 state.event="locked" state.seq+=1 state.bag[2].locked=false
 net.OnClientEvent.fire(state)
-assert(find(screen,"Khóa [L]"))
+assert(find(screen,"Khóa [L]") and find(screen,"Bỏ"))
+click("Bỏ")
+assert(find(screen,"Bỏ hẳn?") and net.op=="lock")
+click("Xong")
+click("Thêm")
+assert(find(screen,"Bỏ") and not find(screen,"Bỏ hẳn?"))
+click("Bỏ")
+assert(net.op=="lock")
+click("Bỏ hẳn?")
+assert(net.op=="discard" and net.cmd==2 and not find(screen,"PackOptions"))
 click("Cất [Q]")
 assert(net.op=="move" and net.cmd.dst=="safe" and net.seq==state.seq)
 print("PASS: selecting a locked gold item, blocked discard, Q, lock state refresh and quick safe button")
@@ -242,12 +302,44 @@ for _,size in ipairs(sizes) do
     screen.AbsoluteSize=r.Vector2.new(size[1],size[2])
     input.TouchEnabled=size[1]<900
     resize.fire()
+    key("B")
+    assert(find(screen,"IndexButton"))
+    frame("index"..size[1])
+    -- Left-side shortcut must never cover the Studio controls or event banner.
+    for _,testing in {false,true} do
+        for _,weather in {false,true} do
+            local idle=sample()
+            idle.event=nil
+            idle.test=testing
+            if weather then idle.disaster=1 end
+            net.OnClientEvent.fire(idle)
+            frame()
+            local index=find(screen,"IndexButton")
+            local a,w=index.AbsolutePosition,index.AbsoluteSize
+            assert(a.X>=0 and a.Y>=0 and a.X+w.X<=size[1] and a.Y+w.Y<=size[2])
+            local hud=find(screen,"BALO   [B]").Parent
+            local function separate(obj)
+                local b,h=obj.AbsolutePosition,obj.AbsoluteSize
+                assert(a.X>=b.X+h.X or a.Y>=b.Y+h.Y or a.X+w.X<=b.X or a.Y+w.Y<=b.Y)
+            end
+            separate(hud)
+            for _,c in ipairs(hud.children) do if c.Visible and c.Size then separate(c) end end
+        end
+    end
+    click("IndexButton")
+    frame()
+    click("Đóng  [J]")
+    assert(not find(screen,"PackActions"))
     for level=1,4 do
         state.packLv=level
         state.seq+=1
         state.event="search"
         net.OnClientEvent.fire(state)
         frame(if level==4 then "bag"..size[1] else nil)
+        assert(commands(2)==2)
+        click("Tùy chọn")
+        frame()
+        click("Xong")
         touchDrag(level)
         click("An toàn")
         frame()
@@ -262,6 +354,24 @@ for _,size in ipairs(sizes) do
         state.inspect=nil state.event="locker" state.home=true
         net.OnClientEvent.fire(state)
         frame()
+        assert(commands(4)==4)
+        click("Kho 1/3")
+        frame()
+        assert(find(screen,"Kho 2/3"))
+        local choice={UserInputType=E.UserInputType.Touch,Position=coordinate("bag",4,1,level+4)}
+        input.InputBegan.fire(choice,false)
+        input.InputEnded.fire(choice)
+        click("Thêm")
+        frame()
+        assert(find(screen,"Bán  •  104.960 xu"))
+        net.op=nil
+        click("Bán  •  104.960 xu")
+        assert(not net.op)
+        click("Xác nhận bán")
+        assert(net.op=="sell" and net.cmd.i==2 and net.seq==state.seq)
+        assert(not find(screen,"PackOptions"))
+        click("Thêm")
+        click("Bỏ chọn")
         click("Mua đồ")
         frame()
         state.home=false

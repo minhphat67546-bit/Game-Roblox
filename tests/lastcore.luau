@@ -31,7 +31,7 @@ for _,obj in game:GetDescendants() do
         count+=1
     end
 end
-assert(count==16 and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
+assert(count==17 and client.PackMenu and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
     and game.ServerScriptService.Packing and client.LootHUD and client.ItemModels and client.FieldView and rs.Field and game.ServerScriptService.Encounter)
 assert(#game.Workspace.LastCore:GetDescendants()==7482)
 assert(#rs.ItemArt:GetChildren()==36)
