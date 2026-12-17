@@ -22,6 +22,7 @@ end
 local sea={Name="SeaSurface",IsA=function()return true end}
 local island={GetDescendants=function()return {sea} end,DescendantAdded={Connect=function()end}}
 env.workspace=waitFor({CurrentCamera={CFrame=rb.CFrame.new(10,15,32)},LastCore=waitFor({["01_Island"]=island})})
+env.workspace.GetServerTimeNow=function() return 100000+clock end
 env.os={clock=function()return clock end}
 env.task={wait=function()end,spawn=function(fn)fn()end}
 env.Instance={new=obj}
@@ -68,20 +69,37 @@ local services={
 }
 env.game={GetService=function(_,k)return services[k]end}
 local orbit=luau.load(source,{environment=env,debugName="Orbit"})()
-local function run()
+local function run(expectFallback)
     table.clear(objects)
     clock=0
+    orbit.nextCore=101800
     orbit.start()
+    local bursts,beams,emitters={},0,0
+    local fallback=false
     local earth,sky,panels=nil,nil,0
     for _,o in objects do
         if o.ClassName=="Part" then
             assert(o.Anchored and o.CanQuery==false and not o.CanCollide and not o.CanTouch and not o.CastShadow)
             assert(o.Size.X<=2048 and o.Size.Y<=2048)
         elseif o.ClassName=="SurfaceGui" then panels+=1 end
+        if o.Name=="Impact" then
+            assert(o.Parent.Parent.Name=="Earth")
+            table.insert(bursts,o)
+        elseif o.Name=="IonTrail" then
+            beams+=1
+            assert(o.Attachment1.Position.Z<0 and o.Attachment0.Parent.CFrame.Position.Z< -335)
+            assert(o.Width0>o.Width1 and o.FaceCamera)
+        elseif o.ClassName=="ParticleEmitter" then emitters+=1
+        elseif o.Name=="Saturn" then
+            assert(o.ClassName=="Frame" and o.Parent.Parent.Name=="East")
+            fallback=true
+        end
         if o.Name=="Earth" then earth=o end
         if o.Name=="LastCoreOrbit" then sky=o end
     end
-    assert(panels==16 and sea.LocalTransparencyModifier==1)
+    assert(fallback==expectFallback)
+    assert(beams==12 and emitters==4 and #bursts==4)
+    assert(panels==15 and sea.LocalTransparencyModifier==1)
     local prev=0
     for _,t in {0,5,75,180,600,1800} do
         clock=t
@@ -92,11 +110,19 @@ local function run()
         assert(sky.pivot.Position==pos and d>prev and d<930 and math.abs(d-orbit.flight(t))<.01)
         prev=d
     end
+    for _,test in {{1801,1},{1810,4},{1812,3},{1821,0},{2699,0},{2700,1},{2707,3},{3600,1},{3610,4},{3622,0}} do
+        clock=test[1]
+        orbit.nextCore=100000+(math.floor(clock/1800)+1)*1800
+        step()
+        local count=0
+        for _,burst in bursts do if burst.Visible then count+=1 end end
+        assert(count==test[2],"burst count at "..clock)
+    end
 end
-run()
+run(false)
 assert(drawn==16,"Decoded "..drawn.." / 16")
-print("PASS: 16 embedded Zstd textures, Earth retreat, camera follow and cosmetic hull")
+print("PASS: 16 embedded Zstd textures, Earth retreat, camera follow and four drives with synchronized 15-minute bursts")
 services.AssetService.CreateEditableImage=function()return nil end
-run()
+run(true)
 assert(drawn==16)
 print("PASS: orbit fallback without EditableImage")

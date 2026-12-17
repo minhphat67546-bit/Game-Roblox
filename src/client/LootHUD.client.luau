@@ -886,8 +886,13 @@ end
 local marker,markerKey
 local function update()
     if not st then return end
-    for k,m in pairs(lockers) do m.tag.Enabled=st.unit==k m.prompt.Enabled=st.unit==k end
     local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+    for k,m in pairs(lockers) do
+        -- At the dock the illuminated ID is readable. Keep the waypoint off the chart.
+        local lid=m.tag.Adornee
+        m.tag.Enabled=st.unit==k and lid~=nil and (not root or (root.Position-lid.Position).Magnitude>65)
+        m.prompt.Enabled=st.unit==k
+    end
     local target=journal.target
     local key=target and target.chest
     if marker and (key~=markerKey or not marker.Parent) then
@@ -964,7 +969,7 @@ net.OnClientEvent:Connect(function(data)
     hour.Visible=data.test
     eventText.Position=UDim2.fromOffset(0,data.test and 194 or 126)
     eventText.Visible=data.disaster~=nil
-    FieldView.weather(data.disaster)
+    FieldView.weather(data.disaster,data.coreNext)
     if data.event=="search" then show("loot")
     elseif data.event=="sample" then show("safe")
     elseif data.event=="locker" then show("vault")
