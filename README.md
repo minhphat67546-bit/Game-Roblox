@@ -2,6 +2,25 @@
 
 Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (F5). Tệp này chứa bản đồ, mã, ảnh thu nhỏ và dữ liệu dựng vật phẩm. Không cần nhập GLB hay chạy Rojo để chơi thử.
 
+## 0.10 • Khoang cứu hộ và động cơ đuôi tàu
+
+[![Căn cứ A nhìn từ cầu dẫn](docs/LastCore-Dock-A.png)](docs/LastCore-Dock-A.png)
+
+[Xem vành Sao Thổ](docs/LastCore-Saturn.png) · [Xem một đợt nổ trên Trái Đất](docs/LastCore-Earth.mp4)
+
+Ảnh và video là bản dựng ngoài Studio từ dữ liệu trò chơi. Ánh sáng và chất lượng hiển thị thực tế tùy thiết bị.
+
+- **Căn cứ A–H** có hai tháp với cánh quay, biển chữ phát sáng theo màu riêng, vòng đáp, đèn dẫn đường và màn hình quỹ đạo ở quầy kho. Nhãn chỉ đường tự ẩn trong phạm vi 65 stud quanh quầy. Đồ trang trí không tham gia va chạm. Vị trí kho và điểm hồi sinh giữ nguyên.
+- **Sao Thổ** nằm cùng lớp với nền sao phía đông. Nhìn từ tâm tàu về khoảng giữa căn cứ C và D, chếch lên khoảng 26°. Khi tạo ảnh, bộ dựng kiểm tra toàn bộ vành nằm gọn trong một mặt nền.
+- **Trái Đất** có một đợt nổ khi máy chủ bắt đầu và mỗi 15 phút sau đó. Bốn điểm cháy bùng lên cách nhau ba giây, có sóng xung kích và tắt dần sau tổng cộng 21 giây. Người vào muộn nhìn thấy đúng giai đoạn đang diễn ra trên máy chủ. Hiệu ứng không gây sát thương và không thay đổi lịch vật phẩm.
+- **Bốn động cơ** đặt ở mép sau tàu, thành hai cặp hai bên căn cứ A. Đứng sát lan can bên trái hoặc bên phải căn cứ A rồi nhìn chéo ra sau về phía Trái Đất để thấy các luồng sáng xanh tím và hạt sáng bay ra xa.
+
+### Xem nhanh trong Studio
+
+Nhấn **F5** để chạy cảnh. Để xem lại vụ nổ khi thử một mình, hướng camera lên trên căn cứ A rồi bấm **Thử sự kiện 1 giờ**. Nút này cũng tua đồng hồ thử nghiệm tới sự kiện tiếp tế. Để kiểm tra riêng mốc 15 phút, bắt đầu một lượt mới rồi bấm **Tua 1 đợt** ba lần. Mỗi đợt kéo dài năm phút.
+
+Mã trang trí căn cứ nằm trong `src/client/Outposts.luau`. Hiệu ứng động cơ và các vụ nổ nằm trong `src/client/Orbit.luau`. Vị trí Sao Thổ được tính trong `scripts/orbit_art.py`. Chạy `python3 scripts/build.py` sau khi thay đổi mã hoặc tài nguyên, sau đó chạy `bash scripts/check.sh`.
+
 ## 0.9 • Rời quỹ đạo Trái Đất
 
 Nhấn **Play** trong Studio để khởi động nền không gian. Bầu trời và thân tàu được dựng trên từng máy người chơi. Trong chế độ chỉnh sửa, bản đồ gốc vẫn có mặt biển. Khi vào game, biển và bọt sóng được ẩn, phần đá được phủ vật liệu kim loại và vành đĩa bay sáng xanh bao quanh tám căn cứ.

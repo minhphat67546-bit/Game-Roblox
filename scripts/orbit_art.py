@@ -38,7 +38,41 @@ def sky(name,d,u):
     b=np.where(p<.003+w*.025, rng.random(s.shape)**4*(135+160*w),0)
     stars=gaussian_filter(b,.42)+2*gaussian_filter(b,1.2)
     rgb+=col(stars,[.86,.91,1])
-    write(name,rgb,s*0+1)
+    if name=='East':
+        # Precompose the entire ring on ONE opaque face. Independent transparent
+        # planet planes can disappear where Roblox sorts two adjacent sky faces.
+        rgb=saturn_face(rgb)
+    write(name,rgb,np.ones(rgb.shape[:2]))
+
+def saturn_face(stars):
+    s,t=uv(896)
+    rays=np.array([np.ones_like(s),t,s])
+    az,el,roll=1.99,.45,-.33
+    forward=np.array([np.sin(az)*np.cos(el),np.sin(el),-np.cos(az)*np.cos(el)])
+    right=np.array([np.cos(az),0,np.sin(az)])
+    up=np.cross(right,forward)
+    dot=lambda axis: np.einsum('i,ihw->hw',axis,rays)
+    depth=dot(forward)
+    size=486/850*np.maximum(depth,.001)
+    u=.5+dot(right*np.cos(roll)-up*np.sin(roll))/size
+    v=.5-dot(right*np.sin(roll)+up*np.cos(roll))/size
+    tile=planet('Saturn',[237,196,144],384)
+    rgba=np.stack([map_coordinates(c,[v*384-.5,u*384-.5],order=1,mode='constant')
+                   for c in tile.transpose(2,0,1)],axis=-1)
+    y,x=np.nonzero(rgba[:,:,3])
+    assert min(y.min(),x.min(),895-y.max(),895-x.max())>10, 'Saturn crosses a sky seam'
+    background=np.asarray(Image.fromarray(stars.clip(0,255).astype('uint8')).resize((896,896),Image.Resampling.BICUBIC))
+    return background*(1-rgba[:,:,3:])+rgba[:,:,:3]
+
+def blast():
+    # A single shared sprite. The live flash, shock wave and cooling are animated in Luau.
+    x,y=uv(160)
+    r=np.hypot(x,y)
+    f=fb(x,y,r,5)
+    heat=clip(1-r*1.65+f*.12)
+    rgb=col(r*0+1,[255,53,4])+col(heat,[0,245,45])+col(heat**3,[0,110,235])
+    alpha=clip(heat*3+np.exp(-r*3.4)*(1+.15*f))*clip((1-r)*5)
+    write('Blast',rgb,alpha)
 def earth():
     coast=Image.new('L',(2048,1024))
     draw=ImageDraw.Draw(coast)
@@ -106,10 +140,12 @@ def planet(name,tone,n=192):
         ring=(d>1.32)&(d<2.33)&((r>1)|(y<0))
         rgb[ring]=col((.78+.1*np.cos(d*96)+.05*np.sin(d*46)),[248,211,173])[ring]
         alpha[ring]=np.where((d[ring]>1.94)&(d[ring]<2.035),.16,.88)
+        return np.dstack((rgb*alpha[...,None],alpha))
     write(name,rgb,alpha)
 if __name__=='__main__':
     earth()
-    for name,tone,n in [('Sun',None,384),('Mercury',[169,161,153],96),('Venus',[253,194,116],128),('Mars',[230,103,59],160),('Jupiter',[232,178,133],320),('Saturn',[237,196,144],384),('Uranus',[121,223,232],128),('Neptune',[66,114,245],128),('Moon',[173,183,199],144)]:
+    blast()
+    for name,tone,n in [('Sun',None,384),('Mercury',[169,161,153],96),('Venus',[253,194,116],128),('Mars',[230,103,59],160),('Jupiter',[232,178,133],320),('Uranus',[121,223,232],128),('Neptune',[66,114,245],128),('Moon',[173,183,199],144)]:
         planet(name,tone,n)
     for name,d,u in [('North',[0,0,-1],[0,1,0]),('South',[0,0,1],[0,1,0]),('East',[1,0,0],[0,1,0]),('West',[-1,0,0],[0,1,0]),('Top',[0,1,0],[0,0,1]),('Bottom',[0,-1,0],[0,0,-1])]:
         sky(name,d,u)
