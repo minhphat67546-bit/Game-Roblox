@@ -2,6 +2,18 @@
 
 Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (F5). Tệp này chứa bản đồ, mã, ảnh thu nhỏ và dữ liệu dựng vật phẩm. Không cần nhập GLB hay chạy Rojo để chơi thử.
 
+## 0.9 • Rời quỹ đạo Trái Đất
+
+Nhấn **Play** trong Studio để khởi động nền không gian. Bầu trời và thân tàu được dựng trên từng máy người chơi. Trong chế độ chỉnh sửa, bản đồ gốc vẫn có mặt biển. Khi vào game, biển và bọt sóng được ẩn, phần đá được phủ vật liệu kim loại và vành đĩa bay sáng xanh bao quanh tám căn cứ.
+
+[Toàn cảnh Hệ Mặt Trời](docs/LastCore-Solar.png) · [Hướng nhìn về Trái Đất](docs/LastCore-Departure.png). Hai ảnh là bản dựng minh họa nền từ dữ liệu đồ họa, chưa gồm boong tàu và giao diện Roblox.
+
+- Cốt truyện là một đĩa bay sơ tán khỏi thảm họa hạt nhân. Các vùng cháy, vệt sáng và khói trên Trái Đất là hư cấu. Kích thước và vị trí các thiên thể được bố trí cho góc nhìn của người chơi.
+- Khi mới vào game, nhìn từ tâm boong về phía căn cứ A (hướng −Z) và ngẩng lên khoảng 23 độ để thấy Trái Đất. Hành tinh nhỏ dần trong vài phút đầu rồi duy trì ở xa. Mặt Trời nằm theo hướng sáng của Roblox. Chuyển động này độc lập với đồng hồ mở lõi, hồi sinh và PvP.
+- Thử trên thiết bị thật bằng cách xoay một vòng qua đường chân trời, nhìn lên đỉnh, đứng ở vành ngoài và thử cả hai sự kiện thời tiết. Trên thiết bị thiếu bộ nhớ hoặc thiếu quyền EditableImage, game dùng các hình vẽ đơn giản.
+- Chỉnh `src/client/Orbit.luau` để đổi tốc độ bay, vị trí hành tinh và màu vành tàu. Các tệp RGBA nén Zstandard trong `assets/space` được nhúng tự động khi chạy `python3 scripts/build.py`. Muốn tạo lại các lớp hình, chạy `python3 scripts/orbit_art.py` trước khi build, cần NumPy, SciPy, Pillow và zstandard.
+- Dữ liệu đường bờ biển [Natural Earth 1:110m Land](https://www.naturalearthdata.com/downloads/110m-physical-vectors/110m-land/) thuộc phạm vi công cộng, lấy từ [Natural Earth Vector](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_land.geojson).
+
 ## Ba lô và Index trong bản 0.8
 
 Bấm **Index** màu xanh bên trái màn hình hoặc nhấn **J** để xem 32 món LC48–LC79 và ghim nơi tìm trên đảo. Đóng Index sẽ đưa bạn về đúng màn hình vừa mở sổ.

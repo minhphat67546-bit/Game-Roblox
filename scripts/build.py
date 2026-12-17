@@ -1,5 +1,6 @@
 """Synchronize Luau sources with the LastCore place without reserializing the map."""
 import argparse
+from pack_orbit import pack
 import re
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -41,7 +42,7 @@ def sync(xml, service, path):
 
 def build(check):
     original = PLACE.read_bytes()
-    xml = original.decode("utf-8")
+    xml = pack(original.decode("utf-8"))
     for folder, service in SERVICES.items():
         for path in sorted((ROOT / "src" / folder).glob("*.luau")):
             xml = sync(xml, service, path)

@@ -4,6 +4,7 @@ local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 local Field = require(game:GetService("ReplicatedStorage"):WaitForChild("Field"))
 local View = {}
+task.defer(function() require(script.Parent:WaitForChild("Orbit")).start() end)
 local v = Vector3.new
 local amber = Color3.fromHex("FF9960")
 local blue = Color3.fromHex("80D7FF")
