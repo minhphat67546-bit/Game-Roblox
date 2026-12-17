@@ -1,0 +1,46 @@
+{
+  "name": "DaoMay",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "Gravity": 196.2,
+        "FallenPartsDestroyHeight": -100
+      }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "ClockTime": 14.2,
+        "Brightness": 2.5,
+        "Ambient": [0.53, 0.52, 0.65],
+        "OutdoorAmbient": [0.65, 0.72, 0.82],
+        "GlobalShadows": true
+      },
+      "Haze": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Density": 0.27,
+          "Haze": 1.4,
+          "Color": [0.78, 0.91, 1]
+        }
+      }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Replay": { "$className": "RemoteEvent" }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "$path": "src/server"
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "$path": "src/client"
+      }
+    }
+  }
+}

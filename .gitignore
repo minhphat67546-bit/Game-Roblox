@@ -1,0 +1,8 @@
+/build/
+*.rbxl.lock
+*.rbxlx.lock
+*.rbxl.autosave
+*.rbxlx.autosave
+sourcemap.json
+.DS_Store
+/DaoMay.rbxlx
