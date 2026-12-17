@@ -1,5 +1,7 @@
 # LastCore • Checklist cho AI phụ trách gameplay
 
+[Bảng Excel kiểm thử P0](LastCore-TODO-P0.xlsx) · [Hướng dẫn thử trong Studio và kiểm tra lưu hồ sơ](docs/LastCore-P0.md#việc-còn-cần-thử)
+
 **Mục tiêu** — Người chơi đi từ vòng ngoài vào lõi, tranh tài nguyên và mang pin về căn cứ. Mỗi chuyến đi cần có một quyết định đáng cân nhắc giữa cất đồ an toàn, tiếp tục tìm đồ và mạo hiểm vào vùng PvP.
 
 **Điểm bắt đầu** — [Nhánh gameplay](https://github.com/minhphat67546-bit/Game-Roblox/tree/gameplay) · LastCore 0.8 · [commit 1cff690](https://github.com/minhphat67546-bit/Game-Roblox/commit/1cff690). Nếu nhánh đã tiến xa hơn, đọc thay đổi mới trước khi làm. Ưu tiên GP-01 trong pull request đầu tiên.
