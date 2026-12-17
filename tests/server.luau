@@ -60,10 +60,15 @@ return function(studio)
     local players={PlayerAdded=signal(),PlayerRemoving=signal(),list={}}
     function players:GetPlayers() return self.list end
     local remote={OnServerEvent=signal(),FireClient=function(_,p,s) p.state=copy(s) end}
+    function remote:FireAllClients(s) sim.effect=copy(s) end
     local db={}
     function db:UpdateAsync(key,update)
+        if sim.beforeUpdate then sim.beforeUpdate(key) end
         local value=update(copy(sim.data[key]))
-        if value then sim.data[key]=copy(value) end
+        if value then
+            sim.data[key]=copy(value)
+            if sim.afterWrite then sim.afterWrite(key) end
+        end
         return value
     end
     local services={
@@ -72,8 +77,13 @@ return function(studio)
         DataStoreService={GetDataStore=function() return db end},
     }
     local env=table.clone(rb)
+    env.warn=function(msg)
+        if sim.onWarn then sim.onWarn(msg) else warn(msg) end
+    end
     env.Instance={new=instance}
+    env.RaycastParams={new=function() return {} end}
     env.workspace=mock({LastCore=island,GetServerTimeNow=function() return sim.time end})
+    function env.workspace:Raycast() return nil end
     env.game={PlaceId=1,JobId="sim",GetService=function(_,k) return services[k] end,BindToClose=function() end}
     local tasks={}
     local function resume(thread,...)
@@ -112,6 +122,7 @@ return function(studio)
     function sim:spawn(p)
         local ch=mock({Humanoid={Health=100,Died=signal()},HumanoidRootPart=mock({})})
         ch.HumanoidRootPart.Parent=ch
+        ch.HumanoidRootPart.CFrame=rb.CFrame.identity
         function ch:FindFirstChildOfClass(name) return self[name] end
         function ch:PivotTo(cf) self.HumanoidRootPart.Position=cf.Position end
         p.Character=ch
@@ -120,14 +131,14 @@ return function(studio)
         return ch
     end
     function sim:join(uid)
-        local p={UserId=uid,Parent=players,CharacterAdded=signal(),CharacterRemoving=signal(),SetAttribute=function() end}
+        local p={UserId=uid,DisplayName="Player "..uid,Parent=players,CharacterAdded=signal(),CharacterRemoving=signal(),SetAttribute=function() end}
         table.insert(players.list,p)
         players.PlayerAdded.dispatch(p)
         self:spawn(p)
         return p
     end
     function sim:leave(p)
-        players.PlayerRemoving.dispatch(p)
+        env.task.spawn(players.PlayerRemoving.dispatch,p)
         table.remove(players.list,table.find(players.list,p))
         p.Parent=nil
     end

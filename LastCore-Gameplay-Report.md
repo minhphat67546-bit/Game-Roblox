@@ -1,5 +1,7 @@
 # LastCore 0.9 · Kiểm tra gameplay GP-01 đến GP-06
 
+> Báo cáo này ghi lại bản 0.9. Xem [kết quả P0 trên 0.10](docs/LastCore-P0.md) để kiểm tra bản sửa bổ sung khi lưu hồ sơ bị gián đoạn.
+
 **Hai lỗi đã sửa trên máy chủ.** Người vừa nhặt pin rơi không thể chiếm thêm rương lõi khi lấy món đầu tiên. Người mở rương hoặc vào trận ngay lúc chuyển đợt nhận được trạng thái đợt mới. Bản đồ, giao diện, giá, xác suất, dữ liệu lưu và tên trường của `LastCoreEvents` giữ nguyên.
 
 ## GP-01 và GP-02 · Một chuyến đi

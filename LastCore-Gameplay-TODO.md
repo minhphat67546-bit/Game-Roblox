@@ -4,7 +4,7 @@
 
 **Điểm bắt đầu** — [Nhánh gameplay](https://github.com/minhphat67546-bit/Game-Roblox/tree/gameplay) · LastCore 0.8 · [commit 1cff690](https://github.com/minhphat67546-bit/Game-Roblox/commit/1cff690). Nếu nhánh đã tiến xa hơn, đọc thay đổi mới trước khi làm. Ưu tiên GP-01 trong pull request đầu tiên.
 
-**Tiến độ** — [PR #1](https://github.com/minhphat67546-bit/Game-Roblox/pull/1) có bản sửa và kiểm tra GP-01 đến GP-06 trên nền 0.9. Xem [báo cáo và bảng số liệu](LastCore-Gameplay-Report.md). Các ô đã đánh dấu về gameplay là kết quả bằng Lune. Phần Studio vẫn chờ thử. [PR #2](https://github.com/minhphat67546-bit/Game-Roblox/pull/2) chỉ chứa đề xuất GP-07 đến GP-09 để chủ game chọn.
+**Tiến độ** — [PR #1](https://github.com/minhphat67546-bit/Game-Roblox/pull/1) đã đồng bộ nền 0.10 và bổ sung kiểm tra gián đoạn lưu. Xem [kết quả P0 trên 0.10](docs/LastCore-P0.md) và [báo cáo GP-01 đến GP-06 trên 0.9](LastCore-Gameplay-Report.md). Các ô đã đánh dấu về gameplay là kết quả bằng Lune. Phần Studio vẫn chờ thử. [PR #2](https://github.com/minhphat67546-bit/Game-Roblox/pull/2) chỉ chứa đề xuất GP-07 đến GP-09 để chủ game chọn.
 
 ## 1. Phân công
 
@@ -35,6 +35,8 @@
 **Đạt khi** người chơi hoàn thành được một chuyến đi với đúng số pin và số món. Kho đầy vẫn giữ các món chưa gửi được trong ba lô. Chỉ quầy của chủ căn cứ nhận giao.
 
 ### GP-03 · Kiểm tra chết, rời trận và lưu hồ sơ
+
+- [x] Chặn nhặt gói chứa vật phẩm trước khi lưu được việc trừ đồ. Kiểm tra ghi lỗi, tự lưu cũ hoàn tất muộn, mất phản hồi và trường hợp người chơi đã vào phiên mới trong `tests/persistence.luau`.
 
 - [x] Kiểm tra khi bị hạ trong lõi, chết ngoài lõi, hồi sinh, rời máy chủ khi đang mang pin và vào lại sau khi lưu.
 - [x] Kiểm tra thứ tự gọi `Humanoid.Died`, `CharacterRemoving` và `PlayerRemoving`. Một lần mất đồ chỉ tạo một gói rơi.
@@ -96,4 +98,5 @@ bash scripts/check.sh
 | Tình huống | Trường hoặc sự kiện | Kiểu và đơn vị | Khi nào gửi | UI cần thể hiện |
 |---|---|---|---|---|
 | GP-01 | `event="notice"`, `msg` | Chuỗi | Đang mang pin và cố nhận pin mới | Dùng thông báo hiện có để nhắc về quầy giao pin |
+| GP-03 | `Salvage.ActionText`, `msg` | Chuỗi, `msg` có thể vắng | Khi gói rơi chờ máy chủ ghi hồ sơ | Kiểm tra “Đang lưu đồ rơi…” và thông báo thử lại trên điện thoại, giữ đồng hồ hết hạn 120 giây |
 | GP-05 | `redArea` | Tên khu vực, mặc định `nil` | Khi rương đỏ đang mở và chưa có chủ | Giữ thông báo khu vực hiện có |

@@ -158,7 +158,7 @@ return function(profiles,alive,net,send,makeDrop)
         if action == Field.outside then
             local drop,err = Loot.jostle(selected.profile,now)
             if not drop then miss(err) return end
-            makeDrop(drop,position)
+            makeDrop(drop,position,selected.profile)
             local name = drop.items[1].name
             send(target,"Bạn làm rơi "..name.." • Bảo vệ "..Field.protection.." giây.","jostle")
             feedback = target.DisplayName.." làm rơi "..name
@@ -681,6 +681,10 @@ local function snapshot(p)
     return d
 end
 local function change(p,load,release)
+    -- UpdateAsync can yield while the player loses more items. Only confirm
+    -- the revision in this snapshot, never the live revision on return.
+    local seq=p.seq
+    local alreadyReleased=false
     local copy=not load and snapshot(p) or nil
     local ok,d=pcall(function()
         db=db or game:GetService("DataStoreService"):GetDataStore("LastCore_Player_04")
@@ -688,16 +692,25 @@ local function change(p,load,release)
             if old and old.version~=1 then return nil end
             if load then
                 if old and old.lock and old.lock~=p.lock and old.untilTime>os.time() then return nil end
-            elseif not old or old.lock~=p.lock then return nil end
+            elseif not old or old.lock~=p.lock then
+                -- The previous attempt may have committed but lost its reply.
+                -- Cancel this write even if a different session has since joined.
+                alreadyReleased=release and old and old.lastRelease==p.lock
+                return nil
+            end
             local data=copy or old or snapshot(p)
-            if release then data.lock=nil data.untilTime=nil
+            if release then
+                data.lastRelease=p.lock
+                data.lock=nil
+                data.untilTime=nil
             else data.lock=p.lock data.untilTime=os.time()+150 end
             return data
         end)
     end)
     if not ok then warn("LastCore: "..tostring(d)) return false end
-    if not d then return false end
+    if not d and not alreadyReleased then return false end
     if load then for _,k in ipairs(keys) do if d[k]~=nil then p[k]=d[k] end end end
+    p.savedSeq=seq
     p.saved=os.time()
     return true
 end
@@ -716,10 +729,13 @@ function M.save(p,release)
     if p.released or (p.exiting and not release) then return true end
     p.writing=true
     local ok=false
-    for i=1,3 do
+    -- A departing player has no later autosave. Allow transient outages
+    -- to recover within the server's 25-second shutdown window.
+    local attempts=release and 6 or 3
+    for i=1,attempts do
         ok=change(p,false,release)
-        if ok then break end
-        if i<3 then task.wait(1.5) end
+        if ok or (p.exiting and not release) then break end
+        if i<attempts then task.wait(math.clamp((i-1)*1.5,1.5,6)) end
     end
     p.writing=false
     if ok and release then p.released=true end
@@ -807,7 +823,7 @@ end
 local function all(except,msg)
     for plr in pairs(profiles) do if plr~=except then send(plr,msg) end end
 end
-local function makeDrop(drop,position)
+local function makeDrop(drop,position,owner)
     local event=drop.kind and Field.events[drop.kind]
     local color=event and Color3.fromHex(event.color) or Color3.fromRGB(255,175,76)
     local bag=Instance.new("Part")
@@ -853,7 +869,6 @@ local function makeDrop(drop,position)
     prompt.HoldDuration=0.55
     prompt.MaxActivationDistance=11
     prompt.RequiresLineOfSight=true
-    prompt.ActionText=event and "Nhận tiếp tế" or "Nhặt đồ rơi"
     prompt.Parent=bag
     -- Vòng đời đồ rơi dùng đồng hồ thực, độc lập với nút tua thử rương.
     local deadline=os.clock()+Loot.lifetime
@@ -861,7 +876,17 @@ local function makeDrop(drop,position)
         if event then return (drop.slot+1)*Loot.period-clock() end
         return deadline-os.clock()
     end
+    -- A saved item cannot change hands until the owner's stored bag
+    -- excludes it. Supplies and core-only drops have no persisted source.
+    local lossSeq=owner and owner.persist and #drop.items>0 and owner.seq
+    local function pending()
+        return lossSeq and owner.savedSeq<lossSeq
+    end
+    if lossSeq and not owner.exiting then
+        task.spawn(Career.save,owner,false)
+    end
     local function update()
+        prompt.ActionText=pending() and "Đang lưu đồ rơi…" or event and "Nhận tiếp tế" or "Nhặt đồ rơi"
         local contents=#drop.items==1 and drop.items[1].name or #drop.items.." món"
         prompt.ObjectText=(drop.core and "Pin lõi + " or "")..contents.."  •  "..math.max(0,math.ceil(remaining())).."s"
     end
@@ -869,6 +894,10 @@ local function makeDrop(drop,position)
     prompt.Triggered:Connect(function(plr)
         local p=profiles[plr]
         if not p or p.dead or p.exiting or not bag.Parent or remaining()<=0 or not near(plr,bag,12) then return end
+        if pending() then
+            send(plr,"Đang lưu đồ rơi. Hãy thử nhặt lại sau ít giây.")
+            return
+        end
         local ok,msg=Loot.pickup(p,drop)
         if ok and #drop.items==0 and not drop.core then bag:Destroy() else update() end
         send(plr,msg)
@@ -930,7 +959,7 @@ local function bindPlayer(plr)
         local inside=Field.inCore(v)
         local drop=Loot.loss(p,inside)
         if drop then
-            makeDrop(drop,v)
+            makeDrop(drop,v,p)
             if not leaving then send(plr,"Rơi "..#drop.items.." món"..(drop.core and " và pin lõi" or "")..". Có 120 giây để nhặt lại.","death") end
         elseif not leaving then send(plr,"Đồ trong túi và kho vẫn an toàn.","death") end
     end

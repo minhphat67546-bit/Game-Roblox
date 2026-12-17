@@ -408,3 +408,30 @@ full.seq+=1
 net.OnClientEvent.fire(full)
 assert(not find(screen,"Cất gợi ý"))
 print("PASS: explicit quick-safe suggestion after touch rejection, stale response ignored")
+
+key("B")
+-- P0 01: feed both Studio players' server responses through the packaged HUD.
+do
+    local sim=require("./server")(true)
+    local a,b=sim:join(101),sim:join(102)
+    assert(a.state.unit=="A" and b.state.unit=="E" and a.RespawnLocation~=b.RespawnLocation)
+    for _,p in {a,b} do
+        assert(p.RespawnLocation.Name=="Spawn_"..p.state.unit)
+        assert((p.root.Position-p.RespawnLocation.CFrame.Position).Magnitude==4)
+        assert(not p.state.test and not p.state.persist)
+        net.OnClientEvent.fire(p.state)
+        click("BALO   [B]")
+        frame()
+        assert(find(screen,"Grid_bag") and find(screen,"Grid_safe"))
+        key("B")
+        net.OnClientEvent.fire(sim:open(p,"Outer_01"))
+        frame()
+        assert(find(screen,"Grid_bag") and find(screen,"Grid_loot"))
+        key("B")
+        assert(net.op=="close")
+        sim:request(p,net.op)
+        assert(not p.state.key)
+    end
+    assert(not next(sim.data))
+    print("PASS: two Studio profiles, separate spawns, both backpack and chest views open and close")
+end

@@ -214,3 +214,61 @@ local denied=race:take(carrier)
 assert(denied.event=="notice" and denied.msg:find("giao pin") and #denied.loot==3 and #denied.bag==3)
 assert(race:take(rival).core and #rival.state.loot==2)
 print("PASS: GP-01 carried core across two windows, real server prompt, notice, rival and donor reload")
+
+-- P0 02: exactly two players. The previous carrier respawns and wins the
+-- next window after the other player picked up the loose core mid-scan.
+local duo=server(true)
+local former,searcher=duo:join(51),duo:join(52)
+charge(duo,{former,searcher})
+duo:step(1800)
+duo:open(former,"Core_01")
+duo:step(1825)
+assert(duo:take(former).core)
+close(duo,former)
+duo:step(3600)
+assert(duo:open(searcher,"Core_01").found==0)
+die(former.Character)
+local loose=duo.drops[4]
+assert(duo:pickup(searcher,loose).core and not loose.Parent)
+duo:spawn(former)
+assert(duo:open(former,"Core_01").event=="search")
+duo:step(3630)
+local pending=searcher.state
+for i,quick in {false,true} do
+    duo:step(3630+i)
+    local result=duo:request(searcher,"move",{src="loot",dst="bag",i=1,x=1,y=4,
+        turn=true,quick=quick,key=pending.key,slot=pending.slot})
+    assert(result.event=="notice" and result.msg:find("giao pin") and result.seq==pending.seq)
+    assert(#result.loot==3 and #result.bag==#pending.bag and result.core)
+end
+for i=1,3 do
+    duo:step(3640+i)
+    local result=duo:take(former)
+    assert(result.core and #result.loot==3-i and #result.bag==2+i)
+end
+for _,p in {former,searcher} do
+    close(duo,p)
+    p.root.Position=duo.stores[p.state.unit].Position
+    duo:step(duo.time+1)
+    local revision=p.state.seq
+    assert(duo:request(p,"all",0).delivered==1 and not p.state.core)
+    duo:step(duo.time+1)
+    assert(duo:request(p,"all",0,revision).event=="notice" and p.state.delivered==1)
+    duo:step(duo.time+1)
+    assert(duo:request(p,"all",0).delivered==1)
+end
+print("PASS: two-player respawn race, manual and quick rejection, rival empties chest, two unique deliveries")
+
+-- P0 03: one 1x1 opening on the second page. Skip a larger item and
+-- store only the one that fits without changing the other's location.
+local partial=server(false)
+local small=item("Small",1,1,3,1)
+small.locked=true
+partial.data["p.60"]={version=1,bag={item("Big",2,2,1,1),small},
+    vault={item("Page1",6,5,1,1),item("Page2",6,4,1,6),item("Row",5,1,1,10)}}
+local client=partial:join(60)
+client.root.Position=partial.stores.A.Position
+local sent=partial:request(client,"all",0)
+assert(#sent.vault==4 and sent.vault[4].locked and sent.vault[4].x==6 and sent.vault[4].y==10)
+assert(#sent.bag==1 and sent.bag[1].name=="Big" and sent.bag[1].x==1 and sent.bag[1].y==1)
+print("PASS: partial vault keeps oversized item in place and stores the locked item on page two")

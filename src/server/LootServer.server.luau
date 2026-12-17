@@ -79,7 +79,7 @@ end
 local function all(except,msg)
     for plr in pairs(profiles) do if plr~=except then send(plr,msg) end end
 end
-local function makeDrop(drop,position)
+local function makeDrop(drop,position,owner)
     local event=drop.kind and Field.events[drop.kind]
     local color=event and Color3.fromHex(event.color) or Color3.fromRGB(255,175,76)
     local bag=Instance.new("Part")
@@ -125,7 +125,6 @@ local function makeDrop(drop,position)
     prompt.HoldDuration=0.55
     prompt.MaxActivationDistance=11
     prompt.RequiresLineOfSight=true
-    prompt.ActionText=event and "Nhận tiếp tế" or "Nhặt đồ rơi"
     prompt.Parent=bag
     -- Vòng đời đồ rơi dùng đồng hồ thực, độc lập với nút tua thử rương.
     local deadline=os.clock()+Loot.lifetime
@@ -133,7 +132,17 @@ local function makeDrop(drop,position)
         if event then return (drop.slot+1)*Loot.period-clock() end
         return deadline-os.clock()
     end
+    -- A saved item cannot change hands until the owner's stored bag
+    -- excludes it. Supplies and core-only drops have no persisted source.
+    local lossSeq=owner and owner.persist and #drop.items>0 and owner.seq
+    local function pending()
+        return lossSeq and owner.savedSeq<lossSeq
+    end
+    if lossSeq and not owner.exiting then
+        task.spawn(Career.save,owner,false)
+    end
     local function update()
+        prompt.ActionText=pending() and "Đang lưu đồ rơi…" or event and "Nhận tiếp tế" or "Nhặt đồ rơi"
         local contents=#drop.items==1 and drop.items[1].name or #drop.items.." món"
         prompt.ObjectText=(drop.core and "Pin lõi + " or "")..contents.."  •  "..math.max(0,math.ceil(remaining())).."s"
     end
@@ -141,6 +150,10 @@ local function makeDrop(drop,position)
     prompt.Triggered:Connect(function(plr)
         local p=profiles[plr]
         if not p or p.dead or p.exiting or not bag.Parent or remaining()<=0 or not near(plr,bag,12) then return end
+        if pending() then
+            send(plr,"Đang lưu đồ rơi. Hãy thử nhặt lại sau ít giây.")
+            return
+        end
         local ok,msg=Loot.pickup(p,drop)
         if ok and #drop.items==0 and not drop.core then bag:Destroy() else update() end
         send(plr,msg)
@@ -202,7 +215,7 @@ local function bindPlayer(plr)
         local inside=Field.inCore(v)
         local drop=Loot.loss(p,inside)
         if drop then
-            makeDrop(drop,v)
+            makeDrop(drop,v,p)
             if not leaving then send(plr,"Rơi "..#drop.items.." món"..(drop.core and " và pin lõi" or "")..". Có 120 giây để nhặt lại.","death") end
         elseif not leaving then send(plr,"Đồ trong túi và kho vẫn an toàn.","death") end
     end

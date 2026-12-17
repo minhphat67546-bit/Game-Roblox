@@ -102,3 +102,22 @@ for i=1,16 do
     assert(not Loot.view(visitor,world,2100).redArea)
 end
 print("PASS: GP-05 all 16 red chest locations and public district only")
+
+-- An unclaimed red item was visible just before the cutoff. The late
+-- request arrives before the scheduler has had a chance to close the UI.
+local cutoff=server(false)
+local delayed=cutoff:join(7)
+cutoff:step(1800)
+cutoff:open(delayed,"Outer_01")
+cutoff:step(2099.99)
+assert(delayed.state.loot[1].icon==79)
+local stale={src="loot",dst="bag",i=1,quick=true,key=delayed.state.key,slot=delayed.state.slot}
+cutoff.time=2100
+local expired=cutoff:request(delayed,"move",stale)
+assert(expired.event=="end" and not expired.active and not expired.key and #expired.bag==0)
+assert(not expired.discovered.LC79 and expired.cells==0)
+cutoff:open(delayed,"Outer_01")
+cutoff:step(2120)
+local ordinaryAgain=cutoff:request(delayed,"move",stale)
+assert(ordinaryAgain.event=="notice" and #ordinaryAgain.loot==3 and #ordinaryAgain.bag==0)
+print("PASS: stale LC79 pickup denied at 35 minutes and after reopening a regular chest")
