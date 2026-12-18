@@ -13,7 +13,7 @@ end
 local ghost,actionButton,floating
 local planes={}
 local function new(class,parent)
-    local obj={ClassName=class,Parent=parent,AbsolutePosition=r.Vector2.zero,
+    local obj={ClassName=class,Parent=parent,Destroying=signal(),AbsolutePosition=r.Vector2.zero,
         GetAttribute=function(self,key)return self["attr"..key] end,
         SetAttribute=function(self,key,value) self["attr"..key]=value end,AbsoluteSize=r.Vector2.new(900,710),
         Activated=signal(),InputBegan=signal(),GetPropertyChangedSignal=signal,

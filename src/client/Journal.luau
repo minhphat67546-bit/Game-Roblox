@@ -85,10 +85,17 @@ function Journal.new(parent,ui)
         for _,entry in ipairs(cfg.chapters[state.page].items) do state.fresh[entry.code]=nil end
     end
     function state:resize(sz,portrait)
-        self.w,self.h=if portrait then 408 else 806,if portrait then 838 else 560
+        local w,h=if portrait then 408 else 806,if portrait then 838 else 560
+        local ratio=math.min((sz.X-14)/w,(sz.Y-18)/h)
+        -- Reserve 44 screen pixels for the touch target before scaling the
+        -- remaining content. The header grows without covering the tabs.
+        if ui.input.TouchEnabled then ratio=math.min(ratio,(sz.Y-18-45)/(h-42)) end
+        scale.Scale=math.clamp(ratio,.1,1.25)
+        local extra=if ui.input.TouchEnabled then math.max(0,math.ceil(44/scale.Scale)-42) else 0
+        self.w,self.h=w,h+extra
         shell.Size=UDim2.fromOffset(self.w,self.h)
-        scale.Scale=math.clamp(math.min((sz.X-14)/self.w,(sz.Y-18)/self.h),.1,1.25)
-        if self.portrait~=portrait then
+        if self.portrait~=portrait or self.extra~=extra then
+            self.extra=extra
             self.portrait=portrait
             if overlay.Visible then self:show(self.known) end
         end
@@ -135,18 +142,22 @@ function Journal.new(parent,ui)
         body:ClearAllChildren()
         local narrow,width=self.portrait,self.w
         local blue=hex("68ECFF")
-        local bar=round(el(body,8,8,width-16,54,hex("14568C")),12)
-        insignia(bar,el,text,10,9)
-        bold(bar,total.." / "..#cfg.collection,153,3,103,31,18,white)
-        local track=round(el(bar,162,36,narrow and 90 or 466,9,deep),5)
+        local extra=self.extra
+        local bar=round(el(body,8,8,width-16,54+extra,hex("14568C")),12)
+        insignia(bar,el,text,10,9+extra/2)
+        bold(bar,total.." / "..#cfg.collection,153,3+extra/2,103,31,18,white)
+        local track=round(el(bar,162,36+extra/2,narrow and 90 or 466,9,deep),5)
         round(el(track,0,0,0,0,blue),5).Size=UDim2.fromScale(total/#cfg.collection,1)
-        round(btn(bar,ui.shortcut("Đóng  [J]"),width-140,6,112,42,card,white,ui.back),10)
+        local closeWidth=if extra>0 and not narrow then 140 else 112
+        local close=round(btn(bar,ui.shortcut("Đóng  [J]"),width-28-closeWidth,6,closeWidth,42+extra,card,white,ui.back),10)
+        close.Name="CloseIndex"
+        if ui.input.TouchEnabled then close.TextSize=math.clamp(math.ceil(13/scale.Scale),14,29) end
         for i,section in ipairs(cfg.chapters) do
             local current=i==self.page
             local columns=narrow and 3 or 6
             local pitch=narrow and 130 or 131
             local x=14+((i-1)%columns)*pitch
-            local button=round(btn(body,"",x,72+math.floor((i-1)/columns)*58,pitch-7,52,
+            local button=round(btn(body,"",x,72+extra+math.floor((i-1)/columns)*58,pitch-7,52,
                 current and blue or card,white,function()
                     seenPage()
                     self.page=i
@@ -160,7 +171,7 @@ function Journal.new(parent,ui)
             local amount=counts[i].." / "..#section.items..(if fresh then " • Mới" else "")
             bold(button,amount,0,26,pitch-7,22,13,current and deep or fresh and hex("FFDC70") or accent)
         end
-        local top=narrow and 193 or 136
+        local top=(narrow and 193 or 136)+extra
         local columns=narrow and 2 or 4
         local dx,dy=if narrow then 193 else 196,if narrow then 141 else 171
         local w,h=dx-10,dy-10
