@@ -4,6 +4,29 @@
 
 Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (F5). Tệp này chứa bản đồ, mã, ảnh thu nhỏ và dữ liệu dựng vật phẩm. Không cần nhập GLB hay chạy Rojo để chơi thử.
 
+## Mục tiêu mua sắm trong bản thử
+
+Ở quầy nhà mình, mở **Mua đồ** để xem số xu còn thiếu cho vũ khí chưa sở hữu và cấp ba lô tiếp theo. Chọn giá để xem số dư sau khi mua, rồi bấm **Xác nhận**. Hai mục tiêu cùng dùng số xu đang có. Gửi đồ vào kho chỉ cất đồ. Muốn nhận xu, chọn món rồi bấm **Thêm → Bán**.
+
+| Vũ khí | Giá mua | Nâng ba lô | Phí nâng |
+|---|---:|---|---:|
+| Kiếm sao | 4.500 xu | 30 → 36 ô | 6.500 xu |
+| Trượng băng | 18.000 xu | 36 → 42 ô | 20.000 xu |
+| Cung nhật thực | 60.000 xu | 42 → 48 ô | 55.000 xu |
+
+Vật phẩm mới có giá bán bằng một nửa mức cũ. Số dư, trang bị, cấp đã nâng và giá bán của món đã lưu được giữ nguyên. Index hiển thị giá của vật phẩm mới. Hãy xem giá bán trên từng món trong ba lô hoặc kho khi bán đồ cũ. Phí nâng căn cứ, xác suất rơi và thời gian làm mới rương giữ nguyên.
+
+[Kết quả mô phỏng thu nhập và sức mua](docs/LastCore-P1.md#kinh-tế-và-mục-tiêu-mua-sắm)
+
+## Bản thử P1 • Chuyến đầu tiên
+
+[Tiến độ mục 08–18 và phiếu chơi thử](docs/LastCore-P1.md) · [Bản đo trước thay đổi](https://github.com/minhphat67546-bit/Game-Roblox/tree/53c61e81e6bc2f52b5d13b58693c9061a49e765f)
+
+- Bấm **Bỏ qua** để tự khám phá hoặc **Chỉ đường** để bật lại. Khi đủ hai mảnh pin, mũi tên gợi ý về quầy nếu bạn chưa bật đèn. Chọn **Tìm tiếp** để đi tiếp.
+- Ở quầy nhà mình, chọn **Gửi + đèn**. Chỉ cần một món gửi thành công để đèn vàng trên quầy sáng. Món đồ vẫn ở trong kho.
+- Hai mảnh pin mở rương phòng máy. Qua vạch đỏ, bạn có thể mất máu. Khi ba lô thiếu chỗ hoặc đang giữ pin lõi, dùng nút **Về nhà** để xem đường đến quầy.
+- Nếu một món chưa vừa, xem món ba lô viền vàng. **Cất & nhặt** cất món đó vào túi an toàn rồi lấy món đã chọn từ rương. Khi không có gợi ý, thử món nhỏ hơn hoặc chọn **Về nhà**. Nút này chỉ đường, bạn vẫn tự di chuyển.
+
 ## 0.12.2 • Sửa lỗi giao diện sau kiểm thử Studio
 
 - Ba lô, rương và chỉ đường dùng vùng an toàn của Roblox ở cả hai chiều ngang. [Xem bố cục rương](docs/UI-Bag.png) và [lời nhắc rương tiếp theo](docs/UI-Notch.png).
@@ -44,7 +67,7 @@ Khi sửa biểu tượng trong `assets/ui/Pack.svg`, dùng `node scripts/pack_i
 
 1. Theo mũi tên vàng đến rương ngoài. Đứng phía trước và giữ **E** hoặc nút **Lục tìm** trên màn hình cảm ứng.
 2. Chờ kính lúp soi xong. Chạm vào một món hoặc kéo vào ba lô để nhận mảnh pin. Lấy thêm đồ từ cùng rương sẽ không cho thêm pin trong đợt đó.
-3. Lấy đồ từ rương thứ hai để đủ **2/2**. Khi đã lấy được pin lõi, đi theo chỉ dẫn về quầy kho của mình và gửi pin.
+3. Để đủ **2/2**, lấy đồ ở rương ngoài khác ngay hoặc quay lại rương cũ khi có đồ mới. Rương làm mới theo từng đợt 5 phút của máy chủ. Khi đã lấy được pin lõi, đi theo chỉ dẫn về quầy kho của mình và gửi pin.
 4. Muốn tìm một món cụ thể, mở **Index** và ghim món đó. Bỏ ghim để tiếp tục tìm rương gần nhất. Khi mang pin lõi, giao diện ưu tiên đường về căn cứ.
 
 **Ba lô** hiện tổng giá từng món. Bật **Tùy chọn → Giá mỗi ô** để so giá theo diện tích. Mức độ hiếm thể hiện bằng màu viền. Ổ khóa vàng báo món đã khóa bán và bỏ.
@@ -86,7 +109,7 @@ Nhấn **Play** trong Studio để khởi động nền không gian. Bầu trờ
 
 Bấm **Index** màu xanh bên trái màn hình hoặc nhấn **J** để xem 32 món LC48–LC79 và ghim nơi tìm trên đảo. Đóng Index sẽ đưa bạn về đúng màn hình vừa mở sổ.
 
-**B** mở ba lô. Khi chưa chọn đồ và đang ở ngoài căn cứ, thanh dưới chỉ có **Xếp gọn** và **Tùy chọn**. Chọn một món để hiện các nút phù hợp. **Thêm** chứa thao tác khóa, bán hoặc bỏ và nút **Bỏ chọn**. Khi ở quầy, bạn có thể gửi cả ba lô nếu chưa chọn món.
+**B** mở ba lô. Ở rương, khi chưa chọn món, **Nhặt tất cả** xuất hiện cạnh **Xếp gọn** và **Tùy chọn** ngay khi có món đã soi. Món chưa soi hoặc chưa vừa vẫn ở rương. Chọn một món để hiện các nút phù hợp. **Thêm** chứa thao tác khóa, bán hoặc bỏ và nút **Bỏ chọn**. Khi ở quầy, bạn có thể gửi cả ba lô nếu chưa chọn món.
 
 Trong **Tùy chọn**, bạn có thể bật hoặc tắt tự xếp, giá mỗi ô, âm thanh và ánh sáng đồ hiếm. Nút **Index** ở cuối bảng hiển thị tiến độ sưu tập. Xem thêm [ghi chú phiên bản](CAP-NHAT-0.8.md).
 
@@ -94,15 +117,17 @@ Trong **Tùy chọn**, bạn có thể bật hoặc tắt tự xếp, giá mỗi
 |---|---|
 | Đặt đúng ô | Kéo bằng chuột hoặc ngón tay. Góc trên bên trái của vật phẩm bám ô dưới con trỏ. Nhấn **R** để đổi chiều. |
 | Nhặt nhanh | Giữ **E** rồi rê qua món đã soi, hoặc chạm một lần trên điện thoại. |
-| Xếp theo kích thước | **G** xếp gọn. Bấm lại để hoàn tác khi trạng thái đồ chưa đổi. Bật **Tự xếp khi nhặt nhanh** nếu muốn xếp lại mỗi lần nhặt nhanh. |
+| Xếp theo kích thước | **G** xếp gọn. Bấm lại để hoàn tác khi trạng thái đồ chưa đổi. **Tự xếp khi nhặt nhanh** bật sẵn cho hồ sơ mới. Đổi trong **Tùy chọn**. Kéo tay vẫn đặt đúng ô. |
 | Bảo vệ món | **L** khóa bán và bỏ. **Q** chuyển giữa ba lô và túi an toàn 2 × 2. Khóa không ngăn rơi đồ trong PvP. |
-| Tìm chỗ | Nếu hiện **Cất gợi ý**, xem món được viền vàng rồi bấm nút hoặc **Q** để cất. Chọn lại món trong rương để nhặt. |
+| Tìm chỗ | Nếu hiện **Cất & nhặt**, kiểm tra tên hai món rồi bấm nút hoặc **Q**. Máy chủ chỉ chuyển đồ khi cả hai món đều vừa. Khóa bán và bỏ được giữ nguyên. |
 | So giá | Bật **Giá mỗi ô** để đổi từ tổng giá sang xu/ô. Chọn món để xem cả giá bán và giá mỗi ô. |
-| Ngắm đồ quý | Đồ vàng và đỏ đủ 50.000 xu có nút **Ngắm 3D** trong ba lô và túi an toàn. Xoay bằng cách kéo, thu phóng bằng con lăn, hai ngón hoặc nút **− / +**. |
+| Ngắm đồ quý | Đồ vàng và đỏ đủ 25.000 xu có nút **Ngắm 3D** trong ba lô và túi an toàn. Xoay bằng cách kéo, thu phóng bằng con lăn, hai ngón hoặc nút **− / +**. |
 
 ## Tranh tài nguyên và PvP
 
 Quay nhân vật về phía người chơi gần nhất rồi nhấn **F**, **R2** trên tay cầm hoặc nút hành động bên phải màn hình. Máy chủ kiểm tra khoảng cách, hướng nhìn, vật cản và vị trí của cả hai người. Đóng ba lô trước khi hành động.
+
+**Căn cứ.** Vạch xanh bao quanh điểm hồi sinh và quầy. Khi một trong hai người ở trong hoặc trên vạch, va chạm bị chặn. Chỉ chủ căn cứ dùng được quầy.
 
 **Vòng ngoài.** Va chạm trong 7 stud làm rơi một món từ ba lô đối thủ mà không trừ máu. Game chọn giá gần trung bình cộng nhất. Nếu hai mức giá cách đều, món rẻ hơn sẽ rơi. Vị trí các món khác, túi an toàn, kho và pin lõi giữ nguyên. Người ra đòn cần đợi 3 giây. Người bị rơi đồ được bảo vệ trong 10 giây trước mọi va chạm ngoài vòng. Ai cũng có thể nhặt món đó trong 120 giây nếu còn chỗ.
 
@@ -138,12 +163,12 @@ LC79 là vật phẩm đỏ mới. Sau mỗi 30 phút tính từ lúc máy chủ
 
 | Mã | Vật phẩm | Ô | Giá bán | Soi |
 |---|---|---|---:|---:|
-| LC76 | La bàn thời gian | 2 × 2 | 104.960 xu | 4,6 giây |
-| LC77 | Trụ nhật hoa | 1 × 3 | 87.040 xu | 4,6 giây |
-| LC78 | Lò phản ứng sao | 3 × 3 | 194.560 xu | 4,6 giây |
-| LC79 | Lõi Xích Nhật | 3 × 2 | 325.000 xu | 6,5 giây |
+| LC76 | La bàn thời gian | 2 × 2 | 52.480 xu | 4,6 giây |
+| LC77 | Trụ nhật hoa | 1 × 3 | 43.520 xu | 4,6 giây |
+| LC78 | Lò phản ứng sao | 3 × 3 | 97.280 xu | 4,6 giây |
+| LC79 | Lõi Xích Nhật | 3 × 2 | 162.500 xu | 6,5 giây |
 
-Mốc ngắm và cầm là 50.000 xu cho đồ vàng hoặc đỏ, chỉnh tại `cfg.showcaseMin` trong `src/shared/Gear.luau`. Khi Roblox không cho phép EditableImage hoặc EditableMesh, game dùng biểu tượng pixel và mô hình ghép từ Part. Để dùng ảnh và mô hình chi tiết khi phát hành, xem **Experience Settings → Security → Allow Mesh / Image APIs** trong Studio và [điều kiện của Roblox](https://create.roblox.com/docs/reference/engine/classes/EditableMesh).
+Mốc ngắm và cầm là 25.000 xu cho đồ vàng hoặc đỏ, chỉnh tại `cfg.showcaseMin` trong `src/shared/Gear.luau`. Khi Roblox không cho phép EditableImage hoặc EditableMesh, game dùng biểu tượng pixel và mô hình ghép từ Part. Để dùng ảnh và mô hình chi tiết khi phát hành, xem **Experience Settings → Security → Allow Mesh / Image APIs** trong Studio và [điều kiện của Roblox](https://create.roblox.com/docs/reference/engine/classes/EditableMesh).
 
 ## Phát triển
 

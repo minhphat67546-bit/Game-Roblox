@@ -40,7 +40,7 @@ local function map()
 end
 
 return function(studio)
-    local sim={time=0,drops={},data={}}
+    local sim={time=0,drops={},data={},events={}}
     local island,lids,stores=map()
     sim.lids,sim.stores=lids,stores
     local function instance(class)
@@ -74,9 +74,16 @@ return function(studio)
     local services={
         ReplicatedStorage=mock({LastCoreEvents=remote,Field="Field",Gear="Gear",Collection="Collection"}),
         Players=players,RunService={IsStudio=function() return studio end},
+        AnalyticsService={LogCustomEvent=function(_,plr,name,value,fields)
+            if sim.logError then error("mock analytics unavailable") end
+            assert(value==1)
+            table.insert(sim.events,{player=plr,name=name,fields=fields})
+        end},
         DataStoreService={GetDataStore=function() return db end},
     }
     local env=table.clone(rb)
+    sim.logs={}
+    env.print=function(msg) table.insert(sim.logs,msg) end
     env.warn=function(msg)
         if sim.onWarn then sim.onWarn(msg) else warn(msg) end
     end

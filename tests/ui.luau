@@ -267,6 +267,24 @@ notify(first)
 assert(line("Capacity")=="0/30 ô" and line("Cells")=="0/2")
 assert(line("NextStep"):find("65 stud") and find(one,"LocationTag"))
 assert(find(screen,"Lumi"))
+assert(line("Risk"):find("An toàn") and line("FieldAction")=="An toàn")
+click("Bỏ qua")
+notify(first)
+assert(not find(one,"LocationTag") and not find(screen,"Lumi") and line("Objective")=="Khám phá tự do")
+click("Chỉ đường")
+notify(first)
+assert(find(one,"LocationTag"))
+first.claimed.Outer_01=true
+notify(first)
+assert(find(two,"LocationTag") and not find(one,"LocationTag"))
+first.claimed.Outer_01=nil
+for z,word in {[-292]="vạch xanh",[-278]="rơi đồ",[-138]="vạch đỏ",[-120]="mất máu"} do
+    root.Position=r.Vector3.new(0,4,z)
+    notify(first)
+    assert(line("Risk"):find(word))
+end
+root.Position=r.Vector3.new(0,4,-305)
+notify(first)
 frame("first")
 assert(math.abs(math.abs(find(screen,"Direction").Rotation)-180)<.1)
 env.workspace.CurrentCamera.CFrame=r.CFrame.Angles(0,math.pi,0)
@@ -296,12 +314,17 @@ notify(pickup)
 assert(find(screen,"Kéo một món vào ba lô để lấy 1 mảnh pin."))
 pickup=table.clone(pickup)
 pickup.cells=1 pickup.event="moved"
+pickup.msg="Đã nhặt 2 món + 1 mảnh pin"
 notify(pickup)
-assert(find(screen,"Đã nhận 1 mảnh pin! Tìm rương khác nhé."))
+assert(line("PackHint"):find("Đã nhặt") and line("PackHint"):find("rương này có đồ mới"))
+pickup.msg=nil
+notify(pickup)
+assert(line("PackHint"):find("rương khác") and line("PackHint"):find("rương này có đồ mới"))
 key("B")
 pickup.key=nil pickup.event=nil
 notify(pickup)
 assert(line("Cells")=="1/2" and not find(one,"LocationTag") and find(two,"LocationTag"))
+assert(line("Advice"):find("chờ đợt mới"))
 local enough=table.clone(pickup)
 enough.cells=2
 notify(enough)
@@ -313,6 +336,34 @@ assert(line("NextStep"):find("rương lõi") and line("Risk"):find("PvP"))
 enough.core=true
 notify(enough)
 assert(line("Objective"):find("Giao pin"))
+click("Tìm tiếp")
+notify(enough)
+assert(line("Objective")=="Đang giữ pin lõi" and line("NextStep"):find("phòng máy"))
+click("Về nhà C")
+notify(enough)
+assert(line("Objective"):find("Giao pin"))
+local blocked=table.clone(first)
+blocked.unit="D"
+blocked.bagBlocked=true
+blocked.counter=r.Vector3.new(230,4,230)
+notify(blocked)
+click("Về nhà D")
+notify(blocked)
+assert(line("Objective")=="Về nhà D" and line("NextStep"):find("quầy kho"))
+blocked.home=true
+notify(blocked)
+assert(line("NextStep"):find("Gửi"))
+click("Tìm tiếp")
+notify(blocked)
+assert(line("Objective")=="Tìm mảnh pin")
+root.Position=r.Vector3.new(0,4,-240)
+local lamp=table.clone(enough)
+lamp.baseLit=false lamp.core=false lamp.active=false
+notify(lamp)
+assert(line("Objective")=="Về nhà C" and line("Advice"):find("bật đèn"))
+click("Tìm tiếp")
+notify(lamp)
+assert(line("NextStep"):find("phòng máy"))
 first.reset=600
 notify(first)
 assert(find(one,"LocationTag"))
@@ -334,16 +385,16 @@ key("B")
 assert(find(screen,"IndexButton") and services.ProximityPromptService.Enabled)
 state.event="search"
 net.OnClientEvent.fire(state)
-assert(commands(2)==2 and not find(screen,"IndexButton"))
+assert(commands(3)==3 and find(screen,"Nhặt tất cả") and not find(screen,"IndexButton"))
 assert(not find(screen,"Tự xếp khi nhặt nhanh") and not find(screen,"Kho C ở xa"))
-print("PASS: two default actions, standalone Index button and J return directly to island")
+print("PASS: chest actions, standalone Index button and J return directly to island")
 services.RunService.RenderStepped.fire(.016)
 frame("loot")
 assert(atlases==1 and find(screen,"PackIcon0").ImageContent)
-assert(line("BagSpace")=="26 / 30 ô" and line("BagValue")=="418.710 xu")
+assert(line("BagSpace")=="26 / 30 ô" and line("BagValue")=="209.355 xu")
 assert(math.abs(find(screen,"CapacityMeter").Size.X.Scale-26/30)<.001)
 
-assert(find(find(screen,"Grid_bag"),"104.960"))
+assert(find(find(screen,"Grid_bag"),"52.480"))
 assert(find(find(screen,"Grid_bag"),"Locked") and find(find(screen,"Grid_bag"),"Rarity"))
 click("An toàn")
 frame("pack")
@@ -388,7 +439,7 @@ net.OnClientEvent.fire(state)
 assert(find(find(screen,"AutoPack"),"Bật"))
 click("Giá mỗi ô")
 assert(find(find(screen,"ShowPrices"),"Bật"))
-assert(find(find(screen,"Grid_bag"),"26.240"))
+assert(find(find(screen,"Grid_bag"),"13.120"))
 click("Giá mỗi ô")
 click("Âm thanh tìm đồ")
 click("Ánh sáng đồ vàng, đỏ")
@@ -470,13 +521,14 @@ for _,size in ipairs(sizes) do
             local idle=sample()
             idle.event=nil
             idle.test=testing
+            idle.bagBlocked=true
             if weather then idle.disaster=1 end
             notify(idle)
             frame()
             local index=find(screen,"IndexButton")
             local a,w=index.AbsolutePosition,index.AbsoluteSize
             assert(a.X>=0 and a.Y>=0 and a.X+w.X<=screen.AbsoluteSize.X and a.Y+w.Y<=screen.AbsoluteSize.Y)
-            local controls={"PackButton","IndexButton","Wallet","Mission","Risk"}
+            local controls={"PackButton","IndexButton","Wallet","Mission","Risk","RouteChoice"}
             if weather then table.insert(controls,"Event") end
             if testing then table.insert(controls,"Studio") end
             table.insert(controls,"FieldAction")
@@ -484,7 +536,7 @@ for _,size in ipairs(sizes) do
                 local item=assert(find(screen,id),id)
                 local pos,sz=item.AbsolutePosition,item.AbsoluteSize
                 assert(pos.X>=0 and pos.Y>=0 and pos.X+sz.X<=screen.AbsoluteSize.X+.01 and pos.Y+sz.Y<=screen.AbsoluteSize.Y+.01,id)
-                if id=="IndexButton" or id=="PackButton" or id=="FieldAction" then
+                if id=="IndexButton" or id=="PackButton" or id=="FieldAction" or id=="RouteChoice" then
                     assert(sz.Y>=44 and sz.X>=44,"small "..id)
                 end
                 for j=1,i-1 do
@@ -516,7 +568,7 @@ for _,size in ipairs(sizes) do
         notify(nextChest)
         frame("next874")
         local hint=find(screen,"NextStep")
-        assert(hint.Text:find("rương khác") and hint.AbsolutePosition.X+hint.AbsoluteSize.X<=750)
+        assert(hint.Text:find("rương có mảnh") and hint.AbsolutePosition.X+hint.AbsoluteSize.X<=750)
     end
     if input.TouchEnabled then
         root.Position=r.Vector3.new(0,4,-237)
@@ -528,6 +580,8 @@ for _,size in ipairs(sizes) do
         pick.cells=0
         notify(pick)
         assert(find(screen,"Chạm vào món vừa soi để lấy 1 mảnh pin."))
+        click("Nhặt tất cả")
+        assert(net.op=="takeAll" and net.cmd.key=="Outer_01" and net.cmd.slot==1 and net.seq==pick.seq and net.cmd.found==2)
         key("B")
         root.Position=r.Vector3.new(0,4,-305)
     end
@@ -574,7 +628,7 @@ for _,size in ipairs(sizes) do
             frame()
             checkLandscape()
         end
-        assert(commands(2)==2)
+        assert(commands(3)==3 and find(screen,"Nhặt tất cả"))
         click("Tùy chọn")
         frame()
         click("Xong")
@@ -602,9 +656,9 @@ for _,size in ipairs(sizes) do
         input.InputEnded.fire(choice)
         click("Thêm")
         frame()
-        assert(find(screen,"Bán  •  104.960 xu"))
+        assert(find(screen,"Bán  •  52.480 xu"))
         net.op=nil
-        click("Bán  •  104.960 xu")
+        click("Bán  •  52.480 xu")
         assert(not net.op)
         click("Xác nhận bán")
         assert(net.op=="sell" and net.cmd.i==2 and net.seq==state.seq)
@@ -614,13 +668,15 @@ for _,size in ipairs(sizes) do
         click("Mua đồ")
         frame(if level==1 then "shop"..size[1] else nil)
         if level==1 then
+            assert(line("PackHint"):find("Kiếm sao  •  Đủ xu") and line("PackHint"):find("Ba lô cấp 2  •  Đủ xu"))
+            assert(find(find(screen,"Buy_weapon1"),"4.500 xu"))
             net.op=nil
             click("Buy_pack0")
             assert(not net.op and find(screen,"Xác nhận"))
             click("Buy_base0")
-            assert(not net.op and find(find(screen,"Buy_pack0"),"2.000 xu"))
+            assert(not net.op and find(find(screen,"Buy_pack0"),"6.500 xu"))
             click("Buy_pack0")
-            assert(line("PackHint"):find("Còn lại 372.020 xu",1,true))
+            assert(line("PackHint"):find("Còn lại 367.520 xu",1,true))
             frame("buy"..size[1])
             click("Buy_pack0")
             assert(net.op=="pack" and net.seq==state.seq)
@@ -650,15 +706,47 @@ local function tapChest()
     full.event="notice"
 end
 tapChest()
+full.bagBlocked=true
+full.msg="Ba lô thiếu chỗ."
 net.OnClientEvent.fire(full)
-assert(find(screen,"Cất gợi ý") and net.cmd.src=="loot")
-click("Cất gợi ý")
-assert(net.cmd.src=="bag" and net.cmd.i==23 and net.cmd.dst=="safe" and net.seq==full.seq)
+assert(find(screen,"Cất & nhặt") and net.cmd.src=="loot" and not net.cmd.protect)
+assert(line("PackHint"):find(full.loot[1].name,1,true))
+full.msg=nil
+click("Cất & nhặt")
+assert(net.cmd.src=="loot" and net.cmd.i==1 and net.cmd.protect==23 and net.cmd.dst=="bag" and net.seq==full.seq)
+assert(net.cmd.order==1 and net.cmd.key==full.key and net.cmd.slot==full.slot and net.cmd.quick)
 tapChest()
 full.seq+=1
 net.OnClientEvent.fire(full)
-assert(not find(screen,"Cất gợi ý"))
-print("PASS: explicit quick-safe suggestion after touch rejection, stale response ignored")
+assert(not find(screen,"Cất & nhặt"))
+-- Only the blocked batch may select a retry, never a later discovery.
+full.event="moved"
+full.blockedThrough=1
+full.loot[1].order=2
+full.found,full.total=2,2
+full.seq+=1
+notify(full)
+assert(not find(screen,"Cất & nhặt") and find(screen,"Nhặt tất cả"))
+full.blockedThrough=2
+notify(full)
+assert(find(screen,"Cất & nhặt") and not net.cmd.protect)
+key("Q")
+assert(net.cmd.order==2 and net.cmd.protect==23)
+full.blockedThrough=nil
+full.safe={specimen(49,1,1),specimen(49,2,1),specimen(49,1,2),specimen(49,2,2)}
+full.seq+=1
+tapChest()
+notify(full)
+assert(not find(screen,"Cất & nhặt") and find(screen,"GoHome"))
+click("GoHome")
+assert(net.op=="close" and listEnabled)
+full.key=nil
+full.event=nil
+notify(full)
+assert(line("Objective")=="Về nhà C" and line("Advice"):find("Ba lô đầy"))
+click("Tìm tiếp")
+key("B")
+print("PASS: deliberate safe pickup, stale or unseen item excluded, full bag route home")
 
 assert(atlases==1 and line("BagSpace")=="Đầy  30/30")
 print("PASS: shared bag icons, wallet and capacity indicators")
@@ -687,6 +775,29 @@ input.TouchEnabled=false
 notch,rightNotch,top=0,0,58
 screen.AbsoluteSize=r.Vector2.new(1096,605)
 resize.fire()
+do
+    local check=table.clone(first)
+    check.seq=fresh.seq
+    check.counter=r.Vector3.new(0,0,-320)
+    for _,size in {r.Vector2.new(1096,605),r.Vector2.new(800,600),r.Vector2.new(750,323),r.Vector2.new(1096,605)} do
+        screen.AbsoluteSize=size
+        resize.fire()
+        for _,route in {"Bỏ qua","Chỉ đường","Về nhà A","Tìm tiếp"} do
+            check.bagBlocked=route=="Về nhà A" or route=="Tìm tiếp"
+            notify(check)
+            frame()
+            assert(listEnabled and line("RouteChoice")==route)
+            for _,name in {"Mission","RouteChoice"} do
+                local gui=assert(find(screen,name))
+                local right=size.X-gui.AbsolutePosition.X-gui.AbsoluteSize.X
+                assert(right>=200 and (size.X~=1096 or right==216),name.." roster margin "..right)
+            end
+            click(route)
+        end
+    end
+    notify(fresh)
+    print("PASS: 216 px mission and route margin at 1096x605, all four actions outside player list")
+end
 for _,enabled in {false,true} do
     listEnabled=enabled
     click("PackButton")
@@ -724,7 +835,7 @@ core.autoPack=false
 core.canUndo=false
 core.delivered=0
 local function medkit(x)
-    return {name="Túi cứu thương",value=1640,grade=2,w=2,h=2,x=x,y=1,icon=11}
+    return {name="Túi cứu thương",value=820,grade=2,w=2,h=2,x=x,y=1,icon=11}
 end
 core.bag={medkit(1),medkit(4),specimen(73,6,1)}
 core.bag[3].locked=true
@@ -741,7 +852,7 @@ screen.AbsoluteSize=r.Vector2.new(812,605)
 resize.fire()
 notify(core)
 frame("homeQA")
-assert(line("BagSpace")=="10 / 30 ô" and line("BagValue")=="20.560 xu")
+assert(line("BagSpace")=="10 / 30 ô" and line("BagValue")=="10.280 xu")
 assert(line("PackHint")=="Bấm Gửi + pin để giao pin và cất đồ.")
 click("ClosePack")
 assert(line("NextStep")=="Mở kho và chọn Gửi + pin" and listEnabled)
@@ -786,12 +897,34 @@ print("PASS: player list restored on dismiss, death and teardown, correct core h
 fresh.event="locker"
 fresh.home=true
 fresh.cash=100
+fresh.weapon=0
 fresh.seq+=1
 notify(fresh)
 click("Mua đồ")
+assert(line("PackHint")=="Kiếm sao  •  Thiếu 4.400 xu\nBa lô cấp 2  •  Thiếu 6.400 xu")
 net.op=nil
 click("Buy_pack0")
-assert(not net.op and not find(screen,"Xác nhận") and line("PackHint"):find("Thiếu 1.900 xu",1,true))
+assert(not net.op and not find(screen,"Xác nhận") and line("PackHint"):find("Thiếu 6.400 xu",1,true))
+fresh.event="moved"
+fresh.cash=4500
+fresh.seq+=1
+notify(fresh)
+assert(line("PackHint")=="Kiếm sao  •  Đủ xu\nBa lô cấp 2  •  Thiếu 2.000 xu")
+click("Buy_weapon1")
+assert(not net.op and line("PackHint"):find("Còn lại 0 xu",1,true))
+click("Buy_weapon1")
+assert(net.op=="weapon" and net.cmd==1 and net.seq==fresh.seq)
+fresh.owned={["1"]=true}
+fresh.weapon=1
+fresh.cash=0
+fresh.seq+=1
+notify(fresh)
+assert(line("PackHint"):find("Trượng băng  •  Thiếu 18.000 xu",1,true))
+fresh.owned={["1"]=true,["2"]=true,["3"]=true}
+fresh.packLv,fresh.baseLv=4,4
+fresh.seq+=1
+notify(fresh)
+assert(line("PackHint"):find("Đã nâng tối đa"))
 print("PASS: album badges and ranks, Lumi and motion toggles, shop price change, confirmation and insufficient funds")
 
 key("B")
@@ -819,4 +952,45 @@ do
     end
     assert(not next(sim.data))
     print("PASS: two Studio profiles, separate spawns, both backpack and chest views open and close")
+end
+
+-- Use the replicated storm state in a small landscape HUD. Exercise the
+-- actual modal failure path without a mesh provider or a working thumbnail.
+do
+    input.TouchEnabled=true
+    notch,rightNotch,top=44,44,36
+    screen.AbsoluteSize=r.Vector2.new(568-notch-rightNotch,320-top)
+    resize.fire()
+    local sim=require("./server")(true)
+    local crew={}
+    for i=1,8 do crew[i]=sim:join(i) end
+    sim:step(3600)
+    assert(#sim.drops==3)
+    for _,p in crew do
+        root.Position=p.root.Position
+        assert(p.state.disaster==1)
+        notify(p.state)
+        frame()
+        assert(find(screen,"Event") and find(screen,"RouteChoice") and find(screen,"PackButton"))
+        click("PackButton")
+        frame()
+        assert(find(screen,"Grid_bag"))
+        key("B")
+    end
+    local art=cache[client.ItemModels]
+    art.model=function() error("mesh unavailable") end
+    art.thumbnail=function() return false end
+    env.task.spawn=function(cb) cb() end
+    local failed=sample()
+    failed.seq=1234
+    failed.disaster=2
+    failed.inspect=2
+    notify(failed)
+    frame()
+    assert(not find(screen,"Đặt lại") and find(screen,"Chưa tải được hình 3D. Bạn vẫn có thể xếp đồ."))
+    click("Nhặt tất cả")
+    assert(net.op=="takeAll" and net.seq==failed.seq)
+    key("B")
+    assert(find(screen,"PackButton") and services.ProximityPromptService.Enabled)
+    print("PASS: eight storm profiles at 568x320, missing thumbnail and failed 3D modal, touch pickup and exit")
 end

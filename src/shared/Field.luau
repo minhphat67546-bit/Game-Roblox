@@ -1,6 +1,9 @@
 -- Rules shared by the HUD and server. Only the server resolves an action.
 local Field = {
     radius = 120,
+    dockCenter = 316,
+    dockWidth = 20, -- half extents in studs
+    dockDepth = 28,
     protection = 10,
     outside = {label="Va chạm", range=7, aim=0.5, cooldown=3, damage=0, color="81F3CA"},
     combat = {
@@ -17,6 +20,16 @@ local Field = {
 
 function Field.inCore(position)
     return position.X^2 + position.Z^2 <= Field.radius^2
+end
+
+-- Eight identical docks rotated in 45 degree steps. Positive inside,
+-- zero on the painted line. Jumping does not switch off protection.
+function Field.safeMargin(position)
+    local x,z=position.X,position.Z
+    local angle=math.round(math.atan2(x,-z)*4/math.pi)*math.pi/4
+    local s,c=math.sin(angle),math.cos(angle)
+    return math.min(Field.dockWidth-math.abs(x*c+z*s),
+        Field.dockDepth-math.abs(x*s-z*c-Field.dockCenter))
 end
 
 function Field.action(position, weapon)

@@ -234,12 +234,14 @@ duo:spawn(former)
 assert(duo:open(former,"Core_01").event=="search")
 duo:step(3630)
 local pending=searcher.state
-for i,quick in {false,true} do
+local batch=duo:request(searcher,"takeAll",{key=pending.key,slot=pending.slot,found=3})
+assert(batch.event=="notice" and batch.msg:find("giao pin") and #batch.loot==3 and batch.seq==pending.seq)
+for i,quick in {false,true,true} do
     duo:step(3630+i)
     local result=duo:request(searcher,"move",{src="loot",dst="bag",i=1,x=1,y=4,
-        turn=true,quick=quick,key=pending.key,slot=pending.slot})
+        turn=true,quick=quick,key=pending.key,slot=pending.slot,order=1,protect=if i==3 then 2 else nil})
     assert(result.event=="notice" and result.msg:find("giao pin") and result.seq==pending.seq)
-    assert(#result.loot==3 and #result.bag==#pending.bag and result.core)
+    assert(#result.loot==3 and #result.bag==#pending.bag and #result.safe==0 and result.core)
 end
 for i=1,3 do
     duo:step(3640+i)

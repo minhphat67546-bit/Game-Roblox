@@ -119,6 +119,11 @@ assert(still[2].Position==center and not still[1].Visible and still[3][1].Size.X
 local before={key="Outer_01",slot=1,bag={},loot={{order=3,grade=5}}}
 local after={key=before.key,slot=1,bag={{}},loot={},event="moved"}
 assert(fx.pickup(before,after)==before.loot[1])
+before.bag={{}}
+before.safe={}
+assert(not fx.pickup(before,after))
+after.safe={{}}
+assert(fx.pickup(before,after)==before.loot[1])
 after.key="Outer_02"
 assert(not fx.pickup(before,after))
 after.key=before.key

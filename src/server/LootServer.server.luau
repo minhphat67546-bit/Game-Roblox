@@ -39,6 +39,47 @@ local function isHome(plr)
     local p=profiles[plr]
     return p and occupied[p.unit]==plr and near(plr,homes[p.unit].part,13) or false
 end
+-- Only successful server actions count. Buffer milestones while the client
+-- reports its input mode. Analytics failures never block a game operation.
+local variant="P1"
+local function flush(plr,p)
+    if not p.device or not p.queue then return end
+    for _,event in ipairs(p.queue) do
+        local ok=pcall(function()
+            local keys=Enum.AnalyticsCustomFieldKeys
+            game:GetService("AnalyticsService"):LogCustomEvent(plr,"LC_"..event,1,{
+                [keys.CustomField01.Name]=p.device,
+                [keys.CustomField02.Name]=variant,
+                [keys.CustomField03.Name]=p.fresh and "New" or "Returning",
+            })
+        end)
+        if not ok and not p.logError then
+            p.logError=true
+            warn("LastCore: không thể ghi mốc hành trình.")
+        end
+    end
+    table.clear(p.queue)
+end
+-- Studio observation only. No user identifiers, DataStore writes or analytics.
+local function observe(p,event)
+    local trial=p.trial
+    if not trial or trial[event] then return end
+    local elapsed=os.clock()-trial.start
+    trial[event]=elapsed
+    local result="pending"
+    if trial.Assisted then result="excluded"
+    elseif trial.Open and trial.Cargo then
+        result=trial.Open<=60 and trial.Cargo<=300 and "pass" or "late"
+    elseif event=="Exit" then result="incomplete" end
+    print(string.format("[LC18] %s %s %s %.3fs %s",p.unit,p.device or "Unknown",event,elapsed,result))
+end
+local function mark(plr,p,event)
+    if p.trial then observe(p,event) return end
+    if not p.marks or p.marks[event] then return end
+    p.marks[event]=true
+    table.insert(p.queue,event)
+    flush(plr,p)
+end
 local lids={}
 local function reachable(plr,key)
     local lid=lids[key]
@@ -52,24 +93,28 @@ local function reachable(plr,key)
     end
     return true
 end
-local function send(plr,msg,special,inspect)
+local function send(plr,msg,special,inspect,blockedThrough)
     local p=profiles[plr]
     if not p or plr.Parent~=Players then return end
     local s=Loot.view(p,shared,clock())
     s.reset=s.reset+started
     s.coreNext=s.coreNext+started
     s.home=isHome(plr)
+    if s.home and p.marks and p.marks.Take then mark(plr,p,"Return") end
+    if s.home and p.trial and p.trial.Take and (#p.bag>0 or #p.safe>0) then observe(p,"Cargo") end
     s.protectedUntil=p.protectedUntil
     if disaster and disaster.slot==Loot.clock(clock()) then
         s.disaster=disaster.kind
     end
     s.unit=p.unit
+    s.counter=homes[p.unit].part.Position
     s.persist=p.persist==true
     p.glass=s.scan and s.scan.glass
     s.test=Run:IsStudio() and #Players:GetPlayers()==1
     s.msg=msg
     s.event=special
     s.inspect=inspect
+    if blockedThrough and s.found then s.blockedThrough=math.min(blockedThrough,s.found) end
     plr:SetAttribute("LastCoreHeld",Loot.heldId(p))
     plr:SetAttribute("LastCoreWeapon",p.weapon)
     p.lastFound=s.found
@@ -189,6 +234,7 @@ local function bindPlayer(plr)
     if profiles[plr] or waiting[plr] then return end
     local p=Loot.new()
     p.uid=plr.UserId
+    p.joined=os.clock()
     p.unit=reserve(plr)
     if not p.unit then plr:Kick("8 căn cứ đã có chủ. Hãy vào máy chủ khác.") return end
     local spawn=homes[p.unit].spawn
@@ -205,6 +251,11 @@ local function bindPlayer(plr)
     Loot.restoreJournal(p)
     refresh(clock())
     profiles[plr]=p
+    if p.persist then
+        p.marks,p.queue={},{}
+        mark(plr,p,"Join")
+        if p.d1 then mark(plr,p,"D1") end
+    end
     local function lost(ch,leaving)
         if p.character~=ch or p.dead then return end
         p.dead=true
@@ -229,6 +280,10 @@ local function bindPlayer(plr)
             local root=ch:WaitForChild("HumanoidRootPart",10)
             if not root or profiles[plr]~=p or p.character~=ch then return end
             ch:PivotTo(spawn.CFrame+Vector3.new(0,4,0))
+            if Run:IsStudio() and not p.trial then
+                p.trial={start=os.clock()}
+                observe(p,"Spawn")
+            end
             hum.Died:Connect(function() lost(ch,false) end)
             if hum.Health<=0 then lost(ch,false) end
             send(plr)
@@ -253,6 +308,7 @@ local function mount(model,kind)
         local t=clock()
         refresh(t)
         local ok,msg=Loot.open(p,shared,key,kind,t,random)
+        if ok then mark(plr,p,"Open") end
         send(plr,msg,ok and "search" or "notice")
     end)
 end
@@ -282,6 +338,10 @@ local function release(plr)
     if not p or p.exiting then return end
     closing=closing+1
     p.exiting=true
+    observe(p,"Exit")
+    p.device=p.device or "Unknown"
+    if os.clock()-p.joined>=300 then mark(plr,p,"FiveMinutes") end
+    flush(plr,p)
     if p.onExit then p.onExit() end
     if occupied[p.unit]==plr then occupied[p.unit]=nil end
     profiles[plr]=nil
@@ -312,6 +372,13 @@ end)
 for _,plr in ipairs(Players:GetPlayers()) do task.spawn(bindPlayer,plr) end
 net.OnServerEvent:Connect(function(plr,op,i,seq)
     local p=profiles[plr]
+    if op=="sync" and (i=="Touch" or i=="Keyboard" or i=="Other") then
+        local joining=p or waiting[plr]
+        if joining and not joining.device then
+            joining.device=i
+            flush(plr,joining)
+        end
+    end
     if not p or type(op)~="string" then return end
     local t=os.clock()
     if op=="sync" then
@@ -328,6 +395,7 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     if op=="act" then act(plr) return end
     if op=="sample" then
         if Run:IsStudio() and #Players:GetPlayers()==1 and not p.persist and not p.search then
+            observe(p,"Assisted")
             local index,msg=Loot.sample(p)
             send(plr,msg,index and "sample" or "notice",index)
         end
@@ -335,6 +403,7 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     end
     if op=="skip" or op=="hour" then
         if Run:IsStudio() and #Players:GetPlayers()==1 then
+            observe(p,"Assisted")
             local _,_,upcoming=Loot.clock(clock())
             if op=="hour" then upcoming=(math.floor(clock()/3600)+1)*3600 end
             started=workspace:GetServerTimeNow()-upcoming-0.1
@@ -347,8 +416,25 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
         send(plr,"Bạn đã rời rương.","end")
         return
     end
-    local ok,msg,event,inspect=Loot.manage(p,op,i,isHome(plr),seq,clock())
-    send(plr,msg,ok and (op=="lock" and "locked" or "moved") or "notice",inspect)
+    local before=#p.vault
+    local ok,msg,event,inspect,blocked=Loot.manage(p,op,i,isHome(plr),seq,clock())
+    if ok and (op=="takeAll" or (op=="move" and i.src=="loot")) then mark(plr,p,"Take") end
+    if p.trial then
+        if ok and p.cells>=2 then observe(p,"TwoCells") end
+        if ok and #p.vault>before then observe(p,"Deposit") end
+        if ok and op=="move" and i.protect then observe(p,"ProtectTake") end
+        if blocked and (op=="takeAll" or (op=="move" and i.src=="loot")) then
+            local used=0
+            for _,item in p.bag do used+=item.w*item.h end
+            observe(p,if used==6*Loot.rows(p,"bag") then "BagFull" else "NoFit")
+        end
+    end
+    if blocked then p.bagBlocked=true
+    elseif ok and (op=="move" or op=="takeAll" or op=="all" or op=="discard" or op=="pack" or op=="sell" or op=="sort") then
+        p.bagBlocked=nil
+    end
+    send(plr,msg,ok and (op=="lock" and "locked" or "moved") or "notice",inspect,
+        if blocked and op=="takeAll" then i.found else nil)
     if event=="delivered" then all(plr,"Căn cứ "..p.unit.." đã giao pin lõi!")
     elseif event=="red" then all(plr,"Lõi Xích Nhật đã có chủ.")
     elseif event then all(plr,event=="Core" and "Có người vừa lấy pin lõi!" or nil) end
@@ -358,6 +444,14 @@ task.spawn(function()
         task.wait(0.08)
         refresh(clock())
         for plr,p in pairs(profiles) do
+            if p.marks then
+                local elapsed=os.clock()-p.joined
+                if not p.device and elapsed>=10 then
+                    p.device="Unknown"
+                    flush(plr,p)
+                end
+                if elapsed>=300 then mark(plr,p,"FiveMinutes") end
+            end
             local root=alive(plr)
             if root and root.Position.Y>0 then p.last=root.Position end
             local b=p.search

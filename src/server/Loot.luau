@@ -28,6 +28,14 @@ local function findSlot(arr,k,it,autoTurn,p)
         w,h=h,w
     end
 end
+local function place(arr,it,x,y,turn)
+    if turn then
+        it.rotated=not it.rotated
+        it.w,it.h=it.h,it.w
+    end
+    it.x,it.y=x,y
+    table.insert(arr,it)
+end
 local function put(arr,k,it,autoTurn,p)
     if k=="bag" and p and p.autoPack then
         local plan=Packing.plan(arr,M.rows(p,k),it)
@@ -39,12 +47,7 @@ local function put(arr,k,it,autoTurn,p)
     end
     local x,y,turn=findSlot(arr,k,it,autoTurn,p)
     if not x then return false end
-    if turn then
-        it.rotated=not it.rotated
-        it.w,it.h=it.h,it.w
-    end
-    it.x,it.y=x,y
-    table.insert(arr,it)
+    place(arr,it,x,y,turn)
     return true
 end
 function M.new()
@@ -166,7 +169,10 @@ end
 function M.open(p,world,key,kind,t,rand)
     local slot,on=M.clock(t)
     if kind=="Core" and not on then return false,"Chưa tới đợt mở lõi." end
-    if kind~="Outer" and p.cells<2 then return false,"Lấy đồ ở hai rương ngoài để sạc bảo hộ." end
+    if kind~="Outer" and p.cells<2 then
+        return false,if p.cells==0 then "Cần 2 mảnh pin. Mỗi rương ngoài cho 1 mảnh mỗi đợt."
+            else "Cần thêm 1 mảnh. Tìm rương khác hoặc chờ rương cũ có đồ mới."
+    end
     if kind=="Core" and p.core and (not world[key] or world[key].owner~=p.uid or world[key].slot~=slot) then
         return false,"Hãy giao pin lõi trước."
     end
@@ -213,13 +219,30 @@ local function transfer(p,cmd,home,t)
     if first and b.kind=="Core" and p.core then return false,"Hãy giao pin lõi trước." end
     -- Quick pickups may compact the bag if explicitly enabled. A manual drop
     -- always commits the exact coordinates shown in the preview.
-    if cmd.quick==true then
+    if cmd.protect~=nil then
+        -- One explicit pickup. Check both destinations against the same
+        -- inventory revision before touching either container or the chest.
+        if not b or cmd.quick~=true or cmd.order~=it.order or not integer(cmd.protect) then
+            return false,"Chọn lại món trong rương."
+        end
+        local saved=p.bag[cmd.protect]
+        if not saved then return false,"Chọn lại món cần cất." end
+        local sx,sy,sturn=findSlot(p.safe,"safe",saved,true,p)
+        if not sx then return false,"Túi an toàn không còn chỗ vừa món này." end
+        local remaining=table.clone(p.bag)
+        table.remove(remaining,cmd.protect)
+        local x,y,turn=findSlot(remaining,"bag",it,true,p)
+        if not x then return false,"Vẫn thiếu chỗ. Chưa chuyển đồ.",nil,nil,true end
+        table.remove(p.bag,cmd.protect)
+        place(p.safe,saved,sx,sy,sturn)
+        place(p.bag,it,x,y,turn)
+    elseif cmd.quick==true then
         if src=="bag" and dst=="safe" then
             if it.w>2 or it.h>2 then return false,"Món này quá lớn cho túi an toàn 2 × 2." end
             if not put(p.safe,"safe",it,true,p) then return false,"Túi an toàn không còn chỗ vừa món này." end
         elseif dst=="bag" and (src=="safe" or b) then
             if not put(p.bag,"bag",it,true,p) then
-                return false,b and "Balo chưa đủ chỗ. Món đồ vẫn ở trong rương." or "Balo chưa đủ chỗ. Món đồ vẫn ở túi an toàn."
+                return false,b and "Balo chưa đủ chỗ. Món đồ vẫn ở trong rương." or "Balo chưa đủ chỗ. Món đồ vẫn ở túi an toàn.",nil,nil,true
             end
         else
             return false,"Chỉ có thể chuyển nhanh giữa balo và túi an toàn."
@@ -243,8 +266,11 @@ local function transfer(p,cmd,home,t)
     if cmd.quick and not b then
         msg=(dst=="safe" and "Đã cất an toàn  •  " or "Đã chuyển về balo  •  ")..it.name
     end
-    if first and b.kind=="Outer" then msg=msg.."  +  1 mảnh pin" end
+    if first and b.kind=="Outer" then
+        msg=if p.cells==2 then "Đủ 2 mảnh để mở rương phòng máy" else msg.."  +  1 mảnh pin"
+    end
     if first and b.kind=="Core" then msg=msg.."  +  Pin lõi" end
+    if cmd.protect then msg="Đã cất "..p.safe[#p.safe].name.." an toàn • "..msg end
     local event=first and (b.red and "red" or b.kind~="Outer" and b.kind) or nil
     return true,msg,event,b and cfg.displayId(it) and #p.bag or nil
 end
@@ -272,8 +298,49 @@ local function personalItem(p,cmd)
     return nil
 end
 
+-- Do not advance beyond the last item seen at the tap, even if a scan
+-- finishes in transit. A failed fit leaves the item at its original index.
+local function takeAll(p,cmd,home,t)
+    local b=M.current(p,t)
+    if type(cmd)~="table" or not b or cmd.key~=b.key or cmd.slot~=b.slot or not integer(cmd.found) then
+        return false,"Rương không còn khả dụng."
+    end
+    if not b.owner and b.kind=="Core" and p.core then return false,"Hãy giao pin lõi trước." end
+    local limit=math.min(cmd.found,(M.progress(p,t)))
+    local i,n,blocked=1,0,false
+    local event,inspect
+    local cells=p.cells
+    while b.items[i] and b.items[i].order<=limit do
+        local ok,_,signal,view=transfer(p,{src="loot",dst="bag",i=i,key=b.key,slot=b.slot,quick=true},home,t)
+        if ok then
+            n+=1
+            event=event or signal
+            inspect=view or inspect
+        else
+            i+=1
+            blocked=true
+        end
+    end
+    if n==0 then
+        return false,blocked and "Ba lô thiếu chỗ. Đồ vẫn ở rương." or "Chờ soi xong món tiếp theo.",nil,nil,blocked
+    end
+    local msg="Đã nhặt "..n.." món"
+    if p.cells>cells then
+        msg=if p.cells==2 then "Đủ 2 mảnh để mở rương phòng máy" else msg.."  +  1 mảnh pin"
+    elseif event=="Core" then msg=msg.."  +  Pin lõi" end
+    if blocked then msg=msg.." • Còn đồ chưa vừa" end
+    return true,msg,event,inspect,blocked
+end
+
+local function lightBase(p,msg)
+    if p.baseLit then return msg end
+    p.baseLit=true
+    return "Đã bật đèn căn cứ! "..msg
+end
+
 function M.manage(p,op,cmd,home,seq,t)
     if seq~=p.seq then return false,"Đồ đã thay đổi, hãy chọn lại." end
+    if op=="takeAll" then return takeAll(p,cmd,home,t) end
     if op=="sort" then return M.sortBag(p) end
     if op=="undo" then
         local old=p.previousLayout
@@ -301,7 +368,11 @@ function M.manage(p,op,cmd,home,seq,t)
         if p.held==it then p.held=nil else p.held=it end
         return true,p.held and "Đang cầm "..it.name or "Đã cất vật phẩm."
     end
-    if op=="move" and type(cmd)=="table" then return transfer(p,cmd,home,t) end
+    if op=="move" and type(cmd)=="table" then
+        local ok,msg,event,inspect,blocked=transfer(p,cmd,home,t)
+        if ok and cmd.dst=="vault" and cmd.src~="vault" then msg=lightBase(p,msg) end
+        return ok,msg,event,inspect,blocked
+    end
     if home and op=="sell" and type(cmd)=="table" then
         local k=cmd.src
         if (k~="vault" and k~="bag" and k~="safe") or not integer(cmd.i) or not p[k][cmd.i] then
@@ -352,7 +423,9 @@ function M.manage(p,op,cmd,home,seq,t)
         local pin=p.core
         if pin then p.core=false p.delivered=p.delivered+1 end
         p.seq=p.seq+1
-        return true,(pin and "Đã giao pin. " or "").."Gửi "..n.." món. Còn "..#keep.." món trong balo.",pin and "delivered" or nil
+        local msg=(pin and "Đã giao pin. " or "").."Gửi "..n.." món. Còn "..#keep.." món trong balo."
+        if n>0 then msg=lightBase(p,msg) end
+        return true,msg,pin and "delivered" or nil
     end
     return false,"Không thể thực hiện."
 end
@@ -440,7 +513,7 @@ end
 function M.view(p,world,t)
     local slot,on,reset,coreNext=M.clock(t)
     if p.previousLayout and p.previousLayout.seq~=p.seq then p.previousLayout=nil end
-    local s={discovered=p.discovered,autoPack=p.autoPack,canUndo=p.previousLayout~=nil,cash=p.cash,packLv=p.packLv,baseLv=p.baseLv,weapon=p.weapon,owned=p.owned,bag=p.bag,safe=p.safe,vault=p.vault,seq=p.seq,core=p.core,cells=p.cells,delivered=p.delivered,
+    local s={baseLit=p.baseLit==true,bagBlocked=p.bagBlocked==true,discovered=p.discovered,autoPack=p.autoPack,canUndo=p.previousLayout~=nil,cash=p.cash,packLv=p.packLv,baseLv=p.baseLv,weapon=p.weapon,owned=p.owned,bag=p.bag,safe=p.safe,vault=p.vault,seq=p.seq,core=p.core,cells=p.cells,delivered=p.delivered,
         active=on,reset=reset,coreNext=coreNext,claimed={}}
     for _,boxes in ipairs({world,p.opened}) do
         for key,b in pairs(boxes) do

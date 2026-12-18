@@ -93,13 +93,13 @@ local saved=profile()
 assert(Career.enter(saved))
 saved.bag={item(2,1,2,4)}
 assert(command(saved,"lock",ref))
-assert(command(saved,"auto",0))
+assert(saved.autoPack and command(saved,"auto",0) and not saved.autoPack)
 assert(command(saved,"move",{src="bag",i=1,dst="safe",x=1,y=1}))
 assert(saved.safe[1].locked)
 assert(Career.save(saved,true))
 local restored=profile()
 assert(Career.enter(restored))
-assert(restored.autoPack and restored.safe[1].locked)
+assert(not restored.autoPack and restored.safe[1].locked)
 assert(not command(restored,"sell",{src="safe",i=1}))
 assert(command(restored,"move",{src="safe",i=1,dst="bag",x=1,y=1}))
 assert(command(restored,"all",0))
@@ -202,7 +202,7 @@ assert(not command(runner,"move",{src="safe",dst="vault",i=1,quick=true}))
 print("PASS: quick safe transfer, rotation, locked item, duplicate command, oversize and full destinations")
 
 local Grid=run(place.ReplicatedStorage.SlotGrid)
-assert(Grid.unitValue(entry(79))==54167 and Grid.unitValue(entry(78))==21618)
+assert(Grid.unitValue(entry(79))==27083 and Grid.unitValue(entry(78))==10809)
 local packed=profile()
 for y=1,5 do
     for x=1,6 do
@@ -270,3 +270,51 @@ for _,quick in {false,true} do
     end
 end
 print("PASS: GP-01 ground core during scan, drag and quick pickup, rival claim, owner access and delivery")
+
+-- Old inventory is a snapshot. Loading a profile must never reprice it.
+do
+    local old=entry(49)
+    old.value=200
+    db["p.901"]={version=1,cash=4000,bag={old},packLv=2,owned={["1"]=true}}
+    local player=profile()
+    player.uid=901
+    assert(Career.enter(player) and player.cash==4000 and player.packLv==2)
+    assert(command(player,"weapon",1) and player.cash==4000)
+    local current=entry(49)
+    assert(current.value==100 and player.bag[1].value==200)
+    player.safe={current}
+    local before=player.seq
+    assert(command(player,"sell",{src="bag",i=1}) and player.cash==4200)
+    assert(not Loot.manage(player,"sell",{src="bag",i=1},true,before,0))
+    assert(command(player,"sell",{src="safe",i=1}) and player.cash==4300)
+    assert(Career.save(player,true))
+    local restored=profile()
+    restored.uid=901
+    assert(Career.enter(restored) and restored.cash==4300 and restored.owned["1"])
+    assert(#restored.bag==0 and #restored.safe==0 and restored.packLv==2)
+end
+
+for tier,price in {4500,18000,60000} do
+    local player=profile()
+    player.cash=price-1
+    assert(not command(player,"weapon",tier) and player.cash==price-1 and player.seq==0)
+    player.cash+=1
+    assert(not Loot.manage(player,"weapon",tier,false,0,0))
+    assert(command(player,"weapon",tier) and player.cash==0 and player.weapon==tier)
+    assert(player.owned[tostring(tier)] and not Loot.manage(player,"weapon",tier,true,0,0))
+end
+for level,price in {6500,20000,55000} do
+    local player=profile()
+    player.packLv=level
+    player.cash=price-1
+    assert(not command(player,"pack",0) and player.cash==price-1 and player.seq==0)
+    player.cash+=1
+    assert(not Loot.manage(player,"pack",0,false,0,0))
+    assert(command(player,"pack",0) and player.packLv==level+1 and player.cash==0)
+    assert(not Loot.manage(player,"pack",0,true,0,0))
+end
+local shopper=profile()
+shopper.cash=11000
+assert(command(shopper,"weapon",1) and shopper.cash==6500)
+assert(command(shopper,"pack",0) and shopper.cash==0)
+print("PASS: old and new sale values, saved balance, exact prices, short by one, duplicate and away purchases")

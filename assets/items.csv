@@ -1,33 +1,33 @@
 ﻿Mã,Tên,Tòa nhà,Mã rương,Tên rương,Độ hiếm,Màu,Rộng,Cao,Giá bán (xu),Thời gian soi (giây),Xác suất theo mỗi lần tạo rương,Tệp mô hình,Ảnh nền trong
-LC48,Bình oxy y tế,Bệnh viện,Outer_01,Tủ cấp cứu,Hiếm,#58B5FF,1,3,5440,1.95,"4,5%",LC48-binh-oxy-y-te.glb,LC48-binh-oxy-y-te-Alpha.png
-LC49,Băng cuộn,Bệnh viện,Outer_01,Tủ cấp cứu,Thường,#D2DFE6,1,1,200,0.65,"41,25%",LC49-bang-cuon.glb,LC49-bang-cuon-Alpha.png
-LC50,Nhiệt kế điện tử,Bệnh viện,Outer_01,Tủ cấp cứu,Tốt,#63E6A5,1,2,1080,1.15,"24,75%",LC50-nhiet-ke-dien-tu.glb,LC50-nhiet-ke-dien-tu-Alpha.png
-LC51,Máy khử rung,Bệnh viện,Outer_01,Tủ cấp cứu,Hiếm,#58B5FF,3,2,8800,1.95,"4,5%",LC51-may-khu-rung.glb,LC51-may-khu-rung-Alpha.png
-LC52,Lọ sát khuẩn,Bệnh viện,Outer_02,Tủ xét nghiệm,Thường,#D2DFE6,1,2,270,0.65,"41,25%",LC52-lo-sat-khuan.glb,LC52-lo-sat-khuan-Alpha.png
-LC53,Hộp bảo quản mẫu,Bệnh viện,Outer_02,Tủ xét nghiệm,Tốt,#63E6A5,2,2,1640,1.15,"24,75%",LC53-hop-bao-quan-mau.glb,LC53-hop-bao-quan-mau-Alpha.png
-LC54,Kính hiển vi,Bệnh viện,Outer_02,Tủ xét nghiệm,Hiếm,#58B5FF,2,3,8800,1.95,9%,LC54-kinh-hien-vi.glb,LC54-kinh-hien-vi-Alpha.png
-LC55,Phễu châm dầu,Trạm xăng,Outer_09,Tủ nhiên liệu,Thường,#D2DFE6,1,2,270,0.65,"41,25%",LC55-pheu-cham-dau.glb,LC55-pheu-cham-dau-Alpha.png
-LC56,Bơm tay,Trạm xăng,Outer_09,Tủ nhiên liệu,Tốt,#63E6A5,1,3,1360,1.15,"24,75%",LC56-bom-tay.glb,LC56-bom-tay-Alpha.png
-LC57,Đầu bơm xăng,Trạm xăng,Outer_09,Tủ nhiên liệu,Hiếm,#58B5FF,2,2,6560,1.95,9%,LC57-dau-bom-xang.glb,LC57-dau-bom-xang-Alpha.png
-LC58,Bugi,Trạm xăng,Outer_10,Hòm sửa xe,Thường,#D2DFE6,1,1,200,0.65,"41,25%",LC58-bugi.glb,LC58-bugi-Alpha.png
-LC59,Kích nâng xe,Trạm xăng,Outer_10,Hòm sửa xe,Tốt,#63E6A5,3,2,2200,1.15,"24,75%",LC59-kich-nang-xe.glb,LC59-kich-nang-xe-Alpha.png
-LC60,Máy nén khí,Trạm xăng,Outer_10,Hòm sửa xe,Hiếm,#58B5FF,3,2,8800,1.95,9%,LC60-may-nen-khi.glb,LC60-may-nen-khi-Alpha.png
-LC61,Đầu nối đồng trục,Trạm sóng,Outer_13,Tủ thu phát,Thường,#D2DFE6,1,1,200,0.65,"41,25%",LC61-dau-noi-dong-truc.glb,LC61-dau-noi-dong-truc-Alpha.png
-LC62,Tai nghe trực đài,Trạm sóng,Outer_13,Tủ thu phát,Tốt,#63E6A5,2,2,1640,1.15,"24,75%",LC62-tai-nghe-truc-dai.glb,LC62-tai-nghe-truc-dai-Alpha.png
-LC63,Máy mã hoá,Trạm sóng,Outer_13,Tủ thu phát,Hiếm,#58B5FF,3,2,8800,1.95,9%,LC63-may-ma-hoa.glb,LC63-may-ma-hoa-Alpha.png
-LC64,Cuộn cáp quang,Trạm sóng,Outer_14,Tủ ăng-ten,Thường,#D2DFE6,2,1,270,0.65,"41,25%",LC64-cuon-cap-quang.glb,LC64-cuon-cap-quang-Alpha.png
-LC65,Ăng-ten định hướng,Trạm sóng,Outer_14,Tủ ăng-ten,Tốt,#63E6A5,3,1,1360,1.15,"24,75%",LC65-ang-ten-dinh-huong.glb,LC65-ang-ten-dinh-huong-Alpha.png
-LC66,Bộ phát vệ tinh,Trạm sóng,Outer_14,Tủ ăng-ten,Hiếm,#58B5FF,2,3,8800,1.95,9%,LC66-bo-phat-ve-tinh.glb,LC66-bo-phat-ve-tinh-Alpha.png
-LC67,Chổi than,Nhà máy điện,Outer_07,Tủ biến áp,Thường,#D2DFE6,1,1,200,0.65,"41,25%",LC67-choi-than.glb,LC67-choi-than-Alpha.png
-LC68,Cầu dao,Nhà máy điện,Outer_07,Tủ biến áp,Tốt,#63E6A5,1,2,1080,1.15,"24,75%",LC68-cau-dao.glb,LC68-cau-dao-Alpha.png
-LC69,Máy biến áp,Nhà máy điện,Outer_07,Tủ biến áp,Hiếm,#58B5FF,3,2,8800,1.95,9%,LC69-may-bien-ap.glb,LC69-may-bien-ap-Alpha.png
-LC70,Đai truyền,Nhà máy điện,Outer_08,Tủ dự phòng,Thường,#D2DFE6,2,1,270,0.65,"41,25%",LC70-dai-truyen.glb,LC70-dai-truyen-Alpha.png
-LC71,Rô-to điện,Nhà máy điện,Outer_08,Tủ dự phòng,Tốt,#63E6A5,2,1,1080,1.15,"24,75%",LC71-ro-to-dien.glb,LC71-ro-to-dien-Alpha.png
-LC72,Máy phát xách tay,Nhà máy điện,Outer_08,Tủ dự phòng,Hiếm,#58B5FF,3,2,8800,1.95,9%,LC72-may-phat-xach-tay.glb,LC72-may-phat-xach-tay-Alpha.png
-LC73,Khóa pha,Lõi năng lượng,Core_01,Rương lõi,Sử thi,#CE91FF,1,2,17280,3.1,20%,LC73-khoa-pha.glb,LC73-khoa-pha-Alpha.png
-LC74,Lăng kính hư không,Lõi năng lượng,Core_01,Rương lõi,Sử thi,#CE91FF,2,2,26240,3.1,20%,LC74-lang-kinh-hu-khong.glb,LC74-lang-kinh-hu-khong-Alpha.png
-LC75,Cuộn từ trường,Lõi năng lượng,Core_01,Rương lõi,Sử thi,#CE91FF,2,3,35200,3.1,20%,LC75-cuon-tu-truong.glb,LC75-cuon-tu-truong-Alpha.png
-LC76,La bàn thời gian,Lõi năng lượng,Core_01,Rương lõi,Huyền thoại,#FFD064,2,2,104960,4.6,5%,LC76-la-ban-thoi-gian.glb,LC76-la-ban-thoi-gian-Alpha.png
-LC77,Trụ nhật hoa,Lõi năng lượng,Core_01,Rương lõi,Huyền thoại,#FFD064,1,3,87040,4.6,5%,LC77-tru-nhat-hoa.glb,LC77-tru-nhat-hoa-Alpha.png
-LC78,Lò phản ứng sao,Lõi năng lượng,Core_01,Rương lõi,Huyền thoại,#FFD064,3,3,194560,4.6,5%,LC78-lo-phan-ung-sao.glb,LC78-lo-phan-ung-sao-Alpha.png
-LC79,Lõi Xích Nhật,Vòng ngoài,RedDrop,Rương ngẫu nhiên,Độc bản,#FF515C,3,2,325000,6.5,100%,LC79-loi-xich-nhat.glb,LC79-loi-xich-nhat-Alpha.png
+LC48,Bình oxy y tế,Bệnh viện,Outer_01,Tủ cấp cứu,Hiếm,#58B5FF,1,3,2720,1.95,"4,5%",LC48-binh-oxy-y-te.glb,LC48-binh-oxy-y-te-Alpha.png
+LC49,Băng cuộn,Bệnh viện,Outer_01,Tủ cấp cứu,Thường,#D2DFE6,1,1,100,0.65,"41,25%",LC49-bang-cuon.glb,LC49-bang-cuon-Alpha.png
+LC50,Nhiệt kế điện tử,Bệnh viện,Outer_01,Tủ cấp cứu,Tốt,#63E6A5,1,2,540,1.15,"24,75%",LC50-nhiet-ke-dien-tu.glb,LC50-nhiet-ke-dien-tu-Alpha.png
+LC51,Máy khử rung,Bệnh viện,Outer_01,Tủ cấp cứu,Hiếm,#58B5FF,3,2,4400,1.95,"4,5%",LC51-may-khu-rung.glb,LC51-may-khu-rung-Alpha.png
+LC52,Lọ sát khuẩn,Bệnh viện,Outer_02,Tủ xét nghiệm,Thường,#D2DFE6,1,2,135,0.65,"41,25%",LC52-lo-sat-khuan.glb,LC52-lo-sat-khuan-Alpha.png
+LC53,Hộp bảo quản mẫu,Bệnh viện,Outer_02,Tủ xét nghiệm,Tốt,#63E6A5,2,2,820,1.15,"24,75%",LC53-hop-bao-quan-mau.glb,LC53-hop-bao-quan-mau-Alpha.png
+LC54,Kính hiển vi,Bệnh viện,Outer_02,Tủ xét nghiệm,Hiếm,#58B5FF,2,3,4400,1.95,9%,LC54-kinh-hien-vi.glb,LC54-kinh-hien-vi-Alpha.png
+LC55,Phễu châm dầu,Trạm xăng,Outer_09,Tủ nhiên liệu,Thường,#D2DFE6,1,2,135,0.65,"41,25%",LC55-pheu-cham-dau.glb,LC55-pheu-cham-dau-Alpha.png
+LC56,Bơm tay,Trạm xăng,Outer_09,Tủ nhiên liệu,Tốt,#63E6A5,1,3,680,1.15,"24,75%",LC56-bom-tay.glb,LC56-bom-tay-Alpha.png
+LC57,Đầu bơm xăng,Trạm xăng,Outer_09,Tủ nhiên liệu,Hiếm,#58B5FF,2,2,3280,1.95,9%,LC57-dau-bom-xang.glb,LC57-dau-bom-xang-Alpha.png
+LC58,Bugi,Trạm xăng,Outer_10,Hòm sửa xe,Thường,#D2DFE6,1,1,100,0.65,"41,25%",LC58-bugi.glb,LC58-bugi-Alpha.png
+LC59,Kích nâng xe,Trạm xăng,Outer_10,Hòm sửa xe,Tốt,#63E6A5,3,2,1100,1.15,"24,75%",LC59-kich-nang-xe.glb,LC59-kich-nang-xe-Alpha.png
+LC60,Máy nén khí,Trạm xăng,Outer_10,Hòm sửa xe,Hiếm,#58B5FF,3,2,4400,1.95,9%,LC60-may-nen-khi.glb,LC60-may-nen-khi-Alpha.png
+LC61,Đầu nối đồng trục,Trạm sóng,Outer_13,Tủ thu phát,Thường,#D2DFE6,1,1,100,0.65,"41,25%",LC61-dau-noi-dong-truc.glb,LC61-dau-noi-dong-truc-Alpha.png
+LC62,Tai nghe trực đài,Trạm sóng,Outer_13,Tủ thu phát,Tốt,#63E6A5,2,2,820,1.15,"24,75%",LC62-tai-nghe-truc-dai.glb,LC62-tai-nghe-truc-dai-Alpha.png
+LC63,Máy mã hoá,Trạm sóng,Outer_13,Tủ thu phát,Hiếm,#58B5FF,3,2,4400,1.95,9%,LC63-may-ma-hoa.glb,LC63-may-ma-hoa-Alpha.png
+LC64,Cuộn cáp quang,Trạm sóng,Outer_14,Tủ ăng-ten,Thường,#D2DFE6,2,1,135,0.65,"41,25%",LC64-cuon-cap-quang.glb,LC64-cuon-cap-quang-Alpha.png
+LC65,Ăng-ten định hướng,Trạm sóng,Outer_14,Tủ ăng-ten,Tốt,#63E6A5,3,1,680,1.15,"24,75%",LC65-ang-ten-dinh-huong.glb,LC65-ang-ten-dinh-huong-Alpha.png
+LC66,Bộ phát vệ tinh,Trạm sóng,Outer_14,Tủ ăng-ten,Hiếm,#58B5FF,2,3,4400,1.95,9%,LC66-bo-phat-ve-tinh.glb,LC66-bo-phat-ve-tinh-Alpha.png
+LC67,Chổi than,Nhà máy điện,Outer_07,Tủ biến áp,Thường,#D2DFE6,1,1,100,0.65,"41,25%",LC67-choi-than.glb,LC67-choi-than-Alpha.png
+LC68,Cầu dao,Nhà máy điện,Outer_07,Tủ biến áp,Tốt,#63E6A5,1,2,540,1.15,"24,75%",LC68-cau-dao.glb,LC68-cau-dao-Alpha.png
+LC69,Máy biến áp,Nhà máy điện,Outer_07,Tủ biến áp,Hiếm,#58B5FF,3,2,4400,1.95,9%,LC69-may-bien-ap.glb,LC69-may-bien-ap-Alpha.png
+LC70,Đai truyền,Nhà máy điện,Outer_08,Tủ dự phòng,Thường,#D2DFE6,2,1,135,0.65,"41,25%",LC70-dai-truyen.glb,LC70-dai-truyen-Alpha.png
+LC71,Rô-to điện,Nhà máy điện,Outer_08,Tủ dự phòng,Tốt,#63E6A5,2,1,540,1.15,"24,75%",LC71-ro-to-dien.glb,LC71-ro-to-dien-Alpha.png
+LC72,Máy phát xách tay,Nhà máy điện,Outer_08,Tủ dự phòng,Hiếm,#58B5FF,3,2,4400,1.95,9%,LC72-may-phat-xach-tay.glb,LC72-may-phat-xach-tay-Alpha.png
+LC73,Khóa pha,Lõi năng lượng,Core_01,Rương lõi,Sử thi,#CE91FF,1,2,8640,3.1,20%,LC73-khoa-pha.glb,LC73-khoa-pha-Alpha.png
+LC74,Lăng kính hư không,Lõi năng lượng,Core_01,Rương lõi,Sử thi,#CE91FF,2,2,13120,3.1,20%,LC74-lang-kinh-hu-khong.glb,LC74-lang-kinh-hu-khong-Alpha.png
+LC75,Cuộn từ trường,Lõi năng lượng,Core_01,Rương lõi,Sử thi,#CE91FF,2,3,17600,3.1,20%,LC75-cuon-tu-truong.glb,LC75-cuon-tu-truong-Alpha.png
+LC76,La bàn thời gian,Lõi năng lượng,Core_01,Rương lõi,Huyền thoại,#FFD064,2,2,52480,4.6,5%,LC76-la-ban-thoi-gian.glb,LC76-la-ban-thoi-gian-Alpha.png
+LC77,Trụ nhật hoa,Lõi năng lượng,Core_01,Rương lõi,Huyền thoại,#FFD064,1,3,43520,4.6,5%,LC77-tru-nhat-hoa.glb,LC77-tru-nhat-hoa-Alpha.png
+LC78,Lò phản ứng sao,Lõi năng lượng,Core_01,Rương lõi,Huyền thoại,#FFD064,3,3,97280,4.6,5%,LC78-lo-phan-ung-sao.glb,LC78-lo-phan-ung-sao-Alpha.png
+LC79,Lõi Xích Nhật,Vòng ngoài,RedDrop,Rương ngẫu nhiên,Độc bản,#FF515C,3,2,162500,6.5,100%,LC79-loi-xich-nhat.glb,LC79-loi-xich-nhat-Alpha.png

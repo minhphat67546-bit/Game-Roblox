@@ -57,8 +57,9 @@ end
 -- alone can also mean sorting or rotating, which are not pickups.
 function Feedback.pickup(previous,current)
     if not previous or current.event~="moved" or not current.key
-        or previous.key~=current.key or previous.slot~=current.slot
-        or #current.bag~=#previous.bag+1 then return end
+        or previous.key~=current.key or previous.slot~=current.slot then return end
+    local protected=current.safe and previous.safe and #current.safe==#previous.safe+1
+    if #current.bag~=#previous.bag+(if protected then 0 else 1) then return end
     local remaining={}
     for _,it in ipairs(current.loot) do
         if it.order then remaining[it.order]=true end
