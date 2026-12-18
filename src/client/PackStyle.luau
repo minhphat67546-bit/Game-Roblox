@@ -253,6 +253,13 @@ function Style.price(el,text,tile,it,amount,w,h)
     local caption=badge(text,tile,"Price",amount,3,h-22,w-6,19,size,white,true)
     backing(caption,ink,6)
     caption.BackgroundTransparency=.18
+    if it.cond and it.cond<100 then
+        local condColor=if it.cond>=85 then hex("9EF3B8") elseif it.cond>=70 then gold else hex("FF889A")
+        local x=if it.locked then 28 else 3
+        local condTag=badge(text,tile,"Condition",math.round(it.cond).."%",x,3,math.min(27,w-x-1),15,10,condColor,true)
+        backing(condTag,ink,5)
+        condTag.BackgroundTransparency=.18
+    end
     if it.locked then
         local lock=round(el(tile,4,4,23,23,ink),7)
         lock.Name="Locked"

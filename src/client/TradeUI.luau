@@ -115,6 +115,11 @@ function TradeUI.new(parent,ui)
                     local badge=box(b,4,5,52,22,ink,7)
                     label(badge,"Khóa",0,0,52,22,13,amber,true)
                 end
+                if it.cond and it.cond<100 then
+                    local condColor=hex(cfg.conditionInfo(it.cond).color)
+                    local condBox=box(b,68,5,44,22,ink,7)
+                    label(condBox,math.round(it.cond).."%",0,0,44,22,12,condColor,true)
+                end
             end
         end
         if #items==0 then
@@ -138,7 +143,9 @@ function TradeUI.new(parent,ui)
         end
         local it=items[selection]
         if not it then return nil,pages end
-        return {name=it.name,art=it,desc=cfg.grades[it.grade].."   •   "..it.w.." × "..it.h.." ô",
+        local cond=it.cond or 100
+        local condText=if cond<100 then ("  •  "..cond.."% (gốc "..money(it.baseValue or it.value)..")") else "  •  100%"
+        return {name=it.name,art=it,desc=cfg.grades[it.grade].."  •  "..it.w.."×"..it.h..condText,
             tone=hex(cfg.colors[it.grade]),amount=it.value,disabled=it.locked and "Đang khóa" or nil,
             op="sell",cmd={src=source,i=selection}},pages
     end

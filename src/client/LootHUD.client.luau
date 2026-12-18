@@ -580,9 +580,11 @@ displaySelection=function()
     info.TextSize=if sel then 13 else 14
     if sel then
         local w,h=sizeOf(sel)
+        local cond=sel.it.cond or 100
+        local condInfo=cfg.conditionInfo(cond)
         local name=sel.it.name..(locked and "  •  Đã khóa" or "")
         local prices=money(sel.it.value).." xu  •  "..money(Grid.unitValue(sel.it)).." xu/ô"
-        local detail=cfg.grades[sel.it.grade].."  "..w.."×"..h
+        local detail=cfg.grades[sel.it.grade].."  "..w.."×"..h.."  •  "..cond.."% ("..condInfo.label..")"
         info.Text=if layoutMode=="wide" then name.."\n"..detail.."\n"..prices
             else name.."\n"..detail.."  •  "..prices
         if sel.it.risk then info.Text=info.Text.."  •  Rủi ro" end
@@ -686,7 +688,7 @@ render=function()
         if recent and recent.order==st.found then
             local entry=cfg.byIcon[recent.icon]
             local new=entry and not (st.discovered and st.discovered[entry.code])
-            leftBottom.Text=(new and "MỚI  •  " or "")..recent.name.."  •  "..cfg.grades[recent.grade].."  •  "..money(recent.value).." xu"
+            leftBottom.Text=(new and "MỚI  •  " or "")..recent.name.."  •  "..cfg.grades[recent.grade].." ("..(recent.cond or 100).."%)  •  "..money(recent.value).." xu"
             leftBottom.TextColor3=hex(cfg.colors[recent.grade])
         end
         leftBottom:SetAttribute("NormalText",leftBottom.Text)
