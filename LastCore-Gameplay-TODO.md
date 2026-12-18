@@ -2,7 +2,36 @@
 
 [Bảng Excel kiểm thử P0](LastCore-TODO-P0.xlsx) · [Hướng dẫn thử trong Studio và kiểm tra lưu hồ sơ](docs/LastCore-P0.md#việc-còn-cần-thử)
 
-[Tiến độ 6 mục P0–P2, số liệu và phần còn chờ người chơi thật](docs/LastCore-P2.md)
+[Bản thử P3 và cách chơi](docs/LastCore-P3.md) · [Sáu ưu tiên trước P3](docs/LastCore-P2.md)
+
+## Tiến độ 43 mục ngày 18/12/2026
+
+Số thứ tự theo LastCore-TODO.xlsx. “Đã thử tự động” chỉ xác nhận hành vi trong mô phỏng. Chưa có kết quả từ người chơi thật. Nhánh gameplay-p3 giữ bộ nhiệm vụ, tàu và giá bán của P2.
+
+| Mục | Trạng thái | Kết quả và bước còn lại |
+|---|---|---|
+| 01–06 | Chờ thử thật | Đã thử tranh pin, quầy, rơi đồ, hồ sơ và sự kiện bằng Lune. Cần hai tài khoản trong trải nghiệm riêng có lưu. |
+| 07 | Đang làm | Tệp game, build và timeline đều qua. Giữ các PR ở trạng thái chờ kiểm tra trước phát hành. |
+| 08 | Đang đo | Đã có các mốc theo loại điều khiển. Chưa có số nền thực tế. |
+| 09–16 | Đã thử tự động | Đường đi từ A đến H, hai mảnh pin, soi và nhặt, bật đèn, ba lô, quầy và vạch an toàn. |
+| 17–18 | Chờ thử thật | Kiểm tra điện thoại cấu hình thấp và 5 người mới không được hướng dẫn trên P1. |
+| 19 | Đã thử tự động | Cứu Lumi, sửa trạm mỗi 5 phút. 64/64 lượt theo kịch bản thành công, 0 xu phát thêm. |
+| 20 | Đã so lịch | Giữ lõi 30/5 phút. Lịch 10/3 chỉ dùng để so trong bài thử. |
+| 21 | Chờ quan sát | Rương ngoài vẫn làm mới sau 5 phút. Chưa có số liệu quay lại rương trống để thử rút ngắn. |
+| 22 | Đã so lịch | Thử 60, 20 và 15 phút. Giữ 60 phút để tránh tăng mạnh xu từ tiếp tế. |
+| 23 | Chờ thử | Đã thử ranh giới và tường. Chưa thử thay va chạm ngoài lõi bằng thử thách môi trường. |
+| 24 | Đã thử tự động | Đổi vai, 4 vũ khí, cự ly gần và xa, 120 vị trí khởi đầu. Giữ thông số hiện hành, chờ đấu thật. |
+| 25–26 | Đã mô phỏng | Kiếm 4.500 xu, ba lô 6.500 xu. Cần số liệu thực theo thiết bị và tỷ lệ bỏ cuộc. |
+| 27 | Chờ dữ liệu | Đo riêng lần gửi đầu, mở rương tiếp theo, mốc 5 phút, D1 và D7. |
+| 28–30 | Đã thử tự động | Danh hiệu 1/5/15 pin và 8 nhiệm vụ khu vực. Đã kiểm tra lưu, nộp lặp và đổi việc. |
+| 31–33 | Đã thử tự động | Robot, tên và màu, hồi máu, cấp điện, radar và tay gắp. Kiểm tra góc nhìn và thao tác chạm trên máy thật. |
+| 34–35 | Đã thử tự động | Trang trí theo cấp, quyền xem danh hiệu và màu Index. Chờ kiểm tra đồng bộ giữa hai máy. |
+| 36 | Tiếp theo | Nhiệm vụ sửa nguồn phối hợp, có đường chơi đơn và thưởng riêng cho người đóng góp. |
+| 37 | Chưa làm | Boss robot sau khi kiểm chứng giao tranh và nhiệm vụ phối hợp. |
+| 38 | Đang làm | Có màu kiếm bằng chơi và mốc D1/D7. Chưa có dữ liệu người chơi để đánh giá. |
+| 39–40 | Đã thử tự động | Giao pin, nạp chung và sơ tán đã được đưa lên P2 theo ưu tiên mới. |
+| 41–43 | Tạm hoãn | Kỹ năng cá nhân, Mặt Trăng và các thế giới tiếp theo. |
+
 
 **Mục tiêu** — Người chơi đi từ vòng ngoài vào lõi, tranh tài nguyên và mang pin về căn cứ. Mỗi chuyến đi cần có một quyết định đáng cân nhắc giữa cất đồ an toàn, tiếp tục tìm đồ và mạo hiểm vào vùng PvP.
 
@@ -109,3 +138,5 @@ bash scripts/check.sh
 | GP-05 | `redArea` | Tên khu vực, mặc định `nil` | Khi rương đỏ đang mở và chưa có chủ | Giữ thông báo khu vực hiện có |
 | GP-07/08 | `delivered`, `flights`, `evac` | Số pin cá nhân, số chuyến và trạng thái chung. Thời gian theo đồng hồ máy chủ | Khi đồng bộ, chuyển giai đoạn, đổi hành khách và giao pin | Danh hiệu, năng lượng, hướng đến cửa và đồng hồ |
 | GP-09 | `jobs`, `jobAccepted`, `jobDone` | Ngày UTC, mã khu, tiến độ, nguồn đồ và vị trí | Khi nhận, nhặt, đổi túi, nộp hoặc qua ngày | Hiện mục tiêu, tổng tiền và nút xác nhận tại quầy |
+| 19, 31–33 | `bot`, `robot`, `radar`, `assist` | Hồ sơ robot, thời gian máy chủ, vị trí rương, phiên bản túi | Khi cứu, sửa, đổi lựa chọn hoặc dùng vật phẩm | Bảng Robot, chi phí, đường đi và nút Nhặt giúp |
+| 34–35 | `baseLv`, `bot.power`, `Gallery_A` đến `Gallery_H` | Cấp căn cứ riêng, trạng thái điện, bậc công khai 0–4 | Khi đổi chủ hoặc đạt mốc Index | Bàn, trạm, kệ và danh hiệu khách có thể xem |

@@ -74,7 +74,7 @@ function Contracts.request(p,op,cmd,seq,home,career)
     draft.jobsDone[tostring(id)]=day
     draft.jobId,draft.jobDay=nil,nil
     draft.seq+=1
-    if not career.commitJob(p,draft) then return false,"Chưa xác nhận lưu. Hãy thử nộp lại." end
+    if not career.commitDraft(p,draft) then return false,"Chưa xác nhận lưu. Hãy thử nộp lại." end
     p[src],p.jobsDone,p.cash,p.seq=draft[src],draft.jobsDone,draft.cash,draft.seq
     p.jobId,p.jobDay,p.bagBlocked=nil,nil,nil
     if used==p.held then p.held=nil end

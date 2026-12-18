@@ -47,6 +47,7 @@ end
 -- Cumulative collection only. Selling or dropping an item does not lower rank.
 local milestones={1,8,16,32}
 local titles={"Nhà thám hiểm","Nhà sưu tập","Thợ săn tinh tú","Bậc thầy quỹ đạo"}
+Journal.titles=titles
 function Journal.award(count)
     for i=#milestones,1,-1 do
         if count>=milestones[i] then return i,titles[i] end

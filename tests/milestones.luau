@@ -41,6 +41,13 @@ for _=1,2 do
 end
 assert(count(sim,"D1")==1 and count(sim,"Join")==3)
 assert(sim.events[#sim.events].fields.CustomField03=="Returning")
+sim:step(7*86400)
+for _=1,2 do
+    local q=sim:join(11)
+    sim:request(q,"sync","Touch")
+    sim:leave(q)
+end
+assert(count(sim,"D7")==1 and count(sim,"D1")==1)
 local fake=server(true)
 local trial=fake:join(31)
 fake:request(trial,"sync","Touch")

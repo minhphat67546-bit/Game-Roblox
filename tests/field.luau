@@ -255,3 +255,63 @@ for weapon=0,3 do
         print(string.format("GP-04 %s range=%d hits=%d time=%.2fs kept=%d",stats.label,range,hits,now-start,#defeated.bag))
     end
 end
+
+-- TODO 24. Both characters move in the core. Mirror roles and weapon tier.
+-- Fixed 0.20 s aim lag, a lateral weave and deterministic starting phases.
+-- Each actor fires as soon as the server permits. No regen, healing or walls.
+do
+    local trials=120
+    local function run(weapon,distance,reverse)
+        local source,attacker,attackerHP=actor(9)
+        local dest,defender,defenderHP=actor(10)
+        if reverse then
+            source,dest=dest,source
+            attacker,defender=defender,attacker
+            attackerHP,defenderHP=defenderHP,attackerHP
+        end
+        local duel={[source]=attacker,[dest]=defender}
+        local strike=Encounter(duel,function(plr)return duel[plr].root end,
+            {FireAllClients=function()end,FireClient=function()end},
+            function()end,function() error("unexpected jostle in core") end)
+        local tries,hits,downs,seconds=0,0,0,0
+        attacker.weapon=weapon
+        defender.weapon=if reverse then 3 else 0
+        for k=1,trials do
+            local phase=2*math.pi*k/trials
+            local function path(t)
+                return v(7*math.sin(1.9*t+phase),3,45-distance+3*math.sin(1.31*t+phase))
+            end
+            attackerHP.Health,defenderHP.Health=100,100
+            local start=now+5
+            now=start
+            while now-start<=20 do
+                local t=now-start
+                local pos=v(6*math.sin(t*1.4),3,45)
+                attacker.root.Position=pos
+                attacker.root.CFrame=roblox.CFrame.lookAt(pos,path(t-.2))
+                defender.root.Position=path(t)
+                local before=defenderHP.Health
+                strike(source)
+                tries+=1
+                if defenderHP.Health<before then hits+=1 end
+                if defenderHP.Health<=0 then downs+=1 seconds+=t break end
+                assert(attacker.nextAction>now)
+                now=attacker.nextAction
+            end
+        end
+        return tries,hits,downs,seconds
+    end
+    for weapon=0,3 do
+        for _,distance in {5,25} do
+            local tries,hits,downs,seconds=run(weapon,distance,false)
+            local t,h,d,s=run(weapon,distance,true)
+            assert(tries==t and hits==h and downs==d and math.abs(seconds-s)<.01)
+            assert(hits<=tries and downs<=trials)
+            if distance==25 and weapon<3 then assert(hits==0) end
+            print(string.format("Moving %s %d stud | %d/%d hits | %d/%d down | %s",
+                Field.combat[weapon].label,distance,hits,tries,downs,trials,
+                downs>0 and string.format("%.2fs",seconds/downs) or "n/a"))
+        end
+    end
+    print("PASS: moving targets, near/far, 120 start phases, swapped starter and equipped defender")
+end
