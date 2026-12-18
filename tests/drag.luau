@@ -49,10 +49,10 @@ local services={Players={LocalPlayer=mock({PlayerGui=new("PlayerGui")})},Replica
 local env=table.clone(r)
 env.Instance={new=new}
 env.game={GetService=function(_,k) return services[k] end}
-env.script={Parent=mock({TradeUI=luau.load(fs.readFile("src/client/TradeUI.luau"),{environment=env})(),PackStyle=luau.load(fs.readFile("src/client/PackStyle.luau"),{environment=env})(),FlightHUD=luau.load(fs.readFile("src/client/FlightHUD.luau"),{environment=env})(),PackMenu=luau.load(fs.readFile("src/client/PackMenu.luau"),{environment=env})(),PackLayout=luau.load(fs.readFile("src/client/PackLayout.luau"),{environment=env})(),Journal=luau.load(fs.readFile("src/client/Journal.luau"),{environment=env})(),Inspection=require("../src/client/Inspection"),LootFeedback={pickup=function()end,discovery=function()end,silence=function()end},FieldView={weather=function()end,award=function()end},ItemModels={thumbnail=function()return true end}})}
-env.task={spawn=function()end}
-env.workspace=world
 env.require=function(m) return m end
+env.workspace=world
+env.script={Parent=mock({Movement=luau.load(fs.readFile("src/client/Movement.luau"),{environment=env})(),TradeUI=luau.load(fs.readFile("src/client/TradeUI.luau"),{environment=env})(),PackStyle=luau.load(fs.readFile("src/client/PackStyle.luau"),{environment=env})(),FlightHUD=luau.load(fs.readFile("src/client/FlightHUD.luau"),{environment=env})(),PackMenu=luau.load(fs.readFile("src/client/PackMenu.luau"),{environment=env})(),PackLayout=luau.load(fs.readFile("src/client/PackLayout.luau"),{environment=env})(),Journal=luau.load(fs.readFile("src/client/Journal.luau"),{environment=env})(),Inspection=require("../src/client/Inspection"),LootFeedback={pickup=function()end,discovery=function()end,silence=function()end},FieldView={reduceMotion=function()end,weather=function()end,award=function()end},ItemModels={reduceMotion=function()end,thumbnail=function()return true end}})}
+env.task={spawn=function()end}
 local source=fs.readFile("src/client/LootHUD.client.luau")
 luau.load(source,{environment=env,debugName="LootHUD"})()
 local state={event="search",seq=1,unit="A",bag={},safe={},claimed={},loot={},label="Outer_01",
@@ -140,6 +140,7 @@ localPlayer.UserId=7
 local root={Position=r.Vector3.new(0,2,121)}
 localPlayer.Character=mock({HumanoidRootPart=root})
 localPlayer.Character.FindFirstChild=localPlayer.Character.WaitForChild
+localPlayer.Character.FindFirstChildOfClass=function() return nil end
 local draw=services.RunService.RenderStepped.fire
 draw(.016)
 assert(actionButton.Visible and actionButton.Text=="Va chạm   [F]")

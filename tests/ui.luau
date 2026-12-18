@@ -236,7 +236,7 @@ end
 -- Two real HUD prompt listeners and a moving local character, including a
 -- partly looted chest that is deliberately absent from the claimed set.
 local root={Position=r.Vector3.new(0,4,-305)}
-services.Players.LocalPlayer.Character={FindFirstChild=function() return root end}
+services.Players.LocalPlayer.Character={FindFirstChild=function() return root end,FindFirstChildOfClass=function() return nil end}
 local function chest(key,x,z)
     local model={Name=key,GetChildren=function()return {} end,Parent={FindFirstChild=function()end}}
     local lid=new("Part")
@@ -473,7 +473,15 @@ for _,size in ipairs(sizes) do
             local index=find(screen,"IndexButton")
             local a,w=index.AbsolutePosition,index.AbsoluteSize
             assert(a.X>=0 and a.Y>=0 and a.X+w.X<=screen.AbsoluteSize.X and a.Y+w.Y<=screen.AbsoluteSize.Y)
-            local controls={"PackButton","IndexButton","Wallet","Mission","Risk"}
+            if screen.AbsoluteSize.X>=760 then
+                local mission=find(screen,"Mission")
+                assert(mission.AbsolutePosition.X+mission.AbsoluteSize.X<=screen.AbsoluteSize.X-200)
+            end
+            local controls={"PackButton","IndexButton","Wallet","Mission","Risk","StaminaBar"}
+            if input.TouchEnabled then
+                table.insert(controls,"SprintButton")
+                table.insert(controls,"BurstButton")
+            end
             if weather then table.insert(controls,"Event") end
             if testing then table.insert(controls,"Studio") end
             table.insert(controls,"FieldAction")
@@ -952,4 +960,64 @@ changed.stall=nil
 notify(changed)
 assert(not find(screen,"TradingDesk") and find(screen,"PackButton") and listEnabled)
 key("B")
-print("PASS: album badges and ranks, Lumi and motion toggles, shop price change, confirmation and insufficient funds")
+key("B")
+local Movement=env.require(client.Movement)
+local sim=Movement.createState()
+sim.sprintHeld=true
+for _=1,10 do assert(Movement.stepState(sim,.1,true)==Movement.sprintSpeed) end
+assert(sim.stamina==80 and sim.mode=="sprint")
+local slid,kind=Movement.trySlide(sim,true,r.Vector3.new(0,0,-1),r.Vector3.new(0,0,-1))
+assert(slid and kind=="slide" and sim.stamina==58 and sim.mode=="slide")
+Movement.stepState(sim,0.1,true)
+assert(sim.burstSpeed>Movement.sprintSpeed)
+Movement.zoom(sim,3)
+for _=1,5 do Movement.stepState(sim,0.1,false) end
+assert(sim.zoomRatio>1.3)
+
+local live=Movement.getState()
+local player=services.Players.LocalPlayer
+player.CameraMode=E.CameraMode.Classic
+player.CameraMinZoomDistance=.5
+player.CameraMaxZoomDistance=400
+env.workspace.CurrentCamera.Focus=r.CFrame.new(0,0,-12)
+env.workspace.CurrentCamera.FieldOfView=70
+input.MouseDeltaSensitivity=.85
+assert(not live.bodycam and not find(screen,"BodycamBadge"))
+input.TouchEnabled=false
+screen.AbsoluteSize=r.Vector2.new(1200,680)
+resize.fire()
+Movement.toggleCamera()
+assert(live.bodycam)
+local fill=assert(find(screen,"StaminaFill"))
+assert(fill.Position.X.Offset==0 and fill.Size.X.Offset==164 and line("StaminaText")=="100%")
+live.stamina=50
+live.zoomRatio=2.2
+live.spotted=2
+services.RunService.RenderStepped.fire(0.05)
+assert(fill.Position.X.Offset==0 and fill.Size.X.Offset==82 and line("StaminaText")=="50%")
+assert(line("BodycamText"):match("^ZOOM 2%.2×"))
+key("B")
+assert(live.blocked and live.zoomRatio==1 and not live.sprintHeld)
+services.RunService.RenderStepped.fire(.05)
+assert(player.CameraMode==E.CameraMode.Classic and input.MouseBehavior==E.MouseBehavior.Default)
+key("B")
+assert(not live.blocked and live.bodycam)
+Movement.toggleCamera()
+assert(not live.bodycam)
+assert(player.CameraMode==E.CameraMode.Classic and player.CameraMinZoomDistance==12)
+services.RunService.RenderStepped.fire(.05)
+assert(player.CameraMinZoomDistance==.5 and env.workspace.CurrentCamera.FieldOfView==70)
+local tired=Movement.createState()
+tired.stamina=17
+assert(not Movement.trySlide(tired,true,r.Vector3.xAxis))
+tired.stamina=21
+tired.sprintHeld=true
+assert(not Movement.trySlide(tired,true,r.Vector3.xAxis))
+local camera={WorldToViewportPoint=function() return r.Vector3.zero,true end}
+local target=r.Vector3.new(0,0,-12)
+env.workspace.Raycast=function() return nil end
+assert(Movement.canSpot(camera,r.Vector3.zero,target,{},{}))
+env.workspace.Raycast=function() return {Instance={IsDescendantOf=function()return false end}} end
+assert(not Movement.canSpot(camera,r.Vector3.zero,target,{},{}))
+env.workspace.Raycast=nil
+print("PASS: album badges and ranks, Lumi and motion toggles, shop price change, confirmation, stamina right-to-left bar and bodycam zoom")

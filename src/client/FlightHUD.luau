@@ -166,45 +166,123 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         end),8)
     end
 
+    local staminaBar,staminaScale=panel("StaminaBar",236,24)
+    local bolt=box(staminaBar,6,4,15,15,hex("1B314E"),5)
+    box(bolt,6,2,4,6,T.gold,1).Rotation=18
+    box(bolt,5,7,5,6,T.gold,1).Rotation=18
+    local trackWidth=164
+    local staminaTrack=box(staminaBar,25,7,trackWidth,10,ink,5)
+    staminaTrack.Name="StaminaTrack"
+    local staminaTrail=box(staminaTrack,0,0,trackWidth,10,hex("FFE699"),5)
+    staminaTrail.Name="StaminaTrail"
+    staminaTrail.BackgroundTransparency=.45
+    local staminaFill=box(staminaTrack,0,0,trackWidth,10,T.accent,5)
+    staminaFill.Name="StaminaFill"
+    local staminaText=label(staminaBar,"StaminaText","100%",192,0,40,23,11,T.white,true)
+    local trailRatio=1
+
+    local bodycamBadge,bodycamScale=panel("BodycamBadge",146,22)
+    local recDot=box(bodycamBadge,8,7,8,8,hex("FF4A5A"),4)
+    recDot.Name="RecDot"
+    local camLabel=label(bodycamBadge,"BodycamText","REC • 1.0×",21,0,120,21,11,T.dim)
+    local corners={}
+    for i=1,4 do
+        local cH=el(root,0,0,18,2,T.dim)
+        local cV=el(root,0,0,2,18,T.dim)
+        cH.BackgroundTransparency=.62
+        cV.BackgroundTransparency=.62
+        corners[i]={cH,cV}
+    end
+    local smallScreen,touchScreen=false,false
+    local function moveButton(name,title,callback)
+        local b=round(btn(root,title,0,0,54,44,T.card,T.white,callback),12)
+        b.Name=name
+        b.TextSize=13
+        return b
+    end
+    local sprint=moveButton("SprintButton","Chạy",callbacks.movement.toggleSprint)
+    local burst=moveButton("BurstButton","Lướt",callbacks.movement.burst)
+    local zoomButton=moveButton("ZoomButton","Zoom",callbacks.movement.toggleZoom)
+
     function self:resize(sz,inset,touch)
         local w,h=sz.X,sz.Y
         root.Position=UDim2.fromOffset(inset.X,inset.Y)
         root.Size=UDim2.fromOffset(w,h)
-        local flat=h<450
-        local small=w<480 or (w<550 and not flat)
+        -- Keep the mission and its hint strip clear of Roblox's player list.
+        -- Tab can collapse it without changing the safe insets. Keep the HUD stable.
+        local listWidth=if w>=760 or (not touch and w>=480) then 200 else 0
+        local hudWidth=w-listWidth
+        local flat=h<450 or (listWidth>0 and w<760)
+        local small=w<480 or (w<550 and not flat) or (listWidth>0 and w<640)
         local pad=if small or flat then 8 else 16
-        local g=if small then math.min(1,(w-2*pad)/310)
+        local g=if small then math.min(1,(hudWidth-2*pad)/310)
             elseif flat then math.clamp((w-262)/310,.68,.85) else 1
         local f=if flat or small then .82 else 1
+        if not small then
+            g=math.min(g,(hudWidth-3*pad-206*f)/310)
+        end
         goalScale.Scale=g
         purseScale.Scale=f
         local function at(o,x,y) o.Position=UDim2.fromOffset(math.round(x),math.round(y)) end
         at(purse,pad,pad)
         if small then
-            local remaining=math.max(1,w-3*pad-206*f)
+            local remaining=math.max(1,hudWidth-3*pad-206*f)
             risk.Size=UDim2.fromOffset(remaining,36)
             risk.TextWrapped=true
             at(risk,pad*2+206*f,pad)
-            at(goal,(w-310*g)/2,pad+42)
+            at(goal,(hudWidth-310*g)/2,pad+42)
         else
             risk.Size=UDim2.fromOffset(206*f,25)
             risk.TextWrapped=false
             at(risk,pad,pad+42*f+4)
-            at(goal,w-pad-310*g,pad)
+            at(goal,hudWidth-pad-310*g,pad)
         end
         local compact=flat or small
         local scale=if compact then .78 else math.clamp(math.min(h/780,w/1320),.85,1.08)
         packScale.Scale=scale
         bookScale.Scale=scale
-        local row=if small then pad+42+126*g elseif flat then pad+70 else math.max(100,h*.37)
+        local row=if small then pad+42+126*g
+            elseif flat and listWidth>0 then pad+126*g
+            elseif flat then pad+70 else math.max(100,h*.37)
         at(pack,pad,row)
         local sideBySide=flat and not small
         at(book,if sideBySide then pad+148*scale+6 else pad,if sideBySide then row else row+60*scale+8)
         bagText.Text=if touch then "Ba lô" else "Ba lô [B]"
         bagText.TextSize=if touch then 20 else 17
-        at(debugButton,(w-78)/2,h-42)
-        at(debugPanel,(w-284)/2,h-193)
-        self.minActionY=if small then row+35 else 142
+        smallScreen=small
+        staminaScale.Scale=f
+        bodycamScale.Scale=f
+        local stamW,stamH=236*f,24*f
+        local stamY=h-stamH-(if compact then 6 else 12)
+        at(staminaBar,(w-stamW)/2,stamY)
+        at(debugButton,(w-78)/2,stamY-38)
+        at(debugPanel,(w-284)/2,stamY-189)
+        local leftEdge=pad+206*f
+        local rightEdge=hudWidth-pad-310*g
+        local badgeW=146*f
+        local showBadge=not small and (rightEdge-leftEdge)>=(badgeW+12)
+        smallScreen=not showBadge
+        bodycamBadge.Visible=showBadge and callbacks.movement.getState().bodycam
+        if showBadge then
+            at(bodycamBadge,leftEdge+(rightEdge-leftEdge-badgeW)/2,pad)
+        end
+        local m=if compact then 4 else 7
+        at(corners[1][1],m,m) at(corners[1][2],m,m)
+        at(corners[2][1],w-m-18,m) at(corners[2][2],w-m-2,m)
+        at(corners[3][1],m,h-m-2) at(corners[3][2],m,h-m-18)
+        at(corners[4][1],w-m-18,h-m-2) at(corners[4][2],w-m-2,h-m-18)
+        self.minActionY=if small then row+35 elseif touch then 152 else 142
+        touchScreen=touch
+        sprint.Visible=touch
+        burst.Visible=touch
+        zoomButton.Visible=touch and callbacks.movement.getState().bodycam
+        local actionWidth=145*math.clamp(w/800,.87,1)
+        local actionY=math.max(self.minActionY,h*.53)
+        local right=if small then w-pad else w-16-actionWidth
+        local y=if small then math.max(row+110,actionY+33) else actionY-22
+        at(burst,right-54,y)
+        at(sprint,right-113,y)
+        at(zoomButton,right-172,y)
     end
 
     function self:render(s,cfg,now,inside,target,rootPart,touch,pin,canOpen,lumi)
@@ -297,6 +375,55 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local look=camera.CFrame.LookVector
         local a=math.atan2(self.delta.X,-self.delta.Z)-math.atan2(look.X,-look.Z)
         pointer.Rotation=math.deg(a)
+    end
+    function self:updateMovement(mov,dt)
+        if not mov then return end
+        local maxStam=math.max(1,mov.maxStamina or 100)
+        local ratio=math.clamp((mov.stamina or maxStam)/maxStam,0,1)
+        if ratio<trailRatio then
+            trailRatio=math.max(ratio,trailRatio-(dt or 0.016)*0.55)
+        else
+            trailRatio=ratio
+        end
+        -- Anchored at X = 0 on the left so reducing width shrinks from right to left.
+        staminaFill.Size=UDim2.fromOffset(math.round(trackWidth*ratio),10)
+        staminaTrail.Size=UDim2.fromOffset(math.round(trackWidth*trailRatio),10)
+        local tone=if mov.exhausted or ratio<0.22 then T.red
+            elseif mov.mode=="slide" or mov.mode=="dash" or ratio<0.55 then T.gold
+            else T.accent
+        staminaFill.BackgroundColor3=tone
+        staminaText.TextColor3=if mov.exhausted then T.red else T.white
+        staminaText.Text=math.round(ratio*100).."%"
+
+        local zoom=mov.zoomRatio or 1
+        local zoomed=zoom>1.12
+        recDot.BackgroundTransparency=if math.floor((os.clock()*2)%2)==0 then 0 else .55
+        if zoomed then
+            local targets=mov.spotted or 0
+            camLabel.Text=if targets>0 then string.format("ZOOM %.1f× • %d",zoom,targets)
+                else string.format("ZOOM %.1f×",zoom)
+            camLabel.TextColor3=cyan
+        elseif mov.mode=="slide" then
+            camLabel.Text="REC • TRƯỢT"
+            camLabel.TextColor3=T.gold
+        elseif mov.mode=="sprint" then
+            camLabel.Text="REC • CHẠY"
+            camLabel.TextColor3=T.accent
+        else
+            camLabel.Text="REC • 1.0×"
+            camLabel.TextColor3=T.dim
+        end
+        bodycamBadge.Visible=mov.bodycam and not smallScreen
+        for _,corner in ipairs(corners) do
+            corner[1].Visible=mov.bodycam
+            corner[2].Visible=mov.bodycam
+        end
+        if touchScreen then
+            sprint.TextColor3=if mov.sprintHeld then T.accent else T.white
+            burst.Text=if mov.sprintHeld then "Trượt" else "Lướt"
+            zoomButton.Visible=mov.bodycam
+            zoomButton.TextColor3=if zoomed then T.accent else T.white
+        end
     end
     return self
 end

@@ -6,6 +6,12 @@
 
 Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (F5). Tệp này chứa bản đồ, mã, ảnh thu nhỏ và dữ liệu dựng vật phẩm. Không cần nhập GLB hay chạy Rojo để chơi thử.
 
+## Di chuyển và tình trạng vật phẩm
+
+- Giữ **Shift** khi di chuyển để chạy nhanh. Nhấn **C** để lướt, hoặc nhấn **C** trong khi chạy nhanh để trượt. Trên màn hình cảm ứng, chạm **Chạy** để bật hoặc tắt chạy nhanh, rồi dùng **Lướt** hoặc **Trượt**. Thể lực tự hồi sau khi nghỉ.
+- Bật hoặc tắt **Bodycam** bằng **V** hoặc từ **Ba lô → Tùy chọn**. Khi bật, lăn chuột để zoom, nhấn con lăn để đặt lại, hoặc chạm **Zoom** trên điện thoại. Dấu nhận diện chỉ xuất hiện khi mục tiêu nằm trong tầm nhìn và không bị che khuất.
+- Đồ mới tìm được có tình trạng từ 50% đến 100%. Giá bán tính theo tình trạng. Ví dụ, túi cứu thương có giá gốc 1.640 xu sẽ bán được 820 xu ở mức 50%. Quyền ngắm vật phẩm 3D vẫn tính theo giá gốc.
+
 ## 0.13.1 • Bán tất cả theo độ hiếm
 
 Tại [quầy Bán đồ](docs/UI-Sell.png), chọn **Ba lô**, **Kho** hoặc **An toàn** rồi nhấn **Bán tất cả**. Lưới chỉ hiện các món sẽ bán. Bộ lọc áp dụng cho mọi trang của ngăn đang chọn và luôn giữ đồ khóa.
