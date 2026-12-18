@@ -2,7 +2,7 @@
 local M={}
 local online=not game:GetService("RunService"):IsStudio() and (game.PlaceId or 0)>0
 local db
-local keys={"discovered","autoPack","cash","weapon","owned","durability","packLv","baseLv","vault","safe","bag","delivered"}
+local keys={"discovered","autoPack","cash","weapon","owned","durability","packLv","baseLv","vault","safe","bag","delivered","fitness","stamps","relayReady","baseLit","repairs","repairReady"}
 local function snapshot(p)
     local d={version=1}
     for _,k in ipairs(keys) do
@@ -38,6 +38,7 @@ local function change(p,load,release)
                 return nil
             end
             local data=copy or old or snapshot(p)
+            if load and not old then data.autoPack=true end
             if release then
                 data.lastRelease=p.lock
                 data.lock=nil
@@ -54,7 +55,7 @@ local function change(p,load,release)
     return true
 end
 function M.enter(p)
-    if not online then return true end
+    if not online then p.autoPack=true return true end
     p.lock=game.JobId.."_"..tostring(p.uid).."_"..tostring(os.clock())
     for i=1,4 do
         if change(p,true,false) then p.persist=true return true end

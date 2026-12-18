@@ -1,6 +1,7 @@
 -- Rules shared by the HUD and server. Only the server resolves an action.
 local Field = {
     radius = 120,
+    dockCenter=315, dockWidth=28, dockDepth=29,
     protection = 10,
     outside = {label="Va chạm", range=7, aim=0.5, cooldown=3, damage=0, color="81F3CA"},
     combat = {
@@ -20,6 +21,23 @@ function Field.inCore(position)
     return position.X^2 + position.Z^2 <= Field.radius^2
 end
 
+-- Eight identical docks rotated in 45 degree steps. Positive inside,
+-- zero on the painted line. Jumping does not switch off protection.
+function Field.safeMargin(position)
+    local x,z=position.X,position.Z
+    local angle=math.round(math.atan2(x,-z)*4/math.pi)*math.pi/4
+    local s,c=math.sin(angle),math.cos(angle)
+    return math.min(Field.dockWidth-math.abs(x*c+z*s),
+        Field.dockDepth-math.abs(x*s-z*c-Field.dockCenter))
+end
+
+-- Chests 1–16 come in pairs. Each offshore station is its own area.
+function Field.zone(key)
+    local index=tonumber(key:match("^Outer_(%d+)$"))
+    if not index then return nil end
+    return if index<=16 then math.ceil(index/2) else index-8
+end
+
 function Field.action(position, weapon, broken)
     if not Field.inCore(position) then return Field.outside end
     if broken then return Field.combat[0] end
@@ -28,18 +46,43 @@ end
 
 -- Pick the nearest visible player in front, never across the boundary.
 function Field.target(root, action, candidates, visible)
+    if Field.safeMargin(root.Position)>=0 then return nil end
     local inCore = Field.inCore(root.Position)
     local nearest, best = nil, action.range
     for _,candidate in ipairs(candidates) do
         local target = candidate.root
         local delta = target.Position - root.Position
         local distance = delta.Magnitude
-        if distance > 0 and distance <= best and Field.inCore(target.Position) == inCore
+        if distance > 0 and distance <= best and Field.safeMargin(target.Position)<0 and Field.inCore(target.Position) == inCore
             and root.CFrame.LookVector:Dot(delta.Unit) >= action.aim and visible(target) then
             nearest, best = candidate, distance
         end
     end
     return nearest
+end
+
+-- XP is measured in whole training seconds. Expedition awards use the same scale.
+Field.session=30
+Field.relayDelay=300
+Field.relayPay=360
+Field.relayXP=30
+Field.stampXP=15
+Field.thresholds={0,15,45,90,150,225,315,420,540,675,825}
+Field.maxFitness=Field.thresholds[#Field.thresholds]
+Field.walkSpeed=16
+Field.maxSpeed=Field.walkSpeed*2.5
+function Field.fitness(xp)
+    local level=0
+    while level<10 and xp>=Field.thresholds[level+2] do level+=1 end
+    return level,math.min(Field.maxSpeed,25+level*1.5),100+level*10,Field.thresholds[level+2]
+end
+
+function Field.stampCount(mask)
+    local n=0
+    for i=0,7 do
+        if bit32.btest(mask,bit32.lshift(1,i)) then n+=1 end
+    end
+    return n
 end
 
 return Field

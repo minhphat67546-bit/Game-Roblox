@@ -28,20 +28,103 @@ function FlightHUD.record(visited,old,s)
     end
 end
 
-function FlightHUD.nearest(s,visited,chests,position)
+function FlightHUD.nearest(s,visited,chests,position,field)
     local best,dist
     local kind=if s.cells<2 then "Outer" elseif s.active then "Core" else "Inner"
     for _,v in ipairs(chests) do
         if v.kind==kind and v.lid.Parent and not s.claimed[v.key] and not visited[v.key] then
             local d=(v.lid.Position-position).Magnitude
+            -- The server retains the first area across chest renewals.
+            if s.cells==1 and s.firstZone and field.zone(v.key)==s.firstZone then continue end
             if not dist or d<dist then best,dist=v,d end
         end
     end
     return best
 end
 
+-- Keep guidance available even when a distant station has streamed out.
+local function point(angle,radius,x)
+    return Vector3.new(radius*math.sin(angle)+x*math.cos(angle),3,
+        -radius*math.cos(angle)+x*math.sin(angle))
+end
+local arc,offset=math.pi/4,math.rad(9.65)
+function FlightHUD.route(s,pos,mode)
+    local route=s.circuit.route
+    local radius=math.sqrt(pos.X^2+pos.Z^2)
+    local bearing=math.atan2(pos.X,-pos.Z)
+    local dock=math.round(bearing/arc)
+    local home=string.byte(s.unit)-65
+    local bridge=math.round((bearing-offset)/arc)
+    local angle=bridge*arc+offset
+    local onDock=radius>251 and radius<355 and math.abs(bearing-dock*arc)<math.rad(8)
+    local inbound=mode=="gym" or mode=="home" or #route==2
+    local function guide(name,position)
+        return {Position=position,title=name}
+    end
+    if mode=="relay" and s.circuit.installed then
+        local console=point((route[2]-1)*arc+offset,516,0)
+        if (pos-console).Magnitude<=14 then return guide("Bật nguồn tại đây",console) end
+    end
+    if inbound then
+        if radius>255 and not onDock then
+            local homeAngle=home*arc+offset
+            local gap=math.abs(math.atan2(math.sin(bearing-homeAngle),math.cos(bearing-homeAngle)))
+            if radius>458 and gap>.011 and gap<arc+.05 then
+                return guide("Cầu nhà "..s.unit,point(homeAngle,504,0))
+            end
+            if radius>445 and math.abs(bearing-angle)>.011 then
+                return guide("Rẽ vào cầu",point(angle,510,0))
+            end
+            return guide("Qua cầu về đảo",point(angle,248,0))
+        end
+        if onDock and dock%8~=home then return guide("Ra đảo",point(dock*arc,223,0)) end
+        if not onDock and (pos-point(home*arc,248,0)).Magnitude>7 then
+            return guide("Lối về nhà "..s.unit,point(home*arc,248,0))
+        end
+        if mode=="gym" and radius<290 then
+            return guide("Vào căn cứ",point(home*arc,298,0))
+        end
+        if mode=="gym" then return guide("Máy chạy "..s.unit,point(home*arc,302,-16)) end
+        return guide("Mở kho "..s.unit,point(home*arc,327,0))
+    end
+    if onDock then return guide("Ra đảo",point(dock*arc,242,0)) end
+    if radius<=255 and (pos-point(angle,248,0)).Magnitude>6 then
+        return guide("Đầu cầu "..(bridge%8+1),point(angle,248,0))
+    end
+    local id=bridge%8+1
+    if route[1]==id and radius>448 then
+        -- Prefer an unstamped neighbour, with a stable direction at the midpoint.
+        local nextId=id%8+1
+        local prevId=(id-2)%8+1
+        if bit32.btest(s.circuit.stamps,bit32.lshift(1,nextId-1))
+            and not bit32.btest(s.circuit.stamps,bit32.lshift(1,prevId-1)) then
+            id=prevId
+        else
+            id=nextId
+        end
+        angle=(id-1)*arc+offset
+    end
+    return guide("Quét trạm "..id,point(angle,516,0))
+end
+
+function FlightHUD:mission(s,pinned,now)
+    local c=s.circuit
+    if not c then return "loot" end
+    if c.started then return "gym" end
+    if s.core or pinned then return "loot" end
+    if self.choice then return self.choice end
+    if #c.route==2 then return "relay" end
+    if #s.bag>0 and (s.bagBlocked or (s.baseLit==false and s.cells>=2 and #c.route==0)) then return "home" end
+    if #c.route>0 then return "relay" end
+    if s.cells>=2 and not s.active then
+        if c.ready<=now then return "relay" end
+        if c.xp<c.limit then return "gym" end
+    end
+    return "loot"
+end
+
 function FlightHUD.new(ui,el,text,btn,callbacks)
-    local self={visited={}}
+    local self=setmetatable({visited={}},{__index=FlightHUD})
     local root=el(ui,0,0,0,0,nil)
     root.Name="FlightHUD"
     self.root=root
@@ -125,6 +208,16 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     end
     local objective=label(goal,"Objective","Đang kết nối…",52,6,191,27,17,T.white)
     local progress=label(goal,"Cells","",244,6,54,27,17,T.gold,true)
+    local nextMode={loot="relay",relay="gym",gym="home",home="loot"}
+    local choose=round(btn(goal,"",222,2,82,32,T.slot,cyan,function()
+        self.choice=nextMode[self.mode]
+    end),9)
+    choose.Name="ChangeMission"
+    choose.TextSize=14
+    choose.Visible=false
+    local track=box(goal,52,36,245,10,T.slot,5)
+    local fill=box(track,0,0,0,10,T.accent,5)
+    track.Visible=false
     local bars={}
     for i=1,2 do
         bars[i]=box(goal,52+(i-1)*125,36,120,10,T.slot,5)
@@ -300,6 +393,9 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         if inside then
             risk.Text="PvP • Có thể mất máu"
             risk.TextColor3=T.red
+        elseif rootPart and cfg.field.safeMargin(rootPart.Position)>=0 then
+            risk.Text="Căn cứ • An toàn"
+            risk.TextColor3=T.accent
         elseif shield>0 then
             risk.Text="Bảo vệ "..clock(shield)
             risk.TextColor3=T.accent
@@ -307,6 +403,14 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             risk.Text="Ngoài • Có thể rơi đồ"
             risk.TextColor3=T.gold
         end
+        local c=s.circuit
+        local mode=self:mission(s,pin,now)
+        self.mode=mode
+        choose.Visible=c~=nil and not s.core and not pin and not c.started
+        progress.Visible=not choose.Visible
+        objective.Size=UDim2.fromOffset(choose.Visible and 167 or 191,27)
+        objective.TextSize=choose.Visible and 15 or 17
+        choose.Text=if mode=="loot" then "Trạm ›" elseif mode=="relay" then "Tập ›" elseif mode=="gym" then "Nhà ›" else "Pin ›"
         local cells=math.min(2,s.cells)
         for i=1,2 do
             local color=if cells>=i or s.core then T.accent else T.slot
@@ -318,7 +422,47 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local near=d and d<=9
         local dist=d and (" · "..math.ceil(d).." stud") or ""
         local open=if not canOpen then "Đi tới mặt trước rương" elseif touch then "Giữ nút Lục tìm" else "Giữ E để mở rương"
-        if s.core then
+        track.Visible=mode=="gym"
+        for _,bar in ipairs(bars) do bar.Visible=not track.Visible end
+        local detail
+        if mode=="gym" then
+            local f=cfg.field
+            local elapsed=if c.started then math.clamp(math.floor(now-c.started),0,f.session) else 0
+            local xp=if c.started then math.min(f.maxFitness,c.initial+elapsed) else c.xp
+            local lv,speed,cap,goalXP=f.fitness(xp)
+            local need=goalXP and goalXP-xp
+            objective.Text="Thể lực "..lv.."/10"
+            progress.Text=(f.session-elapsed).."s"
+            hint.Text=if c.started then (need and ("Còn "..need.." XP • Dùng máy để dừng") or "Đã đạt tối đa")
+                else (target and target.title or "Máy chạy")..dist
+            detail=string.format("%.1f stud/s • %d thể lực",speed,cap)
+            if need and not c.started then detail="Còn "..need.." XP • "..cap.." thể lực" end
+            local mark=f.thresholds[lv+1]
+            local fraction=if need then (xp-mark)/(goalXP-mark) else 1
+            fill.Size=UDim2.fromOffset(math.round(245*fraction),10)
+        elseif mode=="home" then
+            objective.Text=if s.baseLit then "Về kho "..s.unit else "Bật đèn nhà "..s.unit
+            hint.Text=if s.home then "Mở kho và gửi đồ" else (target and target.title or "Về kho")..dist
+            detail=if s.bagBlocked then "Có món chưa vừa • Gửi đồ để lấy chỗ" elseif s.baseLit then "Cất đồ ở kho hoặc bán tại quầy." else "Gửi lần đầu để bật đèn căn cứ."
+        elseif mode=="relay" then
+            local count=#c.route
+            local remaining=c.ready-now
+            objective.Text=if remaining>0 then "Trạm • "..clock(remaining) else "Tín hiệu "..count.."/2"
+            hint.Text=if remaining>0 then "Chọn Tập để về máy chạy" else (target and target.title or "Tìm trạm")..dist
+            local earned=cfg.field.relayXP
+            for _,id in ipairs(c.route) do
+                if not bit32.btest(c.stamps,bit32.lshift(1,id-1)) then earned+=cfg.field.stampXP end
+            end
+            detail=string.format("%d/8 dấu • Về kho +%d xu +%d XP",cfg.field.stampCount(c.stamps),cfg.field.relayPay,
+                math.min(earned,c.limit-c.xp))
+            if c.installed then
+                detail="Sửa nguồn • Tối đa +10 XP mỗi người"
+            elseif count==1 and now>=(c.repairReady or 0) then
+                detail="Mang cầu chì tới trạm khác"
+            elseif count==1 then detail="Trạm mới thưởng thêm "..cfg.field.stampXP.." XP"
+            elseif remaining>0 then detail="Đã sửa nguồn "..(c.repairs or 0).." lần" end
+            for i=1,2 do bars[i].BackgroundColor3=if i<=count then cyan else T.slot end
+        elseif s.core then
             objective.Text="Giao pin về nhà "..s.unit
             hint.Text=if s.home then "Mở kho và gửi pin" else "Đến quầy kho"..dist
         elseif pin then
@@ -327,7 +471,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
                 else pin.row[1]..dist
         elseif cells<2 then
             objective.Text=if cells==0 then "Tìm mảnh pin" else "Còn 1 mảnh pin"
-            hint.Text=if near then open elseif d then (if cells==0 then "Đến rương đầu tiên" else "Đến rương khác")..dist
+            hint.Text=if near then open elseif d then (if cells==0 then "Đến rương đầu tiên" else "Qua khu khác")..dist
                 else "Tìm rương ở vòng ngoài"
         else
             objective.Text=if s.active then "Tìm pin lõi" else "Đã đủ mảnh pin"
@@ -364,10 +508,15 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         elseif weaponDur==0 then tip="Vũ khí đã hỏng! Sửa tại quầy Nâng cấp."
         elseif weaponDur and weaponDur<=4 then tip="Vũ khí sắp hỏng ("..weaponDur.."/"..weaponSpec[4].."). Nhớ sửa ở căn cứ."
         elseif inside then tip="Trong lõi có thể bị tấn công."
-        elseif not pin and cells==0 then tip="Lấy đồ từ 2 rương khác nhau."
-        elseif not pin and cells==1 then tip="Giỏi lắm! Tìm thêm 1 rương."
+        elseif not pin and cells==0 then tip="Lấy đồ ở 2 khu khác nhau."
+        elseif not pin and cells==1 then tip="Tìm một khu khác để lấy mảnh thứ hai."
         end
-        guide.Visible=lumi and not alert.Visible and tip~=nil
+        if c and mode=="loot" and cells==1 and not pin and not inside then
+            tip="Qua khu khác, hoặc chọn Trạm để đi xa."
+        end
+        if detail then tip=detail end
+        if c and c.started then alert.Visible=false end
+        guide.Visible=(lumi or detail~=nil) and not alert.Visible and tip~=nil
         if guide.Visible then advice.Text=tip end
     end
     function self:turn(camera)

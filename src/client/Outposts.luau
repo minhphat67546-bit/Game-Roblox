@@ -2,14 +2,14 @@
 -- in raycasts, prompts, player movement or the server's ownership of the lockers.
 local Outposts={}
 local docks={}
-local unit,rank,title
+local unit,rank,title,lit
 -- Only the local profile supplies these values. Never infer another player's
 -- collection from the world or write a cosmetic grant back to the server.
-function Outposts.award(letter,level,name)
-    if unit==letter and rank==level and title==name then return end
+function Outposts.award(letter,level,name,powered)
+    if unit==letter and rank==level and title==name and lit==powered then return end
     if unit~=letter and docks[unit] then docks[unit].display(0,"") end
-    unit,rank,title=letter,level,name
-    if docks[unit] then docks[unit].display(rank,title) end
+    unit,rank,title,lit=letter,level,name,powered
+    if docks[unit] then docks[unit].display(rank,title,lit) end
 end
 local V,CF,rot=Vector3.new,CFrame.new,CFrame.Angles
 local hex=Color3.fromHex
@@ -199,7 +199,13 @@ local function station(letter,accent)
     model.Parent=workspace
     local state={center=root.Position,model=model}
     local plaque,caption,gems
-    function state.display(level,name)
+    local beacon=block("FirstCargo",0,14.4,-5.46,16,.74,.7,dark)
+    local glow=lamp(beacon,"FFD269",14,1.8)
+    glow.Enabled=false
+    function state.display(level,name,powered)
+        glow.Enabled=powered==true
+        beacon.Material=if powered then light else metal
+        beacon.Color=hex(if powered then "FFD269" else dark)
         if not plaque and level<1 then return end
         if not plaque then
             plaque=block("CollectorPlaque",0,2.33,-16.46,10.5,1.35,.12,dark)
@@ -263,7 +269,7 @@ function Outposts.start()
         if not letter or docks[letter] then return end
         local dock=station(letter,p.Color:ToHex())
         docks[letter]=dock
-        if letter==unit then dock.display(rank,title) end
+        if letter==unit then dock.display(rank,title,lit) end
         p.AncestryChanged:Connect(function()
             if not p:IsDescendantOf(bases) and docks[letter]==dock then
                 dock.model:Destroy()

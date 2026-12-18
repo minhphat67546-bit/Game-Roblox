@@ -6,6 +6,55 @@ local dest=require("@lune/process").args[1]
 local data={}
 local signatures={Hospital="Scanner",Harbour="Roller",Orchard="Water",PowerStation="Transformer",
     Apartments="Suitcase",Radio="HoloOrbit",FuelStop="Cockpit",Salvage="RobotArm"}
+-- Sweep a 3x5x3 avatar along a marked approach in foundation coordinates.
+-- Test in each obstacle's own axes, including the rotated room partitions.
+local v=rb.Vector3.new
+local function intersects(cf,size,a,b,radius)
+    local start=cf:PointToObjectSpace(a)
+    local delta=cf:VectorToObjectSpace(b-a)
+    local lo,hi=0,1
+    for i,axis in {"X","Y","Z"} do
+        local u=({cf.XVector,cf.YVector,cf.ZVector})[i]
+        local h=size[axis]/2+math.abs(u.X)*radius.X+math.abs(u.Y)*radius.Y+math.abs(u.Z)*radius.Z
+        if math.abs(delta[axis])<.0001 then
+            if math.abs(start[axis])>h then return false end
+        else
+            local t1=(-h-start[axis])/delta[axis]
+            local t2=(h-start[axis])/delta[axis]
+            lo=math.max(lo,math.min(t1,t2))
+            hi=math.min(hi,math.max(t1,t2))
+            if lo>hi then return false end
+        end
+    end
+    return true
+end
+local function checkRoute(d,art,f,lid)
+    local target=f:ToObjectSpace(lid.CFrame).Position
+    local start,corner,stop=v(0,3.25,12),v(0,3.25,-9),v(target.X,3.25,-9)
+    local radius=v(1.5,2.5,1.5)
+    assert((stop-target).Magnitude<lid.OpenChest.MaxActivationDistance)
+    local prompt=lid.OpenChest.ObjectText
+    assert(not prompt:find("Rương cá nhân") and prompt:sub(-2)==lid.Parent.Name:sub(-2))
+    for _,container in {d,art} do
+        for _,part in container:GetDescendants() do
+            if not part:IsA("BasePart") then continue end
+            local cf=f:ToObjectSpace(part.CFrame)
+            local reason=d.Name.."/"..lid.Parent.Name.." blocked by "..part.Name
+            if part.CanCollide then
+                assert(not intersects(cf,part.Size,start,corner,radius),reason)
+                assert(not intersects(cf,part.Size,corner,stop,radius),reason)
+            end
+            if part.Parent~=lid.Parent and not part.Name:match("^Door") then
+                -- Standing, lowered bodycam and an over-the-shoulder viewpoint.
+                for _,eye in {v(0,2,0),v(0,.6,0),v(-math.sign(stop.X)*1.6,3,1.7)} do
+                    assert(not intersects(cf,part.Size,stop+eye,target,v(0,0,0)),reason)
+                end
+            end
+        end
+    end
+end
+local styles={Hospital="MedCross",Harbour="Webbing",Orchard="Sprout",PowerStation="TerminalPin",
+    Apartments="SuitcaseBelt",Radio="ServerBay",FuelStop="HammerHead",Salvage="RecyclerFin"}
 local lids=0
 for name,signature in signatures do
     local d=map["05_Districts"][name]
@@ -21,13 +70,20 @@ for name,signature in signatures do
     local parts={}
     data[name]=parts
     local found=0
+    local left,right=false,false
     for _,group in {art,d.Interior} do
         for _,p in group:GetDescendants() do
             if not p:IsA("BasePart") then continue end
             local cf=f:ToObjectSpace(p.CFrame)
             local pos=cf.Position
+            if p.Name==styles[name] then
+                assert(not p.CanCollide and not p.CanQuery and math.abs(pos.Z+14.4)<3)
+                left=left or pos.X<0
+                right=right or pos.X>0
+            end
             if p.Name=="Lid" then
                 assert(math.abs(math.abs(pos.X)-16.5)<.01 and math.abs(pos.Z+14.4)<.01 and p.OpenChest)
+                checkRoute(d,art,f,p)
                 found+=1
             end
             if p.CanCollide and group==art then
@@ -42,7 +98,7 @@ for name,signature in signatures do
             end
         end
     end
-    assert(found==2)
+    assert(found==2 and left and right,name)
     lids+=found
 end
 assert(#map.DistrictArt.Corona:GetChildren()==24)

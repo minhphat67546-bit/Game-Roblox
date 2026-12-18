@@ -163,11 +163,12 @@ function M.redDrop(world,slot,rand)
 end
 local function create(key,kind,slot,rand)
     local index=tonumber(key:sub(-2))
-    local district=kind=="Outer" and math.ceil(index/2) or (kind=="Inner" and 9 or 10)
+    local remote=kind=="Outer" and index>16
+    local district=if remote then index-16 elseif kind=="Outer" then math.ceil(index/2) elseif kind=="Inner" then 9 else 10
     local n=rand(3,5)
     local features=kind=="Core" and 4 or kind=="Inner" and 3 or 2
     local box={key=key,kind=kind,slot=slot,items={},total=n,
-        label=cfg.areas[district].."  /  "..(kind=="Outer" and cfg.labels[index] or "Rương "..index)}
+        label=if remote then string.format("Trạm %02d  /  Hòm viễn chinh",district) else cfg.areas[district].."  /  "..(kind=="Outer" and cfg.labels[index] or "Rương "..index)}
     local extra=M.collection(key,kind,rand)
     local special=extra and 2 or rand(1,2)
     for i=1,n do
@@ -186,6 +187,12 @@ local function create(key,kind,slot,rand)
     local total=0
     box.ends={}
     for i,it in ipairs(box.items) do
+        -- Scale once at creation, including compact substitutions. Saved inventory,
+        -- red signals and existing condition percentages retain their original terms.
+        if kind=="Outer" then
+            it.baseValue=math.round(it.baseValue*(remote and cfg.relayRate or cfg.outerRate))
+            it.value=cfg.valuedPrice(it.baseValue,it.cond)
+        end
         total=total+cfg.lead+cfg.scan[it.grade]
         box.ends[i]=total
     end
@@ -211,7 +218,7 @@ end
 function M.open(p,world,key,kind,t,rand)
     local slot,on=M.clock(t)
     if kind=="Core" and not on then return false,"Chưa tới đợt mở lõi." end
-    if kind~="Outer" and p.cells<2 then return false,"Lấy đồ ở hai rương ngoài để sạc bảo hộ." end
+    if kind~="Outer" and p.cells<2 then return false,"Nhặt đồ ở hai khu khác nhau để đủ 2 mảnh." end
     if kind=="Core" and p.core and (not world[key] or world[key].owner~=p.uid or world[key].slot~=slot) then
         return false,"Hãy giao pin lõi trước."
     end
@@ -264,6 +271,7 @@ local function transfer(p,cmd,home,t)
             if not put(p.safe,"safe",it,true,p) then return false,"Túi an toàn không còn chỗ vừa món này." end
         elseif dst=="bag" and (src=="safe" or b) then
             if not put(p.bag,"bag",it,true,p) then
+                if b then p.bagBlocked=true end
                 return false,b and "Balo chưa đủ chỗ. Món đồ vẫn ở trong rương." or "Balo chưa đủ chỗ. Món đồ vẫn ở túi an toàn."
             end
         else
@@ -278,9 +286,17 @@ local function transfer(p,cmd,home,t)
         table.insert(p[dst],it)
     end
     table.remove(arr,cmd.i)
+    if src=="bag" or dst=="bag" then p.bagBlocked=false end
+    local gained=false
     if first then
         b.owner=p.uid
-        if b.kind=="Outer" then p.cells=p.cells+1
+        if b.kind=="Outer" and p.cells<2 then
+            local zone=cfg.field.zone(b.key)
+            if zone and zone~=p.firstZone then
+                p.firstZone=p.firstZone or zone
+                p.cells+=1
+                gained=true
+            end
         elseif b.kind=="Core" then p.core=true end
     end
     p.seq=p.seq+1
@@ -288,7 +304,11 @@ local function transfer(p,cmd,home,t)
     if cmd.quick and not b then
         msg=(dst=="safe" and "Đã cất an toàn  •  " or "Đã chuyển về balo  •  ")..it.name
     end
-    if first and b.kind=="Outer" then msg=msg.."  +  1 mảnh pin" end
+    if gained then
+        msg=if p.cells==2 then "Đủ 2 mảnh • Mở được phòng máy" else msg.."  +  1 mảnh pin"
+    elseif first and b.kind=="Outer" and p.cells==1 then
+        msg=msg.." • Khu này đã cho mảnh pin."
+    end
     if first and b.kind=="Core" then msg=msg.."  +  Pin lõi" end
     local event=first and (b.red and "red" or b.kind~="Outer" and b.kind) or nil
     return true,msg,event,b and cfg.displayId(it) and #p.bag or nil
@@ -317,8 +337,48 @@ local function personalItem(p,cmd)
     return nil
 end
 
+local function takeAll(p,cmd,home,t)
+    local b=M.current(p,t)
+    if type(cmd)~="table" or not b or cmd.key~=b.key or cmd.slot~=b.slot or not integer(cmd.found) then
+        return false,"Rương không còn khả dụng."
+    end
+    if not b.owner and b.kind=="Core" and p.core then return false,"Hãy giao pin lõi trước." end
+    local limit=math.min(cmd.found,(M.progress(p,t)))
+    local i,n,blocked=1,0,false
+    local event,inspect
+    local cells=p.cells
+    while b.items[i] and b.items[i].order<=limit do
+        local ok,_,signal,view=transfer(p,{src="loot",dst="bag",i=i,key=b.key,slot=b.slot,quick=true},home,t)
+        if ok then
+            n+=1
+            event=event or signal
+            inspect=view or inspect
+        else
+            i+=1
+            blocked=true
+        end
+    end
+    p.bagBlocked=blocked
+    if n==0 then
+        return false,blocked and "Ba lô thiếu chỗ. Đồ vẫn ở rương." or "Chờ soi xong món tiếp theo.",nil,nil,blocked
+    end
+    local msg="Đã nhặt "..n.." món"
+    if p.cells>cells then
+        msg=if p.cells==2 then "Đủ 2 mảnh để mở rương phòng máy" else msg.."  +  1 mảnh pin"
+    elseif event=="Core" then msg=msg.."  +  Pin lõi" end
+    if blocked then msg=msg.." • Còn đồ chưa vừa" end
+    return true,msg,event,inspect,blocked
+end
+
+local function lightBase(p,msg)
+    if p.baseLit then return msg end
+    p.baseLit=true
+    return "Đã bật đèn căn cứ! "..msg
+end
+
 function M.manage(p,op,cmd,home,seq,t)
     if seq~=p.seq then return false,"Đồ đã thay đổi, hãy chọn lại." end
+    if op=="takeAll" then return takeAll(p,cmd,home,t) end
     if op=="sort" then return M.sortBag(p) end
     if op=="undo" then
         local old=p.previousLayout
@@ -346,7 +406,11 @@ function M.manage(p,op,cmd,home,seq,t)
         if p.held==it then p.held=nil else p.held=it end
         return true,p.held and "Đang cầm "..it.name or "Đã cất vật phẩm."
     end
-    if op=="move" and type(cmd)=="table" then return transfer(p,cmd,home,t) end
+    if op=="move" and type(cmd)=="table" then
+        local ok,msg,event,inspect=transfer(p,cmd,home,t)
+        if ok and cmd.dst=="vault" and cmd.src~="vault" then msg=lightBase(p,msg) end
+        return ok,msg,event,inspect
+    end
     if home and op=="sellAll" and type(cmd)=="table" then
         local k=cmd.src
         if k~="bag" and k~="vault" and k~="safe" then return false,"Chọn lại ngăn." end
@@ -440,7 +504,9 @@ function M.manage(p,op,cmd,home,seq,t)
         local pin=p.core
         if pin then p.core=false p.delivered=p.delivered+1 end
         p.seq=p.seq+1
-        return true,(pin and "Đã giao pin. " or "").."Gửi "..n.." món. Còn "..#keep.." món trong balo.",pin and "delivered" or nil
+        local msg=(pin and "Đã giao pin. " or "").."Gửi "..n.." món. Còn "..#keep.." món trong balo."
+        if n>0 then msg=lightBase(p,msg) p.bagBlocked=false end
+        return true,msg,pin and "delivered" or nil
     end
     return false,"Không thể thực hiện."
 end
@@ -529,7 +595,7 @@ end
 function M.view(p,world,t)
     local slot,on,reset,coreNext=M.clock(t)
     if p.previousLayout and p.previousLayout.seq~=p.seq then p.previousLayout=nil end
-    local s={discovered=p.discovered,autoPack=p.autoPack,canUndo=p.previousLayout~=nil,cash=p.cash,packLv=p.packLv,baseLv=p.baseLv,weapon=p.weapon,owned=p.owned,durability=p.durability,bag=p.bag,safe=p.safe,vault=p.vault,seq=p.seq,core=p.core,cells=p.cells,delivered=p.delivered,
+    local s={baseLit=p.baseLit==true,firstZone=p.firstZone,bagBlocked=p.bagBlocked==true,discovered=p.discovered,autoPack=p.autoPack,canUndo=p.previousLayout~=nil,cash=p.cash,packLv=p.packLv,baseLv=p.baseLv,weapon=p.weapon,owned=p.owned,durability=p.durability,bag=p.bag,safe=p.safe,vault=p.vault,seq=p.seq,core=p.core,cells=p.cells,delivered=p.delivered,
         active=on,reset=reset,coreNext=coreNext,claimed={}}
     for _,boxes in ipairs({world,p.opened}) do
         for key,b in pairs(boxes) do

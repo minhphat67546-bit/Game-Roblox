@@ -9,6 +9,7 @@ local function signal()
     return {Connect=function(self,cb) self.dispatch=cb end}
 end
 local function mock(t)
+    function t:SetAttribute(k,v) self[k]=v end
     function t:WaitForChild(name) return assert(self[name],name) end
     function t:FindFirstChild(name) return self[name] end
     function t:IsDescendantOf() return true end
@@ -22,13 +23,20 @@ local function copy(v)
     return result
 end
 local function map()
-    local models,lids,stores={},{},{}
+    local models,lids,stores,ports={},{},{},{}
     for _,m in place.Workspace.LastCore:GetDescendants() do
         if not m:IsA("Model") then continue end
         if m:FindFirstChild("Lid") then
             local lid=mock({Position=m.Lid.CFrame.Position,CFrame=m.Lid.CFrame,OpenChest={Triggered=signal()}})
             lids[m.Name]=lid
             table.insert(models,mock({Name=m.Name,Lid=lid}))
+        elseif m.Name:match("^Relay_") or m.Name:match("^Treadmill_") then
+            local part,op="Console","ScanRelay"
+            if m.Name:match("^Treadmill_") then part,op="Belt","Train" end
+            local obj=m[part]
+            local port=mock({Position=obj.CFrame.Position,CFrame=obj.CFrame,Size=obj.Size,[op]={Triggered=signal()}})
+            ports[m.Name]=port
+            table.insert(models,mock({Name=m.Name,[part]=port}))
         elseif m.Name:match("^Base_[A-H]$") then
             local key=m.Name:sub(-1)
             stores[key]=mock({Position=m.Shelter.Store.CFrame.Position,Locker={Triggered=signal()}})
@@ -36,12 +44,13 @@ local function map()
                 Landing=mock({["Spawn_"..key]=m.Landing["Spawn_"..key]})}))
         end
     end
-    return {GetDescendants=function() return models end},lids,stores
+    return {GetDescendants=function() return models end},lids,stores,ports
 end
 
 return function(studio)
     local sim={time=0,drops={},data={}}
-    local island,lids,stores=map()
+    local island,lids,stores,ports=map()
+    sim.ports=ports
     sim.lids,sim.stores=lids,stores
     local function instance(class)
         local obj={ClassName=class}
@@ -104,7 +113,7 @@ return function(studio)
             if due<=t then tasks[thread]=nil resume(thread) end
         end
     end
-    env.script={Parent=mock({Packing="Packing",Career="Career",Encounter="Encounter",Loot="Loot"})}
+    env.script={Parent=mock({Packing="Packing",Career="Career",Encounter="Encounter",Circuit="Circuit",Loot="Loot"})}
     env.Random={new=function() return {NextInteger=function(_,lo) return lo end} end}
     env.os={clock=function() return sim.time end,time=function() return math.floor(sim.time) end}
     local mods={}
@@ -120,7 +129,7 @@ return function(studio)
     luau.load(place.ServerScriptService.LootServer.Source,{environment=env,debugName="LootServer"})()
     sim.field,sim.loot,sim.gear=mods.Field,mods.Loot,mods.Gear
     function sim:spawn(p)
-        local ch=mock({Humanoid={Health=100,Died=signal()},HumanoidRootPart=mock({})})
+        local ch=mock({Humanoid={Health=100,Died=signal(),HipHeight=2,RigType=rb.Enum.HumanoidRigType.R15},HumanoidRootPart=mock({})})
         ch.HumanoidRootPart.Parent=ch
         ch.HumanoidRootPart.CFrame=rb.CFrame.identity
         function ch:FindFirstChildOfClass(name) return self[name] end
@@ -131,7 +140,7 @@ return function(studio)
         return ch
     end
     function sim:join(uid)
-        local p={UserId=uid,DisplayName="Player "..uid,Parent=players,CharacterAdded=signal(),CharacterRemoving=signal(),SetAttribute=function() end}
+        local p={UserId=uid,DisplayName="Player "..uid,Parent=players,CharacterAdded=signal(),CharacterRemoving=signal(),SetAttribute=function(self,k,v) self[k]=v end}
         table.insert(players.list,p)
         players.PlayerAdded.dispatch(p)
         self:spawn(p)

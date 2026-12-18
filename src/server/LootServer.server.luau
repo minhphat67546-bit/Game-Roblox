@@ -7,6 +7,7 @@ local Loot=require(script.Parent:WaitForChild("Loot"))
 local Career=require(script.Parent:WaitForChild("Career"))
 local Field=require(RS:WaitForChild("Field"))
 local Encounter=require(script.Parent:WaitForChild("Encounter"))
+local Circuit=require(script.Parent:WaitForChild("Circuit"))
 local disaster=nil
 local net=RS:WaitForChild("LastCoreEvents")
 local rng=Random.new()
@@ -15,6 +16,17 @@ local function clock() return workspace:GetServerTimeNow()-started end
 local function random(a,b) return rng:NextInteger(a,b) end
 local profiles,shared,homes={}, {}, {}
 local occupied,waiting={},{}
+-- Studio-only milestones. No account identifiers or writes to live analytics.
+local function observe(p,event)
+    local trial=p.trial
+    if not trial or trial[event] then return end
+    local elapsed=workspace:GetServerTimeNow()-trial.start
+    trial[event]=elapsed
+    local result=if trial.Assisted then "excluded" elseif trial.Open and trial.Cargo then
+        (if trial.Open<=60 and trial.Cargo<=300 then "pass" else "late")
+        elseif event=="Exit" then "incomplete" else "pending"
+    print(string.format("[LC18] %s %s %.2fs %s",p.unit,event,elapsed,result))
+end
 local function reserve(plr)
     -- Tách các người chơi đầu tiên ra các phía của đảo.
     for _,n in ipairs({1,5,3,7,2,6,4,8}) do
@@ -55,6 +67,7 @@ local function reachable(plr,key)
     if not near(plr,lid,10) then return false end
     local v=lid.CFrame:PointToObjectSpace(alive(plr).Position)
     if key:sub(1,5)=="Outer" then
+        if tonumber(key:sub(-2))>16 then return true end
         local side=tonumber(key:sub(-2))%2==1 and -1 or 1
         return math.abs(v.X+16.5*side)<22.5 and v.Z> -5 and v.Z<9.7
     elseif key:sub(1,5)=="Inner" then
@@ -75,12 +88,15 @@ local function send(plr,msg,special,inspect)
         s.disaster=disaster.kind
     end
     s.unit=p.unit
+    s.circuit=Circuit.view(p)
     s.persist=p.persist==true
     p.glass=s.scan and s.scan.glass
     s.test=Run:IsStudio() and #Players:GetPlayers()==1
     s.msg=msg
     s.event=special
     s.inspect=inspect
+    local _,speed=Field.fitness(p.fitness)
+    plr:SetAttribute("SprintSpeed",speed)
     plr:SetAttribute("LastCoreHeld",Loot.heldId(p))
     plr:SetAttribute("LastCoreWeapon",Loot.activeWeapon(p))
     p.lastFound=s.found
@@ -160,7 +176,7 @@ local function makeDrop(drop,position,owner)
     update()
     prompt.Triggered:Connect(function(plr)
         local p=profiles[plr]
-        if not p or p.dead or p.exiting or not bag.Parent or remaining()<=0 or not near(plr,bag,12) then return end
+        if not p or p.training or p.dead or p.exiting or not bag.Parent or remaining()<=0 or not near(plr,bag,12) then return end
         if pending() then
             send(plr,"Đang lưu đồ rơi. Hãy thử nhặt lại sau ít giây.")
             return
@@ -199,6 +215,7 @@ local act=Encounter(profiles,alive,net,send,makeDrop)
 local function bindPlayer(plr)
     if profiles[plr] or waiting[plr] then return end
     local p=Loot.new()
+    if Run:IsStudio() then p.trial={start=workspace:GetServerTimeNow()} end
     p.uid=plr.UserId
     p.unit=reserve(plr)
     if not p.unit then plr:Kick("8 căn cứ đã có chủ. Hãy vào máy chủ khác.") return end
@@ -213,12 +230,15 @@ local function bindPlayer(plr)
         elseif plr.Parent==Players then plr:Kick("Chưa thể tải kho. Vui lòng thử lại sau để bảo toàn đồ.") end
         return
     end
+    Circuit.restore(p)
     Loot.ensureWeapons(p)
     Loot.restoreJournal(p)
     refresh(clock())
     profiles[plr]=p
+    observe(p,"Join")
     local function lost(ch,leaving)
         if p.character~=ch or p.dead then return end
+        Circuit.cancel(p,plr)
         p.dead=true
         p.stall=nil
         local root=ch:FindFirstChild("HumanoidRootPart")
@@ -234,6 +254,7 @@ local function bindPlayer(plr)
     end
     local function attach(ch)
         if p.character==ch then return end
+        Circuit.cancel(p,plr)
         p.character=ch
         p.dead=false
         p.last=nil
@@ -262,11 +283,15 @@ local function mount(model,kind)
     local prompt=lid:WaitForChild("OpenChest")
     prompt.Triggered:Connect(function(plr)
         local p=profiles[plr]
-        if not p or not reachable(plr,key) then return end
+        if not p or p.dead or p.training or not reachable(plr,key) then return end
         p.stall=nil
         local t=clock()
         refresh(t)
         local ok,msg=Loot.open(p,shared,key,kind,t,random)
+        if ok then
+            observe(p,"Open")
+            if p.trial and p.trial.Cargo then observe(p,"NextOpen") end
+        end
         send(plr,msg,ok and "search" or "notice")
     end)
 end
@@ -276,11 +301,12 @@ local function locker(base)
     homes[key]={part=part,spawn=base:WaitForChild("Landing"):WaitForChild("Spawn_"..key)}
     local prompt=part:WaitForChild("Locker")
     prompt.Triggered:Connect(function(plr)
-        if not profiles[plr] or not near(plr,part,13) then return end
+        if not profiles[plr] or profiles[plr].training or profiles[plr].dead or not near(plr,part,13) then return end
         if profiles[plr].unit~=key or not isHome(plr) then send(plr,"Căn cứ riêng của người khác.") return end
         profiles[plr].stall=nil
         Loot.close(profiles[plr])
-        send(plr,nil,"locker")
+        observe(profiles[plr],"Locker")
+        send(plr,Circuit.deposit(profiles[plr]),"locker")
     end)
 end
 local function mountMarket(model)
@@ -291,17 +317,36 @@ local function mountMarket(model)
         stations[unit][side]=desk
         desk:WaitForChild("Trade"..suffix).Triggered:Connect(function(plr)
             local p=profiles[plr]
-            if not p or p.unit~=unit or not atCounter(plr,p,side) then return end
+            if not p or p.training or p.unit~=unit or not atCounter(plr,p,side) then return end
             Loot.close(p)
             p.stall=side
             send(plr,nil,"market")
         end)
     end
 end
+local function mountCircuit(model,unit,id)
+    local part=model:WaitForChild(unit and "Belt" or "Console")
+    part:WaitForChild(unit and "Train" or "ScanRelay").Triggered:Connect(function(plr)
+        local p=profiles[plr]
+        if not p or p.dead or p.exiting or not near(plr,part,8) then return end
+        local root=alive(plr)
+        if root.Parent~=p.character then return end
+        if unit then
+            if p.unit~=unit or occupied[unit]~=plr then return end
+            send(plr,Circuit.toggle(p,plr,root,part))
+        elseif not p.training and not p.stall and not p.search then
+            local msg,owner,result=Circuit.use(p,plr,id,part)
+            send(plr,msg)
+            if owner then send(owner,result) end
+        end
+    end)
+end
 for _,model in ipairs(Map:GetDescendants()) do
     if model:IsA("Model") then
         local kind=model.Name:match("^(%a+)_%d%d$")
-        if kind and Loot.chances[kind] then mount(model,kind)
+        local unit=model.Name:match("^Treadmill_([A-H])$")
+        if unit or kind=="Relay" then mountCircuit(model,unit,tonumber(model.Name:sub(-2)))
+        elseif kind and Loot.chances[kind] then mount(model,kind)
         elseif model.Name:match("^Base_[A-H]$") then locker(model)
         elseif model.Name:match("^Market_[A-H]$") then mountMarket(model) end
     end
@@ -312,6 +357,7 @@ local function release(plr)
     local p=profiles[plr]
     if not p or p.exiting then return end
     closing=closing+1
+    observe(p,"Exit")
     p.exiting=true
     if p.onExit then p.onExit() end
     if occupied[p.unit]==plr then occupied[p.unit]=nil end
@@ -357,7 +403,9 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     if p.request and t-p.request<0.045 then return end
     p.request=t
     if not alive(plr) then send(plr,"Hãy đợi hồi sinh.") return end
+    if p.training then return end
     if op=="act" then act(plr) return end
+    if op=="sample" or op=="skip" or op=="hour" then observe(p,"Assisted") end
     if op=="sample" then
         if Run:IsStudio() and #Players:GetPlayers()==1 and not p.persist and not p.search then
             local index,msg=Loot.sample(p)
@@ -386,7 +434,11 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     end
     -- Only matching trade operations may borrow the commerce flag.
     -- A booth never authorizes vault transfers, deposits or deliveries.
+    local before=#p.vault
     local ok,msg,event,inspect=Loot.manage(p,op,i,required~=nil or isHome(plr),seq,clock())
+    if ok and (op=="takeAll" or (op=="move" and i.src=="loot")) then observe(p,"Take") end
+    if ok and #p.vault>before then observe(p,"Cargo") end
+    if p.bagBlocked then observe(p,"Blocked") end
     send(plr,msg,ok and (op=="lock" and "locked" or "moved") or "notice",inspect)
     if event=="delivered" then all(plr,"Căn cứ "..p.unit.." đã giao pin lõi!")
     elseif event=="red" then all(plr,"Lõi Xích Nhật đã có chủ.")
@@ -400,7 +452,12 @@ task.spawn(function()
             local root=alive(plr)
             if root and root.Position.Y>0 then p.last=root.Position end
             local b=p.search
-            if p.stall and not atCounter(plr,p,p.stall) then
+            local expired=Circuit.expire(p)
+            if expired then send(plr,expired) end
+            if p.training then
+                local msg=Circuit.tick(p,plr,root)
+                if msg then send(plr,msg) end
+            elseif p.stall and not atCounter(plr,p,p.stall) then
                 p.stall=nil
                 send(plr,"Bạn đã rời quầy.","end")
             elseif b and (not Loot.current(p,clock()) or not reachable(plr,b.key)) then

@@ -1,16 +1,64 @@
 # LastCore
 
+[Đánh giá ngày 19/12, tiến độ 43 mục và kế hoạch chơi thử](docs/LastCore-Review-2026-12-19.md)
+
 [Tiến độ thiết kế kiếm và môi trường](ROADMAP.md) · [Xem sáu mẫu kiếm](docs/Swords.png)
 
 [Theo dõi tiến độ giao diện Space Adventure](UI-TODO.md)
 
 Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (F5). Tệp này chứa bản đồ, mã, ảnh thu nhỏ và dữ liệu dựng vật phẩm. Không cần nhập GLB hay chạy Rojo để chơi thử.
 
+## Chuyến đầu và nhiệm vụ sửa nguồn
+
+- Nhặt đồ ở **hai khu khác nhau** để mở phòng máy. Hai rương cùng một tòa nhà chỉ cho một mảnh, kể cả sau khi làm mới. Mỗi trạm ngoài khơi là một khu. Mảnh pin đặt lại khi vào phiên mới.
+- Hồ sơ mới bật tự xếp. **Nhặt tất cả** chỉ lấy món đã soi và còn chỗ. Món không vừa ở lại rương. Người chơi vẫn có thể kéo thả để chọn ô hoặc cất món vào túi an toàn.
+- Đủ hai mảnh hoặc kẹt ba lô thì đi theo chỉ dẫn về kho. Lần gửi đồ đầu tiên bật đèn vàng phía trên kho riêng. Lấy đồ trong kho ra bán ở quầy nếu cần xu. Sân đáp và quầy ở tám căn cứ được bảo vệ khỏi va chạm cả hai chiều.
+- Khi nhiệm vụ sửa nguồn sẵn sàng, lần quét đầu lấy cầu chì, lần hai ở trạm khác tự lắp nếu trạm trống. Dùng lại bảng đó trong 60 giây để **Bật nguồn**, hoặc để một người chưa bắt đầu chuyến trạm hỗ trợ. Mỗi người tham gia nhận một lần sửa và tối đa 10 XP, không thêm xu. Hồi 5 phút mỗi người. Có thể bỏ qua, hết hạn vẫn được giao tín hiệu. Rời máy chủ, chết hoặc giao trước khi bật nguồn sẽ hủy cầu chì.
+- Trong Studio, lọc Output theo `[LC18]` để xem các mốc chuyến đầu. Lượt dùng nút thử được đánh dấu riêng. Hồ sơ đã lưu giữ lựa chọn tự xếp. Các trường mới trong LastCore_Player_04 gồm baseLit (đã bật đèn), fitness (XP), stamps (mặt nạ 8 dấu), repairs (số lần sửa), relayReady và repairReady (giây theo đồng hồ máy chủ). Giá trị mặc định là false hoặc 0. Dùng trải nghiệm thử riêng khi kiểm tra lưu.
+
+## Đường vòng ngoài khơi và máy chạy bộ
+
+**Đi xa hơn sau rương đầu tiên.** Mũi tên ưu tiên rương ở một khu khác khi bạn đã có một mảnh pin. Bạn vẫn có thể mở cả hai rương trong cùng một nhà. Chọn **Trạm ›** trên bảng mục tiêu để chuyển sang đi quét tín hiệu, **Tập ›** để tìm máy chạy, **Nhà ›** để về nhà hoặc **Pin ›** để quay lại tuyến rương. Giao pin lõi và vật phẩm bạn ghim trong sổ được ưu tiên chỉ đường.
+
+### Một chuyến ngoài khơi
+
+1. Từ bến nhà, đi về phía đảo rồi theo vạch sáng đến cổng **RA TRẠM**. Tám cầu dẫn đến tám sân trạm cách tâm đảo 510 stud. Các trạm nối thành một vòng khép kín.
+2. Giữ **E** hoặc chạm giữ **Quét tín hiệu** trên bảng điều khiển. Mỗi trạm còn có một hòm riêng theo chu kỳ rương 5 phút. Giá gốc của cùng một món ở hòm trạm cao hơn ở rương gần nhà.
+3. Qua cầu ngang để quét một trạm khác. Không cần chỗ trống trong ba lô. Mở **kho của mình** để nhận 360 xu và 30 XP thể lực. Mỗi trạm chưa từng giao cho thêm 15 XP, tối đa 8 dấu. XP dừng ở cấp 10. Phải chờ 5 phút sau khi nhận thưởng để bắt đầu chuyến mới.
+4. Chết hoặc rời máy chủ sẽ mất tín hiệu chưa giao. Dấu trạm đã giao, thời điểm được đi tiếp và XP được lưu cùng hồ sơ khi chơi trên máy chủ có lưu dữ liệu.
+
+### Tập tại căn cứ
+
+Tìm máy chạy cạnh sân đáp, phía đối diện quầy giao dịch. Giữ **E** hoặc chạm giữ **Bắt đầu tập**. Mỗi giây trọn vẹn được 1 XP, tối đa 30 giây mỗi lượt. Dùng máy lần nữa để dừng sớm. Máy chỉ hoạt động cho chủ căn cứ.
+
+| Cấp | XP tích lũy | Tốc độ chạy (stud/giây) | Thể lực |
+| --- | --- | --- | --- |
+| 0 | 0 | 25 | 100 |
+| 1 | 15 | 26,5 | 110 |
+| 2 | 45 | 28 | 120 |
+| 3 | 90 | 29,5 | 130 |
+| 4 | 150 | 31 | 140 |
+| 5 | 225 | 32,5 | 150 |
+| 6 | 315 | 34 | 160 |
+| 7 | 420 | 35,5 | 170 |
+| 8 | 540 | 37 | 180 |
+| 9 | 675 | 38,5 | 190 |
+| 10 | 825 | 40 | 200 |
+
+Đi bộ giữ ở 16 stud/giây. Chạy nhanh tối đa 2,5 lần tốc độ đi bộ. Lướt và trượt giữ thông số riêng. Thể lực tiêu hao 20 điểm/giây khi chạy nhanh.
+
+### Giá và kiểm thử
+
+- Rương ngoài trên đảo áp dụng 27% giá danh mục, hòm trạm áp dụng 55%, sau đó tính tình trạng. Rương đỏ, phòng máy, lõi và đồ đã lưu giữ cách định giá cũ.
+- Kiếm sao, Trượng băng và Cung nhật thực lần lượt tốn 4.500, 18.000 và 60.000 xu. Ba lần nâng ba lô tốn 6.500, 20.000 và 55.000 xu.
+- Chạy `lune run tests/economy.luau 8311 250` để mô phỏng nhóm 2, 4 và 8 người bật tự xếp. Với nhóm 8 người mới, mỗi người đi tối đa 4 rương gần nhà. Thu nhập ròng trung bình của 2.000 chuyến giảm từ 9.342 xu trên bản `f8921f2` bật tự xếp xuống 2.524 xu. Tỷ lệ đủ tiền mua cả Kiếm sao và nâng ba lô lần đầu giảm từ 100% xuống 0% trong mẫu. Phép đo dùng quãng đường thẳng, chưa tính chuyến trạm, luyện tập hoặc hành vi người chơi thật.
+- Chạy `lune run tests/circuit.luau` để kiểm tra cầu, hòm, máy, mốc XP, phần thưởng và mô phỏng lưu hồ sơ. Trong Studio, dùng hai người chơi thử để đổi vai chủ và khách, chạy thử ở cả hai hướng quanh vòng, kiểm tra thao tác dừng trên màn hình cảm ứng. Studio giữ hồ sơ thử riêng trong phiên chơi.
+
 ## Di chuyển và tình trạng vật phẩm
 
 - Giữ **Shift** khi di chuyển để chạy nhanh. Nhấn **C** để lướt, hoặc nhấn **C** trong khi chạy nhanh để trượt. Trên màn hình cảm ứng, chạm **Chạy** để bật hoặc tắt chạy nhanh, rồi dùng **Lướt** hoặc **Trượt**. Thể lực tự hồi sau khi nghỉ.
 - Bật hoặc tắt **Bodycam** bằng **V** hoặc từ **Ba lô → Tùy chọn**. Khi bật, lăn chuột để zoom, nhấn con lăn để đặt lại, hoặc chạm **Zoom** trên điện thoại. Dấu nhận diện chỉ xuất hiện khi mục tiêu nằm trong tầm nhìn và không bị che khuất.
-- Đồ mới tìm được có tình trạng từ 50% đến 100%. Giá bán tính theo tình trạng. Ví dụ, túi cứu thương có giá gốc 1.640 xu sẽ bán được 820 xu ở mức 50%. Quyền ngắm vật phẩm 3D vẫn tính theo giá gốc.
+- Đồ mới tìm được có tình trạng từ 50% đến 100%. Giá bán tính theo tình trạng. Ví dụ, túi cứu thương ở rương ngoài trên đảo có giá gốc 443 xu và bán được 222 xu ở mức 50%. Quyền ngắm vật phẩm 3D vẫn tính theo giá gốc.
 
 ## 0.13.1 • Bán tất cả theo độ hiếm
 
@@ -79,8 +127,8 @@ Khi sửa biểu tượng trong `assets/ui/Pack.svg`, dùng `node scripts/pack_i
 Ảnh trên minh họa bố cục từ mã giao diện và cảnh dựng căn cứ A. Mở tệp game trong Studio, nhấn **F5** để thử.
 
 1. Theo mũi tên vàng đến rương ngoài. Đứng phía trước và giữ **E** hoặc nút **Lục tìm** trên màn hình cảm ứng.
-2. Chờ kính lúp soi xong. Chạm vào một món hoặc kéo vào ba lô để nhận mảnh pin. Lấy thêm đồ từ cùng rương sẽ không cho thêm pin trong đợt đó.
-3. Lấy đồ từ rương thứ hai để đủ **2/2**. Khi đã lấy được pin lõi, đi theo chỉ dẫn về quầy kho của mình và gửi pin.
+2. Chờ kính lúp soi xong. Chạm vào một món hoặc kéo vào ba lô để nhận mảnh pin. Các rương cùng khu không cho thêm mảnh.
+3. Lấy đồ ở một khu khác để đủ **2/2**. Khi đã lấy được pin lõi, đi theo chỉ dẫn về quầy kho của mình và gửi pin.
 4. Muốn tìm một món cụ thể, mở **Index** và ghim món đó. Bỏ ghim để tiếp tục tìm rương gần nhất. Khi mang pin lõi, giao diện ưu tiên đường về căn cứ.
 
 **Ba lô** hiện tổng giá từng món. Bật **Tùy chọn → Giá mỗi ô** để so giá theo diện tích. Mức độ hiếm thể hiện bằng màu viền. Ổ khóa vàng báo món đã khóa bán và bỏ.
@@ -122,7 +170,7 @@ Nhấn **Play** trong Studio để khởi động nền không gian. Bầu trờ
 
 Bấm **Index** màu xanh bên trái màn hình hoặc nhấn **J** để xem 32 món LC48–LC79 và ghim nơi tìm trên đảo. Đóng Index sẽ đưa bạn về đúng màn hình vừa mở sổ.
 
-**B** mở ba lô. Khi chưa chọn đồ và đang ở ngoài căn cứ, thanh dưới chỉ có **Xếp gọn** và **Tùy chọn**. Chọn một món để hiện các nút phù hợp. **Thêm** chứa thao tác khóa hoặc bỏ và nút **Bỏ chọn**. Khi ở quầy, bạn có thể gửi cả ba lô nếu chưa chọn món.
+**B** mở ba lô. Khi chưa chọn đồ và đang ở ngoài căn cứ, thanh dưới có **Xếp gọn** và **Tùy chọn**. Khi rương có món đã soi, **Nhặt tất cả** thay nút xếp gọn, trừ lúc có thể hoàn tác. Chọn một món để hiện các nút phù hợp. **Thêm** chứa thao tác khóa hoặc bỏ và nút **Bỏ chọn**. Khi ở quầy, bạn có thể gửi cả ba lô nếu chưa chọn món.
 
 Trong **Tùy chọn**, bạn có thể bật hoặc tắt tự xếp, giá mỗi ô, âm thanh và ánh sáng đồ hiếm. Nút **Index** ở cuối bảng hiển thị tiến độ sưu tập. Xem thêm [ghi chú phiên bản](CAP-NHAT-0.8.md).
 
@@ -140,7 +188,7 @@ Trong **Tùy chọn**, bạn có thể bật hoặc tắt tự xếp, giá mỗi
 
 Quay nhân vật về phía người chơi gần nhất rồi nhấn **F**, **R2** trên tay cầm hoặc nút hành động bên phải màn hình. Máy chủ kiểm tra khoảng cách, hướng nhìn, vật cản và vị trí của cả hai người. Đóng ba lô trước khi hành động.
 
-**Vòng ngoài.** Va chạm trong 7 stud làm rơi một món từ ba lô đối thủ mà không trừ máu. Game chọn giá gần trung bình cộng nhất. Nếu hai mức giá cách đều, món rẻ hơn sẽ rơi. Vị trí các món khác, túi an toàn, kho và pin lõi giữ nguyên. Người ra đòn cần đợi 3 giây. Người bị rơi đồ được bảo vệ trong 10 giây trước mọi va chạm ngoài vòng. Ai cũng có thể nhặt món đó trong 120 giây nếu còn chỗ.
+**Vòng ngoài.** Ngoài sân đáp và quầy an toàn, va chạm trong 7 stud làm rơi một món từ ba lô đối thủ mà không trừ máu. Game chọn giá gần trung bình cộng nhất. Nếu hai mức giá cách đều, món rẻ hơn sẽ rơi. Vị trí các món khác, túi an toàn, kho và pin lõi giữ nguyên. Người ra đòn cần đợi 3 giây. Người bị rơi đồ được bảo vệ trong 10 giây trước mọi va chạm ngoài vòng. Ai cũng có thể nhặt món đó trong 120 giây nếu còn chỗ.
 
 **Vùng lõi.** Vạch đỏ ở tám cổng và chữ **LÕI • PVP** báo vùng giao tranh trong bán kính 120 stud. Khi đánh trúng, nhân vật cất món đang khoe và hiện vũ khí trang bị. Lúc bị hạ trong lõi, người chơi rơi pin lõi và những món có đánh dấu rủi ro trong ba lô. Vũ khí giữ lại một số món rủi ro đắt nhất.
 
@@ -190,7 +238,7 @@ python3 scripts/build.py
 bash scripts/check.sh
 ```
 
-- `scripts/build.py` đồng bộ mã vào tệp LastCore hiện có, giữ nguyên phần bản đồ và ánh sáng. Các bài kiểm tra dùng Lune 0.11.2 để đọc tệp, chạy logic máy chủ và mô phỏng sự kiện của giao diện.
+- `scripts/build.py` đồng bộ mã vào tệp LastCore hiện có, dựng lại các trạm, đường vòng, máy chạy, quầy giao dịch và trang trí theo khu. Các bài kiểm tra dùng Lune 0.11.2 để đọc tệp, chạy logic máy chủ và mô phỏng sự kiện của giao diện.
 - Đặt `lune`, `luau-compile` và `luau-analyze` trong `PATH` trước khi chạy kiểm tra. Chạy `lune run tests/timeline.luau --realtime` để theo dõi tám hồ sơ mô phỏng theo đồng hồ thực trong 37 phút 50 giây.
 - Khi đổi dữ liệu vật phẩm, chạy `python3 scripts/assets.py` trước lệnh build. Cần ImageMagick 7. Bộ đóng gói dùng ảnh PNG nền trong và cấu trúc GLB một mesh với bảng màu của bộ LC76–79. Nó tạo lại `Collection.luau` và các bộ đệm trong `ReplicatedStorage/ItemArt`.
 - Bản mẫu Đảo Mây trước đây nằm ở `examples/race/`, tách khỏi LastCore.
