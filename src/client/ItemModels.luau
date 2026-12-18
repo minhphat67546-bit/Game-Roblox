@@ -4,6 +4,24 @@ local assets = game:GetService("AssetService")
 local data = game:GetService("ReplicatedStorage"):WaitForChild("ItemArt")
 local models, images, meshes = {}, {}, {}
 local Art = {}
+local Swords=require(script.Parent:WaitForChild("Swords"))
+function Art.previewSword(view,level)
+    local sword=Swords.build(level)
+    sword.Parent=view
+    local camera=Instance.new("Camera",view)
+    camera.FieldOfView=34
+    view.CurrentCamera=camera
+    view.Ambient=Color3.fromRGB(165,179,212)
+    view.LightColor=Color3.fromRGB(255,245,226)
+    view.LightDirection=Vector3.new(-.45,-.6,-1)
+    local center=CFrame.new(0,-(1.3+.066*level),0)
+    return function(orbit,dt)
+        camera.CFrame=CFrame.new(0,0,orbit:step(dt)*2.25)
+        sword:PivotTo(CFrame.Angles(orbit.pitch,orbit.yaw,0)*center)
+    end
+end
+
+
 local function decoded(entry)
     return game:GetService("EncodingService"):Base64Decode(buffer.fromstring(entry.Value))
 end
@@ -87,19 +105,8 @@ local function nativeModel(id)
     end
     -- Shop icons 14..16 also identify the hand models. Their origin is the grip.
     if id==14 then
-        shape(v(.19,1.12,.19),cf(),dark)
-        for y=-2,2 do shape(v(.21,.042,.21),cf(0,y*.19,0),gold) end
-        shape(v(.33,.33,.33),cf(0,-.61,0),gold,Enum.PartType.Ball)
-        shape(v(1.18,.14,.25),cf(0,.54,0),gold)
-        shape(v(.41,.41,.26),cf(0,.57,0)*rot(0,0,.785),dark)
-        shape(v(.23,.23,.29),cf(0,.57,0)*rot(0,0,.785),ivory,nil,true)
-        shape(v(.32,2.44,.12),cf(0,1.94,0),"B4CCD5")
-        shape(v(.09,2.43,.15),cf(0,1.94,0),ivory,nil,true)
-        for _,s in {-1,1} do
-            shape(v(.055,2.45,.08),cf(s*.17,1.94,0),gold)
-            shape(v(.32,.09,.21),cf(s*.59,.64,0)*rot(0,0,s*.68),gold)
-        end
-        shape(v(.27,.27,.11),cf(0,3.16,0)*rot(0,0,.785),ivory,nil,true)
+        model:Destroy()
+        return Swords.build(1)
     elseif id==15 then
         shape(v(.13,3.62,.13),cf(0,.45,0),dark)
         for _,s in {-1,1} do
@@ -205,6 +212,46 @@ local function equipWeapon(model,hand,weapon)
     joint.Part0,joint.Part1,joint.Parent=hand,grip,model
 end
 
+local reduced=false
+function Art.reduceMotion(on)
+    reduced=on
+end
+
+-- The same grip follows the torso at rest and the right hand during a swing.
+local function carry(model,drawn)
+    local joint=model:FindFirstChild("Swing")
+    local char=model.Parent
+    local hand=char and (char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm"))
+    if not joint or not hand then return end
+    local torso=char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+    local grip=joint.Part1
+    if torso and not drawn then
+        joint.C0=CFrame.new(.92,.67,torso.Size.Z/2+.26)*CFrame.Angles(0,0,math.rad(143))
+        joint.Part0=torso
+    else
+        joint.C0=CFrame.new(0,-hand.Size.Y*.34,-.36)*CFrame.Angles(-.92,0,0)
+        joint.Part0=hand
+    end
+    if drawn and not reduced then
+        local trail=grip:FindFirstChild("Slash")
+        if not trail then
+            local base,tip=Instance.new("Attachment",grip),Instance.new("Attachment",grip)
+            base.Position=Vector3.new(0,.8,0)
+            tip.Position=Vector3.new(0,grip.CFrame:PointToObjectSpace(model.Point.Position).Y,0)
+            trail=Instance.new("Trail")
+            trail.Name="Slash"
+            trail.Attachment0,trail.Attachment1=base,tip
+            trail.Lifetime=.14
+            trail.Color=ColorSequence.new(model.Point.Color)
+            trail.Transparency=NumberSequence.new(.37,1)
+            trail.LightEmission=.8
+            trail.Parent=grip
+        end
+        trail.Enabled=true
+        task.delay(.24,function() if trail.Parent then trail.Enabled=false end end)
+    end
+end
+
 function Art.swing(uid,weapon)
     if weapon<=0 then return end
     local owner=players:GetPlayerByUserId(uid)
@@ -212,6 +259,14 @@ function Art.swing(uid,weapon)
     local model=char and char:FindFirstChild("HeldRelic")
     local joint=model and model:FindFirstChild("Swing")
     if not joint then return end
+    if weapon==1 and model:FindFirstChild("Point") then
+        carry(model,true)
+        local serial=(model:GetAttribute("SwingId") or 0)+1
+        model:SetAttribute("SwingId",serial)
+        task.delay(1.6,function()
+            if model.Parent and model:GetAttribute("SwingId")==serial then carry(model,false) end
+        end)
+    end
     local turn=if weapon==4 then CFrame.Angles(-.5,.85,0) elseif weapon==1 then CFrame.Angles(-.65,.9,0) else CFrame.Angles(-.32,0,0)
     local info=TweenInfo.new(.14,Enum.EasingStyle.Quad,Enum.EasingDirection.Out,0,true)
     game:GetService("TweenService"):Create(joint,info,{C0=joint.C0*turn}):Play()
@@ -231,12 +286,15 @@ local function watch(player)
         if not id and weapon==0 then return end
         local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
         if not hand then return end
-        local model = Art.model(id or 13+weapon)
+        local tier=player:GetAttribute("LastCoreSwordLevel")
+        local useTier=not id and weapon==1 and type(tier)=="number" and tier%1==0 and tier>=2 and tier<=6
+        local model=if useTier then Swords.build(tier) else Art.model(id or 13+weapon)
         if current~=revision or char~=player.Character or not hand.Parent then model:Destroy() return end
         model.Name = "HeldRelic"
         if not id then
             equipWeapon(model,hand,weapon)
             model.Parent=char
+            if weapon==1 then carry(model,false) end
             return
         end
         model:PivotTo(hand.CFrame*CFrame.new(0,-hand.Size.Y*.42,-.86)*CFrame.Angles(0,math.pi,0))
@@ -250,12 +308,13 @@ local function watch(player)
     end
     local function attach(char)
         char.ChildAdded:Connect(function(c)
-            if c.Name=="RightHand" or c.Name=="Right Arm" then refresh() end
+            if c.Name=="RightHand" or c.Name=="Right Arm" or c.Name=="UpperTorso" or c.Name=="Torso" then refresh() end
         end)
         refresh()
     end
     player:GetAttributeChangedSignal("LastCoreHeld"):Connect(refresh)
     player:GetAttributeChangedSignal("LastCoreWeapon"):Connect(refresh)
+    player:GetAttributeChangedSignal("LastCoreSwordLevel"):Connect(refresh)
     player.CharacterAdded:Connect(attach)
     if player.Character then attach(player.Character) end
 end

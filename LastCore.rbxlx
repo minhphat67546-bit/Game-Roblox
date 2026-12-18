@@ -1501,7 +1501,113 @@ function cfg.displayId(it)
     return legacy[it.name] or (it.icon>=76 and it.icon<=79 and it.icon or nil)
 end
 return cfg
-]]></ProtectedString></Properties></Item></Item><Item class="StarterGui" referent="RBX09D41FDCEBC055D3848EDBC83A8C3D67"><Properties><string name="Name">StarterGui</string><token name="ScreenOrientation">2</token></Properties></Item><Item class="StarterPlayer" referent="RBXA0000000000000000000000000000025"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBXA0000000000000000000000000000026"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="ModuleScript" referent="RBXE37E6EA28E355415A1FC097FF9010DA9"><Properties><string name="Name">TradeUI</string><ProtectedString name="Source"><![CDATA[-- One screen per physical counter. The server owns the price, inventory
+]]></ProtectedString></Properties></Item></Item><Item class="StarterGui" referent="RBX09D41FDCEBC055D3848EDBC83A8C3D67"><Properties><string name="Name">StarterGui</string><token name="ScreenOrientation">2</token></Properties></Item><Item class="StarterPlayer" referent="RBXA0000000000000000000000000000025"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBXA0000000000000000000000000000026"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="ModuleScript" referent="RBX62ABF68341AA530D846CDDF1B0BDB3D6"><Properties><string name="Name">Swords</string><ProtectedString name="Source"><![CDATA[-- Local Y points to the tip. The origin is the centre of the grip.
+-- Built from native solids so the rack also works without mesh permissions.
+local Swords={}
+local palettes={
+    {"443332","80614B","98887A","BBBAB6","E9E3D8","261C18","4F3929"},
+    {"152328","364340","647476","A2BABF","E2F9FF","55FF68","CDFF63"},
+    {"102340","24507C","D4E7FF","1C91E3","67E8FF","13ECFF","DCFFFF"},
+    {"201535","463164","83639D","541896","A347EA","CA52FF","FFC2FF"},
+    {"703709","F79616","FFF2CC","E87608","FFC634","FFDE3E","FFFFC0"},
+    {"190F1B","45222E","77515C","920F24","F33138","FF3126","FFAB66"},
+}
+function Swords.build(level)
+    local c=assert(palettes[level])
+    local model=Instance.new("Model")
+    model.Name="SW0"..level
+    local function part(name,x,y,w,h,d,color,angle,wedge)
+        local p=Instance.new(wedge and "WedgePart" or "Part")
+        p.Name=name
+        p.Size=Vector3.new(wedge and d or w,wedge and w or h,wedge and h or d)
+        local pose=CFrame.new(x,y,0)
+        if wedge then
+            -- Local +Z is the wide end of a wedge. Mirror across the centre line.
+            pose*=CFrame.fromMatrix(Vector3.zero,Vector3.new(0,0,-wedge),Vector3.new(wedge,0,0),Vector3.new(0,-1,0))
+        else pose*=CFrame.Angles(0,0,math.rad(angle or 0)) end
+        p.CFrame=pose
+        p.Color=Color3.fromHex(c[color])
+        p.Material=if level>1 and color>=6 then Enum.Material.Neon else Enum.Material.Metal
+        p.Anchored,p.CanCollide,p.CanTouch,p.CanQuery,p.Massless,p.CastShadow=true,false,false,false,true,false
+        p.Parent=model
+        return p
+    end
+    local function hex(name,y,r,d,tone)
+        for angle=0,120,60 do part(name,0,y,r,1.732*r,d,tone,angle+30) end
+    end
+    local scrap=level==1
+    local wings=level>=3
+    local crystal=level>=4
+    local red=level==6
+    local top=2.65+level*.095
+    local tip=crystal and .66 or .48
+    local width=red and .26 or .196
+    part("Grip",0,0,.157,.83,.155,1)
+    for i=-2,2 do
+        part("Wrap",0,i*.132,.194,.09,.19,scrap and 2 or level==5 and 3 or 2,scrap and 17 or 0)
+        if not scrap then part("Contact",0,i*.132-.05,.16,.023,.17,6) end
+    end
+    hex("Pommel",-.416,red and .196 or .15,.212,1)
+    part("Jewel",0,-.416,.128,.128,.23,scrap and 3 or 6,45)
+    part("Blade",0,(top+.47)/2,width*2-.084,top-.47,.106,4)
+    for _,side in {-1,1} do
+        local function pair(name,x,y,w,h,d,tone,angle)
+            part(name,x*side,y,w,h,d,tone,(angle or 0)*side)
+        end
+        part("Point",side*width*.5,top+tip*.5,width,tip,.098,side==1 and 4 or 5,0,side)
+        pair("Edge",width-.022,(top+.47)/2,.044,top-.47,.07,5)
+        if scrap then
+            pair("Patch",.109,side==1 and 2.25 or .84,.186,.34,.135,2,-12)
+            for _,dy in {-.1,.1} do
+                pair("Rivet",.115,(side==1 and 2.25 or .84)+dy,.053,.053,.16,5,45)
+            end
+            pair("Chip",.141,side==1 and 1.39 or 1.91,.152,.021,.12,1,-36)
+        else
+            pair("Shoulder",.178,.932,.133,wings and .82 or .48,.174,1,-6)
+            pair("Plating",.18,.955,.082,wings and .78 or .44,.188,3,-6)
+            pair("Circuit",.185,.96,.033,.26,.20,6,-6)
+        end
+        if crystal then
+            pair("Facet",width-.028,top-.16,.084,.38,.12,5,-10)
+            pair("Vein",.089,top-.41,.023,.352,.14,6,-29)
+            pair("Spur",.29,.48,.115,.93,.178,1,33)
+            pair("SpurInset",.3,.48,.057,.796,.185,2,33)
+        end
+        if red then
+            for j=1,3 do
+                pair("Fracture",.11,1.38+.39*j+side*.139,.018,.30,.15,7,(-1)^j*43)
+            end
+            pair("Talon",.43,.56,.113,.92,.144,1,-35)
+            pair("Talon",.366,.29,.108,.643,.14,2,60)
+            pair("Fang",.114,-.43,.109,.281,.166,1,48)
+        end
+        local span=wings and .435 or .31
+        local ang=wings and 20 or 0
+        local y=wings and .548 or .48
+        pair("Guard",span,y,span*1.42,.222,.243,1,ang)
+        pair("GuardPlate",span,y,span*1.32,.162,.258,level==3 and 3 or 2,ang)
+        pair("GuardLight",span,y,span*.75,.054,.27,scrap and 3 or 6,ang)
+        pair("EndCap",span*1.61,wings and .648 or y,.086,.235,.28,scrap and 2 or 3,-19)
+    end
+    if not scrap then
+        part("Channel",0,(top+.55)/2,.09,top-.55,.121,level==2 and 1 or 5)
+        part("Conduit",0,(top+.55)/2,.041,top-.55,.139,6)
+    end
+    hex("Socket",.48,.266,.301,1)
+    hex("Bezel",.48,.221,.321,3)
+    hex("Reactor",.48,.167,.344,6)
+    if level>=5 then
+        local sun=part("Sun",0,.48,.177,.177,.39,7)
+        sun.Shape=Enum.PartType.Ball
+        for a=0,150,30 do part("Ray",0,.48,.016,.274,.352,7,a) end
+    elseif not scrap then
+        hex("Core",.48,.1,.367,7)
+    end
+    model.WorldPivot=CFrame.identity
+    return model
+end
+return Swords
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBXE37E6EA28E355415A1FC097FF9010DA9"><Properties><string name="Name">TradeUI</string><ProtectedString name="Source"><![CDATA[-- One screen per physical counter. The server owns the price, inventory
 -- revision, proximity checks and final balance. No local inventory mutations.
 local TradeUI={}
 local hex=Color3.fromHex
@@ -1727,7 +1833,81 @@ function TradeUI.new(parent,ui)
         return offers[selection]
     end
 
+    -- Design preview only. Never send material or currency changes from this panel.
+    local designs={
+        {"Phế Liệu",0,"",0,"Mẫu khởi đầu"},
+        {"Hợp Kim",5000,"Mạch nguồn",3,"Rương vòng ngoài"},
+        {"Plasma",25000,"Pin plasma",2,"Rương vòng ngoài hoặc phòng máy"},
+        {"Hư Không",100000,"Lăng kính hư không",1,"Rương lõi số 1"},
+        {"Thái Dương",500000,"Trụ nhật hoa",1,"Rương lõi số 1"},
+        {"Tận Thế",2000000,"Lõi Xích Nhật",1,"Đợt đồ đỏ mỗi 30 phút"},
+    }
+    local preview
+    local function rack()
+        local level=selection or 1
+        local info=designs[level]
+        local tone=hex(cfg.colors[level])
+        local stage=box(canvas,16,86,408,322,Color3.new(1,1,1),16)
+        gradient(stage,navy:Lerp(tone,.23),ink,75)
+        sprite(stage,8,0,101,408,84)
+        local view=Instance.new("ViewportFrame")
+        view.Size=UDim2.fromScale(1,1)
+        view.Position=UDim2.fromOffset(0,0)
+        view.BackgroundTransparency=1
+        view.Active=true
+        view.Parent=stage
+        local orbit=ui.orbit
+        orbit:reset()
+        orbit.auto=not ui.reduced()
+        preview={view=view,step=ui.art.previewSword(view,level)}
+        view.InputBegan:Connect(function(ev)
+            local mouse=ev.UserInputType==Enum.UserInputType.MouseButton1
+            if mouse or ev.UserInputType==Enum.UserInputType.Touch then
+                orbit:begin(mouse and "mouse" or ev,ev.Position.X,ev.Position.Y)
+            end
+        end)
+        button(stage,"ZoomIn","+",340,131,53,51,slot,paper,function() orbit:magnify(1.25) end).TextSize=26
+        button(stage,"ZoomOut","−",340,190,53,51,slot,paper,function() orbit:magnify(.8) end).TextSize=26
+        button(stage,"ResetSword","Đặt lại",305,255,88,49,slot,paper,function()
+            orbit:reset()
+            orbit.auto=not ui.reduced()
+        end)
+        label(stage,"Kéo để xoay",12,269,130,30,15,muted,true)
+        local card=box(canvas,436,86,428,322,ink,16)
+        label(card,"BỘ KIẾM    /    CẤP "..level.." TRÊN 6",20,9,388,28,15,muted)
+        label(card,info[1],20,37,388,42,30,tone).Name="SwordName"
+        for i=1,6 do
+            local color=hex(cfg.colors[i])
+            local pick=button(card,"Tier"..i,tostring(i),20+(i-1)*66,88,56,54,i==level and color or navy,
+                i==level and ink or color,function() choose(i) end)
+            edge(pick,color,i==level and 3 or 1)
+            pick.TextSize=21
+        end
+        local count=0
+        for _,list in {state.bag,state.vault} do
+            for _,it in list do if not it.locked and it.name==info[3] then count+=1 end end
+        end
+        label(card,"Dự kiến   •   "..(level==1 and "Miễn phí" or money(info[2]).." xu"),20,156,389,30,18,amber)
+        label(card,level==1 and "Không cần nguyên liệu" or info[3].."    "..count.." / "..info[4],
+            20,191,389,28,17,count>=info[4] and mint or paper).Name="SwordRecipe"
+        label(card,info[5],20,221,389,28,15,muted)
+        label(card,"Xem thử  •  Không trừ xu hay vật liệu",14,260,400,46,16,paper,true)
+    end
+    function self:step(dt)
+        if preview then preview.step(ui.orbit,dt) end
+    end
+    function self:move(ev,mouse)
+        if not preview then return end
+        if ev.UserInputType==Enum.UserInputType.MouseWheel then
+            ui.orbit:magnify(1.16^ev.Position.Z)
+        else ui.orbit:move(mouse and "mouse" or ev,ev.Position.X,ev.Position.Y,preview.view.AbsoluteSize.X) end
+    end
+    function self:finish(ev)
+        if preview then ui.orbit:finish(ev.UserInputType==Enum.UserInputType.MouseButton1 and "mouse" or ev) end
+    end
+
     draw=function()
+        preview=nil
         canvas:ClearAllChildren()
         local sell=mode=="sell"
         local accent=sell and amber or mint
@@ -1742,6 +1922,11 @@ function TradeUI.new(parent,ui)
                     filter(if below then nil else 4)
                 end).TextSize=19
         end
+        if not sell then
+            button(bar,"SwordRack",source=="swords" and "Về nâng cấp" or "Kiếm 3D",322,7,210,50,mint,ink,function()
+                switch(source=="swords" and "storage" or "swords")
+            end).TextSize=19
+        end
         local purse=box(bar,547,10,236,44,ink,15)
         sprite(purse,1,5,4,36)
         local cash=label(purse,money(state.cash).." xu",43,0,188,44,19,amber,true)
@@ -1751,6 +1936,7 @@ function TradeUI.new(parent,ui)
         local close=rounded(ui.btn(bar,"×",794,5,56,54,hex("ED5369"),paper,ui.close),13)
         close.Name="CloseMarket"
         close.TextSize=34
+        if source=="swords" then rack() return end
         local offer,pages
         if sell then offer,pages=sellList(canvas) else offer=upgradeList(canvas) end
         local pane=box(canvas,520,86,344,321,ink,16)
@@ -1870,6 +2056,8 @@ function TradeUI.new(parent,ui)
         scale.Scale=math.clamp(math.min((sz.X-14)/880,(sz.Y-14)/424),.1,1.32)
     end
     function self:hide()
+        preview=nil
+        canvas:ClearAllChildren()
         body.Visible=false
         pending,confirm,confirmRepair,state=nil,false,false,nil
     end
@@ -3915,6 +4103,24 @@ local assets = game:GetService("AssetService")
 local data = game:GetService("ReplicatedStorage"):WaitForChild("ItemArt")
 local models, images, meshes = {}, {}, {}
 local Art = {}
+local Swords=require(script.Parent:WaitForChild("Swords"))
+function Art.previewSword(view,level)
+    local sword=Swords.build(level)
+    sword.Parent=view
+    local camera=Instance.new("Camera",view)
+    camera.FieldOfView=34
+    view.CurrentCamera=camera
+    view.Ambient=Color3.fromRGB(165,179,212)
+    view.LightColor=Color3.fromRGB(255,245,226)
+    view.LightDirection=Vector3.new(-.45,-.6,-1)
+    local center=CFrame.new(0,-(1.3+.066*level),0)
+    return function(orbit,dt)
+        camera.CFrame=CFrame.new(0,0,orbit:step(dt)*2.25)
+        sword:PivotTo(CFrame.Angles(orbit.pitch,orbit.yaw,0)*center)
+    end
+end
+
+
 local function decoded(entry)
     return game:GetService("EncodingService"):Base64Decode(buffer.fromstring(entry.Value))
 end
@@ -3998,19 +4204,8 @@ local function nativeModel(id)
     end
     -- Shop icons 14..16 also identify the hand models. Their origin is the grip.
     if id==14 then
-        shape(v(.19,1.12,.19),cf(),dark)
-        for y=-2,2 do shape(v(.21,.042,.21),cf(0,y*.19,0),gold) end
-        shape(v(.33,.33,.33),cf(0,-.61,0),gold,Enum.PartType.Ball)
-        shape(v(1.18,.14,.25),cf(0,.54,0),gold)
-        shape(v(.41,.41,.26),cf(0,.57,0)*rot(0,0,.785),dark)
-        shape(v(.23,.23,.29),cf(0,.57,0)*rot(0,0,.785),ivory,nil,true)
-        shape(v(.32,2.44,.12),cf(0,1.94,0),"B4CCD5")
-        shape(v(.09,2.43,.15),cf(0,1.94,0),ivory,nil,true)
-        for _,s in {-1,1} do
-            shape(v(.055,2.45,.08),cf(s*.17,1.94,0),gold)
-            shape(v(.32,.09,.21),cf(s*.59,.64,0)*rot(0,0,s*.68),gold)
-        end
-        shape(v(.27,.27,.11),cf(0,3.16,0)*rot(0,0,.785),ivory,nil,true)
+        model:Destroy()
+        return Swords.build(1)
     elseif id==15 then
         shape(v(.13,3.62,.13),cf(0,.45,0),dark)
         for _,s in {-1,1} do
@@ -4116,6 +4311,46 @@ local function equipWeapon(model,hand,weapon)
     joint.Part0,joint.Part1,joint.Parent=hand,grip,model
 end
 
+local reduced=false
+function Art.reduceMotion(on)
+    reduced=on
+end
+
+-- The same grip follows the torso at rest and the right hand during a swing.
+local function carry(model,drawn)
+    local joint=model:FindFirstChild("Swing")
+    local char=model.Parent
+    local hand=char and (char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm"))
+    if not joint or not hand then return end
+    local torso=char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+    local grip=joint.Part1
+    if torso and not drawn then
+        joint.C0=CFrame.new(.92,.67,torso.Size.Z/2+.26)*CFrame.Angles(0,0,math.rad(143))
+        joint.Part0=torso
+    else
+        joint.C0=CFrame.new(0,-hand.Size.Y*.34,-.36)*CFrame.Angles(-.92,0,0)
+        joint.Part0=hand
+    end
+    if drawn and not reduced then
+        local trail=grip:FindFirstChild("Slash")
+        if not trail then
+            local base,tip=Instance.new("Attachment",grip),Instance.new("Attachment",grip)
+            base.Position=Vector3.new(0,.8,0)
+            tip.Position=Vector3.new(0,grip.CFrame:PointToObjectSpace(model.Point.Position).Y,0)
+            trail=Instance.new("Trail")
+            trail.Name="Slash"
+            trail.Attachment0,trail.Attachment1=base,tip
+            trail.Lifetime=.14
+            trail.Color=ColorSequence.new(model.Point.Color)
+            trail.Transparency=NumberSequence.new(.37,1)
+            trail.LightEmission=.8
+            trail.Parent=grip
+        end
+        trail.Enabled=true
+        task.delay(.24,function() if trail.Parent then trail.Enabled=false end end)
+    end
+end
+
 function Art.swing(uid,weapon)
     if weapon<=0 then return end
     local owner=players:GetPlayerByUserId(uid)
@@ -4123,6 +4358,14 @@ function Art.swing(uid,weapon)
     local model=char and char:FindFirstChild("HeldRelic")
     local joint=model and model:FindFirstChild("Swing")
     if not joint then return end
+    if weapon==1 and model:FindFirstChild("Point") then
+        carry(model,true)
+        local serial=(model:GetAttribute("SwingId") or 0)+1
+        model:SetAttribute("SwingId",serial)
+        task.delay(1.6,function()
+            if model.Parent and model:GetAttribute("SwingId")==serial then carry(model,false) end
+        end)
+    end
     local turn=if weapon==4 then CFrame.Angles(-.5,.85,0) elseif weapon==1 then CFrame.Angles(-.65,.9,0) else CFrame.Angles(-.32,0,0)
     local info=TweenInfo.new(.14,Enum.EasingStyle.Quad,Enum.EasingDirection.Out,0,true)
     game:GetService("TweenService"):Create(joint,info,{C0=joint.C0*turn}):Play()
@@ -4142,12 +4385,15 @@ local function watch(player)
         if not id and weapon==0 then return end
         local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
         if not hand then return end
-        local model = Art.model(id or 13+weapon)
+        local tier=player:GetAttribute("LastCoreSwordLevel")
+        local useTier=not id and weapon==1 and type(tier)=="number" and tier%1==0 and tier>=2 and tier<=6
+        local model=if useTier then Swords.build(tier) else Art.model(id or 13+weapon)
         if current~=revision or char~=player.Character or not hand.Parent then model:Destroy() return end
         model.Name = "HeldRelic"
         if not id then
             equipWeapon(model,hand,weapon)
             model.Parent=char
+            if weapon==1 then carry(model,false) end
             return
         end
         model:PivotTo(hand.CFrame*CFrame.new(0,-hand.Size.Y*.42,-.86)*CFrame.Angles(0,math.pi,0))
@@ -4161,12 +4407,13 @@ local function watch(player)
     end
     local function attach(char)
         char.ChildAdded:Connect(function(c)
-            if c.Name=="RightHand" or c.Name=="Right Arm" then refresh() end
+            if c.Name=="RightHand" or c.Name=="Right Arm" or c.Name=="UpperTorso" or c.Name=="Torso" then refresh() end
         end)
         refresh()
     end
     player:GetAttributeChangedSignal("LastCoreHeld"):Connect(refresh)
     player:GetAttributeChangedSignal("LastCoreWeapon"):Connect(refresh)
+    player:GetAttributeChangedSignal("LastCoreSwordLevel"):Connect(refresh)
     player.CharacterAdded:Connect(attach)
     if player.Character then attach(player.Character) end
 end
@@ -4293,7 +4540,7 @@ local function updateAction()
     action.Visible=st~=nil and not active and root~=nil
     if not action.Visible then return end
     local weaponId=st.weapon or 0
-    local spec=weaponId>0 and cfg.weapons[weaponId]
+    local spec=cfg.weapons[weaponId]
     local curDur=if spec and st.durability and type(st.durability[tostring(weaponId)])=="number"
         then math.clamp(math.floor(st.durability[tostring(weaponId)]),0,spec[4])
         elseif spec then spec[4] else 0
@@ -4353,7 +4600,9 @@ main.Position=UDim2.fromScale(.5,.5)
 main.Active=true
 Instance.new("UICorner",main).CornerRadius=UDim.new(0,14)
 local scale=Instance.new("UIScale",main)
+local reduced,lumi=false,true
 local trade=require(script.Parent:WaitForChild("TradeUI")).new(panel,{
+    orbit=require(script.Parent:WaitForChild("Inspection")).new(),reduced=function() return reduced end,
     cfg=cfg,money=money,style=PackStyle,icon=icon,art=Art,el=el,text=text,btn=btn,
     close=function() close(true) end,
     send=function(op,cmd,seq) net:FireServer(op,cmd,seq) end,
@@ -4452,7 +4701,6 @@ local flip=command("Kho 1/2",card,white,function()
 end)
 local perCell=false
 local soundEnabled,lightEnabled=true,true
-local reduced,lumi=false,true
 local function toggleLock()
     if not sel or sel.src=="loot" or (sel.src=="vault" and not st.home) then
         info.Text="Chọn một món của bạn để khóa bán và bỏ."
@@ -4479,6 +4727,7 @@ local menu=Menu.new(panel,{
     end,
     motion=function()
         reduced=not reduced
+        Art.reduceMotion(reduced)
         if reduced then glints:ClearAllChildren() end
         render()
     end,
@@ -5072,6 +5321,7 @@ end
 input.InputChanged:Connect(function(ev)
     local isMouse=ev.UserInputType==Enum.UserInputType.MouseMovement
     if isMouse then mouse=ev.Position end
+    trade:move(ev,isMouse)
     if modal.Visible then
         if ev.UserInputType==Enum.UserInputType.MouseWheel then
             magnify(1.16^ev.Position.Z)
@@ -5088,6 +5338,7 @@ input.InputChanged:Connect(function(ev)
     preview(ev.Position)
 end)
 input.InputEnded:Connect(function(ev)
+    trade:finish(ev)
     if modal.Visible then orbit:finish(if ev.UserInputType==Enum.UserInputType.MouseButton1 then "mouse" else ev) end
     if ev.KeyCode==Enum.KeyCode.E then sweeping=false lastOrder=nil end
     if not press or ev~=press.input then return end
@@ -5275,6 +5526,7 @@ net.OnClientEvent:Connect(function(data)
 end)
 net:FireServer("sync")
 game:GetService("RunService").RenderStepped:Connect(function(dt)
+    trade:step(dt)
     updateAction()
     flight:turn(workspace.CurrentCamera)
     if model then

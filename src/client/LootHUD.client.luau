@@ -118,7 +118,7 @@ local function updateAction()
     action.Visible=st~=nil and not active and root~=nil
     if not action.Visible then return end
     local weaponId=st.weapon or 0
-    local spec=weaponId>0 and cfg.weapons[weaponId]
+    local spec=cfg.weapons[weaponId]
     local curDur=if spec and st.durability and type(st.durability[tostring(weaponId)])=="number"
         then math.clamp(math.floor(st.durability[tostring(weaponId)]),0,spec[4])
         elseif spec then spec[4] else 0
@@ -178,7 +178,9 @@ main.Position=UDim2.fromScale(.5,.5)
 main.Active=true
 Instance.new("UICorner",main).CornerRadius=UDim.new(0,14)
 local scale=Instance.new("UIScale",main)
+local reduced,lumi=false,true
 local trade=require(script.Parent:WaitForChild("TradeUI")).new(panel,{
+    orbit=require(script.Parent:WaitForChild("Inspection")).new(),reduced=function() return reduced end,
     cfg=cfg,money=money,style=PackStyle,icon=icon,art=Art,el=el,text=text,btn=btn,
     close=function() close(true) end,
     send=function(op,cmd,seq) net:FireServer(op,cmd,seq) end,
@@ -277,7 +279,6 @@ local flip=command("Kho 1/2",card,white,function()
 end)
 local perCell=false
 local soundEnabled,lightEnabled=true,true
-local reduced,lumi=false,true
 local function toggleLock()
     if not sel or sel.src=="loot" or (sel.src=="vault" and not st.home) then
         info.Text="Chọn một món của bạn để khóa bán và bỏ."
@@ -304,6 +305,7 @@ local menu=Menu.new(panel,{
     end,
     motion=function()
         reduced=not reduced
+        Art.reduceMotion(reduced)
         if reduced then glints:ClearAllChildren() end
         render()
     end,
@@ -897,6 +899,7 @@ end
 input.InputChanged:Connect(function(ev)
     local isMouse=ev.UserInputType==Enum.UserInputType.MouseMovement
     if isMouse then mouse=ev.Position end
+    trade:move(ev,isMouse)
     if modal.Visible then
         if ev.UserInputType==Enum.UserInputType.MouseWheel then
             magnify(1.16^ev.Position.Z)
@@ -913,6 +916,7 @@ input.InputChanged:Connect(function(ev)
     preview(ev.Position)
 end)
 input.InputEnded:Connect(function(ev)
+    trade:finish(ev)
     if modal.Visible then orbit:finish(if ev.UserInputType==Enum.UserInputType.MouseButton1 then "mouse" else ev) end
     if ev.KeyCode==Enum.KeyCode.E then sweeping=false lastOrder=nil end
     if not press or ev~=press.input then return end
@@ -1100,6 +1104,7 @@ net.OnClientEvent:Connect(function(data)
 end)
 net:FireServer("sync")
 game:GetService("RunService").RenderStepped:Connect(function(dt)
+    trade:step(dt)
     updateAction()
     flight:turn(workspace.CurrentCamera)
     if model then
