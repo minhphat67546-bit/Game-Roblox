@@ -66,7 +66,25 @@ for run=1,runs do
         local attempt=math.random(1,3)
         if Loot.sortBag and attempt==1 then request("sort",0,t) end
         if Loot.sortBag and box==1 and run%2==0 then request("auto",0,t) end
-        for _=1,p.search.total do
+        if box%3==0 then
+            local before=table.clone(p.search.items)
+            local found=math.random(1,p.search.total)
+            local revision=p.seq
+            local cmd={key=key,slot=p.search.slot,found=found}
+            local ok=request("takeAll",cmd,t+15)
+            local moved=0
+            for _,it in before do
+                if not table.find(p.search.items,it) then
+                    assert(it.order<=found and table.find(p.bag,it))
+                    stock[it]=it.value
+                    moved+=1
+                end
+            end
+            assert(ok==(moved>0) and p.seq==revision+moved)
+            if ok then assert(not Loot.manage(p,"takeAll",cmd,true,revision,t+15)) end
+            valid(p,stock)
+        end
+        for _=1,#p.search.items do
             local it=p.search.items[1]
             local cmd={src="loot",dst="bag",i=1,quick=true,key=key,slot=p.search.slot}
             if not request("move",cmd,t+15) then

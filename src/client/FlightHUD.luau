@@ -30,7 +30,7 @@ end
 
 function FlightHUD.nearest(s,visited,chests,position)
     local best,dist
-    local kind=if s.cells<2 then "Outer" elseif s.active then "Core" else "Inner"
+    local kind=if s.cells<2 then "Outer" elseif s.active and not s.core then "Core" else "Inner"
     for _,v in ipairs(chests) do
         if v.kind==kind and v.lid.Parent and not s.claimed[v.key] and not visited[v.key] then
             local d=(v.lid.Position-position).Magnitude
@@ -152,6 +152,30 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         if not avatar.Visible then advice.Position=UDim2.fromOffset(12,0) end
     end
 
+    -- Keep a single, reversible choice beside Lumi. A manual Index pin
+    -- survives a trip to the counter and takes priority over auto-guidance.
+    local choice=round(btn(goal,"",202,94,108,44,T.accent,ink,function()
+        if self.offer then self.returning=not self.returning
+        else self.skipped=not self.skipped end
+    end),10)
+    choice.Name="RouteChoice"
+    choice.Visible=false
+    function self:route(s,pin)
+        local used=0
+        for _,it in ipairs(s.bag) do used+=it.w*it.h end
+        self.full=s.bagBlocked or used>=6*(s.packLv+4)
+        local firstTrip=s.baseLit==false and s.cells>=2 and #s.bag>0
+        self.offer=s.core or self.full or firstTrip
+        if firstTrip and not self.guidedHome and not self.skipped and not pin then
+            self.guidedHome=true
+            self.returning=true
+        end
+        if s.core and not self.hadCore then self.returning=true end
+        if not self.offer or (self.hadCore and not s.core) then self.returning=false end
+        self.hadCore=s.core
+        return self.returning
+    end
+
     local debugPanel=box(root,0,0,284,143,ink,12)
     debugPanel.Visible=false
     debugPanel.ZIndex=5
@@ -177,6 +201,9 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             elseif flat then math.clamp((w-262)/310,.68,.85) else 1
         local f=if flat or small then .82 else 1
         goalScale.Scale=g
+        -- Keep the shortcut tappable after the mission is scaled on landscape.
+        choice.Size=UDim2.fromOffset(108,math.ceil(44/g))
+        choice.TextSize=math.ceil(14/g)
         purseScale.Scale=f
         local function at(o,x,y) o.Position=UDim2.fromOffset(math.round(x),math.round(y)) end
         at(purse,pad,pad)
@@ -196,7 +223,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local scale=if compact then .78 else math.clamp(math.min(h/780,w/1320),.85,1.08)
         packScale.Scale=scale
         bookScale.Scale=scale
-        local row=if small then pad+42+126*g elseif flat then pad+70 else math.max(100,h*.37)
+        local row=if small then pad+42+94*g+52 elseif flat then pad+70 else math.max(100,h*.37)
         at(pack,pad,row)
         local sideBySide=flat and not small
         at(book,if sideBySide then pad+148*scale+6 else pad,if sideBySide then row else row+60*scale+8)
@@ -204,7 +231,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         bagText.TextSize=if touch then 20 else 17
         at(debugButton,(w-78)/2,h-42)
         at(debugPanel,(w-284)/2,h-193)
-        self.minActionY=if small then row+35 else 142
+        self.minActionY=if small then row+35 else pad+94*g+78
     end
 
     function self:render(s,cfg,now,inside,target,rootPart,touch,pin,canOpen,lumi)
@@ -219,8 +246,16 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         debugButton.Visible=s.test==true
         if not s.test then debugPanel.Visible=false end
         local shield=(s.protectedUntil or 0)-now
-        if inside then
+        local pos=rootPart and rootPart.Position
+        local margin=pos and cfg.field.safeMargin(pos)
+        if margin and margin>=0 then
+            risk.Text=if margin<=10 then "Qua vạch xanh hết bảo vệ" else "Căn cứ • An toàn"
+            risk.TextColor3=T.accent
+        elseif inside then
             risk.Text="PvP • Có thể mất máu"
+            risk.TextColor3=T.red
+        elseif pos and pos.X^2+pos.Z^2<=(cfg.field.radius+32)^2 then
+            risk.Text="Qua vạch đỏ có PvP!"
             risk.TextColor3=T.red
         elseif shield>0 then
             risk.Text="Bảo vệ "..clock(shield)
@@ -240,20 +275,23 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local near=d and d<=9
         local dist=d and (" · "..math.ceil(d).." stud") or ""
         local open=if not canOpen then "Đi tới mặt trước rương" elseif touch then "Giữ nút Lục tìm" else "Giữ E để mở rương"
-        if s.core then
-            objective.Text="Giao pin về nhà "..s.unit
-            hint.Text=if s.home then "Mở kho và gửi pin" else "Đến quầy kho"..dist
+        if self.returning then
+            objective.Text=if s.core then "Giao pin về nhà "..s.unit else "Về nhà "..s.unit
+            hint.Text=if s.home then "Mở kho và bấm Gửi" else "Đến quầy kho"..dist
         elseif pin then
             objective.Text="Đang ghim"
             hint.Text=if pin.chest=="RedDrop" then (s.redArea or (s.active and "Đã có người nhặt" or "Chờ tín hiệu đỏ"))
                 else pin.row[1]..dist
+        elseif self.skipped then
+            objective.Text="Khám phá tự do"
+            hint.Text=if s.core then "Đang giữ pin lõi" else "Mở Index để tự ghim"
         elseif cells<2 then
             objective.Text=if cells==0 then "Tìm mảnh pin" else "Còn 1 mảnh pin"
             hint.Text=if near then open elseif d then (if cells==0 then "Đến rương đầu tiên" else "Đến rương khác")..dist
                 else "Tìm rương ở vòng ngoài"
         else
-            objective.Text=if s.active then "Tìm pin lõi" else "Đã đủ mảnh pin"
-            hint.Text=if near then open elseif d then (if s.active then "Đến rương lõi" else "Đến phòng máy")..dist
+            objective.Text=if s.core then "Đang giữ pin lõi" elseif s.active then "Tìm pin lõi" else "Đủ 2 mảnh pin"
+            hint.Text=if near then open elseif d then (if s.active and not s.core then "Đến rương lõi" else "Đến phòng máy")..dist
                 else "Khám phá phòng máy"
         end
         self.delta=if d and d>1 then target.Position-rootPart.Position else nil
@@ -275,15 +313,25 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             alert.Text="Rương có đồ mới sau  "..clock(untilReset)
             alert.Visible=true
         end
-        -- The strip is reserved for a single message. Events take priority.
+        choice.Visible=self.offer or (not pin and (cells<2 or self.skipped==true))
+        choice.Text=if self.offer then (if self.returning then "Tìm tiếp" else "Về nhà "..s.unit)
+            elseif self.skipped then "Chỉ đường" else "Bỏ qua"
+        local width=if choice.Visible then 196 else 310
+        guide.Size=UDim2.fromOffset(width,44)
+        advice.Size=UDim2.fromOffset(width-42,44)
+        advice.TextWrapped=true
+        alert.Size=UDim2.fromOffset(width,44)
+        alert.TextWrapped=true
         local tip
-        if used>=total then tip="Túi đầy! Về kho hoặc cất đồ."
-        elseif s.core then tip="Về quầy kho để giao pin nhé!"
+        if self.full then tip="Túi thiếu chỗ. Về kho để gửi đồ."
+        elseif s.core then tip="Gửi pin ở quầy nhà "..s.unit.."."
         elseif inside then tip="Trong lõi có thể bị tấn công."
         elseif not pin and cells==0 then tip="Lấy đồ từ 2 rương khác nhau."
         elseif not pin and cells==1 then tip="Giỏi lắm! Tìm thêm 1 rương."
+        elseif not s.baseLit and #s.bag>0 then tip="Gửi đồ để bật đèn căn cứ!"
+        elseif not pin then tip="Đủ 2 mảnh để mở rương phòng máy"
         end
-        guide.Visible=lumi and not alert.Visible and tip~=nil
+        guide.Visible=lumi and not self.skipped and not alert.Visible and tip~=nil
         if guide.Visible then advice.Text=tip end
     end
     function self:turn(camera)

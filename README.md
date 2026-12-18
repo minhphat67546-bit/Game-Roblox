@@ -4,6 +4,14 @@
 
 Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (F5). Tệp này chứa bản đồ, mã, ảnh thu nhỏ và dữ liệu dựng vật phẩm. Không cần nhập GLB hay chạy Rojo để chơi thử.
 
+## Bản thử P1 • Chuyến đầu tiên
+
+[Tiến độ mục 08–18 và phiếu chơi thử](docs/LastCore-P1.md) · [Bản đo trước thay đổi](https://github.com/minhphat67546-bit/Game-Roblox/tree/53c61e81e6bc2f52b5d13b58693c9061a49e765f)
+
+- Bấm **Bỏ qua** để tự khám phá hoặc **Chỉ đường** để bật lại. Sau hai rương ngoài, mũi tên gợi ý về quầy nếu bạn chưa bật đèn. Chọn **Tìm tiếp** để đi tiếp.
+- Ở quầy nhà mình, chọn **Gửi + đèn**. Chỉ cần một món gửi thành công để đèn vàng trên quầy sáng. Món đồ vẫn ở trong kho.
+- Hai mảnh pin mở rương phòng máy. Qua vạch đỏ, bạn có thể mất máu. Khi ba lô thiếu chỗ hoặc đang giữ pin lõi, dùng nút **Về nhà** để xem đường đến quầy.
+
 ## 0.12.1 • Điện thoại chơi ngang
 
 [![Ba lô khi cầm điện thoại ngang](docs/UI-Bag.png)](docs/UI-Bag.png)
@@ -77,7 +85,7 @@ Nhấn **Play** trong Studio để khởi động nền không gian. Bầu trờ
 
 Bấm **Index** màu xanh bên trái màn hình hoặc nhấn **J** để xem 32 món LC48–LC79 và ghim nơi tìm trên đảo. Đóng Index sẽ đưa bạn về đúng màn hình vừa mở sổ.
 
-**B** mở ba lô. Khi chưa chọn đồ và đang ở ngoài căn cứ, thanh dưới chỉ có **Xếp gọn** và **Tùy chọn**. Chọn một món để hiện các nút phù hợp. **Thêm** chứa thao tác khóa, bán hoặc bỏ và nút **Bỏ chọn**. Khi ở quầy, bạn có thể gửi cả ba lô nếu chưa chọn món.
+**B** mở ba lô. Ở rương, khi chưa chọn món, **Nhặt tất cả** xuất hiện cạnh **Xếp gọn** và **Tùy chọn** ngay khi có món đã soi. Món chưa soi hoặc chưa vừa vẫn ở rương. Chọn một món để hiện các nút phù hợp. **Thêm** chứa thao tác khóa, bán hoặc bỏ và nút **Bỏ chọn**. Khi ở quầy, bạn có thể gửi cả ba lô nếu chưa chọn món.
 
 Trong **Tùy chọn**, bạn có thể bật hoặc tắt tự xếp, giá mỗi ô, âm thanh và ánh sáng đồ hiếm. Nút **Index** ở cuối bảng hiển thị tiến độ sưu tập. Xem thêm [ghi chú phiên bản](CAP-NHAT-0.8.md).
 
@@ -85,7 +93,7 @@ Trong **Tùy chọn**, bạn có thể bật hoặc tắt tự xếp, giá mỗi
 |---|---|
 | Đặt đúng ô | Kéo bằng chuột hoặc ngón tay. Góc trên bên trái của vật phẩm bám ô dưới con trỏ. Nhấn **R** để đổi chiều. |
 | Nhặt nhanh | Giữ **E** rồi rê qua món đã soi, hoặc chạm một lần trên điện thoại. |
-| Xếp theo kích thước | **G** xếp gọn. Bấm lại để hoàn tác khi trạng thái đồ chưa đổi. Bật **Tự xếp khi nhặt nhanh** nếu muốn xếp lại mỗi lần nhặt nhanh. |
+| Xếp theo kích thước | **G** xếp gọn. Bấm lại để hoàn tác khi trạng thái đồ chưa đổi. **Tự xếp khi nhặt nhanh** bật sẵn cho hồ sơ mới. Đổi trong **Tùy chọn**. Kéo tay vẫn đặt đúng ô. |
 | Bảo vệ món | **L** khóa bán và bỏ. **Q** chuyển giữa ba lô và túi an toàn 2 × 2. Khóa không ngăn rơi đồ trong PvP. |
 | Tìm chỗ | Nếu hiện **Cất gợi ý**, xem món được viền vàng rồi bấm nút hoặc **Q** để cất. Chọn lại món trong rương để nhặt. |
 | So giá | Bật **Giá mỗi ô** để đổi từ tổng giá sang xu/ô. Chọn món để xem cả giá bán và giá mỗi ô. |
@@ -94,6 +102,8 @@ Trong **Tùy chọn**, bạn có thể bật hoặc tắt tự xếp, giá mỗi
 ## Tranh tài nguyên và PvP
 
 Quay nhân vật về phía người chơi gần nhất rồi nhấn **F**, **R2** trên tay cầm hoặc nút hành động bên phải màn hình. Máy chủ kiểm tra khoảng cách, hướng nhìn, vật cản và vị trí của cả hai người. Đóng ba lô trước khi hành động.
+
+**Căn cứ.** Vạch xanh bao quanh điểm hồi sinh và quầy. Khi một trong hai người ở trong hoặc trên vạch, va chạm bị chặn. Chỉ chủ căn cứ dùng được quầy.
 
 **Vòng ngoài.** Va chạm trong 7 stud làm rơi một món từ ba lô đối thủ mà không trừ máu. Game chọn giá gần trung bình cộng nhất. Nếu hai mức giá cách đều, món rẻ hơn sẽ rơi. Vị trí các món khác, túi an toàn, kho và pin lõi giữ nguyên. Người ra đòn cần đợi 3 giây. Người bị rơi đồ được bảo vệ trong 10 giây trước mọi va chạm ngoài vòng. Ai cũng có thể nhặt món đó trong 120 giây nếu còn chỗ.
 

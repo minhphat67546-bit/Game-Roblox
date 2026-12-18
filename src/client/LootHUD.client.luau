@@ -99,7 +99,8 @@ index.Visible=false
 local ready,actionDelay=0,1
 local function act()
     if not st or active or input:GetFocusedTextBox() or workspace:GetServerTimeNow()<ready then return end
-    net:FireServer("act")
+    local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+    if root and cfg.field.safeMargin(root.Position)<0 then net:FireServer("act") end
 end
 local action=btn(hud,shortcut("Va chạm  [F]"),0,0,145,51,card,accent,act)
 action.Name="FieldAction"
@@ -118,7 +119,8 @@ local function updateAction()
     local remaining=math.max(0,ready-workspace:GetServerTimeNow())
     local color=hex(style.color)
     local suffix=input.TouchEnabled and "" or "   [F]"
-    action.Text=remaining>0 and string.format("%.1f s",remaining) or style.label..suffix
+    action.Text=if cfg.field.safeMargin(root.Position)>=0 then "An toàn"
+        elseif remaining>0 then string.format("%.1f s",remaining) else style.label..suffix
     action.TextColor3=remaining>0 and dim or color
     action.BackgroundColor3=style.damage>0 and hex("542431") or card
     refill.BackgroundColor3=color
@@ -198,6 +200,12 @@ local rot=command("Xoay [R]",card,white,function() rotate() end)
 local store=command("Gửi cả ba lô",card,accent,function()
     if st.home then sel=nil net:FireServer("all",0,st.seq) end
 end)
+local takeAll=command("Nhặt tất cả",accent,deep,function()
+    if tab~="loot" or not st.key or #st.loot==0 then return end
+    stopSweep()
+    net:FireServer("takeAll",{key=st.key,slot=st.slot,found=st.found},st.seq)
+end)
+takeAll.Name="TakeAll"
 local queue={}
 local take=command("Nhặt [E]",accent,deep,function()
     if sel and sel.src=="loot" and sel.it.order then
@@ -379,7 +387,14 @@ local function inspect(src,i)
     cam.CFrame=CFrame.new(0,0,3.68)
     zoomText.Text="100%"
     task.spawn(function()
-        local m=Art.model(id)
+        local ok,m=pcall(Art.model,id)
+        if not ok or not m then
+            if viewed==request then
+                dismiss()
+                say("Chưa tải được hình 3D. Bạn vẫn có thể xếp đồ.")
+            end
+            return
+        end
         if viewed~=request then m:Destroy() return end
         model=m
         m.Parent=viewport
@@ -398,7 +413,7 @@ end)
 
 layout={main=main,bar=bar,title=title,close=closeButton,balance=balance,tabs={tabs.loot,tabs.safe,tabs.vault,tabs.shop},
     left=left,right=right,leftBottom=leftBottom,skin=skin,info=info,footer=footer,glints=glints,
-    controls={sort,rot,store,take,flip,inspectButton,options},menu=menu,
+    controls={sort,rot,store,take,takeAll,flip,inspectButton,options},menu=menu,
     scale=scale,inspectScale=inspectScale,journal=journal}
 
 local function sizeOf(a)
@@ -475,6 +490,7 @@ local function commands(own,locked)
     local function add(button) table.insert(list,button) end
     local personal=sel and (sel.src=="bag" or sel.src=="safe")
     if not sel then
+        if tab=="loot" and #st.loot>0 then add(takeAll) end
         add(sort)
         if st.home and (st.core or #st.bag>0) then add(store) end
     elseif sel.src=="loot" and not suggestion then
@@ -542,7 +558,7 @@ displaySelection=function()
             elseif tab=="vault" then "Về quầy căn cứ "..st.unit.." để chuyển đồ."
             elseif input.TouchEnabled then "Chạm để nhặt nhanh  •  Kéo để chọn ô"
             else "Kéo thả  •  E nhặt  •  Chuột phải hủy"
-        if tab=="loot" and st.key:match("^Outer_") and st.cells<2 then
+        if not flight.skipped and tab=="loot" and st.key:match("^Outer_") and st.cells<2 then
             if flight.visited[st.key] then help="Đã nhận 1 mảnh pin! Tìm rương khác nhé."
             elseif #st.loot==0 and st.scan then help="Chờ kính lúp soi xong món đầu tiên."
             elseif #st.loot>0 then
@@ -551,6 +567,7 @@ displaySelection=function()
         end
         if tab=="shop" then info.Text="Chọn giá để xem số dư trước khi mua."
         elseif st.core then info.Text="Đang giữ pin lõi. Về kho để giao."
+        elseif st.home and not st.baseLit and #st.bag>0 then info.Text="Gửi đồ để bật đèn. Đồ vẫn ở trong kho."
         elseif st.home then info.Text="Chọn món rồi bấm Thêm để bán hoặc khóa."
         else info.Text=help end
     end
@@ -678,7 +695,7 @@ render=function()
     leftBottom.Visible=tab~="vault" and tab~="shop"
     flip.TextColor3=white
     flip.Text="Kho "..page.."/"..(st.baseLv+1)
-    store.Text=st.core and "Gửi + pin" or "Gửi cả ba lô"
+    store.Text=if st.core then "Gửi + pin" elseif not st.baseLit then "Gửi + đèn" else "Gửi cả ba lô"
     title.TextColor3=tab=="safe" and accent or white
     if tab=="loot" then
         local location=st.label:gsub("^.-/%s*","")
@@ -947,15 +964,15 @@ local function update()
         m.tag.Enabled=st.unit==k and lid~=nil and (not root or (root.Position-lid.Position).Magnitude>65)
         m.prompt.Enabled=st.unit==k
     end
-    local pin=journal.target
-    local target=not st.core and pin or nil
+    local returning=flight:route(st,journal.target)
+    local target=not returning and journal.target or nil
     local nearest
-    if root and not target and not st.core then
+    if root and not target and not returning and not flight.skipped then
         nearest=FlightHUD.nearest(st,flight.visited,chests,root.Position)
     end
     local key=target and target.chest or nearest and nearest.key
     local canOpen=false
-    local destination=st.core and lockers[st.unit] and lockers[st.unit].tag.Adornee or nil
+    local destination=returning and (lockers[st.unit] and lockers[st.unit].tag.Adornee or st.counter and {Position=st.counter}) or nil
     if marker and (active or key~=markerKey or not marker.Parent) then
         marker:Destroy()
         marker=nil
@@ -1037,7 +1054,7 @@ net.OnClientEvent:Connect(function(data)
     if not active then index.Visible=true end
     FieldView.weather(data.disaster,data.coreNext)
     local rank,titleName=Journal.award(Journal.progress(cfg,data.discovered))
-    FieldView.award(data.unit,rank,titleName)
+    FieldView.award(data.unit,rank,titleName,data.baseLit)
     if data.event=="search" then show("loot")
     elseif data.event=="sample" then show("safe")
     elseif data.event=="locker" then show("vault")

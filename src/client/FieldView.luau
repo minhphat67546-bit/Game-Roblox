@@ -69,6 +69,12 @@ end
 -- The eight existing airlocks all cross the same circular PvP boundary.
 for gate=0,7 do
     local axis = CFrame.Angles(0,gate*math.pi/4,0)
+    local dock=axis*CFrame.new(0,.78,-Field.dockCenter)
+    local w,d=Field.dockWidth,Field.dockDepth
+    for _,side in ipairs({-1,1}) do
+        neon(dock*CFrame.new(0,0,d*side),v(w*2,.08,.42),Color3.fromHex("72F5D0"))
+        neon(dock*CFrame.new(w*side,0,0),v(.42,.08,d*2),Color3.fromHex("72F5D0"))
+    end
     for i=-3,3 do
         local angle = i*3/Field.radius
         local cf = axis*CFrame.Angles(0,angle,0)*CFrame.new(0,.76,-Field.radius)

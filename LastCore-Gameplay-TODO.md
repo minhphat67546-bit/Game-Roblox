@@ -6,7 +6,9 @@
 
 **Điểm bắt đầu** — [Nhánh gameplay](https://github.com/minhphat67546-bit/Game-Roblox/tree/gameplay) · LastCore 0.8 · [commit 1cff690](https://github.com/minhphat67546-bit/Game-Roblox/commit/1cff690). Nếu nhánh đã tiến xa hơn, đọc thay đổi mới trước khi làm. Ưu tiên GP-01 trong pull request đầu tiên.
 
-**Tiến độ** — [PR #1](https://github.com/minhphat67546-bit/Game-Roblox/pull/1) đã đồng bộ nền 0.10 và bổ sung kiểm tra gián đoạn lưu. Xem [kết quả P0 trên 0.10](docs/LastCore-P0.md) và [báo cáo GP-01 đến GP-06 trên 0.9](LastCore-Gameplay-Report.md). Các ô đã đánh dấu về gameplay là kết quả bằng Lune. Phần Studio vẫn chờ thử. [PR #2](https://github.com/minhphat67546-bit/Game-Roblox/pull/2) chỉ chứa đề xuất GP-07 đến GP-09 để chủ game chọn.
+**Đợt P1 trong LastCore-TODO.xlsx** — [Mục 08–18, cách thử và phần cần xác nhận](docs/LastCore-P1.md). Nhánh thử dựa trên gameplay đã đồng bộ main 0.12.1 tại `f5095db`. Số thứ tự trong bảng Excel tách riêng với mã GP dưới đây.
+
+**Lịch sử** — [PR #1](https://github.com/minhphat67546-bit/Game-Roblox/pull/1) đã đồng bộ nền 0.10 và bổ sung kiểm tra gián đoạn lưu. Xem [kết quả P0 trên 0.10](docs/LastCore-P0.md) và [báo cáo GP-01 đến GP-06 trên 0.9](LastCore-Gameplay-Report.md). Các ô đã đánh dấu về gameplay là kết quả bằng Lune. Phần Studio vẫn chờ thử. [PR #2](https://github.com/minhphat67546-bit/Game-Roblox/pull/2) chỉ chứa đề xuất GP-07 đến GP-09 để chủ game chọn.
 
 ## 1. Phân công
 

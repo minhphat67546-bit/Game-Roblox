@@ -17,13 +17,14 @@ return function(profiles,alive,net,send,makeDrop)
         local now = workspace:GetServerTimeNow()
         if not p or p.dead or p.exiting or p.search or now < (p.nextAction or 0) then return end
         local root = alive(player)
-        if not root or root.Parent ~= p.character then return end
+        if not root or root.Parent ~= p.character or Field.safeMargin(root.Position)>=0 then return end
         local action = Field.action(root.Position,p.weapon)
         local candidates = {}
         for other,profile in pairs(profiles) do
             if other~=player and not profile.dead and not profile.exiting then
                 local target = alive(other)
-                if target and target.Parent==profile.character and not target.Parent:FindFirstChildOfClass("ForceField") then
+                if target and target.Parent==profile.character and Field.safeMargin(target.Position)<0
+                    and not target.Parent:FindFirstChildOfClass("ForceField") then
                     table.insert(candidates,{root=target,player=other,profile=profile})
                 end
             end

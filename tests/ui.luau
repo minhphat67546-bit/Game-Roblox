@@ -249,6 +249,24 @@ notify(first)
 assert(line("Capacity")=="0/30 ô" and line("Cells")=="0/2")
 assert(line("NextStep"):find("65 stud") and find(one,"LocationTag"))
 assert(find(screen,"Lumi"))
+assert(line("Risk"):find("An toàn") and line("FieldAction")=="An toàn")
+click("Bỏ qua")
+notify(first)
+assert(not find(one,"LocationTag") and not find(screen,"Lumi") and line("Objective")=="Khám phá tự do")
+click("Chỉ đường")
+notify(first)
+assert(find(one,"LocationTag"))
+first.claimed.Outer_01=true
+notify(first)
+assert(find(two,"LocationTag") and not find(one,"LocationTag"))
+first.claimed.Outer_01=nil
+for z,word in {[-292]="vạch xanh",[-278]="rơi đồ",[-138]="vạch đỏ",[-120]="mất máu"} do
+    root.Position=r.Vector3.new(0,4,z)
+    notify(first)
+    assert(line("Risk"):find(word))
+end
+root.Position=r.Vector3.new(0,4,-305)
+notify(first)
 frame("first")
 assert(math.abs(math.abs(find(screen,"Direction").Rotation)-180)<.1)
 env.workspace.CurrentCamera.CFrame=r.CFrame.Angles(0,math.pi,0)
@@ -295,6 +313,34 @@ assert(line("NextStep"):find("rương lõi") and line("Risk"):find("PvP"))
 enough.core=true
 notify(enough)
 assert(line("Objective"):find("Giao pin"))
+click("Tìm tiếp")
+notify(enough)
+assert(line("Objective")=="Đang giữ pin lõi" and line("NextStep"):find("phòng máy"))
+click("Về nhà C")
+notify(enough)
+assert(line("Objective"):find("Giao pin"))
+local blocked=table.clone(first)
+blocked.unit="D"
+blocked.bagBlocked=true
+blocked.counter=r.Vector3.new(230,4,230)
+notify(blocked)
+click("Về nhà D")
+notify(blocked)
+assert(line("Objective")=="Về nhà D" and line("NextStep"):find("quầy kho"))
+blocked.home=true
+notify(blocked)
+assert(line("NextStep"):find("Gửi"))
+click("Tìm tiếp")
+notify(blocked)
+assert(line("Objective")=="Tìm mảnh pin")
+root.Position=r.Vector3.new(0,4,-240)
+local lamp=table.clone(enough)
+lamp.baseLit=false lamp.core=false lamp.active=false
+notify(lamp)
+assert(line("Objective")=="Về nhà C" and line("Advice"):find("bật đèn"))
+click("Tìm tiếp")
+notify(lamp)
+assert(line("NextStep"):find("phòng máy"))
 first.reset=600
 notify(first)
 assert(find(one,"LocationTag"))
@@ -316,9 +362,9 @@ key("B")
 assert(find(screen,"IndexButton") and services.ProximityPromptService.Enabled)
 state.event="search"
 net.OnClientEvent.fire(state)
-assert(commands(2)==2 and not find(screen,"IndexButton"))
+assert(commands(3)==3 and find(screen,"Nhặt tất cả") and not find(screen,"IndexButton"))
 assert(not find(screen,"Tự xếp khi nhặt nhanh") and not find(screen,"Kho C ở xa"))
-print("PASS: two default actions, standalone Index button and J return directly to island")
+print("PASS: chest actions, standalone Index button and J return directly to island")
 services.RunService.RenderStepped.fire(.016)
 frame("loot")
 assert(atlases==1 and find(screen,"PackIcon0").ImageContent)
@@ -448,13 +494,14 @@ for _,size in ipairs(sizes) do
             local idle=sample()
             idle.event=nil
             idle.test=testing
+            idle.bagBlocked=true
             if weather then idle.disaster=1 end
             notify(idle)
             frame()
             local index=find(screen,"IndexButton")
             local a,w=index.AbsolutePosition,index.AbsoluteSize
             assert(a.X>=0 and a.Y>=0 and a.X+w.X<=size[1] and a.Y+w.Y<=size[2])
-            local controls={"PackButton","IndexButton","Wallet","Mission","Risk"}
+            local controls={"PackButton","IndexButton","Wallet","Mission","Risk","RouteChoice"}
             if weather then table.insert(controls,"Event") end
             if testing then table.insert(controls,"Studio") end
             table.insert(controls,"FieldAction")
@@ -462,7 +509,7 @@ for _,size in ipairs(sizes) do
                 local item=assert(find(screen,id),id)
                 local pos,sz=item.AbsolutePosition,item.AbsoluteSize
                 assert(pos.X>=notch and pos.Y>=36 and pos.X+sz.X<=size[1]-rightNotch+.01 and pos.Y+sz.Y<=size[2]+.01,id)
-                if id=="IndexButton" or id=="PackButton" or id=="FieldAction" then
+                if id=="IndexButton" or id=="PackButton" or id=="FieldAction" or id=="RouteChoice" then
                     assert(sz.Y>=44 and sz.X>=44,"small "..id)
                 end
                 for j=1,i-1 do
@@ -492,6 +539,8 @@ for _,size in ipairs(sizes) do
         pick.cells=0
         notify(pick)
         assert(find(screen,"Chạm vào món vừa soi để lấy 1 mảnh pin."))
+        click("Nhặt tất cả")
+        assert(net.op=="takeAll" and net.cmd.key=="Outer_01" and net.cmd.slot==1 and net.seq==pick.seq and net.cmd.found==2)
         key("B")
         root.Position=r.Vector3.new(0,4,-305)
     end
@@ -531,7 +580,7 @@ for _,size in ipairs(sizes) do
             frame()
             checkLandscape()
         end
-        assert(commands(2)==2)
+        assert(commands(3)==3 and find(screen,"Nhặt tất cả"))
         click("Tùy chọn")
         frame()
         click("Xong")
@@ -673,4 +722,45 @@ do
     end
     assert(not next(sim.data))
     print("PASS: two Studio profiles, separate spawns, both backpack and chest views open and close")
+end
+
+-- Use the replicated storm state in a small landscape HUD. Exercise the
+-- actual modal failure path without a mesh provider or a working thumbnail.
+do
+    input.TouchEnabled=true
+    screen.AbsoluteSize=r.Vector2.new(568,320)
+    notch,rightNotch=44,44
+    resize.fire()
+    local sim=require("./server")(true)
+    local crew={}
+    for i=1,8 do crew[i]=sim:join(i) end
+    sim:step(3600)
+    assert(#sim.drops==3)
+    for _,p in crew do
+        root.Position=p.root.Position
+        assert(p.state.disaster==1)
+        notify(p.state)
+        frame()
+        assert(find(screen,"Event") and find(screen,"RouteChoice") and find(screen,"PackButton"))
+        click("PackButton")
+        frame()
+        assert(find(screen,"Grid_bag"))
+        key("B")
+    end
+    local art=cache[client.ItemModels]
+    art.model=function() error("mesh unavailable") end
+    art.thumbnail=function() return false end
+    env.task.spawn=function(cb) cb() end
+    local failed=sample()
+    failed.seq=1234
+    failed.disaster=2
+    failed.inspect=2
+    notify(failed)
+    frame()
+    assert(not find(screen,"Đặt lại") and find(screen,"Chưa tải được hình 3D. Bạn vẫn có thể xếp đồ."))
+    click("Nhặt tất cả")
+    assert(net.op=="takeAll" and net.seq==failed.seq)
+    key("B")
+    assert(find(screen,"PackButton") and services.ProximityPromptService.Enabled)
+    print("PASS: eight storm profiles at 568x320, missing thumbnail and failed 3D modal, touch pickup and exit")
 end

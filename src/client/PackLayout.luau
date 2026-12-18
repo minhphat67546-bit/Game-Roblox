@@ -26,6 +26,13 @@ function Layout.commands(v,mode,list)
         local full=wide and i==n and col==0
         place(b,col*(cell+gap),row*(h+gap),full and width or cell,h)
         b.TextSize=if cell<100 then 13 elseif cell<150 then 15 else 17
+        if list[1].Name=="TakeAll" and wide and n==3 then
+            -- Put the common touch action in one tall cell, utilities beside it.
+            place(b,if i==1 then 0 else cell+gap,if i==3 then h+gap else 0,cell,if i==1 then 2*h+gap else h)
+            if i==1 then b.TextWrapped=true b.TextSize=21 end
+        elseif b.Name=="TakeAll" then
+            b.TextSize=16
+        end
     end
 end
 

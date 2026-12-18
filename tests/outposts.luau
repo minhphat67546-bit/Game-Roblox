@@ -80,11 +80,23 @@ local function gems(unit)
     end
     return count
 end
-mod.award("A",2,"Nhà sưu tập")
+local function lamp(letter)
+    for _,p in created do
+        if p.Name=="FirstDelivery" and not p.Parent.dead and p.Parent.Name=="Dock_"..letter then
+            return p.Material==rb.Enum.Material.Neon
+        end
+    end
+    error("missing lamp")
+end
+assert(not lamp("A"))
+mod.award("A",0,"",true)
+assert(lamp("A") and not lamp("B"))
+mod.award("A",2,"Nhà sưu tập",true)
 assert(gems("Dock_A")==2 and gems("Dock_B")==0)
 mod.award("B",1,"Nhà thám hiểm")
 assert(gems("Dock_A")==0 and gems("Dock_B")==1)
-mod.award("A",4,"Bậc thầy quỹ đạo")
+assert(not lamp("A"))
+mod.award("A",4,"Bậc thầy quỹ đạo",true)
 assert(gems("Dock_A")==4 and gems("Dock_B")==0)
 local roof=trim.Base_A
 roof.inWorld=false
@@ -93,7 +105,7 @@ assert(added.Dock_A.dead)
 local n=#created
 roof.inWorld=true
 docks.DescendantAdded.fire(roof)
-assert(#created>n and gems("Dock_A")==4)
+assert(#created>n and gems("Dock_A")==4 and lamp("A"))
 n=#created
 docks.DescendantAdded.fire(roof)
 assert(#created==n)

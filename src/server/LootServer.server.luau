@@ -41,7 +41,7 @@ local function isHome(plr)
 end
 -- Only successful server actions count. Buffer milestones while the client
 -- reports its input mode. Analytics failures never block a game operation.
-local variant="Baseline"
+local variant="P1"
 local function flush(plr,p)
     if not p.device or not p.queue then return end
     for _,event in ipairs(p.queue) do
@@ -92,6 +92,7 @@ local function send(plr,msg,special,inspect)
         s.disaster=disaster.kind
     end
     s.unit=p.unit
+    s.counter=homes[p.unit].part.Position
     s.persist=p.persist==true
     p.glass=s.scan and s.scan.glass
     s.test=Run:IsStudio() and #Players:GetPlayers()==1
@@ -392,8 +393,12 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
         send(plr,"Bạn đã rời rương.","end")
         return
     end
-    local ok,msg,event,inspect=Loot.manage(p,op,i,isHome(plr),seq,clock())
-    if ok and op=="move" and i.src=="loot" then mark(plr,p,"Take") end
+    local ok,msg,event,inspect,blocked=Loot.manage(p,op,i,isHome(plr),seq,clock())
+    if ok and (op=="takeAll" or (op=="move" and i.src=="loot")) then mark(plr,p,"Take") end
+    if blocked then p.bagBlocked=true
+    elseif ok and (op=="move" or op=="takeAll" or op=="all" or op=="discard" or op=="pack" or op=="sell" or op=="sort") then
+        p.bagBlocked=nil
+    end
     send(plr,msg,ok and (op=="lock" and "locked" or "moved") or "notice",inspect)
     if event=="delivered" then all(plr,"Căn cứ "..p.unit.." đã giao pin lõi!")
     elseif event=="red" then all(plr,"Lõi Xích Nhật đã có chủ.")
