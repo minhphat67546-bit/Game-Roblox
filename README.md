@@ -6,11 +6,49 @@
 
 Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (F5). Tệp này chứa bản đồ, mã, ảnh thu nhỏ và dữ liệu dựng vật phẩm. Không cần nhập GLB hay chạy Rojo để chơi thử.
 
+## Đường vòng ngoài khơi và máy chạy bộ
+
+**Đi xa hơn sau rương đầu tiên.** Mũi tên ưu tiên rương ở một khu khác khi bạn đã có một mảnh pin. Bạn vẫn có thể mở cả hai rương trong cùng một nhà. Chọn **Trạm ›** trên bảng mục tiêu để chuyển sang đi quét tín hiệu, **Tập ›** để tìm máy chạy hoặc **Pin ›** để quay lại tuyến rương. Giao pin lõi và vật phẩm bạn ghim trong sổ được ưu tiên chỉ đường.
+
+### Một chuyến ngoài khơi
+
+1. Từ bến nhà, đi về phía đảo rồi theo vạch sáng đến cổng **RA TRẠM**. Tám cầu dẫn đến tám sân trạm cách tâm đảo 510 stud. Các trạm nối thành một vòng khép kín.
+2. Giữ **E** hoặc chạm giữ **Quét tín hiệu** trên bảng điều khiển. Mỗi trạm còn có một hòm riêng theo chu kỳ rương 5 phút. Giá gốc của cùng một món ở hòm trạm cao hơn ở rương gần nhà.
+3. Qua cầu ngang để quét một trạm khác. Không cần chỗ trống trong ba lô. Mở **kho của mình** để nhận 360 xu và 30 XP thể lực. Mỗi trạm chưa từng giao cho thêm 15 XP, tối đa 8 dấu. XP dừng ở cấp 10. Phải chờ 5 phút sau khi nhận thưởng để bắt đầu chuyến mới.
+4. Chết hoặc rời máy chủ sẽ mất tín hiệu chưa giao. Dấu trạm đã giao, thời điểm được đi tiếp và XP được lưu cùng hồ sơ khi chơi trên máy chủ có lưu dữ liệu.
+
+### Tập tại căn cứ
+
+Tìm máy chạy cạnh sân đáp, phía đối diện quầy giao dịch. Giữ **E** hoặc chạm giữ **Bắt đầu tập**. Mỗi giây trọn vẹn được 1 XP, tối đa 30 giây mỗi lượt. Dùng máy lần nữa để dừng sớm. Máy chỉ hoạt động cho chủ căn cứ.
+
+| Cấp | XP tích lũy | Tốc độ chạy (stud/giây) | Thể lực |
+| --- | --- | --- | --- |
+| 0 | 0 | 25 | 100 |
+| 1 | 15 | 26,5 | 110 |
+| 2 | 45 | 28 | 120 |
+| 3 | 90 | 29,5 | 130 |
+| 4 | 150 | 31 | 140 |
+| 5 | 225 | 32,5 | 150 |
+| 6 | 315 | 34 | 160 |
+| 7 | 420 | 35,5 | 170 |
+| 8 | 540 | 37 | 180 |
+| 9 | 675 | 38,5 | 190 |
+| 10 | 825 | 40 | 200 |
+
+Đi bộ giữ ở 16 stud/giây. Chạy nhanh tối đa 2,5 lần tốc độ đi bộ. Lướt và trượt giữ thông số riêng. Thể lực tiêu hao 20 điểm/giây khi chạy nhanh.
+
+### Giá và kiểm thử
+
+- Rương ngoài trên đảo áp dụng 27% giá danh mục, hòm trạm áp dụng 55%, sau đó tính tình trạng. Rương đỏ, phòng máy, lõi và đồ đã lưu giữ cách định giá cũ.
+- Kiếm sao, Trượng băng và Cung nhật thực lần lượt tốn 4.500, 18.000 và 60.000 xu. Ba lần nâng ba lô tốn 6.500, 20.000 và 55.000 xu.
+- Chạy `lune run tests/economy.luau 8311 250` để mô phỏng nhóm 2, 4 và 8 người bật tự xếp. Với nhóm 8 người mới, mỗi người đi tối đa 4 rương gần nhà. Thu nhập ròng trung bình của 2.000 chuyến giảm từ 9.342 xu trên bản `f8921f2` bật tự xếp xuống 2.524 xu. Tỷ lệ đủ tiền mua cả Kiếm sao và nâng ba lô lần đầu giảm từ 100% xuống 0% trong mẫu. Phép đo dùng quãng đường thẳng, chưa tính chuyến trạm, luyện tập hoặc hành vi người chơi thật.
+- Chạy `lune run tests/circuit.luau` để kiểm tra cầu, hòm, máy, mốc XP, phần thưởng và mô phỏng lưu hồ sơ. Trong Studio, dùng hai người chơi thử để đổi vai chủ và khách, chạy thử ở cả hai hướng quanh vòng, kiểm tra thao tác dừng trên màn hình cảm ứng. Studio giữ hồ sơ thử riêng trong phiên chơi.
+
 ## Di chuyển và tình trạng vật phẩm
 
 - Giữ **Shift** khi di chuyển để chạy nhanh. Nhấn **C** để lướt, hoặc nhấn **C** trong khi chạy nhanh để trượt. Trên màn hình cảm ứng, chạm **Chạy** để bật hoặc tắt chạy nhanh, rồi dùng **Lướt** hoặc **Trượt**. Thể lực tự hồi sau khi nghỉ.
 - Bật hoặc tắt **Bodycam** bằng **V** hoặc từ **Ba lô → Tùy chọn**. Khi bật, lăn chuột để zoom, nhấn con lăn để đặt lại, hoặc chạm **Zoom** trên điện thoại. Dấu nhận diện chỉ xuất hiện khi mục tiêu nằm trong tầm nhìn và không bị che khuất.
-- Đồ mới tìm được có tình trạng từ 50% đến 100%. Giá bán tính theo tình trạng. Ví dụ, túi cứu thương có giá gốc 1.640 xu sẽ bán được 820 xu ở mức 50%. Quyền ngắm vật phẩm 3D vẫn tính theo giá gốc.
+- Đồ mới tìm được có tình trạng từ 50% đến 100%. Giá bán tính theo tình trạng. Ví dụ, túi cứu thương ở rương ngoài trên đảo có giá gốc 443 xu và bán được 222 xu ở mức 50%. Quyền ngắm vật phẩm 3D vẫn tính theo giá gốc.
 
 ## 0.13.1 • Bán tất cả theo độ hiếm
 
@@ -190,7 +228,7 @@ python3 scripts/build.py
 bash scripts/check.sh
 ```
 
-- `scripts/build.py` đồng bộ mã vào tệp LastCore hiện có, giữ nguyên phần bản đồ và ánh sáng. Các bài kiểm tra dùng Lune 0.11.2 để đọc tệp, chạy logic máy chủ và mô phỏng sự kiện của giao diện.
+- `scripts/build.py` đồng bộ mã vào tệp LastCore hiện có, dựng lại các trạm, đường vòng, máy chạy, quầy giao dịch và trang trí theo khu. Các bài kiểm tra dùng Lune 0.11.2 để đọc tệp, chạy logic máy chủ và mô phỏng sự kiện của giao diện.
 - Đặt `lune`, `luau-compile` và `luau-analyze` trong `PATH` trước khi chạy kiểm tra. Chạy `lune run tests/timeline.luau --realtime` để theo dõi tám hồ sơ mô phỏng theo đồng hồ thực trong 37 phút 50 giây.
 - Khi đổi dữ liệu vật phẩm, chạy `python3 scripts/assets.py` trước lệnh build. Cần ImageMagick 7. Bộ đóng gói dùng ảnh PNG nền trong và cấu trúc GLB một mesh với bảng màu của bộ LC76–79. Nó tạo lại `Collection.luau` và các bộ đệm trong `ReplicatedStorage/ItemArt`.
 - Bản mẫu Đảo Mây trước đây nằm ở `examples/race/`, tách khỏi LastCore.

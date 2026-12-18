@@ -768,6 +768,7 @@ stopSweep=function()
     table.clear(queue)
 end
 show=function(k)
+    if st and st.circuit and st.circuit.started then say("Dừng tập để mở ba lô.") return end
     trade:hide()
     stopSweep()
     menu:hide()
@@ -805,6 +806,7 @@ backJournal=function()
     if main.Visible then journal:hide() else close(false) end
 end
 toggleJournal=function()
+    if st and st.circuit and st.circuit.started then say("Dừng tập để mở sổ.") return end
     if not st then return end
     if journal.overlay.Visible then backJournal() return end
     menu:hide()
@@ -980,6 +982,21 @@ local function tag(part,txt,color,range,offset)
     gui.Parent=part
     return gui
 end
+local machines={}
+local treads={}
+local function moveBelt()
+    if not next(treads) then return end
+    local running=st and st.circuit and st.circuit.started
+    local offset=if running and not reduced then (workspace:GetServerTimeNow()*6)%1 else 0
+    for strip,base in pairs(treads) do
+        if not strip.Parent then treads[strip]=nil
+        elseif not running or not reduced then strip.CFrame=base*CFrame.new(0,0,offset-.5) end
+    end
+    if not running then
+        for strip,base in pairs(treads) do strip.CFrame=base end
+        table.clear(treads)
+    end
+end
 local marker,markerKey
 local function update()
     if not st then return end
@@ -993,15 +1010,34 @@ local function update()
         m.tag.Enabled=st.unit==k and lid~=nil and (not root or (root.Position-lid.Position).Magnitude>65)
         m.prompt.Enabled=st.unit==k
     end
+    local c=st.circuit
+    for prompt,unit in pairs(machines) do
+        if not prompt.Parent then machines[prompt]=nil continue end
+        prompt.Enabled=st.unit==unit
+        if c and prompt.Enabled then
+            if c.started and not next(treads) then
+                for _,strip in ipairs(prompt.Parent.Parent:GetChildren()) do
+                    if strip.Name=="Tread" then treads[strip]=strip.CFrame end
+                end
+            end
+            prompt.ActionText=if c.started then "Dừng tập" elseif c.xp>=c.limit then "Đã đạt tối đa" else "Bắt đầu tập"
+            local level,speed,cap=cfg.field.fitness(c.xp)
+            prompt.ObjectText=string.format("Cấp %d • %.1f stud/s • %d thể lực",level,speed,cap)
+        end
+    end
     local pin=journal.target
-    local target=not st.core and pin or nil
+    local target=not st.core and not (c and c.started) and pin or nil
     local nearest
-    if root and not target and not st.core then
+    local mode=flight:mission(st,target,workspace:GetServerTimeNow())
+    if root and not target and not st.core and mode=="loot" then
         nearest=FlightHUD.nearest(st,flight.visited,chests,root.Position)
     end
     local key=target and target.chest or nearest and nearest.key
     local canOpen=false
-    local destination=st.core and lockers[st.unit] and lockers[st.unit].tag.Adornee or nil
+    local destination=mode=="loot" and st.core and lockers[st.unit] and lockers[st.unit].tag.Adornee or nil
+    if root and mode~="loot" and not c.started and (mode~="relay" or c.ready<=workspace:GetServerTimeNow()) then
+        destination=FlightHUD.route(st,root.Position,mode)
+    end
     if marker and (active or key~=markerKey or not marker.Parent) then
         marker:Destroy()
         marker=nil
@@ -1030,7 +1066,7 @@ local function update()
         local good=true
         if root then
             local pt=v.lid.CFrame:PointToObjectSpace(root.Position)
-            if v.kind=="Outer" then
+            if v.kind=="Outer" and tonumber(v.key:sub(-2))<=16 then
                 good=math.abs(pt.X+16.5*v.side)<22.5 and pt.Z> -5 and pt.Z<9.7
             elseif v.kind=="Inner" then good=math.abs(pt.X+5)<14 and pt.Z> -4.9 and pt.Z<7.3 end
         end
@@ -1079,6 +1115,15 @@ net.OnClientEvent:Connect(function(data)
         end
     end
     FlightHUD.record(flight.visited,st,data)
+    if data.circuit then
+        local c=data.circuit
+        local last=st and st.circuit
+        if last and (#last.route~=#c.route or last.started~=c.started or last.ready~=c.ready) then
+            flight.choice=nil
+        end
+        if c.started and active then close(false) end
+        Movement.setFitness(c)
+    end
     st=data
     if not active then index.Visible=true end
     FieldView.weather(data.disaster,data.coreNext)
@@ -1121,6 +1166,7 @@ end)
 net:FireServer("sync")
 game:GetService("RunService").RenderStepped:Connect(function(dt)
     local mov=if Movement.bound then Movement.getState() else Movement.step(dt)
+    moveBelt()
     flight:updateMovement(mov,dt)
     trade:step(dt)
     updateAction()
@@ -1145,7 +1191,14 @@ local function watch(o)
     if not o:IsA("ProximityPrompt") then return end
     local lid=o.Parent
     local model=lid.Parent
-    if o.Name=="TradeSell" or o.Name=="TradeUpgrade" then
+    if o.Name=="Train" then
+        local unit=model.Name:sub(-1)
+        machines[o]=unit
+        o.Enabled=st~=nil and st.unit==unit
+        tag(lid,"MÁY CHẠY • "..unit,accent,54,6.6)
+    elseif o.Name=="ScanRelay" then
+        tag(lid,"TRẠM "..model.Name:sub(-2),gold,155,10)
+    elseif o.Name=="TradeSell" or o.Name=="TradeUpgrade" then
         local unit=model.Name:match("^Market_([A-H])$")
         if unit then
             desks[o]=unit

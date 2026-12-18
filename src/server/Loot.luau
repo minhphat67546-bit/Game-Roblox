@@ -163,11 +163,12 @@ function M.redDrop(world,slot,rand)
 end
 local function create(key,kind,slot,rand)
     local index=tonumber(key:sub(-2))
-    local district=kind=="Outer" and math.ceil(index/2) or (kind=="Inner" and 9 or 10)
+    local remote=kind=="Outer" and index>16
+    local district=if remote then index-16 elseif kind=="Outer" then math.ceil(index/2) elseif kind=="Inner" then 9 else 10
     local n=rand(3,5)
     local features=kind=="Core" and 4 or kind=="Inner" and 3 or 2
     local box={key=key,kind=kind,slot=slot,items={},total=n,
-        label=cfg.areas[district].."  /  "..(kind=="Outer" and cfg.labels[index] or "Rương "..index)}
+        label=if remote then string.format("Trạm %02d  /  Hòm viễn chinh",district) else cfg.areas[district].."  /  "..(kind=="Outer" and cfg.labels[index] or "Rương "..index)}
     local extra=M.collection(key,kind,rand)
     local special=extra and 2 or rand(1,2)
     for i=1,n do
@@ -186,6 +187,12 @@ local function create(key,kind,slot,rand)
     local total=0
     box.ends={}
     for i,it in ipairs(box.items) do
+        -- Scale once at creation, including compact substitutions. Saved inventory,
+        -- red signals and existing condition percentages retain their original terms.
+        if kind=="Outer" then
+            it.baseValue=math.round(it.baseValue*(remote and cfg.relayRate or cfg.outerRate))
+            it.value=cfg.valuedPrice(it.baseValue,it.cond)
+        end
         total=total+cfg.lead+cfg.scan[it.grade]
         box.ends[i]=total
     end

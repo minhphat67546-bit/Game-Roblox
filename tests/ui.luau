@@ -315,6 +315,35 @@ notify(first)
 assert(find(one,"LocationTag"))
 root.Position=r.Vector3.new(0,4,-305)
 print("PASS: first chest, cell earned, next chest, room, PvP, core return and reset")
+local tour=table.clone(first)
+tour.circuit={xp=0,limit=825,ready=0,stamps=0,route={}}
+notify(tour)
+click("ChangeMission")
+notify(tour)
+assert(line("Objective")=="Tín hiệu 0/2" and line("NextStep"):find("Ra đảo"))
+click("ChangeMission")
+notify(tour)
+assert(line("Objective")=="Thể lực 0/10" and line("NextStep"):find("Máy chạy"))
+tour.circuit=table.clone(tour.circuit)
+tour.circuit.started=now
+tour.circuit.initial=0
+notify(tour)
+local movement=env.require(client.Movement)
+local run=movement.getState()
+assert(run.training and movement.stepState(run,.1,true)==0)
+assert(not movement.trySlide(run,true,r.Vector3.xAxis,r.Vector3.zAxis))
+tour.circuit={xp=825,limit=825,ready=0,stamps=0,route={}}
+notify(tour)
+assert(run.maxStamina==200 and not run.training and run.stamina==200)
+run.sprintHeld=true
+for i=1,99 do assert(movement.stepState(run,.1,true)==40) end
+assert(movement.stepState(run,.1,true)==movement.exhaustedSpeed)
+assert(run.stamina==0 and run.exhausted)
+run.exhausted=false run.sprintHeld=false run.stamina=200
+movement.setFitness({xp=0})
+assert(run.stamina==100 and run.sprintSpeed==25)
+notify(first)
+print("PASS: switch goal, treadmill input lock, cap and ten-second full sprint")
 local state=sample()
 state.event=nil
 net.OnClientEvent.fire(state)
@@ -674,7 +703,7 @@ for _,size in ipairs(sizes) do
         net.op=nil
         click("TradeAction")
         if level==1 then
-            assert(not net.op and find(screen,"Xác nhận mua") and find(screen,"372.020 xu"))
+            assert(not net.op and find(screen,"Xác nhận mua") and find(screen,"367.520 xu"))
             click("Upgrade2")
             assert(not net.op and find(screen,"Nâng cấp"))
             click("Upgrade1")
@@ -854,7 +883,7 @@ fresh.seq+=1
 notify(fresh)
 net.op=nil
 click("TradeAction")
-assert(not net.op and find(screen,"Chưa đủ xu") and find(screen,"1.900 xu"))
+assert(not net.op and find(screen,"Chưa đủ xu") and find(screen,"6.400 xu"))
 click("Weapons")
 click("TradeAction")
 assert(net.op=="weapon" and net.cmd==1)
