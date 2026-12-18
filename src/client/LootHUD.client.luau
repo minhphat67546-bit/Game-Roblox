@@ -22,7 +22,8 @@ ui.IgnoreGuiInset=true
 ui.ScreenInsets=Enum.ScreenInsets.None
 ui.DisplayOrder=20
 ui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
-ui.Parent=plr:WaitForChild("PlayerGui")
+local playerGui=plr:WaitForChild("PlayerGui")
+ui.Parent=playerGui
 local hex=Color3.fromHex
 local FlightHUD=require(script.Parent:WaitForChild("FlightHUD"))
 local theme=FlightHUD.theme
@@ -150,9 +151,13 @@ local function resize()
     actionScale.Scale=math.clamp(available.X/800,.87,1)
     action.Position=UDim2.new(1,-10,0,math.max(flight.minActionY,available.Y*.53))
 end
-ui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+local function viewportChanged()
+    if press then sel=nil cancelDrag() end
     if active and render then render() else resize() end
-end)
+end
+ui:GetPropertyChangedSignal("AbsoluteSize"):Connect(viewportChanged)
+-- LandscapeSensor can swap the cutout side without changing the pixel size.
+playerGui:GetPropertyChangedSignal("CurrentScreenOrientation"):Connect(viewportChanged)
 resize()
 local bar=el(main,0,0,776,48,card)
 local title=text(main,"",16,0,354,32,16,white)

@@ -4,11 +4,17 @@
 
 Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (F5). Tệp này chứa bản đồ, mã, ảnh thu nhỏ và dữ liệu dựng vật phẩm. Không cần nhập GLB hay chạy Rojo để chơi thử.
 
+## 0.12.1 • Điện thoại chơi ngang
+
+[![Ba lô khi cầm điện thoại ngang](docs/UI-Bag.png)](docs/UI-Bag.png)
+
+Game dùng `StarterGui.ScreenOrientation = LandscapeSensor`. Có thể cầm máy ngang về bên trái hoặc bên phải. Khi đổi bên, giao diện cập nhật vùng an toàn và hủy thao tác kéo đang dở để tránh đặt nhầm ô.
+
 ## 0.12 • Ba lô và album Index
 
 [![Túi an toàn và ba lô](docs/UI-Pack.png)](UI-TODO.md)
 
-[Rương](docs/UI-Loot.png) · [Ba lô dọc](docs/UI-Bag.png) · [Album](docs/UI-Album.png) · [Album dọc](docs/UI-Album-Phone.png) · [Cửa hàng](docs/UI-Shop.png) · [Tùy chọn](docs/UI-Options.png)
+[Rương](docs/UI-Loot.png) · [Ba lô ngang](docs/UI-Bag.png) · [Album](docs/UI-Album.png) · [Album ngang](docs/UI-Album-Phone.png) · [Cửa hàng](docs/UI-Shop.png) · [Tùy chọn](docs/UI-Options.png)
 
 Ảnh minh họa được dựng từ mã giao diện trong bài kiểm tra. Để thử trong Studio, mở tệp game và nhấn **F5**.
 
@@ -23,7 +29,7 @@ Khi sửa biểu tượng trong `assets/ui/Pack.svg`, dùng `node scripts/pack_i
 
 [![Giao diện điện thoại ngang](docs/UI-Landscape.png)](UI-TODO.md)
 
-[Tiến độ và kiểm thử](UI-TODO.md) · [Máy tính](docs/UI-Desktop.png) · [Điện thoại dọc](docs/UI-Portrait.png) · [Rương và ba lô](docs/UI-Loot.png)
+[Tiến độ và kiểm thử](UI-TODO.md) · [Máy tính](docs/UI-Desktop.png) · [Điện thoại ngang](docs/UI-Landscape.png) · [Rương và ba lô](docs/UI-Loot.png)
 
 Ảnh trên minh họa bố cục từ mã giao diện và cảnh dựng căn cứ A. Mở tệp game trong Studio, nhấn **F5** để thử.
 

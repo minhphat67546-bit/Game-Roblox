@@ -51,10 +51,15 @@ function net:FireServer(op,cmd,seq) self.op=op self.cmd=cmd self.seq=seq end
 local input={InputBegan=signal(),InputChanged=signal(),InputEnded=signal(),
     WindowFocusReleased=signal(),GetFocusedTextBox=function()return nil end}
 local playerGui=new("PlayerGui")
-local notch=0
+local flip=signal()
+function playerGui:GetPropertyChangedSignal(property)
+    assert(property=="CurrentScreenOrientation")
+    return flip
+end
+local notch,rightNotch=0,0
 local services={
     Players={LocalPlayer=wrap({PlayerGui=playerGui})},
-    UserInputService=input,ProximityPromptService={},GuiService={GetGuiInset=function()return r.Vector2.new(notch,36),r.Vector2.new(notch,0) end},
+    UserInputService=input,ProximityPromptService={},GuiService={GetGuiInset=function()return r.Vector2.new(notch,36),r.Vector2.new(rightNotch,0) end},
     ReplicatedStorage=wrap({PackArt=place.ReplicatedStorage.PackArt,LastCoreEvents=net,Gear=place.ReplicatedStorage.Gear,SlotGrid=place.ReplicatedStorage.SlotGrid}),
     RunService={RenderStepped=signal()},SoundService=new("SoundService"),
     TweenService={Create=function() return {Play=function()end} end},
@@ -427,9 +432,10 @@ click("Cất [Q]")
 assert(net.op=="move" and net.cmd.dst=="safe" and net.seq==state.seq)
 print("PASS: selecting a locked gold item, blocked discard, Q, lock state refresh and quick safe button")
 
-local sizes={{1366,768},{1024,768},{812,375},{390,844},{360,740},{320,480},{320,568},{640,360},{568,320,44},{896,414,44}}
+local sizes={{844,390,44,0},{844,390,0,44},{1366,768},{1024,768},{812,375},{390,844},{360,740},{320,480},{320,568},{640,360},{568,320,44},{896,414,44}}
 for _,size in ipairs(sizes) do
     notch=size[3] or 0
+    rightNotch=size[4] or notch
     screen.AbsoluteSize=r.Vector2.new(size[1],size[2])
     input.TouchEnabled=size[1]<900
     resize.fire()
@@ -455,7 +461,7 @@ for _,size in ipairs(sizes) do
             for i,id in ipairs(controls) do
                 local item=assert(find(screen,id),id)
                 local pos,sz=item.AbsolutePosition,item.AbsoluteSize
-                assert(pos.X>=notch and pos.Y>=36 and pos.X+sz.X<=size[1]-notch+.01 and pos.Y+sz.Y<=size[2]+.01,id)
+                assert(pos.X>=notch and pos.Y>=36 and pos.X+sz.X<=size[1]-rightNotch+.01 and pos.Y+sz.Y<=size[2]+.01,id)
                 if id=="IndexButton" or id=="PackButton" or id=="FieldAction" then
                     assert(sz.Y>=44 and sz.X>=44,"small "..id)
                 end
@@ -498,7 +504,33 @@ for _,size in ipairs(sizes) do
         state.seq+=1
         state.event="search"
         net.OnClientEvent.fire(state)
-        frame(if level==4 then "bag"..size[1] else nil)
+        frame(if level==4 then "bag"..size[1] elseif level==1 then "starter"..size[1] else nil)
+        if size[1]==844 then
+            local function checkLandscape()
+                local loot,bag=find(screen,"Grid_loot"),find(screen,"Grid_bag")
+                assert(loot.AbsolutePosition.X+loot.AbsoluteSize.X<=bag.AbsolutePosition.X)
+                local pack=find(screen,"Backpack")
+                local center=pack.AbsolutePosition.X+pack.AbsoluteSize.X/2
+                assert(math.abs(center-(size[1]+notch-rightNotch)/2)<.1)
+                return bag.AbsolutePosition.X
+            end
+            local oldX=checkLandscape()
+            local finger={UserInputType=E.UserInputType.Touch,Position=coordinate("loot",4,2,4)}
+            input.InputBegan.fire(finger,false)
+            finger.Position=coordinate("bag",6,level+3,level+4)
+            input.InputChanged.fire(finger)
+            notch,rightNotch=rightNotch,notch
+            flip.fire()
+            frame()
+            assert(math.abs(checkLandscape()-oldX)>43)
+            net.op=nil
+            input.InputEnded.fire(finger)
+            assert(not net.op,"turning the phone must cancel the old drag")
+            notch,rightNotch=rightNotch,notch
+            flip.fire()
+            frame()
+            checkLandscape()
+        end
         assert(commands(2)==2)
         click("Tùy chọn")
         frame()
@@ -553,7 +585,7 @@ for _,size in ipairs(sizes) do
         state.home=false
     end
 end
-print("PASS: drag targets and control bounds on 10 screens including two cutouts and 4 bag levels")
+print("PASS: drag targets and control bounds on 12 configurations including left and right cutouts and 4 bag levels")
 
 -- After a failed touch pickup, a suggestion must require a second, deliberate tap.
 local full=sample()

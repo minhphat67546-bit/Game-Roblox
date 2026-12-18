@@ -44,7 +44,7 @@ local rs=mock({Gear={byIcon={},chapters={},collection={},field=require("../src/s
 local input={GetFocusedTextBox=function()return nil end,InputBegan=signal(), InputChanged=signal(),InputEnded=signal(),WindowFocusReleased=signal()}
 local world=mock({GetServerTimeNow=function() return 101 end,LastCore={GetDescendants=function()return {}end,DescendantAdded=signal()},
     LastCoreDrops={GetChildren=function()return {}end,ChildAdded=signal()}})
-local services={Players={LocalPlayer=mock({PlayerGui={}})},ReplicatedStorage=rs,UserInputService=input,
+local services={Players={LocalPlayer=mock({PlayerGui=new("PlayerGui")})},ReplicatedStorage=rs,UserInputService=input,
     ProximityPromptService={},GuiService={GetGuiInset=function()return r.Vector2.new(0,36),r.Vector2.zero end},RunService={RenderStepped=signal()}}
 local env=table.clone(r)
 env.Instance={new=new}

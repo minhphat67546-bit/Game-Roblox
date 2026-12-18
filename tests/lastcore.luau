@@ -4,6 +4,8 @@ local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local xml = fs.readFile("LastCore.rbxlx")
 local game = roblox.deserializePlace(xml)
+assert(game.StarterGui.ScreenOrientation == roblox.Enum.ScreenOrientation.LandscapeSensor)
+print("PASS: the packaged place accepts both landscape orientations on mobile")
 local rs = game.ReplicatedStorage
 local client = game.StarterPlayer.StarterPlayerScripts
 local modules = {}

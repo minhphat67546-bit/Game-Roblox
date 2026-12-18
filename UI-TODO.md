@@ -27,16 +27,20 @@ Mỗi dòng được tính một lần. Dấu tích có nghĩa là mã đã có 
 
 ## Giao diện chính và chỉ dẫn từ bản 0.11
 
-- **UI-01–03** · [Máy tính](docs/UI-Desktop.png) · [Điện thoại ngang](docs/UI-Landscape.png) · [Điện thoại dọc](docs/UI-Portrait.png). Ảnh minh họa ghép giao diện từ bài kiểm tra với cảnh dựng căn cứ A, chưa có nút hệ thống Roblox.
+- **UI-01–03** · [Máy tính](docs/UI-Desktop.png) · [Điện thoại ngang](docs/UI-Landscape.png). Ảnh minh họa ghép giao diện từ bài kiểm tra với cảnh dựng căn cứ A, chưa có nút hệ thống Roblox.
 - **UI-04–05** · `tests/ui.luau` mô phỏng hai rương ngoài, xoay camera, mở rương, chuyển mục tiêu sau khi nhận pin, thay đổi vùng, ghim, bỏ ghim và đưa pin về căn cứ. Mũi tên chỉ hướng thẳng đến mục tiêu, người chơi vẫn cần tìm cửa vào.
-- **UI-06** · `scripts/check.sh` kiểm tra gói Studio và chạy 12 nhóm kiểm tra. Phần giao diện thử 10 cấu hình màn hình, gồm hai cấu hình chừa chỗ cho tai thỏ, và 4 cấp ba lô.
+- **UI-06** · `scripts/check.sh` kiểm tra gói Studio và chạy 12 nhóm kiểm tra. Phần giao diện thử 12 cấu hình màn hình, gồm hai bên tai thỏ trên cùng độ phân giải 844 × 390, và 4 cấp ba lô.
+
+## Điện thoại trong bản 0.12.1
+
+Đã đặt `StarterGui.ScreenOrientation` thành `LandscapeSensor` trong tệp game. Bài thử xoay máy qua lại khi đang kéo xác nhận rương nằm bên trái ba lô, bố cục đổi theo tai thỏ và không gửi lệnh di chuyển vật phẩm khi người chơi thả tay sau khi xoay. Cửa sổ hẹp vẫn có bố cục dự phòng.
 
 ## Ba lô và sưu tập trong bản 0.12
 
 Ảnh dưới đây mô phỏng giao diện từ các đối tượng mà Luau tạo trong bài kiểm tra. Font chữ, khoảng cách và hiệu ứng trên thiết bị thật có thể khác.
 
-- **UI-07** · [Túi an toàn](docs/UI-Pack.png) · [Rương và ba lô](docs/UI-Loot.png) · [Ba lô trên điện thoại](docs/UI-Bag.png). Bài kiểm tra xác nhận giá La bàn thời gian đổi từ 104.960 xu sang 26.240 xu/ô, khóa món và chặn thao tác bán nhầm.
-- **UI-08** · [Album](docs/UI-Album.png) · [Album dọc](docs/UI-Album-Phone.png). Có 32 thẻ trong 6 nhóm. Nhãn Mới xuất hiện khi máy chủ ghi nhận khám phá trong phiên và mất sau khi rời trang đã xem. Thử cả ghim, đổi mục tiêu và bỏ ghim.
+- **UI-07** · [Túi an toàn](docs/UI-Pack.png) · [Rương và ba lô](docs/UI-Loot.png) · [Ba lô trên điện thoại ngang](docs/UI-Bag.png). Bài kiểm tra xác nhận giá La bàn thời gian đổi từ 104.960 xu sang 26.240 xu/ô, khóa món và chặn thao tác bán nhầm.
+- **UI-08** · [Album](docs/UI-Album.png) · [Album ngang](docs/UI-Album-Phone.png). Có 32 thẻ trong 6 nhóm. Nhãn Mới xuất hiện khi máy chủ ghi nhận khám phá trong phiên và mất sau khi rời trang đã xem. Thử cả ghim, đổi mục tiêu và bỏ ghim.
 - **UI-09** · [Tùy chọn](docs/UI-Options.png). Kiểm tra 6 giai điệu, 6 thời gian soi và thông báo nhặt đồ theo kết quả máy chủ. Giảm chuyển động giữ thanh tiến độ, dừng kính lúp, tắt lóe sáng và dừng tự xoay khi ngắm 3D. Người chơi vẫn có thể xoay bằng tay. Điều kiện ngắm vẫn giới hạn ở đồ vàng và đỏ đủ điều kiện.
 - **UI-10** · Lumi xuất hiện cạnh nhiệm vụ khi có mẹo và nhường chỗ cho thông báo sự kiện. Đã thử công tắc lời nhắc. Lựa chọn này và giảm chuyển động chỉ áp dụng trong phiên.
 - **UI-11** · [Xác nhận nâng cấp trên điện thoại ngang](docs/UI-Shop.png). Nâng ba lô từ 30 lên 36 ô với 374.020 xu sẽ còn 372.020 xu. Nếu có 100 xu thì báo thiếu 1.900 xu. Chọn giá khác hủy lựa chọn cũ. Chỉ gửi yêu cầu mua khi xác nhận đủ tiền.
@@ -59,7 +63,7 @@ Giao diện đọc hồ sơ máy chủ sau mỗi lần cập nhật. Không có 
 | Phép thử | Dấu hiệu đạt | Kết quả |
 |---|---|---|
 | Studio với hai người | Mỗi người nhận chỉ dẫn đúng với căn cứ và rương của mình | Chưa thử |
-| Điện thoại ngang, dọc và có tai thỏ | Đọc được chữ, bấm được nút, vẫn đi và nhảy bình thường | Chưa thử |
+| Điện thoại ngang, xoay trái và phải | Nút tránh tai thỏ, xoay giữa lúc kéo không làm đồ nhảy ô, vẫn đi và nhảy bình thường | Chưa thử |
 | Lần chơi đầu trên thiết bị thật | Ghi thời gian tới lúc nhặt món đầu tiên, số lần cần trợ giúp và chỗ bị lạc | Chưa đo |
 
 Chạy `python3 scripts/build.py` và `bash scripts/check.sh` sau mỗi lần sửa. Sau khi đánh dấu và ghi bằng chứng kiểm tra, dùng `python3 scripts/ui_progress.py --write` để tính lại tiến độ. Tỉ lệ này tính theo số mục, mỗi mục có trọng số như nhau.
