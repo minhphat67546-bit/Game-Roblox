@@ -107,3 +107,24 @@ for _,duration in {.65,1.15,1.95,3.1,4.6,6.5} do
     assert(last==1)
 end
 print("PASS: six scan durations with monotonic progress and bounded lens")
+
+local still={}
+now=0
+local run=fx.lens(still,57,116,{duration=2,remaining=2},r.Color3.new(),true)
+run()
+local center=still[2].Position
+now=1
+run()
+assert(still[2].Position==center and not still[1].Visible and still[3][1].Size.X.Scale==.5)
+local before={key="Outer_01",slot=1,bag={},loot={{order=3,grade=5}}}
+local after={key=before.key,slot=1,bag={{}},loot={},event="moved"}
+assert(fx.pickup(before,after)==before.loot[1])
+after.key="Outer_02"
+assert(not fx.pickup(before,after))
+after.key=before.key
+after.loot=before.loot
+assert(not fx.pickup(before,after))
+after.loot={}
+after.event="notice"
+assert(not fx.pickup(before,after))
+print("PASS: motion reduction preserves timing, only confirmed transfers from the same chest trigger pickup")

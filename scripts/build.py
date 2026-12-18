@@ -1,6 +1,7 @@
 """Synchronize Luau sources with the LastCore place without reserializing the map."""
 import argparse
-from pack_orbit import pack
+from base64 import b64encode
+from pack_orbit import item, pack
 import re
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -43,6 +44,12 @@ def sync(xml, service, path):
 def build(check):
     original = PLACE.read_bytes()
     xml = pack(original.decode("utf-8"))
+    atlas = b64encode((ROOT / "assets/ui/Pack.zst").read_bytes()).decode("ascii")
+    if len(atlas) > 120000:
+        raise ValueError("Split the UI atlas before it exceeds a StringValue chunk")
+    icons = item("StringValue", "PackArt", f'<string name="Value">{atlas}</string></Properties>')
+    xml = re.sub(r"<!--PACK_ART-->.*?<!--END_PACK_ART-->", "", xml, flags=re.S)
+    xml = xml.replace("<!--END_ORBIT-->", "<!--END_ORBIT--><!--PACK_ART-->" + icons + "<!--END_PACK_ART-->")
     for folder, service in SERVICES.items():
         for path in sorted((ROOT / "src" / folder).glob("*.luau")):
             xml = sync(xml, service, path)

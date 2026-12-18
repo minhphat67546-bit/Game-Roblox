@@ -4,6 +4,8 @@ local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local xml = fs.readFile("LastCore.rbxlx")
 local game = roblox.deserializePlace(xml)
+assert(game.StarterGui.ScreenOrientation == roblox.Enum.ScreenOrientation.LandscapeSensor)
+print("PASS: the packaged place accepts both landscape orientations on mobile")
 local rs = game.ReplicatedStorage
 local client = game.StarterPlayer.StarterPlayerScripts
 local modules = {}
@@ -31,7 +33,7 @@ for _,obj in game:GetDescendants() do
         count+=1
     end
 end
-assert(count==19 and client.Outposts and client.Orbit and client.PackMenu and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
+assert(count==21 and client.PackStyle and client.FlightHUD and client.Outposts and client.Orbit and client.PackMenu and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
     and game.ServerScriptService.Packing and client.LootHUD and client.ItemModels and client.FieldView and rs.Field and game.ServerScriptService.Encounter)
 assert(#game.Workspace.LastCore:GetDescendants()==7482)
 assert(#rs.ItemArt:GetChildren()==36)

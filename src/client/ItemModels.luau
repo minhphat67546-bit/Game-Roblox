@@ -8,7 +8,7 @@ local function decoded(entry)
     return game:GetService("EncodingService"):Base64Decode(buffer.fromstring(entry.Value))
 end
 
-function Art.thumbnail(parent, id, width, height, rotated)
+function Art.thumbnail(parent, id, width, height, rotated, silhouette)
     if id < 48 or id > 79 or images[id] == false then return false end
     local ok = pcall(function()
         if not images[id] then
@@ -19,6 +19,7 @@ function Art.thumbnail(parent, id, width, height, rotated)
         end
         local label = Instance.new("ImageLabel")
         label.ImageContent = Content.fromObject(images[id])
+        if silhouette then label.ImageColor3=Color3.fromHex("091128") end
         label.BackgroundTransparency = 1
         label.AnchorPoint = Vector2.new(.5,.5)
         label.Position = UDim2.fromOffset(width/2,(height-15)/2)

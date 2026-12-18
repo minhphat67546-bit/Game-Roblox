@@ -44,12 +44,12 @@ local rs=mock({Gear={byIcon={},chapters={},collection={},field=require("../src/s
 local input={GetFocusedTextBox=function()return nil end,InputBegan=signal(), InputChanged=signal(),InputEnded=signal(),WindowFocusReleased=signal()}
 local world=mock({GetServerTimeNow=function() return 101 end,LastCore={GetDescendants=function()return {}end,DescendantAdded=signal()},
     LastCoreDrops={GetChildren=function()return {}end,ChildAdded=signal()}})
-local services={Players={LocalPlayer=mock({PlayerGui={}})},ReplicatedStorage=rs,UserInputService=input,
+local services={Players={LocalPlayer=mock({PlayerGui=new("PlayerGui")})},ReplicatedStorage=rs,UserInputService=input,
     ProximityPromptService={},GuiService={GetGuiInset=function()return r.Vector2.new(0,36),r.Vector2.zero end},RunService={RenderStepped=signal()}}
 local env=table.clone(r)
 env.Instance={new=new}
 env.game={GetService=function(_,k) return services[k] end}
-env.script={Parent=mock({PackMenu=luau.load(fs.readFile("src/client/PackMenu.luau"),{environment=env})(),PackLayout=luau.load(fs.readFile("src/client/PackLayout.luau"),{environment=env})(),Journal=luau.load(fs.readFile("src/client/Journal.luau"),{environment=env})(),Inspection=require("../src/client/Inspection"),LootFeedback={discovery=function()end,silence=function()end},FieldView={weather=function()end},ItemModels={thumbnail=function()return true end}})}
+env.script={Parent=mock({PackStyle=luau.load(fs.readFile("src/client/PackStyle.luau"),{environment=env})(),FlightHUD=luau.load(fs.readFile("src/client/FlightHUD.luau"),{environment=env})(),PackMenu=luau.load(fs.readFile("src/client/PackMenu.luau"),{environment=env})(),PackLayout=luau.load(fs.readFile("src/client/PackLayout.luau"),{environment=env})(),Journal=luau.load(fs.readFile("src/client/Journal.luau"),{environment=env})(),Inspection=require("../src/client/Inspection"),LootFeedback={pickup=function()end,discovery=function()end,silence=function()end},FieldView={weather=function()end,award=function()end},ItemModels={thumbnail=function()return true end}})}
 env.task={spawn=function()end}
 env.workspace=world
 env.require=function(m) return m end

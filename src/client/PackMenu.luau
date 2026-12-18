@@ -51,7 +51,7 @@ function Menu.new(panel,ui)
         self.preferences=true
         self:arrange()
     end),8)
-    local settings=el(body,16,58,332,264,nil)
+    local settings=el(body,16,58,332,366,nil)
     local switches={}
     local function toggle(id,label,y,callback)
         local row=radius(btn(settings,"",0,y,332,45,card,white,callback),8)
@@ -72,12 +72,15 @@ function Menu.new(panel,ui)
     toggle("ShowPrices","Giá mỗi ô",51,ui.price)
     toggle("DiscoverySound","Âm thanh tìm đồ",102,ui.sound)
     toggle("DiscoveryGlow","Ánh sáng đồ vàng, đỏ",153,ui.light)
-    local book=radius(btn(settings,"",0,214,332,48,Color3.fromHex("133C4B"),white,function()
+    toggle("ReduceMotion","Giảm chuyển động",204,ui.motion)
+    toggle("LumiHints","Lời nhắc của Lumi",255,ui.lumi)
+    local book=radius(btn(settings,"",0,316,332,48,Color3.fromHex("133C4B"),white,function()
         self:hide()
         ui.journal()
     end),8)
     book.Name="OpenIndex"
-    text(book,"Index   [J]",14,0,145,48,16,Color3.fromHex("57DFFF")).Font=Enum.Font.GothamBold
+    local indexLabel=text(book,"Index   [J]",14,0,145,48,16,Color3.fromHex("57DFFF"))
+    indexLabel.Font=Enum.Font.GothamBold
     local progress=text(book,"",188,0,136,48,14,white,true)
     function self:resize(sz)
         self.size=sz
@@ -92,17 +95,20 @@ function Menu.new(panel,ui)
         self.sort.Position=UDim2.fromOffset(0,y)
         self.clear.Position=UDim2.fromOffset(169,y)
         more.Position=UDim2.fromOffset(0,y+46)
-        body.Size=UDim2.fromOffset(364,if selected then y+158 else 336)
+        body.Size=UDim2.fromOffset(364,if selected then y+158 else 438)
         if self.size then self:resize(self.size) end
     end
-    function self:update(st,selection,canLock,canRemove,showPrices,sound,light,count,total)
+    function self:update(st,selection,canLock,canRemove,perCell,sound,light,count,total,reduced,lumi)
         switches.AutoPack(st.autoPack)
-        switches.ShowPrices(showPrices)
+        switches.ShowPrices(perCell)
         switches.DiscoverySound(sound)
         switches.DiscoveryGlow(light)
+        switches.ReduceMotion(reduced)
+        switches.LumiHints(lumi)
         progress.Text=count.." / "..total.." món   ›"
         self.itemName=selection and selection.it.name
-        self.sort.Text=st.canUndo and "Hoàn tác [G]" or "Xếp gọn [G]"
+        indexLabel.Text=ui.shortcut("Index   [J]")
+        self.sort.Text=ui.shortcut(st.canUndo and "Hoàn tác [G]" or "Xếp gọn [G]")
         self.lock.Visible=canLock==true
         self.trash.Visible=canRemove==true
         self.lock.Size=UDim2.fromOffset(if canRemove then 149 else 332,42)

@@ -1,6 +1,16 @@
 -- Station interiors and dock lighting are local scenery. Nothing here participates
 -- in raycasts, prompts, player movement or the server's ownership of the lockers.
 local Outposts={}
+local docks={}
+local unit,rank,title
+-- Only the local profile supplies these values. Never infer another player's
+-- collection from the world or write a cosmetic grant back to the server.
+function Outposts.award(letter,level,name)
+    if unit==letter and rank==level and title==name then return end
+    if unit~=letter and docks[unit] then docks[unit].display(0,"") end
+    unit,rank,title=letter,level,name
+    if docks[unit] then docks[unit].display(rank,title) end
+end
 local V,CF,rot=Vector3.new,CFrame.new,CFrame.Angles
 local hex=Color3.fromHex
 local metal,light=Enum.Material.Metal,Enum.Material.Neon
@@ -188,6 +198,38 @@ local function station(letter,accent)
     end
     model.Parent=workspace
     local state={center=root.Position,model=model}
+    local plaque,caption,gems
+    function state.display(level,name)
+        if not plaque and level<1 then return end
+        if not plaque then
+            plaque=block("CollectorPlaque",0,2.33,-16.46,10.5,1.35,.12,dark)
+            local gui=Instance.new("SurfaceGui",plaque)
+            gui.Face=Enum.NormalId.Back
+            gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
+            gui.CanvasSize=Vector2.new(630,81)
+            gui.LightInfluence=0
+            gui.MaxDistance=95
+            caption=Instance.new("TextLabel",gui)
+            caption.Name="CollectorTitle"
+            caption.Size=UDim2.fromScale(1,1)
+            caption.BackgroundTransparency=1
+            caption.Font=Enum.Font.GothamBlack
+            caption.TextColor3=hex("FFE28C")
+            caption.TextSize=53
+            gems={}
+            for i,color in ipairs({ice,"AF87FF","FFCD55","FF536A"}) do
+                local x=({-5.25,5.25,-3.75,3.75})[i]
+                local stand=block("GemStand",x,4.47,-17.45,1.13,.24,1.13,dark)
+                local gem=block("CollectionGem",x,5.44,-17.45,.94,.94,.94,color,rot(.58,0,.78),light)
+                gems[i]={stand,gem}
+            end
+        end
+        plaque.Transparency=if level>0 then 0 else 1
+        caption.Text=if level>0 then name else ""
+        for i,pair in ipairs(gems) do
+            for _,obj in ipairs(pair) do obj.Transparency=if i<=level then 0 else 1 end
+        end
+    end
     local step
     function state.update(t)
         for _,r in rotors do
@@ -212,7 +254,6 @@ function Outposts.start()
     local bases=workspace:WaitForChild("LastCore"):WaitForChild("02_Outposts")
     bases.DescendantAdded:Connect(recolor)
     for _,p in bases:GetDescendants() do recolor(p) end
-    local docks={}
     local function attach(p)
         -- Trim is an existing colored roof part. Its lifetime also handles
         -- a streamed station leaving the client and coming back.
@@ -222,6 +263,7 @@ function Outposts.start()
         if not letter or docks[letter] then return end
         local dock=station(letter,p.Color:ToHex())
         docks[letter]=dock
+        if letter==unit then dock.display(rank,title) end
         p.AncestryChanged:Connect(function()
             if not p:IsDescendantOf(bases) and docks[letter]==dock then
                 dock.model:Destroy()

@@ -164,6 +164,15 @@ local complete,chapters=Journal.progress(Gear,returned.discovered)
 assert(#chapters==6 and complete==32)
 for i,n in chapters do assert(n==#Gear.chapters[i].items and n<=7) end
 assert(Career.save(returned,true))
+-- Rank is derived from each player's saved, authoritative discoveries only.
+local collector=profile()
+collector.uid=returned.uid
+assert(Career.enter(collector))
+local restored=Loot.view(collector,{},1811)
+assert(Journal.award(Journal.progress(Gear,restored.discovered))==4)
+assert(Journal.award(Journal.progress(Gear,Loot.view(winner,box,1811).discovered))==1)
+assert(Journal.award(Journal.progress(Gear,Loot.view(studio,{},1811).discovered))==0)
+assert(Career.save(collector,true))
 print("PASS: all 32 entries, migration, duplicates, full bags, personal progress, red signal and sale/reload")
 
 local runner=profile()
@@ -221,7 +230,6 @@ second.x=2
 survivor.bag={first,second}
 assert(not Loot.loss(survivor,true) and survivor.bag[1]==first and survivor.seq==0)
 print("PASS: value per cell, safe advice for full bags, both rotations, gaps and stable item indices")
-
 -- GP-01: a ground pickup can change eligibility while the chest stays open.
 for _,quick in {false,true} do
     local carrier,rival=profile(),profile()

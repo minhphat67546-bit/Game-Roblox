@@ -70,6 +70,22 @@ for p,cf in rotors do
     end
 end
 assert(moved==6 and total==48)
+local function gems(unit)
+    local count=0
+    for _,p in created do
+        if p.Name=="CollectionGem" and p.Parent.Name==unit and not p.Parent.dead and p.Transparency==0 then
+            assert(not p.CanCollide and not p.CanQuery and not p.CanTouch)
+            count+=1
+        end
+    end
+    return count
+end
+mod.award("A",2,"Nhà sưu tập")
+assert(gems("Dock_A")==2 and gems("Dock_B")==0)
+mod.award("B",1,"Nhà thám hiểm")
+assert(gems("Dock_A")==0 and gems("Dock_B")==1)
+mod.award("A",4,"Bậc thầy quỹ đạo")
+assert(gems("Dock_A")==4 and gems("Dock_B")==0)
 local roof=trim.Base_A
 roof.inWorld=false
 roof.AncestryChanged.fire()
@@ -77,7 +93,7 @@ assert(added.Dock_A.dead)
 local n=#created
 roof.inWorld=true
 docks.DescendantAdded.fire(roof)
-assert(#created>n)
+assert(#created>n and gems("Dock_A")==4)
 n=#created
 docks.DescendantAdded.fire(roof)
 assert(#created==n)

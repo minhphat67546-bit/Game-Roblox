@@ -1,6 +1,46 @@
 # LastCore
 
+[Theo dõi tiến độ giao diện Space Adventure](UI-TODO.md)
+
 Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (F5). Tệp này chứa bản đồ, mã, ảnh thu nhỏ và dữ liệu dựng vật phẩm. Không cần nhập GLB hay chạy Rojo để chơi thử.
+
+## 0.12.1 • Điện thoại chơi ngang
+
+[![Ba lô khi cầm điện thoại ngang](docs/UI-Bag.png)](docs/UI-Bag.png)
+
+Game dùng `StarterGui.ScreenOrientation = LandscapeSensor`. Có thể cầm máy ngang về bên trái hoặc bên phải. Khi đổi bên, giao diện cập nhật vùng an toàn và hủy thao tác kéo đang dở để tránh đặt nhầm ô.
+
+## 0.12 • Ba lô và album Index
+
+[![Túi an toàn và ba lô](docs/UI-Pack.png)](UI-TODO.md)
+
+[Rương](docs/UI-Loot.png) · [Ba lô ngang](docs/UI-Bag.png) · [Album](docs/UI-Album.png) · [Album ngang](docs/UI-Album-Phone.png) · [Cửa hàng](docs/UI-Shop.png) · [Tùy chọn](docs/UI-Options.png)
+
+Ảnh minh họa được dựng từ mã giao diện trong bài kiểm tra. Để thử trong Studio, mở tệp game và nhấn **F5**.
+
+1. Nhấn **B** để mở ba lô. Số xu cạnh đồng tiền là số dư chi tiêu. Giá trị trong túi là tổng giá các món trong ba lô. Chạm hoặc kéo món đồ vào ô trống, chọn **Thêm** để khóa món.
+2. Mở **Tùy chọn** để bật giá mỗi ô, tự xếp khi nhặt nhanh, chỉnh âm thanh, ánh sáng, giảm chuyển động hoặc tắt lời nhắc của Lumi.
+3. Nhấn **J** để xem Index. Chạm thẻ để ghim nơi tìm món đồ. Mỗi mốc 1, 8, 16 và 32 món khác nhau mở thêm một pha lê tại quầy kho. Hiện chỉ chủ căn cứ thấy phần trang trí.
+4. Ở quầy căn cứ, chọn **Mua đồ**. Chạm giá để xem số dư dự kiến rồi **Xác nhận** nếu muốn mua.
+
+Khi sửa biểu tượng trong `assets/ui/Pack.svg`, dùng `node scripts/pack_icons.cjs` với `@napi-rs/canvas` và Python `zstandard` để tạo lại `Pack.zst`. Sau đó chạy `python3 scripts/build.py`. Bản dựng bình thường dùng tệp nén có sẵn.
+
+## 0.11 • Space Adventure
+
+[![Giao diện điện thoại ngang](docs/UI-Landscape.png)](UI-TODO.md)
+
+[Tiến độ và kiểm thử](UI-TODO.md) · [Máy tính](docs/UI-Desktop.png) · [Điện thoại ngang](docs/UI-Landscape.png) · [Rương và ba lô](docs/UI-Loot.png)
+
+Ảnh trên minh họa bố cục từ mã giao diện và cảnh dựng căn cứ A. Mở tệp game trong Studio, nhấn **F5** để thử.
+
+1. Theo mũi tên vàng đến rương ngoài. Đứng phía trước và giữ **E** hoặc nút **Lục tìm** trên màn hình cảm ứng.
+2. Chờ kính lúp soi xong. Chạm vào một món hoặc kéo vào ba lô để nhận mảnh pin. Lấy thêm đồ từ cùng rương sẽ không cho thêm pin trong đợt đó.
+3. Lấy đồ từ rương thứ hai để đủ **2/2**. Khi đã lấy được pin lõi, đi theo chỉ dẫn về quầy kho của mình và gửi pin.
+4. Muốn tìm một món cụ thể, mở **Index** và ghim món đó. Bỏ ghim để tiếp tục tìm rương gần nhất. Khi mang pin lõi, giao diện ưu tiên đường về căn cứ.
+
+**Ba lô** hiện tổng giá từng món. Bật **Tùy chọn → Giá mỗi ô** để so giá theo diện tích. Mức độ hiếm thể hiện bằng màu viền. Ổ khóa vàng báo món đã khóa bán và bỏ.
+
+Trong lượt thử một người, bấm **Studio** phía dưới màn hình để mở nhóm nút tua thời gian và thử vật phẩm.
 
 ## 0.10 • Khoang cứu hộ và động cơ đuôi tàu
 
@@ -48,7 +88,7 @@ Trong **Tùy chọn**, bạn có thể bật hoặc tắt tự xếp, giá mỗi
 | Xếp theo kích thước | **G** xếp gọn. Bấm lại để hoàn tác khi trạng thái đồ chưa đổi. Bật **Tự xếp khi nhặt nhanh** nếu muốn xếp lại mỗi lần nhặt nhanh. |
 | Bảo vệ món | **L** khóa bán và bỏ. **Q** chuyển giữa ba lô và túi an toàn 2 × 2. Khóa không ngăn rơi đồ trong PvP. |
 | Tìm chỗ | Nếu hiện **Cất gợi ý**, xem món được viền vàng rồi bấm nút hoặc **Q** để cất. Chọn lại món trong rương để nhặt. |
-| So giá | Số trên mỗi món là xu/ô. Tắt **Giá mỗi ô** để hiện tên hoặc kích thước. Chọn món để xem cả giá bán và giá mỗi ô. |
+| So giá | Bật **Giá mỗi ô** để đổi từ tổng giá sang xu/ô. Chọn món để xem cả giá bán và giá mỗi ô. |
 | Ngắm đồ quý | Đồ vàng và đỏ đủ 50.000 xu có nút **Ngắm 3D** trong ba lô và túi an toàn. Xoay bằng cách kéo, thu phóng bằng con lăn, hai ngón hoặc nút **− / +**. |
 
 ## Tranh tài nguyên và PvP
