@@ -110,8 +110,10 @@ function M.clock(t)
     local slot=math.floor(math.max(0,t)/300)
     return slot,slot>0 and slot%6==0,(slot+1)*300,(math.floor(slot/6)+1)*1800
 end
-local function item(row,grade,risk)
-    return {name=row[1],value=row[2],w=row[3],h=row[4],icon=row[5],grade=grade,risk=risk}
+local function item(row,grade,risk,rand)
+    local baseValue=row[2]
+    local cond=if rand then cfg.rollCondition(rand) else 100
+    return {name=row[1],value=cfg.valuedPrice(baseValue,cond),baseValue=baseValue,cond=cond,w=row[3],h=row[4],icon=row[5],grade=grade,risk=risk}
 end
 -- Only called from the solo Studio branch. No profile is persisted there.
 function M.sample(p)
@@ -134,7 +136,7 @@ function M.draw(kind,rand)
         r=r-p
         if r<=0 then
             local options=cfg.items[g]
-            return item(options[rand(1,#options)],g,kind~="Outer")
+            return item(options[rand(1,#options)],g,kind~="Outer",rand)
         end
     end
 end
@@ -145,14 +147,14 @@ function M.collection(key,kind,rand)
     local roll=rand(1,10000)
     for _,entry in ipairs(entries) do
         roll=roll-entry.weight
-        if roll<=0 then return item(entry.row,entry.grade,kind~="Outer") end
+        if roll<=0 then return item(entry.row,entry.grade,kind~="Outer",rand) end
     end
 end
 function M.redDrop(world,slot,rand)
     if slot<=0 or slot%6~=0 then return end
     local index=rand(1,#cfg.labels)
     local key=string.format("Outer_%02d",index)
-    local it=item(cfg.red,6,false)
+    local it=item(cfg.red,6,false,rand)
     it.order,it.x,it.y=1,1,1
     local area=cfg.areas[math.ceil(index/2)]
     world[key]={key=key,kind="Outer",slot=slot,items={it},total=1,red=true,
@@ -171,12 +173,12 @@ local function create(key,kind,slot,rand)
     for i=1,n do
         local it
         if i==1 and extra then it=extra
-        elseif i==special then it=item(cfg.spec[district],features,kind~="Outer")
+        elseif i==special then it=item(cfg.spec[district],features,kind~="Outer",rand)
         else it=M.draw(kind,rand) end
         it.order=i
         if not put(box.items,"loot",it,true) then
-            local short=item(cfg.items[it.grade][2],it.grade,it.risk)
-            if short.w*short.h>1 then short=item(cfg.items[1][1],1,it.risk) end
+            local short=item(cfg.items[it.grade][2],it.grade,it.risk,rand)
+            if short.w*short.h>1 then short=item(cfg.items[1][1],1,it.risk,rand) end
             short.order=i
             assert(put(box.items,"loot",short,true))
         end
@@ -469,10 +471,10 @@ function M.disaster(slot,rand)
     local choices={1,2,3,4,5,6,7,8}
     for _=1,3 do
         local district=table.remove(choices,rand(1,#choices))
-        local items={item(cfg.spec[district],2,false)}
+        local items={item(cfg.spec[district],2,false,rand)}
         local grade=if rand(1,100)<=20 then 5 else rand(3,4)
         local pool=cfg.items[grade]
-        table.insert(items,item(pool[rand(1,#pool)],grade,false))
+        table.insert(items,item(pool[rand(1,#pool)],grade,false,rand))
         local angle=(2*district-1)*math.pi/8
         table.insert(wave.sites,{district=district, x=188*math.sin(angle), z=-188*math.cos(angle),
             drop={items=items,core=false,slot=slot,kind=kind,area=cfg.areas[district]}})

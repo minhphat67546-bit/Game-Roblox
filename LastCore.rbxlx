@@ -299,8 +299,10 @@ function M.clock(t)
     local slot=math.floor(math.max(0,t)/300)
     return slot,slot>0 and slot%6==0,(slot+1)*300,(math.floor(slot/6)+1)*1800
 end
-local function item(row,grade,risk)
-    return {name=row[1],value=row[2],w=row[3],h=row[4],icon=row[5],grade=grade,risk=risk}
+local function item(row,grade,risk,rand)
+    local baseValue=row[2]
+    local cond=if rand then cfg.rollCondition(rand) else 100
+    return {name=row[1],value=cfg.valuedPrice(baseValue,cond),baseValue=baseValue,cond=cond,w=row[3],h=row[4],icon=row[5],grade=grade,risk=risk}
 end
 -- Only called from the solo Studio branch. No profile is persisted there.
 function M.sample(p)
@@ -323,7 +325,7 @@ function M.draw(kind,rand)
         r=r-p
         if r<=0 then
             local options=cfg.items[g]
-            return item(options[rand(1,#options)],g,kind~="Outer")
+            return item(options[rand(1,#options)],g,kind~="Outer",rand)
         end
     end
 end
@@ -334,14 +336,14 @@ function M.collection(key,kind,rand)
     local roll=rand(1,10000)
     for _,entry in ipairs(entries) do
         roll=roll-entry.weight
-        if roll<=0 then return item(entry.row,entry.grade,kind~="Outer") end
+        if roll<=0 then return item(entry.row,entry.grade,kind~="Outer",rand) end
     end
 end
 function M.redDrop(world,slot,rand)
     if slot<=0 or slot%6~=0 then return end
     local index=rand(1,#cfg.labels)
     local key=string.format("Outer_%02d",index)
-    local it=item(cfg.red,6,false)
+    local it=item(cfg.red,6,false,rand)
     it.order,it.x,it.y=1,1,1
     local area=cfg.areas[math.ceil(index/2)]
     world[key]={key=key,kind="Outer",slot=slot,items={it},total=1,red=true,
@@ -360,12 +362,12 @@ local function create(key,kind,slot,rand)
     for i=1,n do
         local it
         if i==1 and extra then it=extra
-        elseif i==special then it=item(cfg.spec[district],features,kind~="Outer")
+        elseif i==special then it=item(cfg.spec[district],features,kind~="Outer",rand)
         else it=M.draw(kind,rand) end
         it.order=i
         if not put(box.items,"loot",it,true) then
-            local short=item(cfg.items[it.grade][2],it.grade,it.risk)
-            if short.w*short.h>1 then short=item(cfg.items[1][1],1,it.risk) end
+            local short=item(cfg.items[it.grade][2],it.grade,it.risk,rand)
+            if short.w*short.h>1 then short=item(cfg.items[1][1],1,it.risk,rand) end
             short.order=i
             assert(put(box.items,"loot",short,true))
         end
@@ -658,10 +660,10 @@ function M.disaster(slot,rand)
     local choices={1,2,3,4,5,6,7,8}
     for _=1,3 do
         local district=table.remove(choices,rand(1,#choices))
-        local items={item(cfg.spec[district],2,false)}
+        local items={item(cfg.spec[district],2,false,rand)}
         local grade=if rand(1,100)<=20 then 5 else rand(3,4)
         local pool=cfg.items[grade]
-        table.insert(items,item(pool[rand(1,#pool)],grade,false))
+        table.insert(items,item(pool[rand(1,#pool)],grade,false,rand))
         local angle=(2*district-1)*math.pi/8
         table.insert(wave.sites,{district=district, x=188*math.sin(angle), z=-188*math.cos(angle),
             drop={items=items,core=false,slot=slot,kind=kind,area=cfg.areas[district]}})
@@ -1469,6 +1471,39 @@ end
 
 cfg.starterWeapon = 4
 
+local conditionTiers={
+    {15,100,"Nguyên vẹn","68F6DF"},
+    {28,95,"Còn tốt","9EF3B8"},
+    {42,90,"Còn tốt","9EF3B8"},
+    {54,85,"Còn tốt","9EF3B8"},
+    {67,80,"Hao mòn","FFDA66"},
+    {77,75,"Hao mòn","FFDA66"},
+    {86,70,"Hao mòn","FFDA66"},
+    {93,60,"Hư hại","FF889A"},
+    {100,50,"Hư hại","FF889A"},
+}
+
+function cfg.rollCondition(rand)
+    local r=if rand then rand(1,100) else math.random(1,100)
+    for _,tier in ipairs(conditionTiers) do
+        if r<=tier[1] then return tier[2] end
+    end
+    return 100
+end
+
+function cfg.conditionInfo(cond)
+    local pct=if type(cond)=="number" then math.clamp(math.round(cond),1,100) else 100
+    for _,tier in ipairs(conditionTiers) do
+        if pct>=tier[2] then return {pct=pct,label=tier[3],color=tier[4]} end
+    end
+    return {pct=pct,label="Hư hại",color="FF889A"}
+end
+
+function cfg.valuedPrice(baseValue,cond)
+    local pct=if type(cond)=="number" then math.clamp(math.round(cond),1,100) else 100
+    return math.max(1,math.round(baseValue*pct/100))
+end
+
 function cfg.repairPlan(weaponId,dur,bag,vault)
     local spec=cfg.weapons[weaponId]
     if not spec then return nil end
@@ -1497,7 +1532,7 @@ end
 cfg.showcaseMin = 50000
 local legacy = {["Tinh thể nhật thực"]=1, ["Hạt sao băng"]=2, ["Di vật Mặt Trời"]=3, ["Trái tim cực quang"]=4}
 function cfg.displayId(it)
-    if not it or (it.grade~=5 and it.grade~=6) or it.value<cfg.showcaseMin then return nil end
+    if not it or (it.grade~=5 and it.grade~=6) or (it.baseValue or it.value)<cfg.showcaseMin then return nil end
     return legacy[it.name] or (it.icon>=76 and it.icon<=79 and it.icon or nil)
 end
 return cfg
@@ -1618,6 +1653,11 @@ function TradeUI.new(parent,ui)
                     local badge=box(b,4,5,52,22,ink,7)
                     label(badge,"Khóa",0,0,52,22,13,amber,true)
                 end
+                if it.cond and it.cond<100 then
+                    local condColor=hex(cfg.conditionInfo(it.cond).color)
+                    local condBox=box(b,68,5,44,22,ink,7)
+                    label(condBox,math.round(it.cond).."%",0,0,44,22,12,condColor,true)
+                end
             end
         end
         if #items==0 then
@@ -1641,7 +1681,9 @@ function TradeUI.new(parent,ui)
         end
         local it=items[selection]
         if not it then return nil,pages end
-        return {name=it.name,art=it,desc=cfg.grades[it.grade].."   •   "..it.w.." × "..it.h.." ô",
+        local cond=it.cond or 100
+        local condText=if cond<100 then ("  •  "..cond.."% (gốc "..money(it.baseValue or it.value)..")") else "  •  100%"
+        return {name=it.name,art=it,desc=cfg.grades[it.grade].."  •  "..it.w.."×"..it.h..condText,
             tone=hex(cfg.colors[it.grade]),amount=it.value,disabled=it.locked and "Đang khóa" or nil,
             op="sell",cmd={src=source,i=selection}},pages
     end
@@ -2148,6 +2190,13 @@ function Style.price(el,text,tile,it,amount,w,h)
     local caption=badge(text,tile,"Price",amount,3,h-22,w-6,19,size,white,true)
     backing(caption,ink,6)
     caption.BackgroundTransparency=.18
+    if it.cond and it.cond<100 then
+        local condColor=if it.cond>=85 then hex("9EF3B8") elseif it.cond>=70 then gold else hex("FF889A")
+        local x=if it.locked then 28 else 3
+        local condTag=badge(text,tile,"Condition",math.round(it.cond).."%",x,3,27,15,10,condColor,true)
+        backing(condTag,ink,5)
+        condTag.BackgroundTransparency=.18
+    end
     if it.locked then
         local lock=round(el(tile,4,4,23,23,ink),7)
         lock.Name="Locked"
@@ -4752,9 +4801,11 @@ displaySelection=function()
     info.TextSize=if sel then 13 else 14
     if sel then
         local w,h=sizeOf(sel)
+        local cond=sel.it.cond or 100
+        local condInfo=cfg.conditionInfo(cond)
         local name=sel.it.name..(locked and "  •  Đã khóa" or "")
         local prices=money(sel.it.value).." xu  •  "..money(Grid.unitValue(sel.it)).." xu/ô"
-        local detail=cfg.grades[sel.it.grade].."  "..w.."×"..h
+        local detail=cfg.grades[sel.it.grade].."  "..w.."×"..h.."  •  "..cond.."% ("..condInfo.label..")"
         info.Text=if layoutMode=="wide" then name.."\n"..detail.."\n"..prices
             else name.."\n"..detail.."  •  "..prices
         if sel.it.risk then info.Text=info.Text.."  •  Rủi ro" end
@@ -4858,7 +4909,7 @@ render=function()
         if recent and recent.order==st.found then
             local entry=cfg.byIcon[recent.icon]
             local new=entry and not (st.discovered and st.discovered[entry.code])
-            leftBottom.Text=(new and "MỚI  •  " or "")..recent.name.."  •  "..cfg.grades[recent.grade].."  •  "..money(recent.value).." xu"
+            leftBottom.Text=(new and "MỚI  •  " or "")..recent.name.."  •  "..cfg.grades[recent.grade].." ("..(recent.cond or 100).."%)  •  "..money(recent.value).." xu"
             leftBottom.TextColor3=hex(cfg.colors[recent.grade])
         end
         leftBottom:SetAttribute("NormalText",leftBottom.Text)

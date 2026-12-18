@@ -911,6 +911,18 @@ click("Source_safe")
 click("TradeAction")
 click("TradeAction")
 assert(net.op=="sell" and net.cmd.src=="safe")
+local wornSell=table.clone(changed)
+wornSell.seq+=1
+wornSell.event="market"
+wornSell.stall="sell"
+local wornGold=specimen(76,1,1)
+wornGold.baseValue=104960
+wornGold.cond=80
+wornGold.value=83968
+wornSell.bag={wornGold}
+notify(wornSell)
+assert(find(screen,"80%") and find(screen,"83.968 xu") and find(screen,"gốc 104.960"))
+changed.seq=wornSell.seq+1
 changed.event="end"
 changed.stall=nil
 notify(changed)
