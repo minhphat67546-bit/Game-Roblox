@@ -4,6 +4,20 @@
 
 Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (F5). Tệp này chứa bản đồ, mã, ảnh thu nhỏ và dữ liệu dựng vật phẩm. Không cần nhập GLB hay chạy Rojo để chơi thử.
 
+## Mục tiêu mua sắm trong bản thử
+
+Ở quầy nhà mình, mở **Mua đồ** để xem số xu còn thiếu cho vũ khí chưa sở hữu và cấp ba lô tiếp theo. Chọn giá để xem số dư sau khi mua, rồi bấm **Xác nhận**. Hai mục tiêu cùng dùng số xu đang có. Gửi đồ vào kho chỉ cất đồ. Muốn nhận xu, chọn món rồi bấm **Thêm → Bán**.
+
+| Vũ khí | Giá mua | Nâng ba lô | Phí nâng |
+|---|---:|---|---:|
+| Kiếm sao | 4.500 xu | 30 → 36 ô | 6.500 xu |
+| Trượng băng | 18.000 xu | 36 → 42 ô | 20.000 xu |
+| Cung nhật thực | 60.000 xu | 42 → 48 ô | 55.000 xu |
+
+Vật phẩm mới có giá bán bằng một nửa mức cũ. Số dư, trang bị, cấp đã nâng và giá bán của món đã lưu được giữ nguyên. Index hiển thị giá của vật phẩm mới. Hãy xem giá bán trên từng món trong ba lô hoặc kho khi bán đồ cũ. Phí nâng căn cứ, xác suất rơi và thời gian làm mới rương giữ nguyên.
+
+[Kết quả mô phỏng thu nhập và sức mua](docs/LastCore-P1.md#kinh-tế-và-mục-tiêu-mua-sắm)
+
 ## Bản thử P1 • Chuyến đầu tiên
 
 [Tiến độ mục 08–18 và phiếu chơi thử](docs/LastCore-P1.md) · [Bản đo trước thay đổi](https://github.com/minhphat67546-bit/Game-Roblox/tree/53c61e81e6bc2f52b5d13b58693c9061a49e765f)
@@ -107,7 +121,7 @@ Trong **Tùy chọn**, bạn có thể bật hoặc tắt tự xếp, giá mỗi
 | Bảo vệ món | **L** khóa bán và bỏ. **Q** chuyển giữa ba lô và túi an toàn 2 × 2. Khóa không ngăn rơi đồ trong PvP. |
 | Tìm chỗ | Nếu hiện **Cất & nhặt**, kiểm tra tên hai món rồi bấm nút hoặc **Q**. Máy chủ chỉ chuyển đồ khi cả hai món đều vừa. Khóa bán và bỏ được giữ nguyên. |
 | So giá | Bật **Giá mỗi ô** để đổi từ tổng giá sang xu/ô. Chọn món để xem cả giá bán và giá mỗi ô. |
-| Ngắm đồ quý | Đồ vàng và đỏ đủ 50.000 xu có nút **Ngắm 3D** trong ba lô và túi an toàn. Xoay bằng cách kéo, thu phóng bằng con lăn, hai ngón hoặc nút **− / +**. |
+| Ngắm đồ quý | Đồ vàng và đỏ đủ 25.000 xu có nút **Ngắm 3D** trong ba lô và túi an toàn. Xoay bằng cách kéo, thu phóng bằng con lăn, hai ngón hoặc nút **− / +**. |
 
 ## Tranh tài nguyên và PvP
 
@@ -149,12 +163,12 @@ LC79 là vật phẩm đỏ mới. Sau mỗi 30 phút tính từ lúc máy chủ
 
 | Mã | Vật phẩm | Ô | Giá bán | Soi |
 |---|---|---|---:|---:|
-| LC76 | La bàn thời gian | 2 × 2 | 104.960 xu | 4,6 giây |
-| LC77 | Trụ nhật hoa | 1 × 3 | 87.040 xu | 4,6 giây |
-| LC78 | Lò phản ứng sao | 3 × 3 | 194.560 xu | 4,6 giây |
-| LC79 | Lõi Xích Nhật | 3 × 2 | 325.000 xu | 6,5 giây |
+| LC76 | La bàn thời gian | 2 × 2 | 52.480 xu | 4,6 giây |
+| LC77 | Trụ nhật hoa | 1 × 3 | 43.520 xu | 4,6 giây |
+| LC78 | Lò phản ứng sao | 3 × 3 | 97.280 xu | 4,6 giây |
+| LC79 | Lõi Xích Nhật | 3 × 2 | 162.500 xu | 6,5 giây |
 
-Mốc ngắm và cầm là 50.000 xu cho đồ vàng hoặc đỏ, chỉnh tại `cfg.showcaseMin` trong `src/shared/Gear.luau`. Khi Roblox không cho phép EditableImage hoặc EditableMesh, game dùng biểu tượng pixel và mô hình ghép từ Part. Để dùng ảnh và mô hình chi tiết khi phát hành, xem **Experience Settings → Security → Allow Mesh / Image APIs** trong Studio và [điều kiện của Roblox](https://create.roblox.com/docs/reference/engine/classes/EditableMesh).
+Mốc ngắm và cầm là 25.000 xu cho đồ vàng hoặc đỏ, chỉnh tại `cfg.showcaseMin` trong `src/shared/Gear.luau`. Khi Roblox không cho phép EditableImage hoặc EditableMesh, game dùng biểu tượng pixel và mô hình ghép từ Part. Để dùng ảnh và mô hình chi tiết khi phát hành, xem **Experience Settings → Security → Allow Mesh / Image APIs** trong Studio và [điều kiện của Roblox](https://create.roblox.com/docs/reference/engine/classes/EditableMesh).
 
 ## Phát triển
 

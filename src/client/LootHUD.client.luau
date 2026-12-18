@@ -553,6 +553,27 @@ local function commands(own,locked,free)
     menu:update(st,sel,own,removable,perCell,soundEnabled,lightEnabled,count,#cfg.collection,reduced,lumi)
 end
 
+-- Compare each goal to actual cash. Unsold loot and locked items are not funds.
+local function shopGoals()
+    local goals={}
+    local function goal(label,price)
+        local left=price-st.cash
+        table.insert(goals,label.."  •  "..(if left>0 then "Thiếu "..money(left).." xu" else "Đủ xu"))
+    end
+    for i,weapon in ipairs(cfg.weapons) do
+        if not st.owned[tostring(i)] and st.weapon~=i then
+            goal(weapon[1],weapon[2])
+            break
+        end
+    end
+    local pack=cfg.packFee[st.packLv]
+    if pack then goal("Ba lô cấp "..(st.packLv+1),pack) end
+    if #goals<2 and cfg.baseFee[st.baseLv] then
+        goal("Căn cứ cấp "..(st.baseLv+1),cfg.baseFee[st.baseLv])
+    end
+    return if #goals>0 then table.concat(goals,"\n") else "Đã nâng tối đa. Chọn vũ khí để trang bị."
+end
+
 displaySelection=function()
     focus.Parent=sel and tiles[sel.src] and tiles[sel.src][sel.i] or nil
     local own=sel and sel.src~="loot" and (sel.src~="vault" or st.home)
@@ -615,7 +636,7 @@ displaySelection=function()
                 help=if input.TouchEnabled then "Chạm vào món vừa soi để lấy 1 mảnh pin." else "Kéo một món vào ba lô để lấy 1 mảnh pin."
             end
         end
-        if tab=="shop" then info.Text="Chọn giá để xem số dư trước khi mua."
+        if tab=="shop" then info.Text=shopGoals()
         elseif st.core and st.home then info.Text="Bấm Gửi + pin để giao pin và cất đồ."
         elseif st.core then info.Text="Đang giữ pin lõi. Về kho để giao."
         elseif st.home and not st.baseLit and #st.bag>0 then info.Text="Gửi đồ để bật đèn. Đồ vẫn ở trong kho."

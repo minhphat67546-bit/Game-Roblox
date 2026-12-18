@@ -6,7 +6,7 @@
 
 - **Bảng nhiệm vụ.** Ở vùng hiển thị 1.096 × 605 px, lề phải tăng từ 16 lên 216 px. Bài thử kiểm tra cả Bỏ qua, Chỉ đường, Về nhà và Tìm tiếp khi hiện danh sách. Màn hình hẹp dành phần còn lại sau ví và các nút bên trái. Cần kiểm tra lại trong Studio khi danh sách dài.
 - **Mảnh pin.** Mỗi rương ngoài cho một mảnh khi lấy món đầu thành công trong đợt. Lời nhắc ở rương, trên đảo và ở phòng máy đã khớp nhau. Có thể đổi rương ngay hoặc chờ rương cũ làm mới. Đã thử lấy hai món tại Outer_01 trong một đợt, rồi lấy lại ở chính rương này sau mốc 300 giây và mở phòng máy.
-- **Ba lô.** Sau khi nhặt nhanh hoặc Nhặt tất cả gặp món chưa vừa, kiểm tra món viền vàng rồi bấm **Cất & nhặt** hoặc **Q**. Máy chủ kiểm tra cả túi an toàn và ba lô trước khi chuyển. Nếu một bên không vừa, cả hai món ở nguyên chỗ. Nếu không có gợi ý, thử món nhỏ hơn hoặc chọn Về nhà. Giá, dung lượng, lịch làm mới và tỷ lệ rơi giữ nguyên.
+- **Ba lô.** Sau khi nhặt nhanh hoặc Nhặt tất cả gặp món chưa vừa, kiểm tra món viền vàng rồi bấm **Cất & nhặt** hoặc **Q**. Máy chủ kiểm tra cả túi an toàn và ba lô trước khi chuyển. Nếu một bên không vừa, cả hai món ở nguyên chỗ. Nếu không có gợi ý, thử món nhỏ hơn hoặc chọn Về nhà. Dung lượng, lịch làm mới và tỷ lệ rơi giữ nguyên. Xem [giá mới và kết quả thử](#kinh-tế-và-mục-tiêu-mua-sắm).
 
 ### Thử lại lần đầu gặp món không vừa
 
@@ -58,7 +58,7 @@ Bắt đầu tính khi điều khiển được nhân vật. Để người chơ
 | 4 | | | | | | | | |
 | 5 | | | | | | | | |
 
-Nếu hụt mục tiêu, ưu tiên sửa bước nhiều người kẹt nhất rồi thử lại. Chờ kết quả này trước khi đổi nhịp lõi, sự kiện hoặc giá cửa hàng theo P2.
+Nếu hụt mục tiêu, ưu tiên sửa bước nhiều người kẹt nhất rồi thử lại. Ghi riêng món mua đầu tiên, số chuyến đã đi và số xu còn thiếu khi người chơi dừng. Chờ kết quả trước khi đổi nhịp lõi và sự kiện.
 
 ## Cách đọc dữ liệu mục 08
 
@@ -104,18 +104,46 @@ Mở Output phía máy chủ và lọc `[LC18]`. Chạy một phiên mới cho m
 - pass yêu cầu cùng một người mở trong 60 giây và về có đồ trong 300 giây. late là quá hạn, incomplete là thoát khi chưa đủ mốc. Bỏ các lượt excluded do tua giờ hoặc nhận đồ mẫu, kể cả khi trước đó đã hiện pass. Nếu dừng Studio trước khi có Exit, dùng các mốc đã quan sát. Không tính thao tác tự di chuyển nhân vật bằng lệnh là lượt chơi tự nhiên.
 - Chỉ in ở Studio. Không lưu tên, tài khoản hay gửi các dòng này lên Analytics. Đếm 5 lượt độc lập, ghi riêng điện thoại và máy tính. Chưa có dữ liệu quan sát để kết luận đạt 4/5.
 
-## Mô phỏng chuẩn bị cho mục 20, 25 và 26
+## Kinh tế và mục tiêu mua sắm
 
-[Bảng kết quả](LastCore-economy.csv) gồm 36 tổ hợp, mỗi tổ hợp 250 đợt với 2, 4 hoặc 8 hồ sơ. Tổng cộng 42.000 chuyến giả lập. Chạy `lune run tests/economy.luau 8311 250` và thêm đối số `batch` cho lần thứ hai.
+Bản thử cho người chơi lựa chọn giữa mua kiếm sớm và tích xu để mở thêm 6 ô. Vật phẩm mới bán được 50% giá cũ. Cửa hàng tính số xu còn thiếu cho từng mục tiêu bằng tiền đã có trong ví. Món chưa bán chưa được cộng vào ví.
 
-| Vòng ngoài, 8 người mới | Nhặt từng món | Tự xếp và nhặt tất cả |
+| Hạng mục | Trước | Bản thử |
 |---|---:|---:|
-| Xu ròng mỗi chuyến | 10.274 | 11.671 |
-| Thời gian chuyến, giây | 59,5 | 63,9 |
-| Kẹt khi vẫn còn ô trống | 83,5% | 27,9% |
-| Kẹt khi kín mọi ô | 12,2% | 65,5% |
-| Đủ tiền mua cả kiếm và ba lô | 100% | 100% |
+| Kiếm sao | 1.400 | 4.500 |
+| Nâng ba lô lên cấp 2 | 2.000 | 6.500 |
+| Tổng hai mục tiêu đầu | 3.400 | 11.000 |
+| Trượng băng | 8.100 | 18.000 |
+| Cung nhật thực | 32.000 | 60.000 |
+| Nâng ba lô lên cấp 3 | 8.000 | 20.000 |
+| Nâng ba lô lên cấp 4 | 24.500 | 55.000 |
 
-Nhặt từng món dừng ở lần đầu không vừa. Chế độ batch chờ soi cả rương, tự xếp và thử các món còn lại trước khi dừng. Đây là hai chiến lược khác nhau, chưa tách riêng hiệu quả từng tính năng. packed_pct tính tất cả túi kín, hai cột blocked tính tỷ lệ chuyến bị từ chối vì thiếu chỗ. walk_s dùng đường thẳng, wait_s là thời gian còn lại tới đợt sau, zero_income_pct tính chuyến không có xu bán đồ. Mô hình bán hết đồ và giả định rủi ro theo số người. Chưa có dữ liệu hành vi mua hoặc khác biệt thiết bị. Giữ giá 1.400 và 2.000 xu để đối chiếu.
+Đơn vị là xu. Phí nâng căn cứ vẫn là 1.800, 7.000 và 23.000 xu. Giữ nguyên tiền, vật phẩm, trang bị và cấp đã lưu. Máy chủ dùng giá ghi trên từng vật phẩm khi bán. Index hiển thị bảng giá mới. Ngưỡng ngắm đồ giảm cùng tỷ lệ để giữ tính năng 3D cho các món vàng và đỏ.
 
-`lune run tests/windows.luau` thử riêng đồng hồ lõi 30/5 và 10/3 phút, lệnh đến sát giờ đóng và hết hạn. Trong khoảng sau phút 0 tới hết phút 60 có 2 hoặc 6 lần mở, LC79 vẫn xuất hiện 2 lần và thời tiết 1 lần. Với 8 người mới ở tuyến lõi, batch cho trung bình 0,464 pin giao mỗi đợt và 7.468 xu mỗi người mỗi đợt. Nếu các đợt độc lập và ai cũng kịp tham gia từ đầu, ước tính mỗi giờ lần lượt là 0,928 hoặc 2,784 pin cả nhóm và 14.936 hoặc 44.808 xu mỗi người. Đây là phép nhân theo tần suất, chưa mô phỏng người vào muộn trong số liệu thu nhập. Chưa đổi lịch thật. Chờ mục 18 trước khi thử trong game.
+### Mục 25 và 26 · Vòng ngoài với 8 người mới
+
+Mỗi dòng mô phỏng 250 nhóm, tổng 2.000 chuyến mỗi cấu hình. Mỗi người bắt đầu với 0 xu và ba lô 30 ô. Mô hình đi đường thẳng, có thể bị va chạm một lần và bán hết đồ mang về. Chuyến thường ghé tối đa bốn rương. Chuyến ngắn quay về sau hai rương.
+
+| Cách chơi | Xu ròng trung bình | Đủ tiền mua kiếm | Đủ tiền nâng túi | Đủ cả hai sau 1 chuyến | Ước tính đủ cả hai sau 2 chuyến |
+|---|---:|---:|---:|---:|---:|
+| Tự xếp, giá cũ | 11.357 | 100% | 100% | 100% | 100% |
+| Tự xếp, giá mới | 5.679 | 75,9% | 26,8% | 0,5% | 50,5% |
+| Hai rương, tự xếp | 3.859 | 24,4% | 8,2% | 0,2% | 9,1% |
+| Nhặt tất cả | 5.835 | 81,0% | 29,4% | 0,6% | 55,7% |
+| Dùng Cất & nhặt khi có gợi ý | 6.234 | 88,3% | 36,0% | 1,3% | 69,4% |
+| Tắt tự xếp | 5.137 | 57,7% | 18,2% | 0,3% | 33,1% |
+
+Nếu chỉ giảm một nửa giá bán và giữ giá cửa hàng cũ, 99,2% chuyến tự xếp trong mẫu vẫn đủ mua cả hai. Với giá mới, chạy lại bằng hạt giống 1209 trên 750 nhóm 8 người cho 5.705 xu mỗi chuyến và 0,5% đủ mua cả hai ngay. Mức này dành cho bản thử. Cần quan sát người mới có biết bán đồ, chọn mục tiêu và tiếp tục chơi sau lần về quầy đầu hay không.
+
+### Cách kiểm tra
+
+[Bảng mô phỏng](LastCore-economy.csv) có 75 cấu hình và 87.500 chuyến. Chạy `lune run tests/economy.luau 8311 250 auto` rồi thay `auto` lần lượt bằng `legacy`, `batch`, `protect` và `first`. So sánh giá cũ bằng cùng lệnh ở [bản trước thay đổi](https://github.com/minhphat67546-bit/Game-Roblox/tree/582890e8eb28d1adcb0427458ba8e33e17e10ba4) với chế độ `auto`. Chạy `lune run tests/economy.luau 1209 750 auto` để kiểm tra trên mẫu khác.
+
+- `auto` và `legacy` nhặt từng món, dừng ở lần đầu không vừa, tương ứng bật và tắt tự xếp. `recoverable_count` chỉ đo lần thử lại trên bản sao ở chế độ `auto`.
+- `first` tự xếp và ghé tối đa hai rương ngoài. `batch` chờ soi cả rương rồi Nhặt tất cả. `protect` tự xếp và xác nhận Cất & nhặt nếu được gợi ý, tính cả tiền bán đồ trong túi an toàn. Chưa tính thời gian bấm nút hoặc bán từng món.
+- `sword_pct` và `bag_pct` so từng giá riêng với thu nhập của một chuyến. `both_pct` dùng tổng 11.000 xu. `both_in_two_pct` ghép mọi cặp chuyến độc lập của cùng cấu hình, giữ nguyên trang bị và giả định chưa chi tiền giữa hai chuyến. Đây là sức mua ước tính. Chưa có số liệu hành vi mua của người thật.
+- `blocked_full_pct` tính kẹt khi kín túi và `blocked_free_pct` tính kẹt khi còn ô trống. `sword_min` và `bag_min` giả định một chuyến mỗi đợt. Người chơi có thể đi tìm các rương khác trong lúc chờ.
+
+### Mục 20 · Nhịp lõi
+
+`lune run tests/windows.luau` so chu kỳ 30/5 phút và 10/3 phút. Tới hết phút 60 có 2 hoặc 6 lần mở, LC79 vẫn xuất hiện 2 lần và thời tiết 1 lần. Với 8 người mới ở tuyến lõi, Nhặt tất cả cho trung bình 0,464 pin giao mỗi đợt và 3.734 xu mỗi người mỗi đợt. Tuyến này giả định đã có hai mảnh. Giữ lịch trong game ở 30/5 phút.

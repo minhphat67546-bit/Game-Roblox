@@ -391,10 +391,10 @@ print("PASS: chest actions, standalone Index button and J return directly to isl
 services.RunService.RenderStepped.fire(.016)
 frame("loot")
 assert(atlases==1 and find(screen,"PackIcon0").ImageContent)
-assert(line("BagSpace")=="26 / 30 ô" and line("BagValue")=="418.710 xu")
+assert(line("BagSpace")=="26 / 30 ô" and line("BagValue")=="209.355 xu")
 assert(math.abs(find(screen,"CapacityMeter").Size.X.Scale-26/30)<.001)
 
-assert(find(find(screen,"Grid_bag"),"104.960"))
+assert(find(find(screen,"Grid_bag"),"52.480"))
 assert(find(find(screen,"Grid_bag"),"Locked") and find(find(screen,"Grid_bag"),"Rarity"))
 click("An toàn")
 frame("pack")
@@ -439,7 +439,7 @@ net.OnClientEvent.fire(state)
 assert(find(find(screen,"AutoPack"),"Bật"))
 click("Giá mỗi ô")
 assert(find(find(screen,"ShowPrices"),"Bật"))
-assert(find(find(screen,"Grid_bag"),"26.240"))
+assert(find(find(screen,"Grid_bag"),"13.120"))
 click("Giá mỗi ô")
 click("Âm thanh tìm đồ")
 click("Ánh sáng đồ vàng, đỏ")
@@ -656,9 +656,9 @@ for _,size in ipairs(sizes) do
         input.InputEnded.fire(choice)
         click("Thêm")
         frame()
-        assert(find(screen,"Bán  •  104.960 xu"))
+        assert(find(screen,"Bán  •  52.480 xu"))
         net.op=nil
-        click("Bán  •  104.960 xu")
+        click("Bán  •  52.480 xu")
         assert(not net.op)
         click("Xác nhận bán")
         assert(net.op=="sell" and net.cmd.i==2 and net.seq==state.seq)
@@ -668,13 +668,15 @@ for _,size in ipairs(sizes) do
         click("Mua đồ")
         frame(if level==1 then "shop"..size[1] else nil)
         if level==1 then
+            assert(line("PackHint"):find("Kiếm sao  •  Đủ xu") and line("PackHint"):find("Ba lô cấp 2  •  Đủ xu"))
+            assert(find(find(screen,"Buy_weapon1"),"4.500 xu"))
             net.op=nil
             click("Buy_pack0")
             assert(not net.op and find(screen,"Xác nhận"))
             click("Buy_base0")
-            assert(not net.op and find(find(screen,"Buy_pack0"),"2.000 xu"))
+            assert(not net.op and find(find(screen,"Buy_pack0"),"6.500 xu"))
             click("Buy_pack0")
-            assert(line("PackHint"):find("Còn lại 372.020 xu",1,true))
+            assert(line("PackHint"):find("Còn lại 367.520 xu",1,true))
             frame("buy"..size[1])
             click("Buy_pack0")
             assert(net.op=="pack" and net.seq==state.seq)
@@ -833,7 +835,7 @@ core.autoPack=false
 core.canUndo=false
 core.delivered=0
 local function medkit(x)
-    return {name="Túi cứu thương",value=1640,grade=2,w=2,h=2,x=x,y=1,icon=11}
+    return {name="Túi cứu thương",value=820,grade=2,w=2,h=2,x=x,y=1,icon=11}
 end
 core.bag={medkit(1),medkit(4),specimen(73,6,1)}
 core.bag[3].locked=true
@@ -850,7 +852,7 @@ screen.AbsoluteSize=r.Vector2.new(812,605)
 resize.fire()
 notify(core)
 frame("homeQA")
-assert(line("BagSpace")=="10 / 30 ô" and line("BagValue")=="20.560 xu")
+assert(line("BagSpace")=="10 / 30 ô" and line("BagValue")=="10.280 xu")
 assert(line("PackHint")=="Bấm Gửi + pin để giao pin và cất đồ.")
 click("ClosePack")
 assert(line("NextStep")=="Mở kho và chọn Gửi + pin" and listEnabled)
@@ -895,12 +897,34 @@ print("PASS: player list restored on dismiss, death and teardown, correct core h
 fresh.event="locker"
 fresh.home=true
 fresh.cash=100
+fresh.weapon=0
 fresh.seq+=1
 notify(fresh)
 click("Mua đồ")
+assert(line("PackHint")=="Kiếm sao  •  Thiếu 4.400 xu\nBa lô cấp 2  •  Thiếu 6.400 xu")
 net.op=nil
 click("Buy_pack0")
-assert(not net.op and not find(screen,"Xác nhận") and line("PackHint"):find("Thiếu 1.900 xu",1,true))
+assert(not net.op and not find(screen,"Xác nhận") and line("PackHint"):find("Thiếu 6.400 xu",1,true))
+fresh.event="moved"
+fresh.cash=4500
+fresh.seq+=1
+notify(fresh)
+assert(line("PackHint")=="Kiếm sao  •  Đủ xu\nBa lô cấp 2  •  Thiếu 2.000 xu")
+click("Buy_weapon1")
+assert(not net.op and line("PackHint"):find("Còn lại 0 xu",1,true))
+click("Buy_weapon1")
+assert(net.op=="weapon" and net.cmd==1 and net.seq==fresh.seq)
+fresh.owned={["1"]=true}
+fresh.weapon=1
+fresh.cash=0
+fresh.seq+=1
+notify(fresh)
+assert(line("PackHint"):find("Trượng băng  •  Thiếu 18.000 xu",1,true))
+fresh.owned={["1"]=true,["2"]=true,["3"]=true}
+fresh.packLv,fresh.baseLv=4,4
+fresh.seq+=1
+notify(fresh)
+assert(line("PackHint"):find("Đã nâng tối đa"))
 print("PASS: album badges and ranks, Lumi and motion toggles, shop price change, confirmation and insufficient funds")
 
 key("B")

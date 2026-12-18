@@ -1,9 +1,13 @@
--- GP-06. Run from the project root: lune run tests/economy.luau 8311 250
+-- GP-06. lune run tests/economy.luau 8311 250 [legacy|auto|batch|protect|first]
 -- Each group races for one route per window. Prices, grids, scans, chest
 -- ownership, loss and sales all come from the place. No live profiles.
 local args=require("@lune/process").args
-local batch=args[3]=="batch"
-local auto=args[3]=="auto"
+local mode=args[3] or "legacy"
+local batch=mode=="batch"
+local auto=mode=="auto"
+local protect=mode=="protect"
+local first=mode=="first"
+assert(batch or auto or protect or first or mode=="legacy","unknown strategy")
 local seed=tonumber(args[1]) or 8311
 local runs=tonumber(args[2]) or 250
 assert(runs>=1 and runs%1==0)
@@ -24,7 +28,8 @@ for unit,store in sim.stores do
         table.sort(left)
         local pos=store.Position
         local route={}
-        while #route<4 and #left>0 do
+        local length=if kind=="Core" then 1 elseif first and kind=="Outer" then 2 else 4
+        while #route<length and #left>0 do
             local best,minimum=nil,math.huge
             for i,key in left do
                 local d=distance(pos,sim.lids[key].Position)
@@ -34,7 +39,7 @@ for unit,store in sim.stores do
             table.insert(route,key)
             pos=sim.lids[key].Position
         end
-        assert(#route==(if kind=="Core" then 1 else 4))
+        assert(#route==length)
         routes[unit][kind]=route
     end
 end
@@ -93,6 +98,15 @@ local function action(r,world,kind)
         cmd.found=box.total
         local ok,reason,_,_,blocked=Loot.manage(p,batch and "takeAll" or "move",cmd,false,p.seq,r.time)
         assert(ok or blocked,reason)
+        if blocked and protect then
+            local it=box.items[1]
+            cmd.protect=Grid.suggest(p.bag,Loot.rows(p,"bag"),p.safe,it)
+            if cmd.protect then
+                cmd.order=it.order
+                assert(Loot.manage(p,"move",cmd,false,p.seq,r.time))
+                blocked=false
+            end
+        end
         if blocked then
             if auto then r.recovered=retry(p,cmd,r.time) end
             r.full=true
@@ -116,7 +130,7 @@ local function race(kind,n,equipped,start,stats)
         local pos=sim.stores[unit].Position
         local p=Loot.new()
         p.uid=uid
-        p.autoPack=batch or auto
+        p.autoPack=mode~="legacy"
         if kind~="Outer" then p.cells=2 end
         if equipped then p.packLv=4 p.weapon=3 end
         local r={p=p,route=routes[unit][kind],index=0,home=pos,pos=pos,
@@ -141,6 +155,7 @@ local function race(kind,n,equipped,start,stats)
             stats.gross+=it.value
             used+=it.w*it.h
         end
+        for _,it in p.safe do stats.gross+=it.value end
         local capacity=6*Loot.rows(p,"bag")
         stats.fill+=used/capacity
         if used==capacity then stats.packed+=1 end
@@ -155,8 +170,10 @@ local function race(kind,n,equipped,start,stats)
         if r.hit then
             if kind=="Outer" then Loot.jostle(p,r.time) else Loot.loss(p,true) end
         end
-        while #p.bag>0 do
-            assert(Loot.manage(p,"sell",{src="bag",i=1},true,p.seq,r.time))
+        for _,src in {"bag","safe"} do
+            while #p[src]>0 do
+                assert(Loot.manage(p,"sell",{src=src,i=1},true,p.seq,r.time))
+            end
         end
         if p.core then assert(Loot.manage(p,"all",0,true,p.seq,r.time)) end
         if p.cash==0 then stats.empty+=1 end
@@ -200,14 +217,30 @@ local function afford(stats,fee)
     return 100*count/#stats.trips
 end
 
-print(string.format("seed=%d runs=%d sword=%d bag=%d",seed,runs,gear.weapons[1][2],gear.packFee[1]))
-local extra=if auto then ",blocked_count,recoverable_count" else ""
-print("route,players,kit,gross,net,seconds,net_per_active_min,net_per_calendar_min,used_pct,packed_pct,blocked_pct,sword_min,bag_min,both_pct,both_if_4200_6000_pct,sword_if_4200_pct,bag_if_6000_pct,mode,walk_s,wait_s,blocked_full_pct,blocked_free_pct,zero_income_pct,pins_per_window"..extra)
+-- All ordered pairs of independent trips with unchanged equipment. The
+-- player saves up for both purchases without spending after the first trip.
+local function affordInTwo(stats,fee)
+    local income={}
+    for _,trip in stats.trips do table.insert(income,trip.cash) end
+    table.sort(income)
+    local j,success=#income,0
+    for _,amount in income do
+        while j>0 and income[j]+amount>=fee do j-=1 end
+        success+=#income-j
+    end
+    return 100*success/(#income*#income)
+end
+local swordPrice,bagPrice=gear.weapons[1][2],gear.packFee[1]
+local both=swordPrice+bagPrice
+print(string.format("seed=%d runs=%d sword=%d bag=%d",seed,runs,swordPrice,bagPrice))
+print("route,players,kit,gross,net,seconds,net_per_active_min,net_per_calendar_min,used_pct,packed_pct,blocked_pct,sword_min,bag_min,both_pct,sword_pct,bag_pct,both_in_two_pct,mode,walk_s,wait_s,blocked_full_pct,blocked_free_pct,zero_income_pct,pins_per_window,blocked_count,recoverable_count")
 for index,kind in {"Outer","Inner","Core"} do
+    if first and kind~="Outer" then continue end
     local start=if kind=="Core" then Loot.interval else 0
     local period=if kind=="Core" then Loot.interval else Loot.period
     for _,n in {2,4,8} do
         for _,equipped in {false,true} do
+            if first and equipped then continue end
             local stats={recovered=0,gap=0,noSpace=0,empty=0,walk=0,delivered=0,gross=0,cash=0,time=0,fill=0,packed=0,full=0,trips={}}
             for run=1,runs do
                 math.randomseed(seed+1000000*index+100000*n+run)
@@ -217,17 +250,17 @@ for index,kind in {"Outer","Inner","Core"} do
             assert(count==n*runs and stats.gross>=stats.cash and stats.time>0)
             assert(stats.full==stats.noSpace+stats.gap and stats.walk<=stats.time)
             assert(stats.delivered<=runs)
-            local sword=minutes(stats,gear.weapons[1][2],start,period)
-            local bag=minutes(stats,gear.packFee[1],start,period)
+            local sword=minutes(stats,swordPrice,start,period)
+            local bag=minutes(stats,bagPrice,start,period)
             print(string.format("%s,%d,%s,%.0f,%.0f,%.1f,%.0f,%.0f,%.1f,%.1f,%.1f,%s,%s,%.1f,%.1f,%.1f,%.1f",
                 kind,n,if equipped then "bow" else "new",stats.gross/count,stats.cash/count,
                 stats.time/count,60*stats.cash/stats.time,60*stats.cash/count/period,100*stats.fill/count,
                 100*stats.packed/count,100*stats.full/count,sword,bag,
-                afford(stats,gear.weapons[1][2]+gear.packFee[1]),afford(stats,4200+6000),
-                afford(stats,4200),afford(stats,6000))..string.format(",%s,%.1f,%.1f,%.1f,%.1f,%.1f,%.3f",
-                if batch then "batch" elseif auto then "auto" else "legacy",stats.walk/count,period-stats.time/count,
+                afford(stats,both),afford(stats,swordPrice),
+                afford(stats,bagPrice),affordInTwo(stats,both))..string.format(",%s,%.1f,%.1f,%.1f,%.1f,%.1f,%.3f",
+                mode,stats.walk/count,period-stats.time/count,
                 100*stats.noSpace/count,100*stats.gap/count,100*stats.empty/count,stats.delivered/runs)
-                ..(if auto then string.format(",%d,%d",stats.full,stats.recovered) else ""))
+                ..string.format(",%d,%s",stats.full,if auto then tostring(stats.recovered) else ""))
         end
     end
 end
