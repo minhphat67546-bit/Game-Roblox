@@ -28,6 +28,14 @@ local function findSlot(arr,k,it,autoTurn,p)
         w,h=h,w
     end
 end
+local function place(arr,it,x,y,turn)
+    if turn then
+        it.rotated=not it.rotated
+        it.w,it.h=it.h,it.w
+    end
+    it.x,it.y=x,y
+    table.insert(arr,it)
+end
 local function put(arr,k,it,autoTurn,p)
     if k=="bag" and p and p.autoPack then
         local plan=Packing.plan(arr,M.rows(p,k),it)
@@ -39,12 +47,7 @@ local function put(arr,k,it,autoTurn,p)
     end
     local x,y,turn=findSlot(arr,k,it,autoTurn,p)
     if not x then return false end
-    if turn then
-        it.rotated=not it.rotated
-        it.w,it.h=it.h,it.w
-    end
-    it.x,it.y=x,y
-    table.insert(arr,it)
+    place(arr,it,x,y,turn)
     return true
 end
 function M.new()
@@ -166,7 +169,10 @@ end
 function M.open(p,world,key,kind,t,rand)
     local slot,on=M.clock(t)
     if kind=="Core" and not on then return false,"Chưa tới đợt mở lõi." end
-    if kind~="Outer" and p.cells<2 then return false,"Nhặt đồ ở 2 rương ngoài khác nhau để mở rương phòng máy." end
+    if kind~="Outer" and p.cells<2 then
+        return false,if p.cells==0 then "Cần 2 mảnh pin. Mỗi rương ngoài cho 1 mảnh mỗi đợt."
+            else "Cần thêm 1 mảnh. Tìm rương khác hoặc chờ rương cũ có đồ mới."
+    end
     if kind=="Core" and p.core and (not world[key] or world[key].owner~=p.uid or world[key].slot~=slot) then
         return false,"Hãy giao pin lõi trước."
     end
@@ -213,7 +219,24 @@ local function transfer(p,cmd,home,t)
     if first and b.kind=="Core" and p.core then return false,"Hãy giao pin lõi trước." end
     -- Quick pickups may compact the bag if explicitly enabled. A manual drop
     -- always commits the exact coordinates shown in the preview.
-    if cmd.quick==true then
+    if cmd.protect~=nil then
+        -- One explicit pickup. Check both destinations against the same
+        -- inventory revision before touching either container or the chest.
+        if not b or cmd.quick~=true or cmd.order~=it.order or not integer(cmd.protect) then
+            return false,"Chọn lại món trong rương."
+        end
+        local saved=p.bag[cmd.protect]
+        if not saved then return false,"Chọn lại món cần cất." end
+        local sx,sy,sturn=findSlot(p.safe,"safe",saved,true,p)
+        if not sx then return false,"Túi an toàn không còn chỗ vừa món này." end
+        local remaining=table.clone(p.bag)
+        table.remove(remaining,cmd.protect)
+        local x,y,turn=findSlot(remaining,"bag",it,true,p)
+        if not x then return false,"Vẫn thiếu chỗ. Chưa chuyển đồ.",nil,nil,true end
+        table.remove(p.bag,cmd.protect)
+        place(p.safe,saved,sx,sy,sturn)
+        place(p.bag,it,x,y,turn)
+    elseif cmd.quick==true then
         if src=="bag" and dst=="safe" then
             if it.w>2 or it.h>2 then return false,"Món này quá lớn cho túi an toàn 2 × 2." end
             if not put(p.safe,"safe",it,true,p) then return false,"Túi an toàn không còn chỗ vừa món này." end
@@ -247,6 +270,7 @@ local function transfer(p,cmd,home,t)
         msg=if p.cells==2 then "Đủ 2 mảnh để mở rương phòng máy" else msg.."  +  1 mảnh pin"
     end
     if first and b.kind=="Core" then msg=msg.."  +  Pin lõi" end
+    if cmd.protect then msg="Đã cất "..p.safe[#p.safe].name.." an toàn • "..msg end
     local event=first and (b.red and "red" or b.kind~="Outer" and b.kind) or nil
     return true,msg,event,b and cfg.displayId(it) and #p.bag or nil
 end

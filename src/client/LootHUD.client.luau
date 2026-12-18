@@ -237,6 +237,12 @@ local takeAll=command("Nhặt tất cả",accent,deep,function()
     net:FireServer("takeAll",{key=st.key,slot=st.slot,found=st.found},st.seq)
 end)
 takeAll.Name="TakeAll"
+local goHome=command("Về nhà",accent,deep,function()
+    if tab~="loot" or not st.bagBlocked then return end
+    flight.returning=true
+    close(true)
+end)
+goHome.Name="GoHome"
 local queue={}
 local take=command("Nhặt [E]",accent,deep,function()
     if sel and sel.src=="loot" and sel.it.order then
@@ -250,7 +256,9 @@ suggestedEdge.Color=gold
 suggestedEdge.Thickness=2.5
 local function secure()
     if suggestion and sel and sel.src=="loot" and tab=="loot" then
-        net:FireServer("move",{src="bag",dst="safe",i=suggestion,quick=true},st.seq)
+        stopSweep()
+        net:FireServer("move",{src="loot",dst="bag",i=sel.i,key=st.key,slot=st.slot,
+            order=sel.it.order,protect=suggestion,quick=true},st.seq)
         return
     end
     if sel and (sel.src=="bag" or sel.src=="safe") then
@@ -446,7 +454,7 @@ end)
 
 layout={main=main,bar=bar,title=title,close=closeButton,balance=balance,tabs={tabs.loot,tabs.safe,tabs.vault,tabs.shop},
     left=left,right=right,leftBottom=leftBottom,skin=skin,info=info,footer=footer,glints=glints,
-    controls={sort,rot,store,take,takeAll,flip,inspectButton,options},menu=menu,
+    controls={sort,rot,store,take,takeAll,goHome,flip,inspectButton,options},menu=menu,
     scale=scale,inspectScale=inspectScale,journal=journal}
 
 local function sizeOf(a)
@@ -518,16 +526,19 @@ local function commit(g,x,y)
     local cmd={src=sel.src,dst=g.k,i=sel.i,x=x,y=y,turn=turn,key=st.key,slot=st.slot}
     net:FireServer("move",cmd,st.seq)
 end
-local function commands(own,locked)
+local function commands(own,locked,free)
     local list={}
     local function add(button) table.insert(list,button) end
     local personal=sel and (sel.src=="bag" or sel.src=="safe")
     if not sel then
-        if tab=="loot" and #st.loot>0 then add(takeAll) end
+        if tab=="loot" and #st.loot>0 then
+            add(if st.blockedThrough and st.blockedThrough>=st.found then goHome else takeAll)
+        end
         add(sort)
         if st.home and (st.core or #st.bag>0) then add(store) end
     elseif sel.src=="loot" and not suggestion then
-        add(take)
+        if sel.blocked then add(if free>0 and #st.loot>1 then takeAll else goHome)
+        else add(take) end
     end
     if tab=="vault" or suggestion or (personal and (sel.src=="safe" or (sel.it.w<=2 and sel.it.h<=2))) then
         add(flip)
@@ -549,9 +560,15 @@ displaySelection=function()
     suggestion=if sel and tab=="loot" and sel.src=="loot"
         then Grid.suggest(st.bag,st.packLv+4,st.safe,sel.it) else nil
     suggestedEdge.Parent=if suggestion then tiles.bag[suggestion] else nil
+    local free=6*(4+st.packLv)
+    for _,it in st.bag do free-=it.w*it.h end
     if tab=="loot" then
         if suggestion then
-            leftBottom.Text=(input.TouchEnabled and "Cất " or "Q  •  Cất ")..st.bag[suggestion].name.." để có chỗ"
+            leftBottom.Text=(input.TouchEnabled and "Cất " or "Q  •  Cất ")..st.bag[suggestion].name.." vào túi an toàn"
+            leftBottom.TextColor3=gold
+        elseif st.bagBlocked and #st.loot>0 and (not sel or sel.blocked) then
+            leftBottom.Text=if free==0 then "Ba lô đầy. Về kho để gửi đồ."
+                else "Còn "..free.." ô trống. Thử món nhỏ hơn hoặc về kho."
             leftBottom.TextColor3=gold
         else
             leftBottom.Text=leftBottom:GetAttribute("NormalText") or ""
@@ -561,7 +578,7 @@ displaySelection=function()
     if tab~="vault" then
         flip.Text=shortcut(sel and sel.src=="safe" and "Lấy ra [Q]" or "Cất [Q]")
         flip.TextColor3=own and accent or dim
-        if suggestion then flip.Text="Cất gợi ý" flip.TextColor3=gold end
+        if suggestion then flip.Text="Cất & nhặt" flip.TextColor3=gold end
     end
     lock.Text=shortcut(locked and "Mở khóa [L]" or "Khóa [L]")
     lock.TextColor3=locked and gold or own and white or dim
@@ -576,7 +593,7 @@ displaySelection=function()
         trash.BackgroundColor3=card
         trash.TextColor3=dim
     end
-    commands(own,locked)
+    commands(own,locked,free)
     info.TextSize=if sel then 13 else 14
     if sel then
         local w,h=sizeOf(sel)
@@ -592,7 +609,7 @@ displaySelection=function()
             elseif input.TouchEnabled then "Chạm để nhặt nhanh  •  Kéo để chọn ô"
             else "Kéo thả  •  E nhặt  •  Chuột phải hủy"
         if not flight.skipped and tab=="loot" and st.key:match("^Outer_") and st.cells<2 then
-            if flight.visited[st.key] then help="Đã nhận 1 mảnh pin! Tìm rương khác nhé."
+            if flight.visited[st.key] then help="Đã có 1 mảnh. Tìm rương khác hoặc chờ rương này có đồ mới."
             elseif #st.loot==0 and st.scan then help="Chờ kính lúp soi xong món đầu tiên."
             elseif #st.loot>0 then
                 help=if input.TouchEnabled then "Chạm vào món vừa soi để lấy 1 mảnh pin." else "Kéo một món vào ba lô để lấy 1 mảnh pin."
@@ -1083,9 +1100,22 @@ net.OnClientEvent:Connect(function(data)
         local attempt=pending.request
         local it=data.loot and data.loot[attempt.i]
         if attempt.key==data.key and attempt.slot==data.slot and it and it.order==pending.order then
-            sel={src="loot",i=attempt.i,it=it,turn=false}
+            sel={src="loot",i=attempt.i,it=it,turn=false,blocked=data.bagBlocked}
         end
     end
+    -- A partial batch can leave several shapes behind. Highlight a useful
+    -- swap among the items visible at the tap, without sending another move.
+    if data.blockedThrough and active and tab=="loot" and not press and (not sel or sel.blocked)
+        and data.key==st.key and data.slot==st.slot then
+        sel=nil
+        for i,it in ipairs(data.loot) do
+            if it.order<=data.blockedThrough and Grid.suggest(data.bag,data.packLv+4,data.safe,it) then
+                sel={src="loot",i=i,it=it,turn=false,blocked=true}
+                break
+            end
+        end
+    end
+    local firstCell=st and st.cells==0 and data.cells==1 and data.event=="moved"
     FlightHUD.record(flight.visited,st,data)
     st=data
     if not active then index.Visible=true end
@@ -1098,14 +1128,23 @@ net.OnClientEvent:Connect(function(data)
     elseif data.event=="death" or data.event=="end" then close(false)
     elseif active then render() end
     update()
-    if data.msg then say(data.msg) end
+    if data.msg then
+        if active and tab=="loot" and sel and sel.blocked and suggestion then
+            say(data.msg.."\nNhặt "..sel.it.name.." • "..money(sel.it.value).." xu")
+        elseif active and tab=="loot" and not flight.skipped and firstCell then
+            say(data.msg.."\nTìm rương khác hoặc chờ rương này có đồ mới.")
+        else say(data.msg) end
+    end
     if pickup and active and tab=="loot" then
-        leftBottom.Text="Đã nhặt  •  "..pickup.name.."  •  "..cfg.grades[pickup.grade]
-        leftBottom.TextColor3=hex(cfg.colors[pickup.grade])
+        local color=hex(cfg.colors[pickup.grade])
+        if not data.blockedThrough then
+            leftBottom.Text="Đã nhặt  •  "..pickup.name.."  •  "..cfg.grades[pickup.grade]
+            leftBottom.TextColor3=color
+        end
         -- Both server transfer paths append the incoming item, even after packing.
         local tile=tiles.bag[#st.bag]
         if tile and lightEnabled and not reduced and pickup.grade>=5 then
-            Feedback.glow(tile,0,0,tile.Size.X.Offset,tile.Size.Y.Offset,leftBottom.TextColor3,pickup.grade)
+            Feedback.glow(tile,0,0,tile.Size.X.Offset,tile.Size.Y.Offset,color,pickup.grade)
         end
     end
     if reveal then

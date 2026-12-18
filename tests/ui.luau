@@ -314,12 +314,17 @@ notify(pickup)
 assert(find(screen,"Kéo một món vào ba lô để lấy 1 mảnh pin."))
 pickup=table.clone(pickup)
 pickup.cells=1 pickup.event="moved"
+pickup.msg="Đã nhặt 2 món + 1 mảnh pin"
 notify(pickup)
-assert(find(screen,"Đã nhận 1 mảnh pin! Tìm rương khác nhé."))
+assert(line("PackHint"):find("Đã nhặt") and line("PackHint"):find("rương này có đồ mới"))
+pickup.msg=nil
+notify(pickup)
+assert(line("PackHint"):find("rương khác") and line("PackHint"):find("rương này có đồ mới"))
 key("B")
 pickup.key=nil pickup.event=nil
 notify(pickup)
 assert(line("Cells")=="1/2" and not find(one,"LocationTag") and find(two,"LocationTag"))
+assert(line("Advice"):find("chờ đợt mới"))
 local enough=table.clone(pickup)
 enough.cells=2
 notify(enough)
@@ -563,7 +568,7 @@ for _,size in ipairs(sizes) do
         notify(nextChest)
         frame("next874")
         local hint=find(screen,"NextStep")
-        assert(hint.Text:find("rương khác") and hint.AbsolutePosition.X+hint.AbsoluteSize.X<=750)
+        assert(hint.Text:find("rương có mảnh") and hint.AbsolutePosition.X+hint.AbsoluteSize.X<=750)
     end
     if input.TouchEnabled then
         root.Position=r.Vector3.new(0,4,-237)
@@ -699,15 +704,47 @@ local function tapChest()
     full.event="notice"
 end
 tapChest()
+full.bagBlocked=true
+full.msg="Ba lô thiếu chỗ."
 net.OnClientEvent.fire(full)
-assert(find(screen,"Cất gợi ý") and net.cmd.src=="loot")
-click("Cất gợi ý")
-assert(net.cmd.src=="bag" and net.cmd.i==23 and net.cmd.dst=="safe" and net.seq==full.seq)
+assert(find(screen,"Cất & nhặt") and net.cmd.src=="loot" and not net.cmd.protect)
+assert(line("PackHint"):find(full.loot[1].name,1,true))
+full.msg=nil
+click("Cất & nhặt")
+assert(net.cmd.src=="loot" and net.cmd.i==1 and net.cmd.protect==23 and net.cmd.dst=="bag" and net.seq==full.seq)
+assert(net.cmd.order==1 and net.cmd.key==full.key and net.cmd.slot==full.slot and net.cmd.quick)
 tapChest()
 full.seq+=1
 net.OnClientEvent.fire(full)
-assert(not find(screen,"Cất gợi ý"))
-print("PASS: explicit quick-safe suggestion after touch rejection, stale response ignored")
+assert(not find(screen,"Cất & nhặt"))
+-- Only the blocked batch may select a retry, never a later discovery.
+full.event="moved"
+full.blockedThrough=1
+full.loot[1].order=2
+full.found,full.total=2,2
+full.seq+=1
+notify(full)
+assert(not find(screen,"Cất & nhặt") and find(screen,"Nhặt tất cả"))
+full.blockedThrough=2
+notify(full)
+assert(find(screen,"Cất & nhặt") and not net.cmd.protect)
+key("Q")
+assert(net.cmd.order==2 and net.cmd.protect==23)
+full.blockedThrough=nil
+full.safe={specimen(49,1,1),specimen(49,2,1),specimen(49,1,2),specimen(49,2,2)}
+full.seq+=1
+tapChest()
+notify(full)
+assert(not find(screen,"Cất & nhặt") and find(screen,"GoHome"))
+click("GoHome")
+assert(net.op=="close" and listEnabled)
+full.key=nil
+full.event=nil
+notify(full)
+assert(line("Objective")=="Về nhà C" and line("Advice"):find("Ba lô đầy"))
+click("Tìm tiếp")
+key("B")
+print("PASS: deliberate safe pickup, stale or unseen item excluded, full bag route home")
 
 assert(atlases==1 and line("BagSpace")=="Đầy  30/30")
 print("PASS: shared bag icons, wallet and capacity indicators")
@@ -736,6 +773,29 @@ input.TouchEnabled=false
 notch,rightNotch,top=0,0,58
 screen.AbsoluteSize=r.Vector2.new(1096,605)
 resize.fire()
+do
+    local check=table.clone(first)
+    check.seq=fresh.seq
+    check.counter=r.Vector3.new(0,0,-320)
+    for _,size in {r.Vector2.new(1096,605),r.Vector2.new(800,600),r.Vector2.new(750,323),r.Vector2.new(1096,605)} do
+        screen.AbsoluteSize=size
+        resize.fire()
+        for _,route in {"Bỏ qua","Chỉ đường","Về nhà A","Tìm tiếp"} do
+            check.bagBlocked=route=="Về nhà A" or route=="Tìm tiếp"
+            notify(check)
+            frame()
+            assert(listEnabled and line("RouteChoice")==route)
+            for _,name in {"Mission","RouteChoice"} do
+                local gui=assert(find(screen,name))
+                local right=size.X-gui.AbsolutePosition.X-gui.AbsoluteSize.X
+                assert(right>=200 and (size.X~=1096 or right==216),name.." roster margin "..right)
+            end
+            click(route)
+        end
+    end
+    notify(fresh)
+    print("PASS: 216 px mission and route margin at 1096x605, all four actions outside player list")
+end
 for _,enabled in {false,true} do
     listEnabled=enabled
     click("PackButton")

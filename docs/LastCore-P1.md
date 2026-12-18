@@ -2,6 +2,27 @@
 
 **Bản thử ngày 18/12/2026.** Các mục dưới đây dùng số thứ tự trong LastCore-TODO.xlsx. Đã ghép các thay đổi [QA 0.12.2](../UI-TODO.md#qa-0122) vào bản P1. Chưa phát hành. Chưa có kết quả từ người chơi thật.
 
+## Sửa theo đánh giá gameplay 0.12.2
+
+- **Bảng nhiệm vụ.** Ở vùng hiển thị 1.096 × 605 px, lề phải tăng từ 16 lên 216 px. Bài thử kiểm tra cả Bỏ qua, Chỉ đường, Về nhà và Tìm tiếp khi hiện danh sách. Màn hình hẹp dành phần còn lại sau ví và các nút bên trái. Cần kiểm tra lại trong Studio khi danh sách dài.
+- **Mảnh pin.** Mỗi rương ngoài cho một mảnh khi lấy món đầu thành công trong đợt. Lời nhắc ở rương, trên đảo và ở phòng máy đã khớp nhau. Có thể đổi rương ngay hoặc chờ rương cũ làm mới. Đã thử lấy hai món tại Outer_01 trong một đợt, rồi lấy lại ở chính rương này sau mốc 300 giây và mở phòng máy.
+- **Ba lô.** Sau khi nhặt nhanh hoặc Nhặt tất cả gặp món chưa vừa, kiểm tra món viền vàng rồi bấm **Cất & nhặt** hoặc **Q**. Máy chủ kiểm tra cả túi an toàn và ba lô trước khi chuyển. Nếu một bên không vừa, cả hai món ở nguyên chỗ. Nếu không có gợi ý, thử món nhỏ hơn hoặc chọn Về nhà. Giá, dung lượng, lịch làm mới và tỷ lệ rơi giữ nguyên.
+
+### Thử lại lần đầu gặp món không vừa
+
+Chạy `lune run tests/economy.luau 8311 250 auto`. Mỗi nhóm chạy 250 lượt. Bảng lấy tuyến vòng ngoài, ba lô 30 ô, tự xếp bật, nhặt từng món và túi an toàn ban đầu trống. Khi gặp món đầu tiên không vừa, mô phỏng thử đúng một lần Cất & nhặt trên bản sao. Thu nhập và thời gian trong kết quả gốc vẫn tính tới lúc dừng.
+
+| Số người | Chuyến | Gặp món không vừa | Lấy được món đó với Cất & nhặt | Tỷ lệ trên số lần kẹt đầu tiên |
+|---:|---:|---:|---:|---:|
+| 2 | 500 | 464 | 354 | 76,3% |
+| 4 | 1.000 | 939 | 713 | 75,9% |
+| 8 | 2.000 | 1.868 | 1.408 | 75,4% |
+| Tổng | 3.500 | 3.271 | 2.475 | 75,7% |
+
+Kết quả đo số trường hợp có cách lấy thêm món đang chọn. Chưa đo người chơi có dùng nút hay gặp kẹt lại sau đó. Gợi ý cất thủ công đã có ở bản trước. Bản này gộp cất và nhặt thành một lần xác nhận.
+
+Đã qua 18 bộ kiểm tra trong `bash scripts/check.sh`. Lệnh `lune run tests/soak.luau 8311 128 protect` kiểm tra 20.003 yêu cầu, gồm 241 lần Cất & nhặt thành công. Chạy lại không thêm `protect` được 19.614 yêu cầu. Các bài thử dùng bản đóng gói với máy chủ và lưu trữ mô phỏng. Cần kiểm tra hai tài khoản trên trải nghiệm riêng và quan sát 5 người mới trước khi kết luận.
+
 ## Tiến độ
 
 | Mục | Trạng thái | Thay đổi và bằng chứng |
@@ -29,13 +50,13 @@
 
 Bắt đầu tính khi điều khiển được nhân vật. Để người chơi tự khám phá. Ghi phút và giây từ lúc bắt đầu. Nếu bỏ dở, ghi bước cuối và lý do quan sát được. Mục tiêu đề xuất là ít nhất **4 trong 5 người cùng đạt cả hai mốc**, mở rương đầu trong 60 giây và mang đồ về quầy riêng trong 300 giây.
 
-| Lượt | Máy | Mở rương | Nhặt món | Đủ 2 mảnh | Về quầy có đồ | Gửi đồ | Vướng ở đâu |
-|---|---|---|---|---|---|---|---|
-| 1 | | | | | | | |
-| 2 | | | | | | | |
-| 3 | | | | | | | |
-| 4 | | | | | | | |
-| 5 | | | | | | | |
+| Lượt | Máy | Mở rương | Nhặt món | Đủ 2 mảnh | Về quầy có đồ | Gửi đồ | Túi đầy hay còn ô | Cách xử lý hoặc lý do dừng |
+|---|---|---|---|---|---|---|---|---|
+| 1 | | | | | | | | |
+| 2 | | | | | | | | |
+| 3 | | | | | | | | |
+| 4 | | | | | | | | |
+| 5 | | | | | | | | |
 
 Nếu hụt mục tiêu, ưu tiên sửa bước nhiều người kẹt nhất rồi thử lại. Chờ kết quả này trước khi đổi nhịp lõi, sự kiện hoặc giá cửa hàng theo P2.
 
@@ -60,6 +81,8 @@ Ba trường phân loại lần lượt là loại điều khiển (`Touch`, `Ke
 |---|---|
 | `sync` | Thêm đối số chuỗi loại điều khiển, tùy chọn. Mặc định Unknown sau 10 giây. Không dùng để cấp đồ. |
 | `takeAll` | Lệnh mới gồm bảng `{key, slot, found}` và số phiên bản `seq`. Máy chủ kiểm tra khoảng cách, thời gian, quyền rương, số thứ tự đã soi, chỗ trống và pin ở từng lượt chuyển. |
+| `blockedThrough` | Chỉ có trong phản hồi Nhặt tất cả khi thiếu chỗ. Giới hạn gợi ý ở món đã soi tới số thứ tự người chơi bấm. |
+| `move` | Khi xác nhận Cất & nhặt, lệnh nhặt nhanh từ rương thêm `protect` là chỉ số món trong ba lô và `order` là thứ tự soi món cần nhặt. Máy chủ xác thực cả hai và chỉ tăng `seq` một lần. |
 | `baseLit` | Boolean, mặc định tắt, lưu cùng hồ sơ v1 sau lần gửi món đầu. Đèn chỉ hiện cho chủ ở căn cứ hiện tại. |
 | `bagBlocked`, `counter` | Cờ thiếu chỗ mặc định tắt, chỉ trong phiên. Tọa độ quầy là Vector3 theo stud, dùng chỉ đường kể cả khi mô hình chưa tải. |
 | `firstDay`, `returnedD1` | Ngày UTC nguyên tính từ Unix epoch và cờ đã quay lại, chỉ trên máy chủ. Hồ sơ có sẵn trước khi bật đo không vào nhóm D1. |
@@ -76,6 +99,7 @@ Ba trường phân loại lần lượt là loại điều khiển (`Touch`, `Ke
 Mở Output phía máy chủ và lọc `[LC18]`. Chạy một phiên mới cho mỗi lượt, không hướng dẫn trong khi chơi. Ghi vào phiếu ở trên. Mỗi dòng có căn cứ, loại điều khiển, mốc, số giây từ lúc nhân vật xuất hiện và kết quả tạm tính. Thời gian bắt đầu điều khiển được có thể muộn hơn lúc xuất hiện. Nếu có độ trễ tải, ghi thêm thời gian quan sát thực tế.
 
 - Spawn đánh dấu xuất hiện. Open là lần mở rương thành công đầu tiên. Take là lần lấy được đồ từ rương. TwoCells là lúc đủ hai mảnh.
+- BagFull là lần đầu nhặt nhanh hoặc nhặt hàng loạt bị kẹt khi kín ô. NoFit là lần đầu kẹt khi còn ô trống. ProtectTake là lần đầu Cất & nhặt thành công. Ghi thêm nếu người chơi chọn món nhỏ hơn, quay về hoặc dừng chơi.
 - Cargo là lần đầu tới đúng quầy sau khi nhặt và còn vật phẩm trong ba lô hoặc túi an toàn. Deposit là lúc kho nhận được món. Exit ghi kết quả khi rời phiên.
 - pass yêu cầu cùng một người mở trong 60 giây và về có đồ trong 300 giây. late là quá hạn, incomplete là thoát khi chưa đủ mốc. Bỏ các lượt excluded do tua giờ hoặc nhận đồ mẫu, kể cả khi trước đó đã hiện pass. Nếu dừng Studio trước khi có Exit, dùng các mốc đã quan sát. Không tính thao tác tự di chuyển nhân vật bằng lệnh là lượt chơi tự nhiên.
 - Chỉ in ở Studio. Không lưu tên, tài khoản hay gửi các dòng này lên Analytics. Đếm 5 lượt độc lập, ghi riêng điện thoại và máy tính. Chưa có dữ liệu quan sát để kết luận đạt 4/5.

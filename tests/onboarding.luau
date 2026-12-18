@@ -116,6 +116,93 @@ assert(not batch(cmd,3) and #p.bag==3 and p.cells==1)
 assert(not batch(cmd,300))
 print("PASS: legacy packing preferences, mixed shapes, hidden items, invalid key/slot/count, full bag and rollover")
 
+do
+    local reset=server(false)
+    local u=reset:join(2)
+    assert(reset:open(u,"Inner_01").msg:find("mỗi đợt"))
+    reset:open(u,"Outer_01")
+    reset:step(20)
+    assert(reset:take(u).cells==1)
+    reset:step(21)
+    assert(reset:take(u).cells==1 and #u.state.bag==2)
+    reset:request(u,"close")
+    assert(reset:open(u,"Inner_01").msg:find("chờ rương cũ có đồ mới"))
+    reset:step(300)
+    assert(reset:open(u,"Outer_01").slot==1)
+    reset:step(320)
+    assert(reset:take(u).cells==2)
+    reset:request(u,"close")
+    assert(reset:open(u,"Inner_01").event=="search")
+    print("PASS: one fragment per outer chest per window, same chest valid at 300 seconds")
+end
+
+do
+    local q=loot.new()
+    q.uid=81
+    q.bag={item(6,4,1,1,1),item(4,1,1,5,2),item(2,1,5,5,3)}
+    q.safe={item(1,2,1,1,4)}
+    local keep=q.bag[3]
+    keep.locked=true
+    assert(loot.open(q,{},"Outer_01","Outer",0,function(lo)return lo end))
+    local box=q.search
+    local incoming=item(1,2,1,1,1)
+    box.items={incoming,item(1,1,2,1,2),item(1,1,3,1,3)}
+    box.ends={1,2,3}
+    local request={src="loot",dst="bag",key=box.key,slot=box.slot,i=1,quick=true,order=1,protect=3}
+    local revision=q.seq
+    local function reject(changes,t)
+        local attempt=table.clone(request)
+        for k,v in changes do attempt[k]=v end
+        assert(not loot.manage(q,"move",attempt,false,revision,t or 5))
+        assert(q.seq==revision and q.cells==0 and not box.owner and box.items[1]==incoming)
+        assert(q.bag[3]==keep and keep.x==5 and keep.y==5 and not keep.rotated and #q.safe==1)
+    end
+    reject({},.5) -- scan not complete
+    reject({order=2})
+    reject({protect=20})
+    reject({protect=1}) -- shape too large for safe
+    reject({protect=1.5})
+    reject({quick=false})
+    reject({slot=1})
+    q.safe[1].w=2
+    reject({}) -- full safe
+    q.safe[1].w=1
+    incoming.w=2
+    reject({}) -- bag still too small after moving the selected item
+    incoming.w=1
+    assert(loot.manage(q,"move",request,false,revision,5))
+    assert(q.seq==revision+1 and q.safe[2]==keep and keep.locked and keep.rotated and keep.x==2)
+    assert(q.bag[3]==incoming and incoming.rotated and incoming.x==5 and incoming.y==5)
+    assert(q.cells==1 and box.owner==81 and #box.items==2)
+    assert(not loot.manage(q,"move",request,false,revision,6))
+    assert(not loot.manage(q,"move",request,false,q.seq,300))
+    assert(#q.safe==2 and #q.bag==3 and #box.items==2 and q.cells==1)
+    print("PASS: atomic safe pickup, both rotations, lock, stale order, revision, expiry and failed fits")
+end
+
+do
+    local run=server(false)
+    local saved=item(2,2,5,4,9)
+    saved.locked=true
+    run.data["p.7"]={version=1,bag={item(6,3,1,1,7),item(4,2,1,4,8),saved}}
+    local u=run:join(7)
+    run:open(u,"Outer_02") -- 1x2 disinfectant fits the 2x2 area freed below
+    run:step(20)
+    local failed=take(run,u,1)
+    assert(failed.bagBlocked and failed.blockedThrough==1 and #failed.safe==0 and failed.cells==0)
+    local request={src="loot",dst="bag",key=failed.key,slot=failed.slot,i=1,order=1,quick=true,protect=3}
+    run:step(21)
+    local result=run:request(u,"move",request)
+    assert(result.event=="moved" and result.cells==1 and #result.safe==1 and not result.bagBlocked)
+    assert(result.safe[1].locked and result.safe[1].name==saved.name and #result.loot==2)
+    run:step(22)
+    assert(run:request(u,"move",request,failed.seq).event=="notice")
+    run:leave(u)
+    local again=run:join(7).state
+    assert(#again.safe==1 and again.safe[1].locked and #again.bag==3 and again.bag[3].name==result.bag[3].name)
+    print("PASS: blocked batch respects visible limit, explicit safe pickup persists on simulated rejoin")
+end
+
 local race=server(true)
 local a,c=race:join(7),race:join(8)
 for i=1,2 do

@@ -93,7 +93,7 @@ local function reachable(plr,key)
     end
     return true
 end
-local function send(plr,msg,special,inspect)
+local function send(plr,msg,special,inspect,blockedThrough)
     local p=profiles[plr]
     if not p or plr.Parent~=Players then return end
     local s=Loot.view(p,shared,clock())
@@ -114,6 +114,7 @@ local function send(plr,msg,special,inspect)
     s.msg=msg
     s.event=special
     s.inspect=inspect
+    if blockedThrough and s.found then s.blockedThrough=math.min(blockedThrough,s.found) end
     plr:SetAttribute("LastCoreHeld",Loot.heldId(p))
     plr:SetAttribute("LastCoreWeapon",p.weapon)
     p.lastFound=s.found
@@ -418,15 +419,22 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     local before=#p.vault
     local ok,msg,event,inspect,blocked=Loot.manage(p,op,i,isHome(plr),seq,clock())
     if ok and (op=="takeAll" or (op=="move" and i.src=="loot")) then mark(plr,p,"Take") end
-    if p.trial and ok then
-        if p.cells>=2 then observe(p,"TwoCells") end
-        if #p.vault>before then observe(p,"Deposit") end
+    if p.trial then
+        if ok and p.cells>=2 then observe(p,"TwoCells") end
+        if ok and #p.vault>before then observe(p,"Deposit") end
+        if ok and op=="move" and i.protect then observe(p,"ProtectTake") end
+        if blocked and (op=="takeAll" or (op=="move" and i.src=="loot")) then
+            local used=0
+            for _,item in p.bag do used+=item.w*item.h end
+            observe(p,if used==6*Loot.rows(p,"bag") then "BagFull" else "NoFit")
+        end
     end
     if blocked then p.bagBlocked=true
     elseif ok and (op=="move" or op=="takeAll" or op=="all" or op=="discard" or op=="pack" or op=="sell" or op=="sort") then
         p.bagBlocked=nil
     end
-    send(plr,msg,ok and (op=="lock" and "locked" or "moved") or "notice",inspect)
+    send(plr,msg,ok and (op=="lock" and "locked" or "moved") or "notice",inspect,
+        if blocked and op=="takeAll" then i.found else nil)
     if event=="delivered" then all(plr,"Căn cứ "..p.unit.." đã giao pin lõi!")
     elseif event=="red" then all(plr,"Lõi Xích Nhật đã có chủ.")
     elseif event then all(plr,event=="Core" and "Có người vừa lấy pin lõi!" or nil) end

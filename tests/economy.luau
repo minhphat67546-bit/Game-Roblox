@@ -3,11 +3,13 @@
 -- ownership, loss and sales all come from the place. No live profiles.
 local args=require("@lune/process").args
 local batch=args[3]=="batch"
+local auto=args[3]=="auto"
 local seed=tonumber(args[1]) or 8311
 local runs=tonumber(args[2]) or 250
 assert(runs>=1 and runs%1==0)
 local sim=require("./server")(false)
 local Loot,gear=sim.loot,sim.gear
+local Grid=require("../src/shared/SlotGrid")
 local units={"A","E","C","G","B","F","D","H"}
 local speed=16
 local function distance(a,b) return (a-b).Magnitude end
@@ -48,6 +50,31 @@ local function travel(r)
     r.key=key
 end
 
+-- Replay only the first rejection on a separate copy. The baseline trip
+-- still stops there, so the same players see exactly the same random draws.
+local function retry(p,cmd,t)
+    local it=p.search.items[1]
+    local index=Grid.suggest(p.bag,Loot.rows(p,"bag"),p.safe,it)
+    if not index then return false end
+    local copy=table.clone(p)
+    copy.search=table.clone(p.search)
+    copy.search.items=table.clone(p.search.items)
+    copy.search.items[1]=table.clone(it)
+    copy.discovered=table.clone(p.discovered)
+    copy.bag=table.clone(p.bag)
+    copy.bag[index]=table.clone(p.bag[index])
+    copy.safe=table.clone(p.safe)
+    copy.scans=table.clone(p.scans)
+    copy.scans[cmd.key]=table.clone(p.scans[cmd.key])
+    cmd.protect,cmd.order=index,it.order
+    local saved=copy.bag[index]
+    local incoming=copy.search.items[1]
+    assert(Loot.manage(copy,"move",cmd,false,p.seq,t))
+    assert(copy.safe[#copy.safe]==saved and copy.bag[#copy.bag]==incoming)
+    assert(#copy.bag==#p.bag and #copy.search.items==#p.search.items-1)
+    return true
+end
+
 -- Each next action is either arriving at a lid or finishing one reveal.
 -- Loot.current rejects waiters as soon as someone else claims the first item.
 local function action(r,world,kind)
@@ -67,6 +94,7 @@ local function action(r,world,kind)
         local ok,reason,_,_,blocked=Loot.manage(p,batch and "takeAll" or "move",cmd,false,p.seq,r.time)
         assert(ok or blocked,reason)
         if blocked then
+            if auto then r.recovered=retry(p,cmd,r.time) end
             r.full=true
             r.index=#r.route
         end
@@ -88,7 +116,7 @@ local function race(kind,n,equipped,start,stats)
         local pos=sim.stores[unit].Position
         local p=Loot.new()
         p.uid=uid
-        p.autoPack=batch
+        p.autoPack=batch or auto
         if kind~="Outer" then p.cells=2 end
         if equipped then p.packLv=4 p.weapon=3 end
         local r={p=p,route=routes[unit][kind],index=0,home=pos,pos=pos,
@@ -118,6 +146,7 @@ local function race(kind,n,equipped,start,stats)
         if used==capacity then stats.packed+=1 end
         if r.full then
             stats.full+=1
+            if r.recovered then stats.recovered+=1 end
             if used<capacity then stats.gap+=1 else stats.noSpace+=1 end
         end
         stats.walk+=r.walk
@@ -172,13 +201,14 @@ local function afford(stats,fee)
 end
 
 print(string.format("seed=%d runs=%d sword=%d bag=%d",seed,runs,gear.weapons[1][2],gear.packFee[1]))
-print("route,players,kit,gross,net,seconds,net_per_active_min,net_per_calendar_min,used_pct,packed_pct,blocked_pct,sword_min,bag_min,both_pct,both_if_4200_6000_pct,sword_if_4200_pct,bag_if_6000_pct,mode,walk_s,wait_s,blocked_full_pct,blocked_free_pct,zero_income_pct,pins_per_window")
+local extra=if auto then ",blocked_count,recoverable_count" else ""
+print("route,players,kit,gross,net,seconds,net_per_active_min,net_per_calendar_min,used_pct,packed_pct,blocked_pct,sword_min,bag_min,both_pct,both_if_4200_6000_pct,sword_if_4200_pct,bag_if_6000_pct,mode,walk_s,wait_s,blocked_full_pct,blocked_free_pct,zero_income_pct,pins_per_window"..extra)
 for index,kind in {"Outer","Inner","Core"} do
     local start=if kind=="Core" then Loot.interval else 0
     local period=if kind=="Core" then Loot.interval else Loot.period
     for _,n in {2,4,8} do
         for _,equipped in {false,true} do
-            local stats={gap=0,noSpace=0,empty=0,walk=0,delivered=0,gross=0,cash=0,time=0,fill=0,packed=0,full=0,trips={}}
+            local stats={recovered=0,gap=0,noSpace=0,empty=0,walk=0,delivered=0,gross=0,cash=0,time=0,fill=0,packed=0,full=0,trips={}}
             for run=1,runs do
                 math.randomseed(seed+1000000*index+100000*n+run)
                 race(kind,n,equipped,start,stats)
@@ -195,8 +225,9 @@ for index,kind in {"Outer","Inner","Core"} do
                 100*stats.packed/count,100*stats.full/count,sword,bag,
                 afford(stats,gear.weapons[1][2]+gear.packFee[1]),afford(stats,4200+6000),
                 afford(stats,4200),afford(stats,6000))..string.format(",%s,%.1f,%.1f,%.1f,%.1f,%.1f,%.3f",
-                batch and "batch" or "legacy",stats.walk/count,period-stats.time/count,
-                100*stats.noSpace/count,100*stats.gap/count,100*stats.empty/count,stats.delivered/runs))
+                if batch then "batch" elseif auto then "auto" else "legacy",stats.walk/count,period-stats.time/count,
+                100*stats.noSpace/count,100*stats.gap/count,100*stats.empty/count,stats.delivered/runs)
+                ..(if auto then string.format(",%d,%d",stats.full,stats.recovered) else ""))
         end
     end
 end

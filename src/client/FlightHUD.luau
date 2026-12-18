@@ -217,7 +217,12 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             risk.Size=UDim2.fromOffset(206*f,25)
             risk.TextWrapped=false
             at(risk,pad,pad+42*f+4)
-            at(goal,w-pad-310*g,pad)
+            -- CoreGui draws its player list above the mission and its children.
+            -- Keep a 200 px lane when possible, leaving the wallet and the
+            -- two landscape shortcuts clear even on a narrow screen.
+            local left=if flat then 2*148*.78+6 else 206*f
+            local gap=math.clamp(w-3*pad-left-310*g,0,200)
+            at(goal,w-pad-gap-310*g,pad)
         end
         local compact=flat or small
         local scale=if compact then .78 else math.clamp(math.min(h/780,w/1320),.85,1.08)
@@ -287,7 +292,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             hint.Text=if s.core then "Đang giữ pin lõi" else "Mở Index để tự ghim"
         elseif cells<2 then
             objective.Text=if cells==0 then "Tìm mảnh pin" else "Còn 1 mảnh pin"
-            hint.Text=if near then open elseif d then (if cells==0 then "Đến rương đầu tiên" else "Đến rương khác")..dist
+            hint.Text=if near then open elseif d then (if cells==0 then "Đến rương đầu tiên" else "Đến rương có mảnh")..dist
                 else "Tìm rương ở vòng ngoài"
         else
             objective.Text=if s.core then "Đang giữ pin lõi" elseif s.active then "Tìm pin lõi" else "Đủ 2 mảnh pin"
@@ -325,11 +330,12 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local tip
         if s.home and s.core then tip="Mở kho và chọn Gửi + pin."
         elseif s.home and self.full then tip="Mở kho để gửi đồ."
-        elseif self.full then tip="Túi thiếu chỗ. Về kho để gửi đồ."
+        elseif used>=total then tip="Ba lô đầy. Về kho gửi đồ."
+        elseif self.full then tip="Còn "..(total-used).." ô. Thử món nhỏ hơn."
         elseif s.core then tip="Gửi pin ở quầy nhà "..s.unit.."."
         elseif inside then tip="Trong lõi có thể bị tấn công."
-        elseif not pin and cells==0 then tip="Lấy đồ từ 2 rương khác nhau."
-        elseif not pin and cells==1 then tip="Giỏi lắm! Tìm thêm 1 rương."
+        elseif not pin and cells==0 then tip="Mỗi rương cho 1 mảnh mỗi đợt."
+        elseif not pin and cells==1 then tip="Đổi rương hoặc chờ đợt mới."
         elseif not s.baseLit and #s.bag>0 then tip="Gửi đồ để bật đèn căn cứ!"
         elseif not pin then tip="Đủ 2 mảnh để mở rương phòng máy"
         end

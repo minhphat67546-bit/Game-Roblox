@@ -22,6 +22,9 @@ local function load(obj)
     return loaded[obj.Name]
 end
 local Loot=load(place.ServerScriptService.Loot)
+local Grid=load(place.ReplicatedStorage.SlotGrid)
+local useSafe=process.args[3]=="protect"
+local protected=0
 local ops=0
 local function valid(p,stock)
     local seen={}
@@ -89,7 +92,15 @@ for run=1,runs do
             local cmd={src="loot",dst="bag",i=1,quick=true,key=key,slot=p.search.slot}
             if not request("move",cmd,t+15) then
                 assert(p.search.items[1]==it,"failed pickup removed chest item")
-                break
+                local index=useSafe and Grid.suggest(p.bag,Loot.rows(p,"bag"),p.safe,it)
+                if not index then break end
+                local saved=p.bag[index]
+                local revision=p.seq
+                cmd.protect,cmd.order=index,it.order
+                assert(request("move",cmd,t+15))
+                assert(p.safe[#p.safe]==saved and p.bag[#p.bag]==it)
+                assert(not Loot.manage(p,"move",cmd,true,revision,t+15))
+                protected+=1
             end
             stock[it]=it.value
             valid(p,stock)
@@ -135,3 +146,4 @@ for run=1,runs do
     end
 end
 print(string.format("PASS seed=%d profiles=%d requests=%d",seed,runs,ops))
+if useSafe then print("Confirmed safe pickups",protected) end
