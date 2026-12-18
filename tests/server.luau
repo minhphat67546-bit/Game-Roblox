@@ -45,6 +45,7 @@ return function(studio)
     sim.lids,sim.stores=lids,stores
     local function instance(class)
         local obj={ClassName=class}
+        function obj:PivotTo(cf) self.position=cf.Position end
         function obj:Clone() return instance(class) end
         function obj:IsDescendantOf() return self.Parent~=nil end
         function obj:Destroy() self.Parent=nil end
@@ -54,6 +55,7 @@ return function(studio)
             rawset(self,k,v)
             if k=="Parent" and class=="ProximityPrompt" then v.prompt=self end
             if k=="Parent" and self.Name=="LostPack" then table.insert(sim.drops,self) end
+            if k=="Parent" and self.Name=="EvacGate" then sim.gate=self end
             if k=="Position" then rawset(self,"CFrame",rb.CFrame.new(v)) end
         end})
     end
@@ -111,9 +113,10 @@ return function(studio)
             if due<=t then tasks[thread]=nil resume(thread) end
         end
     end
-    env.script={Parent=mock({Packing="Packing",Career="Career",Encounter="Encounter",Loot="Loot"})}
-    env.Random={new=function() return {NextInteger=function(_,lo) return lo end} end}
+    env.script={Parent=mock({Shuttle="Shuttle",Contracts="Contracts",Packing="Packing",Career="Career",Encounter="Encounter",Loot="Loot"})}
+    env.Random={new=function() return {NextInteger=function(_,lo,hi) return if hi==10000 and sim.roll then sim.roll else lo end} end}
     env.os={clock=function() return sim.time end,time=function() return math.floor(sim.time) end}
+    sim.spawnTask=env.task.spawn
     local mods={}
     env.require=function(name)
         if not mods[name] then
@@ -125,7 +128,7 @@ return function(studio)
         return mods[name]
     end
     luau.load(place.ServerScriptService.LootServer.Source,{environment=env,debugName="LootServer"})()
-    sim.field,sim.loot,sim.gear=mods.Field,mods.Loot,mods.Gear
+    sim.field,sim.loot,sim.gear,sim.contracts,sim.career=mods.Field,mods.Loot,mods.Gear,mods.Contracts,mods.Career
     function sim:spawn(p)
         local ch=mock({Humanoid={Health=100,Died=signal()},HumanoidRootPart=mock({})})
         ch.HumanoidRootPart.Parent=ch

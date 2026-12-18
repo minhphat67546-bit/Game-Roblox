@@ -155,7 +155,8 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     -- Keep a single, reversible choice beside Lumi. A manual Index pin
     -- survives a trip to the counter and takes priority over auto-guidance.
     local choice=round(btn(goal,"",202,94,108,44,T.accent,ink,function()
-        if self.offer then self.returning=not self.returning
+        if self.canEvac then self.toShip=not self.toShip
+        elseif self.offer then self.returning=not self.returning
         else self.skipped=not self.skipped end
     end),10)
     choice.Name="RouteChoice"
@@ -164,8 +165,13 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local used=0
         for _,it in ipairs(s.bag) do used+=it.w*it.h end
         self.full=s.bagBlocked or used>=6*(s.packLv+4)
-        local firstTrip=s.baseLit==false and s.cells>=2 and #s.bag>0
-        self.offer=s.core or self.full or firstTrip
+        local firstTrip=s.baseLit==false and s.cells>=2 and (#s.bag>0 or (s.safe and #s.safe>0))
+        local cargo=s.jobs and (s.jobs.source~=nil or s.jobs.locked)
+        self.canEvac=s.evac and s.evac.closes~=nil and s.evac.phase~="flight" and not s.evac.aboard
+        if not self.canEvac then self.toShip=false end
+        if cargo and not self.hadJob then self.returning=true end
+        self.hadJob=cargo
+        self.offer=s.core or self.full or firstTrip or cargo
         if firstTrip and not self.guidedHome and not self.skipped and not pin then
             self.guidedHome=true
             self.returning=true
@@ -173,7 +179,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         if s.core and not self.hadCore then self.returning=true end
         if not self.offer or (self.hadCore and not s.core) then self.returning=false end
         self.hadCore=s.core
-        return self.returning
+        return self.returning and not self.toShip
     end
 
     local debugPanel=box(root,0,0,284,143,ink,12)
@@ -280,9 +286,27 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local near=d and d<=9
         local dist=d and (" · "..math.ceil(d).." stud") or ""
         local open=if not canOpen then "Đi tới mặt trước rương" elseif touch then "Giữ nút Lục tìm" else "Giữ E để mở rương"
-        if self.returning or (s.home and s.core) then
+        local e=s.evac
+        local riding=e and e.aboard
+        pack.Visible=not riding
+        if riding then
+            objective.Text="Đã lên tàu"
+            hint.Text=if e.phase=="flight" then "Đang về nhà "..s.unit else "Chờ cất cánh • Giữ nguyên đồ"
+            risk.Text="Khoang an toàn"
+            risk.TextColor3=T.accent
+        elseif self.toShip then
+            objective.Text="Bãi sơ tán"
+            hint.Text=if near then (if e.phase=="board" then "Giữ nút Lên tàu" else "Đợi mở cửa") else "Đến cửa tàu"..dist
+        elseif self.returning or (s.home and s.core) then
             objective.Text=if s.core then "Giao pin về nhà "..s.unit else "Về nhà "..s.unit
-            hint.Text=if s.home and s.core then "Mở kho và chọn Gửi + pin" elseif s.home then "Mở kho và bấm Gửi" else "Đến quầy kho"..dist
+            hint.Text=if s.home and s.core then "Mở kho và chọn Gửi + pin"
+                elseif s.home and self.hadJob then (if s.jobs.locked then "Mở khóa đồ nhiệm vụ" else "Mở kho → Nhiệm vụ → Nộp")
+                elseif s.home and #s.bag==0 and #s.safe>0 then "An toàn → Lấy ra → Gửi"
+                elseif s.home then "Mở kho và bấm Gửi" else "Đến quầy kho"..dist
+        elseif pin and pin.job then
+            objective.Text=pin.job.area
+            hint.Text=if s.claimed[pin.chest] or s.jobs.waiting then "Đổi việc hoặc chờ "..clock(s.reset-now)
+                elseif near then open else pin.job.item..dist
         elseif pin then
             objective.Text="Đang ghim"
             hint.Text=if pin.chest=="RedDrop" then (s.redArea or (s.active and "Đã có người nhặt" or "Chờ tín hiệu đỏ"))
@@ -307,7 +331,13 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local untilCore=(s.coreNext or now+1800)-now
         alert.Visible=false
         alert.TextColor3=cyan
-        if event then
+        if e and e.closes then
+            local left=e.closes-now
+            alert.Text=if e.phase=="flight" then "Đang bay  •  "..clock(left+6)
+                elseif e.phase=="board" then "Tàu "..e.count.."/8  •  Đóng "..clock(left)
+                else (if e.phase=="charge" then "Nạp pin" elseif e.phase=="gather" then "Tập kết" else "Sơ tán").." • Mở "..clock(left-30)
+            alert.Visible=true
+        elseif event then
             alert.Text=event.name.."  •  Tiếp tế "..clock(untilReset)
             alert.TextColor3=hex(event.color)
             alert.Visible=true
@@ -318,8 +348,8 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             alert.Text="Rương có đồ mới sau  "..clock(untilReset)
             alert.Visible=true
         end
-        choice.Visible=self.offer or (not pin and (cells<2 or self.skipped==true))
-        choice.Text=if self.offer then (if self.returning then "Tìm tiếp" else "Về nhà "..s.unit)
+        choice.Visible=not riding and (self.canEvac or self.offer or (not pin and (cells<2 or self.skipped==true)))
+        choice.Text=if self.canEvac then (if self.toShip then "Bỏ ghim tàu" else "Đến tàu") elseif self.offer then (if self.returning then "Tìm tiếp" else "Về nhà "..s.unit)
             elseif self.skipped then "Chỉ đường" else "Bỏ qua"
         local width=if choice.Visible then 196 else 310
         guide.Size=UDim2.fromOffset(width,44)
@@ -329,6 +359,9 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         alert.TextWrapped=true
         local tip
         if s.home and s.core then tip="Mở kho và chọn Gửi + pin."
+        elseif s.home and self.hadJob then tip=if s.jobs.locked then "Mở khóa món cần nộp." else "Kho → Nhiệm vụ → Nộp."
+        elseif s.home and not s.baseLit and #s.bag==0 and s.safe and #s.safe>0 then tip="Chọn đồ ở tab An toàn."
+        elseif s.home and s.baseLit and s.jobs and not s.jobs.id and s.jobs.count<8 then tip="Chọn Nhiệm vụ ở quầy kho."
         elseif s.home and self.full then tip="Mở kho để gửi đồ."
         elseif used>=total then tip="Ba lô đầy. Về kho gửi đồ."
         elseif self.full then tip="Còn "..(total-used).." ô. Thử món nhỏ hơn."

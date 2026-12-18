@@ -62,6 +62,30 @@ for _,entry in ipairs(cfg.collection) do
     end
 end
 
+-- District IDs follow the map clockwise. Resolve rewards from the same rows
+-- used by the shop, never from a client-supplied item or amount.
+cfg.jobs={}
+local function job(id,title,chest,bonus,icon)
+    local row=if icon then cfg.byIcon[icon].row else cfg.spec[id]
+    cfg.jobs[id]={id=id,name=title,area=cfg.areas[id],chest=string.format("Outer_%02d",chest),
+        source=cfg.labels[chest],item=row[1],icon=row[5],reward=row[2]+bonus,bonus=bonus}
+end
+job(1,"Cứu thương",1,150,49)
+job(2,"Kéo hàng lên bờ",3,200)
+job(3,"Ươm vườn mới",5,180)
+job(4,"Khôi phục điện",7,250,68)
+job(5,"Tiếp nhiên liệu",9,180,55)
+job(6,"Chuyển đồ cứu hộ",11,280)
+job(7,"Nối lại tín hiệu",14,440,66)
+job(8,"Làm mát máy",15,220)
+
+function cfg.pilot(delivered)
+    if delivered>=15 then return "Hoa tiêu",nil end
+    if delivered>=5 then return "Người giữ lõi",15 end
+    if delivered>=1 then return "Người vận chuyển",5 end
+    return "Tân binh",1
+end
+
 -- New drops carry their sale price. Existing inventory keeps its saved value.
 -- Keep the same set of gold and red items eligible for inspection.
 cfg.showcaseMin = 25000

@@ -7,6 +7,10 @@ local Loot=require(script.Parent:WaitForChild("Loot"))
 local Career=require(script.Parent:WaitForChild("Career"))
 local Field=require(RS:WaitForChild("Field"))
 local Encounter=require(script.Parent:WaitForChild("Encounter"))
+local Contracts=require(script.Parent:WaitForChild("Contracts"))
+local Shuttle=require(script.Parent:WaitForChild("Shuttle"))
+local shuttle
+local function busy(p) return not p or p.dead or p.exiting or p.redeeming or p.aboard end
 local disaster=nil
 local net=RS:WaitForChild("LastCoreEvents")
 local rng=Random.new()
@@ -41,7 +45,7 @@ local function isHome(plr)
 end
 -- Only successful server actions count. Buffer milestones while the client
 -- reports its input mode. Analytics failures never block a game operation.
-local variant="P1"
+local variant="P2"
 local function flush(plr,p)
     if not p.device or not p.queue then return end
     for _,event in ipairs(p.queue) do
@@ -81,6 +85,7 @@ local function mark(plr,p,event)
     flush(plr,p)
 end
 local lids={}
+local slot=0
 local function reachable(plr,key)
     local lid=lids[key]
     if not near(plr,lid,10) then return false end
@@ -106,6 +111,10 @@ local function send(plr,msg,special,inspect,blockedThrough)
     if disaster and disaster.slot==Loot.clock(clock()) then
         s.disaster=disaster.kind
     end
+    s.jobs=Contracts.view(p,math.floor(os.time()/86400),lids,slot)
+    p.lastDay=s.jobs.day
+    s.evac=shuttle:view(p)
+    s.flights=p.flights
     s.unit=p.unit
     s.counter=homes[p.unit].part.Position
     s.persist=p.persist==true
@@ -124,6 +133,7 @@ end
 local function all(except,msg)
     for plr in pairs(profiles) do if plr~=except then send(plr,msg) end end
 end
+shuttle=Shuttle(profiles,homes,alive,near,all,mark)
 local function makeDrop(drop,position,owner)
     local event=drop.kind and Field.events[drop.kind]
     local color=event and Color3.fromHex(event.color) or Color3.fromRGB(255,175,76)
@@ -194,7 +204,7 @@ local function makeDrop(drop,position,owner)
     update()
     prompt.Triggered:Connect(function(plr)
         local p=profiles[plr]
-        if not p or p.dead or p.exiting or not bag.Parent or remaining()<=0 or not near(plr,bag,12) then return end
+        if busy(p) or not bag.Parent or remaining()<=0 or not near(plr,bag,12) then return end
         if pending() then
             send(plr,"Đang lưu đồ rơi. Hãy thử nhặt lại sau ít giây.")
             return
@@ -210,7 +220,6 @@ local function makeDrop(drop,position,owner)
     end)
 end
 -- Prompts and joins can arrive at a slot boundary before the next timer tick.
-local slot=0
 local warned=-1
 local function refresh(t)
     local current,on,_,nextCore=Loot.clock(t)
@@ -259,6 +268,8 @@ local function bindPlayer(plr)
     local function lost(ch,leaving)
         if p.character~=ch or p.dead then return end
         p.dead=true
+        shuttle:leave(p)
+        while p.redeeming do task.wait(.08) end
         local root=ch:FindFirstChild("HumanoidRootPart")
         local v=root and root.Position or p.last
         if not v then return end
@@ -271,7 +282,8 @@ local function bindPlayer(plr)
         elseif not leaving then send(plr,"Đồ trong túi và kho vẫn an toàn.","death") end
     end
     local function attach(ch)
-        if p.character==ch then return end
+        while p.redeeming do task.wait(.08) end
+        if p.character==ch or p.exiting or plr.Character~=ch then return end
         p.character=ch
         p.dead=false
         p.last=nil
@@ -304,7 +316,7 @@ local function mount(model,kind)
     local prompt=lid:WaitForChild("OpenChest")
     prompt.Triggered:Connect(function(plr)
         local p=profiles[plr]
-        if not p or not reachable(plr,key) then return end
+        if busy(p) or not reachable(plr,key) then return end
         local t=clock()
         refresh(t)
         local ok,msg=Loot.open(p,shared,key,kind,t,random)
@@ -318,7 +330,7 @@ local function locker(base)
     homes[key]={part=part,spawn=base:WaitForChild("Landing"):WaitForChild("Spawn_"..key)}
     local prompt=part:WaitForChild("Locker")
     prompt.Triggered:Connect(function(plr)
-        if not profiles[plr] or not near(plr,part,13) then return end
+        if busy(profiles[plr]) or not near(plr,part,13) then return end
         if profiles[plr].unit~=key or not isHome(plr) then send(plr,"Căn cứ riêng của người khác.") return end
         Loot.close(profiles[plr])
         send(plr,nil,"locker")
@@ -338,6 +350,7 @@ local function release(plr)
     if not p or p.exiting then return end
     closing=closing+1
     p.exiting=true
+    while p.redeeming do task.wait(.08) end
     observe(p,"Exit")
     p.device=p.device or "Unknown"
     if os.clock()-p.joined>=300 then mark(plr,p,"FiveMinutes") end
@@ -385,6 +398,7 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
         if not p.synced or t-p.synced>0.35 then p.synced=t send(plr) end
         return
     end
+    if busy(p) then return end
     if op=="close" then
         if p.search then Loot.close(p) send(plr) end
         return
@@ -416,6 +430,20 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
         send(plr,"Bạn đã rời rương.","end")
         return
     end
+    if op=="acceptJob" or op=="finishJob" then
+        local ok,msg=Contracts.request(p,op,i,seq,isHome(plr),Career)
+        local event=if op=="acceptJob" then "jobAccepted" else "jobDone"
+        if ok then mark(plr,p,if op=="acceptJob" then "JobAccepted" else "JobDone") end
+        if not p.exiting and not p.dead then send(plr,msg,ok and event or "notice") end
+        return
+    end
+    if op=="recall" then
+        shuttle:step()
+        if not isHome(plr) or p.search or seq~=p.seq or not shuttle:recall() then
+            send(plr,"Chưa thể gọi tàu tại đây.","notice")
+        end
+        return
+    end
     local before=#p.vault
     local ok,msg,event,inspect,blocked=Loot.manage(p,op,i,isHome(plr),seq,clock())
     if ok and (op=="takeAll" or (op=="move" and i.src=="loot")) then mark(plr,p,"Take") end
@@ -433,6 +461,11 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     elseif ok and (op=="move" or op=="takeAll" or op=="all" or op=="discard" or op=="pack" or op=="sell" or op=="sort") then
         p.bagBlocked=nil
     end
+    if event=="delivered" then
+        shuttle:step()
+        shuttle:charge()
+        mark(plr,p,"Charge")
+    end
     send(plr,msg,ok and (op=="lock" and "locked" or "moved") or "notice",inspect,
         if blocked and op=="takeAll" then i.found else nil)
     if event=="delivered" then all(plr,"Căn cứ "..p.unit.." đã giao pin lõi!")
@@ -442,6 +475,8 @@ end)
 task.spawn(function()
     while true do
         task.wait(0.08)
+        shuttle:step()
+        local day=math.floor(os.time()/86400)
         refresh(clock())
         for plr,p in pairs(profiles) do
             if p.marks then
@@ -461,7 +496,7 @@ task.spawn(function()
             elseif b then
                 local k,glass=Loot.progress(p,clock())
                 if k~=p.lastFound or (k<b.total and p.glass~=glass) then send(plr) end
-            elseif isHome(plr)~=p.home then send(plr)
+            elseif p.lastDay~=day or isHome(plr)~=p.home then send(plr)
             end
         end
     end

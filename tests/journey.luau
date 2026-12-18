@@ -259,6 +259,16 @@ for _,p in {former,searcher} do
     duo:step(duo.time+1)
     assert(duo:request(p,"all",0).delivered==1)
 end
+local departure=former.state.evac.closes
+assert(former.state.evac.energy==2 and searcher.state.evac.closes==departure)
+duo:step(departure-1)
+former.root.Position=duo.gate.Position
+duo.gate.prompt.Triggered.dispatch(former)
+duo:step(departure+6)
+assert(former.state.flights==1 and searcher.state.flights==0)
+assert(searcher.state.evac.phase=="alert" and searcher.state.evac.energy==1)
+assert(former.state.evac.closes==departure+126)
+print("PASS: one departure per energy, second charge queues without restarting timer")
 print("PASS: two-player respawn race, manual and quick rejection, rival empties chest, two unique deliveries")
 
 -- P0 03: one 1x1 opening on the second page. Skip a larger item and
