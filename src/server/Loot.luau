@@ -163,7 +163,7 @@ function M.redDrop(world,slot,rand)
 end
 local function create(key,kind,slot,rand)
     local index=tonumber(key:sub(-2))
-    local district=kind=="Outer" and math.ceil(index/2) or (kind=="Inner" and 9 or 10)
+    local district=kind=="Outer" and math.ceil(index/2) or (kind=="Inner" and cfg.innerArea or cfg.coreArea)
     local n=rand(3,5)
     local features=kind=="Core" and 4 or kind=="Inner" and 3 or 2
     local box={key=key,kind=kind,slot=slot,items={},total=n,
@@ -471,7 +471,8 @@ function M.disaster(slot,rand)
     if slot<=0 or slot%12~=0 then return nil end
     local kind=rand(1,#cfg.field.events)
     local wave={kind=kind,slot=slot,sites={}}
-    local choices={1,2,3,4,5,6,7,8}
+    local choices={}
+    for area=1,#cfg.labels/2 do table.insert(choices,area) end
     for _=1,3 do
         local district=table.remove(choices,rand(1,#choices))
         local items={item(cfg.spec[district],2,false,rand)}
@@ -479,7 +480,11 @@ function M.disaster(slot,rand)
         local pool=cfg.items[grade]
         table.insert(items,item(pool[rand(1,#pool)],grade,false,rand))
         local angle=(2*district-1)*math.pi/8
-        table.insert(wave.sites,{district=district, x=188*math.sin(angle), z=-188*math.cos(angle),
+        local isle=cfg.isles[district-8]
+        -- Land supplies on the clear crossing, away from either search bay.
+        local x,z=188*math.sin(angle),-188*math.cos(angle)
+        if isle then x,z=433*isle.x,433*isle.z end
+        table.insert(wave.sites,{district=district, x=x, z=z,
             drop={items=items,core=false,slot=slot,kind=kind,area=cfg.areas[district]}})
     end
     return wave

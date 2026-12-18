@@ -82,7 +82,7 @@ function Journal.new(parent,ui)
         end
     end
     local function seenPage()
-        if not overlay.Visible or not cfg.chapters[state.page] then return end
+        if state.showIsles or not overlay.Visible or not cfg.chapters[state.page] then return end
         for _,entry in ipairs(cfg.chapters[state.page].items) do state.fresh[entry.code]=nil end
     end
     function state:resize(sz,portrait)
@@ -104,6 +104,7 @@ function Journal.new(parent,ui)
     function state:hide()
         seenPage()
         overlay.Visible=false
+        self.showIsles=false
     end
     round(body,18)
     shell.BackgroundTransparency=1
@@ -146,13 +147,55 @@ function Journal.new(parent,ui)
         local extra=self.extra
         local bar=round(el(body,8,8,width-16,54+extra,hex("14568C")),12)
         insignia(bar,el,text,10,9+extra/2)
-        bold(bar,total.." / "..#cfg.collection,153,3+extra/2,103,31,18,white)
-        local track=round(el(bar,162,36+extra/2,narrow and 90 or 466,9,deep),5)
-        round(el(track,0,0,0,0,blue),5).Size=UDim2.fromScale(total/#cfg.collection,1)
+        if not narrow then
+            bold(bar,total.." / "..#cfg.collection,153,3+extra/2,103,31,18,white)
+            local track=round(el(bar,162,36+extra/2,272,9,deep),5)
+            round(el(track,0,0,0,0,blue),5).Size=UDim2.fromScale(total/#cfg.collection,1)
+        end
+        local islands=round(btn(bar,self.showIsles and "Bộ sưu tập" or "Đảo xa",
+            narrow and 141 or 456,6,narrow and 117 or 167,42+extra,blue,deep,function()
+                seenPage()
+                self.showIsles=not self.showIsles
+                self:show(self.known)
+            end),10)
+        islands.Name="IslandGuide"
+        islands.TextSize=if narrow then 15 else math.clamp(math.ceil(13/scale.Scale),17,28)
         local closeWidth=if extra>0 and not narrow then 140 else 112
         local close=round(btn(bar,ui.shortcut("Đóng  [J]"),width-28-closeWidth,6,closeWidth,42+extra,card,white,ui.back),10)
         close.Name="CloseIndex"
         if ui.input.TouchEnabled then close.TextSize=math.clamp(math.ceil(13/scale.Scale),14,29) end
+        if self.showIsles then
+            local w=math.floor((width-38)/2)
+            local dy=if narrow then 163 else 114
+            for i,isle in ipairs(cfg.isles) do
+                local x=14+((i-1)%2)*(w+10)
+                local y=70+extra+math.floor((i-1)/2)*dy
+                local title=cfg.areas[isle.area]
+                local tone=hex(isle.accent)
+                local selected=self.target and self.target.isle==isle
+                local tile=round(btn(body,"",x,y,w,dy-6,selected and tone or card,white,function()
+                    self.target=if selected then nil else {
+                        isle=isle,source=title,row=cfg.spec[isle.area],chest=isle.first,
+                    }
+                    self:show(self.known)
+                end),12)
+                tile.Name="Isle"..i
+                local px=narrow and math.floor(w/2)-24 or 17
+                ui.icon(tile,cfg.spec[isle.area][5],px,narrow and 32 or 25,6,false)
+                local offset=narrow and 0 or 78
+                local room=w-offset
+                bold(tile,string.format("%02d  %s",i,title),offset,narrow and 0 or 6,room,30,
+                    narrow and 15 or 24,selected and deep or tone)
+                bold(tile,cfg.spec[isle.area][1],offset,narrow and 82 or 36,room,26,
+                    narrow and 14 or 21,selected and deep or white)
+                bold(tile,selected and "Bỏ ghim" or "Ghim đường đi",offset,narrow and 114 or 63,room,27,
+                    narrow and 14 or 20,selected and deep or dim)
+            end
+            local footer=bold(body,"Mỗi đảo có 2 rương. Đi theo cầu có số trùng với đảo.",14,self.h-(narrow and 68 or 39),width-28,narrow and 60 or 34,
+                narrow and 14 or 18,accent)
+            footer.TextWrapped=true
+            return
+        end
         for i,section in ipairs(cfg.chapters) do
             local current=i==self.page
             local columns=narrow and 3 or 6

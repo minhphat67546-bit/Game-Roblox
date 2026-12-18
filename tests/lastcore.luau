@@ -37,10 +37,21 @@ end
 assert(count==24 and client.Movement and client.Swords and client.TradeUI and client.PackStyle and client.FlightHUD and client.Outposts and client.Orbit and client.PackMenu and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
     and game.ServerScriptService.Packing and client.LootHUD and client.ItemModels and client.FieldView and rs.Field and game.ServerScriptService.Encounter)
 local map=game.Workspace.LastCore
-assert(#map:GetDescendants()-#map.TradeStations:GetDescendants()-#map.DistrictArt:GetDescendants()-2==7482)
-assert(#map.TradeStations:GetChildren()==8)
+local docks=map["02_Outposts"]
+assert(#docks:GetChildren()==12 and #map["08_Archipelago"]:GetChildren()==32)
+local original=0
+for i=1,7 do
+    for _,group in map:GetChildren() do
+        if group.Name:sub(1,2)==string.format("%02d",i) then original+=1+#group:GetDescendants() end
+    end
+end
+for _,dock in docks:GetChildren() do
+    if dock.Name:match("^Base_[I-L]$") then original-=1+#dock:GetDescendants() end
+end
+assert(original==7482)
+assert(#map.TradeStations:GetChildren()==12)
 for _,booth in map.TradeStations:GetChildren() do
-    local unit=booth.Name:match("^Market_([A-H])$")
+    local unit=booth.Name:match("^Market_([A-L])$")
     local base=map["02_Outposts"]["Base_"..unit]
     local store=base.Shelter.Store
     for side,z in {Sell=8.15,Upgrade=19.45} do

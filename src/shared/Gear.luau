@@ -43,6 +43,44 @@ local cfg = {
     }
 }
 
+-- Chests 17–32 are paired by island. Keep ordinary salvage separate from
+-- LC48–79 so existing discovery counts and collector tiers do not change.
+cfg.isles={
+    {"Đài thiên văn","Tủ quang học","Hộp thị kính","Thấu kính sao",1640,2,2,"B4A6FF",
+        "..SSSS../.SWCCCS./SWCCCBCS/SCCBBCBS/SCCBCCBS/SBCCCCBS/.SBBBBS./..SSSS.."},
+    {"Mỏ pha lê","Xe quặng","Hòm thợ mỏ","Thạch anh lam",1080,1,2,"55E7FF",
+        "....C.../...CWC../.C.CWC.C/CWCCWCCC/CCCCCSCS/.CSCSCS./..SSSS../...BB..."},
+    {"Xưởng tàu","Hộp động cơ","Tủ kỹ thuật","Cụm đẩy ion",2200,3,2,"FFAD61",
+        "..SSSS../.SOOOOS./.SYYOOS./SSSSSSSS/BSBBBBSS/.SCCCS../.CWCWC../..C.C..."},
+    {"Vườn san hô","Bể ươm","Hộp mẫu vật","Mẫu san hô",1080,2,1,"FF95BF",
+        "...R..R./.R.R.RR./.ROR.R../..RRRR.R/R..RR.RR/RRRROR../...RR.../..SSSS.."},
+    {"Hải đăng","Tủ hoa tiêu","Két tín hiệu","Đèn dẫn đường",1360,1,3,"FFDC62",
+        "...RR.../..RRRR../.SSSSSS./..SYYB../..SYWB../.SSSSSS./..WRRW../..RRRR.."},
+    {"Trạm băng","Thùng lạnh","Kho bảo ôn","Bình siêu lạnh",1640,2,2,"83DEFF",
+        "..SSSS../.BBBBBB./.SCCCCB./.SCWCWB./.SCCCCB./.SWCWCB./.BBBBBB./..SSSS.."},
+    {"Đảo gió","Hộp tua-bin","Tủ truyền động","Cánh quạt gió",1080,2,1,"80F7B3",
+        "....WW../....WG../....GG../.WWSS.../WWGGSS../.....GW./.....GGW/......W."},
+    {"Lò địa nhiệt","Hộp cách nhiệt","Thùng địa chất","Đá dung nham",1640,2,2,"FF835C",
+        "...SS.../..SRYS../.BBROBSS/SORYBBOB/BBROYRRB/.BBOYBB./..BRBB../...BB..."},
+}
+for i,isle in ipairs(cfg.isles) do
+    local area=8+i
+    local icon=17+i
+    local theta=(4*math.floor((i-1)/2)+(i-1)%2+.5)*math.pi/8
+    table.insert(cfg.areas,area,isle[1])
+    table.insert(cfg.spec,area,{isle[4],isle[5],isle[6],isle[7],icon})
+    table.insert(cfg.labels,isle[2])
+    table.insert(cfg.labels,isle[3])
+    cfg.pix[icon]=isle[9]
+    isle.accent=isle[8]
+    isle.area=area
+    isle.x,isle.z=math.sin(theta),-math.cos(theta)
+    isle.first=string.format("Outer_%02d",2*area-1)
+    isle.second=string.format("Outer_%02d",2*area)
+end
+cfg.innerArea=#cfg.areas-1
+cfg.coreArea=#cfg.areas
+
 cfg.drops = {}
 cfg.collection = require(script.Parent:WaitForChild("Collection"))
 cfg.byIcon = {}
@@ -51,7 +89,7 @@ local chapters = {}
 for _,entry in ipairs(cfg.collection) do
     local index=tonumber(entry.chest:sub(-2))
     local district=if entry.chest=="RedDrop" then "Tín hiệu đỏ"
-        elseif entry.chest=="Core_01" then cfg.areas[10] else cfg.areas[math.ceil(index/2)]
+        elseif entry.chest=="Core_01" then cfg.areas[cfg.coreArea] else cfg.areas[math.ceil(index/2)]
     entry.source=if entry.chest=="RedDrop" then "Rương đỏ • Mỗi 30 phút"
         elseif entry.chest=="Core_01" then "Rương lõi số 1" else cfg.labels[index]
     local chapter=chapters[district]

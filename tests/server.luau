@@ -22,29 +22,39 @@ local function copy(v)
     return result
 end
 local function map()
-    local models,lids,stores={},{},{}
+    local models,lids,stores,markets={},{},{},{}
     for _,m in place.Workspace.LastCore:GetDescendants() do
         if not m:IsA("Model") then continue end
         if m:FindFirstChild("Lid") then
             local lid=mock({Position=m.Lid.CFrame.Position,CFrame=m.Lid.CFrame,OpenChest={Triggered=signal()}})
             lids[m.Name]=lid
             table.insert(models,mock({Name=m.Name,Lid=lid}))
-        elseif m.Name:match("^Base_[A-H]$") then
+        elseif m.Name:match("^Market_[A-L]$") then
+            local market=mock({Name=m.Name})
+            for _,side in {"Sell","Upgrade"} do
+                local desk=m["Counter"..side]
+                market["Counter"..side]=mock({Position=desk.CFrame.Position,CFrame=desk.CFrame,
+                    ["Trade"..side]={Triggered=signal()}})
+            end
+            markets[m.Name:sub(-1)]=market
+            table.insert(models,market)
+        elseif m.Name:match("^Base_[A-L]$") then
             local key=m.Name:sub(-1)
             stores[key]=mock({Position=m.Shelter.Store.CFrame.Position,Locker={Triggered=signal()}})
             table.insert(models,mock({Name=m.Name,Shelter=mock({Store=stores[key]}),
                 Landing=mock({["Spawn_"..key]=m.Landing["Spawn_"..key]})}))
         end
     end
-    return {GetDescendants=function() return models end},lids,stores
+    return {GetDescendants=function() return models end},lids,stores,markets
 end
 
 return function(studio)
     local sim={time=0,drops={},data={}}
-    local island,lids,stores=map()
+    local island,lids,stores,markets=map()
+    sim.markets=markets
     sim.gallery={}
     function island:SetAttribute(key,value)
-        assert(key:match("^Gallery_[A-H]$"))
+        assert(key:match("^Gallery_[A-L]$"))
         assert(value==nil or (type(value)=="number" and value%1==0 and value>=0 and value<=4))
         sim.gallery[key]=value
     end
@@ -138,8 +148,14 @@ return function(studio)
     end
     function sim:join(uid)
         local p={UserId=uid,DisplayName="Player "..uid,Parent=players,CharacterAdded=signal(),CharacterRemoving=signal(),SetAttribute=function() end}
+        function p:Kick(reason) self.kicked=reason end
         table.insert(players.list,p)
         players.PlayerAdded.dispatch(p)
+        if p.kicked then
+            table.remove(players.list)
+            p.Parent=nil
+            return p
+        end
         self:spawn(p)
         return p
     end

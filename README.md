@@ -6,6 +6,29 @@
 
 Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (F5). Tệp này chứa bản đồ, mã, ảnh thu nhỏ và dữ liệu dựng vật phẩm. Không cần nhập GLB hay chạy Rojo để chơi thử.
 
+## Quần đảo • 12 người
+
+Mỗi máy chủ có 12 căn cứ A–L. Mỗi người giữ một điểm hồi sinh, một kho và hai quầy riêng. Đi theo cầu từ căn cứ xuống đảo chính, tìm cổng có số ở dọc bờ hoặc mở **Index → Đảo xa** và chọn một thẻ. Đóng Index để xem hướng đi. Chọn lại thẻ để bỏ ghim. Khi mang pin lõi, hướng giao pin về nhà được ưu tiên.
+
+[![Tổng thể 12 căn cứ và 8 đảo ngoài](docs/Archipelago.jpg)](docs/Archipelago.jpg)
+
+| Cầu | Khu vực | Rương | Vật phẩm đặc trưng |
+|---|---|---|---|
+| 01 | Đài thiên văn | 17–18 | Thấu kính sao |
+| 02 | Mỏ pha lê | 19–20 | Thạch anh lam |
+| 03 | Xưởng tàu | 21–22 | Cụm đẩy ion |
+| 04 | Vườn san hô | 23–24 | Mẫu san hô |
+| 05 | Hải đăng | 25–26 | Đèn dẫn đường |
+| 06 | Trạm băng | 27–28 | Bình siêu lạnh |
+| 07 | Đảo gió | 29–30 | Cánh quạt gió |
+| 08 | Lò địa nhiệt | 31–32 | Đá dung nham |
+
+Tám cầu hướng ra các đảo ở bán kính 440 stud. Tuyến vòng ngoài nối cả tám đảo, có biển chỉ đảo kế tiếp. Tổng cộng có 32 rương ngoài, 4 rương phòng máy và 1 rương lõi. Mỗi rương ngoài thông thường có đồ riêng cho từng người, cộng một mảnh pin ở lần nhặt đầu trong đợt 5 phút. Rương đỏ là ngoại lệ dùng chung. Tiếp tế có thể xuất hiện tại cả 16 khu ngoài.
+
+Vật phẩm đặc trưng dùng quy tắc tình trạng và giá bán hiện có. Tám món mới nằm ngoài bộ 32 mã LC48–79. Người chơi cũ giữ nguyên mốc sưu tập và dữ liệu đã lưu. Khu PvP vẫn có bán kính 120 stud.
+
+[Chọn đảo](docs/IslandGuide.jpg) · [Xưởng tàu](docs/Harbour12.jpg) · [Hải đăng](docs/Tower12.jpg) · [Kiểm chứng bản dựng](docs/Archipelago-QA.md)
+
 ## Di chuyển và tình trạng vật phẩm
 
 - Giữ **Shift** khi di chuyển để chạy nhanh. Nhấn **C** để lướt, hoặc nhấn **C** trong khi chạy nhanh để trượt. Trên màn hình cảm ứng, chạm **Chạy** để bật hoặc tắt chạy nhanh, rồi dùng **Lướt** hoặc **Trượt**. Thể lực tự hồi sau khi nghỉ.
@@ -28,7 +51,7 @@ Tại [quầy Bán đồ](docs/UI-Sell.png), chọn **Ba lô**, **Kho** hoặc *
 
 Kiểm tra số món, số xu nhận được và số dư mới. Nếu có đồ vàng, [bảng xác nhận](docs/UI-Bulk-Gold.png) sẽ ghi rõ số món vàng. Nhấn **Bán … món** rồi **Xác nhận bán**. Đổi ngăn sẽ đưa bộ lọc về **Dưới tím**. Nhấn **Bán từng món** để thoát bộ lọc.
 
-## 0.13 • Gian hàng 3D tại tám căn cứ
+## 0.13 • Gian hàng 3D tại 12 căn cứ
 
 [![Hai quầy giao dịch trên sàn đáp](docs/Trade-Pavilion.png)](docs/Trade-Pavilion.png)
 
@@ -95,10 +118,10 @@ Trong lượt thử một người, bấm **Studio** phía dưới màn hình đ
 
 Ảnh và video là bản dựng ngoài Studio từ dữ liệu trò chơi. Ánh sáng và chất lượng hiển thị thực tế tùy thiết bị.
 
-- **Căn cứ A–H** có hai tháp với cánh quay, biển chữ phát sáng theo màu riêng, vòng đáp, đèn dẫn đường và màn hình quỹ đạo ở quầy kho. Nhãn chỉ đường tự ẩn trong phạm vi 65 stud quanh quầy. Đồ trang trí không tham gia va chạm. Vị trí kho và điểm hồi sinh giữ nguyên.
+- **Căn cứ A–L** có hai tháp với cánh quay, biển chữ phát sáng theo màu riêng, vòng đáp, đèn dẫn đường và màn hình quỹ đạo ở quầy kho. Nhãn chỉ đường tự ẩn trong phạm vi 65 stud quanh quầy. Đồ trang trí không tham gia va chạm. Vị trí kho và điểm hồi sinh giữ nguyên.
 - **Sao Thổ** nằm cùng lớp với nền sao phía đông. Nhìn từ tâm tàu về khoảng giữa căn cứ C và D, chếch lên khoảng 26°. Khi tạo ảnh, bộ dựng kiểm tra toàn bộ vành nằm gọn trong một mặt nền.
 - **Trái Đất** có một đợt nổ khi máy chủ bắt đầu và mỗi 15 phút sau đó. Bốn điểm cháy bùng lên cách nhau ba giây, có sóng xung kích và tắt dần sau tổng cộng 21 giây. Người vào muộn nhìn thấy đúng giai đoạn đang diễn ra trên máy chủ. Hiệu ứng không gây sát thương và không thay đổi lịch vật phẩm.
-- **Bốn động cơ** đặt ở mép sau tàu, thành hai cặp hai bên căn cứ A. Đứng sát lan can bên trái hoặc bên phải căn cứ A rồi nhìn chéo ra sau về phía Trái Đất để thấy các luồng sáng xanh tím và hạt sáng bay ra xa.
+- **Bốn động cơ** nằm phía sau vành đảo, bên ngoài khu rương của Đài thiên văn. Nhìn ra phía sau từ lan can đảo để thấy các luồng sáng xanh tím.
 
 ### Xem nhanh trong Studio
 
@@ -108,7 +131,7 @@ Mã trang trí căn cứ nằm trong `src/client/Outposts.luau`. Hiệu ứng đ
 
 ## 0.9 • Rời quỹ đạo Trái Đất
 
-Nhấn **Play** trong Studio để khởi động nền không gian. Bầu trời và thân tàu được dựng trên từng máy người chơi. Trong chế độ chỉnh sửa, bản đồ gốc vẫn có mặt biển. Khi vào game, biển và bọt sóng được ẩn, phần đá được phủ vật liệu kim loại và vành đĩa bay sáng xanh bao quanh tám căn cứ.
+Nhấn **Play** trong Studio để khởi động nền không gian. Bầu trời và thân tàu được dựng trên từng máy người chơi. Trong chế độ chỉnh sửa, bản đồ gốc vẫn có mặt biển. Khi vào game, biển và bọt sóng được ẩn, phần đá được phủ vật liệu kim loại và vành đĩa bay sáng xanh bao quanh 12 căn cứ.
 
 [Toàn cảnh Hệ Mặt Trời](docs/LastCore-Solar.png) · [Hướng nhìn về Trái Đất](docs/LastCore-Departure.png). Hai ảnh là bản dựng minh họa nền từ dữ liệu đồ họa, chưa gồm boong tàu và giao diện Roblox.
 
@@ -170,7 +193,7 @@ Quay nhân vật về phía người chơi gần nhất rồi nhấn **F**, **R2
 
 [Bảng vật phẩm](assets/items.csv) liệt kê mã, kích thước, giá, màu và thời gian soi. Nhóm LC48–LC78 sử dụng mô hình và ảnh nền trong của dự án. Mỗi lượt tạo rương tại bệnh viện, nhà máy điện, trạm xăng, trạm sóng và lõi có 75% cơ hội thêm một món của nhóm tương ứng. Món đặc trưng cũ vẫn có mặt. Trước khi soi xong chỉ hiện bóng của món đồ.
 
-LC79 là vật phẩm đỏ mới. Sau mỗi 30 phút tính từ lúc máy chủ bắt đầu, một trong 16 rương ngoài được chọn ngẫu nhiên để chứa riêng một Lõi Xích Nhật trong 5 phút. Mọi người tranh cùng một món. Sau đợt, rương trở về chế độ cá nhân. Bấm **Studio / Tua 1 đợt** sáu lần từ lúc bắt đầu để đến mốc đầu tiên.
+LC79 là vật phẩm đỏ mới. Sau mỗi 30 phút tính từ lúc máy chủ bắt đầu, một trong 32 rương ngoài được chọn ngẫu nhiên để chứa riêng một Lõi Xích Nhật trong 5 phút. Mọi người tranh cùng một món. Sau đợt, rương trở về chế độ cá nhân. Bấm **Studio / Tua 1 đợt** sáu lần từ lúc bắt đầu để đến mốc đầu tiên.
 
 | Mã | Vật phẩm | Ô | Giá bán | Soi |
 |---|---|---|---:|---:|
@@ -190,7 +213,7 @@ python3 scripts/build.py
 bash scripts/check.sh
 ```
 
-- `scripts/build.py` đồng bộ mã vào tệp LastCore hiện có, giữ nguyên phần bản đồ và ánh sáng. Các bài kiểm tra dùng Lune 0.11.2 để đọc tệp, chạy logic máy chủ và mô phỏng sự kiện của giao diện.
-- Đặt `lune`, `luau-compile` và `luau-analyze` trong `PATH` trước khi chạy kiểm tra. Chạy `lune run tests/timeline.luau --realtime` để theo dõi tám hồ sơ mô phỏng theo đồng hồ thực trong 37 phút 50 giây.
+- `scripts/build.py` đồng bộ mã vào tệp LastCore hiện có. `scripts/isles.py` dựng lại căn cứ I–L, các cầu và tám đảo xa khi chạy build. Các bài kiểm tra dùng Lune 0.11.2 để đọc tệp, chạy logic máy chủ và mô phỏng sự kiện của giao diện.
+- Đặt `lune`, `luau-compile` và `luau-analyze` trong `PATH` trước khi chạy kiểm tra. Chạy `lune run tests/timeline.luau --realtime` để theo dõi 12 hồ sơ mô phỏng theo đồng hồ thực trong 37 phút 50 giây.
 - Khi đổi dữ liệu vật phẩm, chạy `python3 scripts/assets.py` trước lệnh build. Cần ImageMagick 7. Bộ đóng gói dùng ảnh PNG nền trong và cấu trúc GLB một mesh với bảng màu của bộ LC76–79. Nó tạo lại `Collection.luau` và các bộ đệm trong `ReplicatedStorage/ItemArt`.
 - Bản mẫu Đảo Mây trước đây nằm ở `examples/race/`, tách khỏi LastCore.

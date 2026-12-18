@@ -248,16 +248,16 @@ live:step(7208)
 assert(live:take(b).bag[3].icon==79 and not b.state.redArea)
 print("PASS: GP-05 hour join, three districts, partial supply, cutoff, cleanup and next hour")
 
--- All 16 outcomes publish the district while unclaimed. Only the player
+-- All 32 outcomes publish the district while unclaimed. Only the player
 -- inspecting the selected chest sees its key, shapes or revealed item.
 local Loot,gear=live.loot,live.gear
-assert(#gear.labels==16)
-for i=1,16 do
+assert(#gear.labels==32)
+for i=1,#gear.labels do
     local world={}
     local area=Loot.redDrop(world,6,function(lo,hi)
         assert(lo==1)
         if hi==100 then return 50 end -- condition roll
-        assert(hi==16)
+        assert(hi==#gear.labels)
         return i
     end)
     local key=string.format("Outer_%02d",i)
@@ -273,7 +273,7 @@ for i=1,16 do
     assert(Loot.view(visitor,world,2099.99).redArea==area)
     assert(not Loot.view(visitor,world,2100).redArea)
 end
-print("PASS: GP-05 all 16 red chest locations and public district only")
+print("PASS: GP-05 all 32 red chest locations and public district only")
 
 -- An unclaimed red item was visible just before the cutoff. The late
 -- request arrives before the scheduler has had a chance to close the UI.

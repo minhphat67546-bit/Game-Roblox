@@ -1,4 +1,4 @@
--- Last Core | Quản lý lượt mở, kho tại căn cứ và đồ rơi. 8 căn cứ, mỗi người một căn cứ.
+-- Last Core | Quản lý lượt mở, kho tại căn cứ và đồ rơi. 12 căn cứ, mỗi người một căn cứ.
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local RS=game:GetService("ReplicatedStorage")
@@ -18,7 +18,7 @@ local profiles,shared,homes={}, {}, {}
 local occupied,waiting={},{}
 local function reserve(plr)
     -- Tách các người chơi đầu tiên ra các phía của đảo.
-    for _,n in ipairs({1,5,3,7,2,6,4,8}) do
+    for _,n in ipairs({1,5,3,7,2,6,4,8,9,11,10,12}) do
         local unit=string.char(64+n)
         if homes[unit] and not occupied[unit] then occupied[unit]=plr return unit end
     end
@@ -207,7 +207,7 @@ local function bindPlayer(plr)
     local p=Loot.new()
     p.uid=plr.UserId
     p.unit=reserve(plr)
-    if not p.unit then plr:Kick("8 căn cứ đã có chủ. Hãy vào máy chủ khác.") return end
+    if not p.unit then plr:Kick("12 căn cứ đã có chủ. Hãy vào máy chủ khác.") return end
     local spawn=homes[p.unit].spawn
     plr.RespawnLocation=spawn
     waiting[plr]=p
@@ -308,8 +308,8 @@ for _,model in ipairs(Map:GetDescendants()) do
     if model:IsA("Model") then
         local kind=model.Name:match("^(%a+)_%d%d$")
         if kind and Loot.chances[kind] then mount(model,kind)
-        elseif model.Name:match("^Base_[A-H]$") then locker(model)
-        elseif model.Name:match("^Market_[A-H]$") then mountMarket(model) end
+        elseif model.Name:match("^Base_[A-L]$") then locker(model)
+        elseif model.Name:match("^Market_[A-L]$") then mountMarket(model) end
     end
 end
 Players.PlayerAdded:Connect(bindPlayer)

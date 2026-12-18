@@ -320,6 +320,42 @@ notify(first)
 assert(find(one,"LocationTag"))
 root.Position=r.Vector3.new(0,4,-305)
 print("PASS: first chest, cell earned, next chest, room, PvP, core return and reset")
+do
+    local isle=cfg.isles[1]
+    local a=chest("Outer_17",isle.x*416-27,isle.z*416)
+    local b=chest("Outer_18",isle.x*416+27,isle.z*416)
+    click("IndexButton")
+    click("IslandGuide")
+    for i=1,8 do assert(find(screen,"Isle"..i)) end
+    click("Isle1")
+    click("CloseIndex")
+    notify(first)
+    assert(line("Objective")=="Đài thiên văn" and line("NextStep"):find("đầu cầu"))
+    root.Position=r.Vector3.new(isle.x*300,4,isle.z*300)
+    notify(first)
+    assert(line("NextStep"):find("Qua cầu"))
+    root.Position=r.Vector3.new(cfg.isles[6].x*440,4,cfg.isles[6].z*440)
+    notify(first)
+    assert(line("NextStep"):find("Đi theo cầu vòng"))
+    root.Position=r.Vector3.new(isle.x*410,4,isle.z*410)
+    notify(first)
+    assert(find(a,"LocationTag"))
+    local taken=table.clone(first)
+    taken.claimed={Outer_17=true}
+    notify(taken)
+    assert(not find(a,"LocationTag") and find(b,"LocationTag"))
+    taken.core=true
+    notify(taken)
+    assert(line("Objective"):find("Giao pin"))
+    click("IndexButton")
+    click("IslandGuide")
+    click("Isle1")
+    click("CloseIndex")
+    root.Position=r.Vector3.new(0,4,-305)
+    notify(first)
+    assert(find(one,"LocationTag"))
+    print("PASS: eight island pins, approach via a bridge, second chest, delivery priority and unpin")
+end
 local state=sample()
 state.event=nil
 net.OnClientEvent.fire(state)
@@ -548,6 +584,14 @@ for _,size in ipairs(sizes) do
         local button=assert(find(screen,"CloseIndex"))
         assert(button.AbsoluteSize.X>=44 and button.AbsoluteSize.Y>=44,"Index target too small")
         assert(button.AbsolutePosition.Y+button.AbsoluteSize.Y<=find(screen,"Bệnh viện").Parent.AbsolutePosition.Y)
+        click("IslandGuide")
+        frame()
+        for i=1,8 do
+            local tile=find(screen,"Isle"..i)
+            assert(tile.AbsoluteSize.Y>=44 and tile.AbsoluteSize.X>=44,"small island tile "..size[1])
+            assert(tile.AbsolutePosition.Y+tile.AbsoluteSize.Y<=screen.AbsoluteSize.Y)
+        end
+        click("IslandGuide")
     end
     click(input.TouchEnabled and "Đóng" or "Đóng  [J]")
     assert(not find(screen,"PackActions"))

@@ -1002,7 +1002,16 @@ local function update()
     if root and not target and not st.core then
         nearest=FlightHUD.nearest(st,flight.visited,chests,root.Position)
     end
+    local waypoint
+    if target and target.isle and root then
+        local isle=target.isle
+        waypoint,target.route=FlightHUD.waypoint(isle,root.Position)
+        local function used(id) return st.claimed[id] or flight.visited[id] end
+        target.done=used(isle.first) and used(isle.second)
+        target.chest=if used(isle.first) and not target.done then isle.second else isle.first
+    end
     local key=target and target.chest or nearest and nearest.key
+    if waypoint or (target and target.done) then key=nil end
     local canOpen=false
     local destination=st.core and lockers[st.unit] and lockers[st.unit].tag.Adornee or nil
     if marker and (active or key~=markerKey or not marker.Parent) then
@@ -1043,6 +1052,7 @@ local function update()
         v.lid.Color=(not ok or off) and slot or v.base
         for _,part in ipairs(v.neon) do part.LocalTransparencyModifier=(not ok or off) and .95 or 0 end
     end
+    if waypoint then destination={Position=waypoint} end
     flight:render(st,cfg,workspace:GetServerTimeNow(),root and cfg.field.inCore(root.Position),
         destination,root,input.TouchEnabled,target,canOpen,lumi)
 end
@@ -1147,14 +1157,14 @@ local function watch(o)
     local lid=o.Parent
     local model=lid.Parent
     if o.Name=="TradeSell" or o.Name=="TradeUpgrade" then
-        local unit=model.Name:match("^Market_([A-H])$")
+        local unit=model.Name:match("^Market_([A-L])$")
         if unit then
             desks[o]=unit
             o.Enabled=st~=nil and st.unit==unit
         end
     elseif o.Name=="Locker" then
         local k=model.Parent.Name:sub(-1)
-        lockers[k]={tag=tag(lid,"CĂN CỨ  •  "..k,accent,720,5.5),prompt=o}
+        lockers[k]={tag=tag(lid,"CĂN CỨ  •  "..k,accent,880,5.5),prompt=o}
     elseif o.Name=="OpenChest" then
         local key=model.Name
         local kind=key:match("^(%a+)")

@@ -67,7 +67,7 @@ local function run(expectFallback)
             table.insert(bursts,o)
         elseif o.Name=="IonTrail" then
             beams+=1
-            assert(o.Attachment1.Position.Z<0 and o.Attachment0.Parent.CFrame.Position.Z< -335)
+            assert(o.Attachment1.Position.Z<0 and o.Attachment0.Parent.CFrame.Position.Z< -500)
             assert(o.Width0>o.Width1 and o.FaceCamera)
         elseif o.ClassName=="ParticleEmitter" then emitters+=1
         elseif o.Name=="Saturn" then

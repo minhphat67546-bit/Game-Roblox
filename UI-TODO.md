@@ -22,7 +22,7 @@ Mỗi dòng được tính một lần. Dấu tích có nghĩa là mã đã có 
 ## P2 • Cá nhân hóa
 
 - [x] **UI-10 · Lumi.** Robot đồng hành tùy chọn, có thể tắt lời nhắc.
-- [x] **UI-11 · Gian hàng 3D.** Tách quầy bán và quầy nâng cấp tại căn cứ A–H, hiển thị số dư sau giao dịch và yêu cầu xác nhận trước khi trừ xu hoặc bán món.
+- [x] **UI-11 · Gian hàng 3D.** Tách quầy bán và quầy nâng cấp tại căn cứ A–L, hiển thị số dư sau giao dịch và yêu cầu xác nhận trước khi trừ xu hoặc bán món.
 - [ ] **UI-12 · Thành tích.** Danh hiệu và đồ trang trí căn cứ, phối hợp với nhóm gameplay về quyền sở hữu.
 
 ## Giao diện chính và chỉ dẫn từ bản 0.11
@@ -50,7 +50,7 @@ Mỗi dòng được tính một lần. Dấu tích có nghĩa là mã đã có 
 **Đã làm và kiểm tra cục bộ** trên nhánh `ui/collection-gallery-f8921f2` từ [main f8921f2](https://github.com/minhphat67546-bit/Game-Roblox/commit/f8921f2b609aa22e4b3b6b65d951b30c39ef1796). Áp dụng quy ước trưng bày trong [PR #12 của gameplay](https://github.com/minhphat67546-bit/Game-Roblox/pull/12). Không ghép hệ robot, dữ liệu thử hay giao diện khác của P3.
 
 - Hồ sơ cá nhân vẫn giữ `discovered`. Máy chủ chỉ đếm mã hợp lệ LC48–79 có giá trị `true`. Các mốc 1, 8, 16, 32 mở danh hiệu và 1–4 pha lê. Bán đồ không giảm mốc.
-- Máy chủ gửi bậc 0–4 qua thuộc tính `Gallery_A` đến `Gallery_H` của `Workspace.LastCore`. Chủ và khách thấy cùng một biển. Không gửi kho, mã đã khám phá hoặc xu cho khách. Chủ rời thì xóa bậc trước khi giao căn cứ cho người khác.
+- Máy chủ gửi bậc 0–4 qua thuộc tính `Gallery_A` đến `Gallery_H` của `Workspace.LastCore`. Bản [quần đảo 12 người](docs/Archipelago-QA.md) mở rộng đến `Gallery_L`. Chủ và khách thấy cùng một biển. Không gửi kho, mã đã khám phá hoặc xu cho khách. Chủ rời thì xóa bậc trước khi giao căn cứ cho người khác.
 - Khi tải lại khu vực, máy khách đọc bậc hiện tại. Biển và pha lê không có va chạm, không tăng chỉ số. Khi ghép P3, giữ một nơi tính bậc và một bộ dựng biển cho mỗi căn cứ.
 
 **Bằng chứng** · `tests/inventory.luau` đối chiếu 32 mốc đếm, mã lạ và giá trị sai. `tests/journey.luau` thử hai hồ sơ, đổi chủ và giữ kín danh sách. `tests/outposts.luau` thử đồng thời hai căn cứ và đổi bậc trong lúc căn cứ vắng khỏi máy khách. Studio một người thử đặt bậc B trên máy chủ, thấy đúng 3 và 4 pha lê, xóa bậc thì còn 0 và biển trống. [Ảnh iPhone 17 Pro mô phỏng](docs/UI12-GalleryIphone.jpg).

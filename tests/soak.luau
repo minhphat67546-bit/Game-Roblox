@@ -59,8 +59,8 @@ for run=1,runs do
         ops+=1
         return ok
     end
-    for box=1,16 do
-        local t=(box-1)*16
+    for box=1,#load(place.ReplicatedStorage.Gear).labels do
+        local t=(box-1)*16+(box>18 and 12 or 0)
         local key=string.format("Outer_%02d",box)
         assert(Loot.open(p,world,key,"Outer",t,math.random))
         local attempt=math.random(1,3)

@@ -42,8 +42,12 @@ end
 local function drives(hull)
     local neon=Enum.Material.Neon
     for _,x in {-112,-61,61,112} do
-        local z=-math.sqrt(355^2-x^2)
-        local mount=CFrame.new(x,-3,z)
+        -- The new archipelago extends to radius 491. Run a spar below the
+        -- deck and start the plume beyond the observatory, clear of both bays.
+        local z=-510
+        local mount=CFrame.new(x,-5,z)
+        part(hull,"Spar",CFrame.new(x,-17,-412),V(10,9,196),"293D5B")
+        part(hull,"Brace",CFrame.new(x,-11,-502),V(15,13,20),"4B5F79")
         local function ring(offset,length,width,color,material)
             local p=part(hull,"Drive",mount*CFrame.new(0,0,offset)*CFrame.Angles(0,pi/2,0),
                 V(length,width,width),color,material)

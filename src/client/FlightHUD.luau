@@ -40,6 +40,56 @@ function FlightHUD.nearest(s,visited,chests,position)
     return best
 end
 
+-- Lead the player to the correct bridge before targeting the loot bay.
+-- A player on the ring follows its corners, never a straight line across the sea.
+function FlightHUD.waypoint(isle,position)
+    local x,z=position.X,position.Z
+    local radius=math.sqrt(x*x+z*z)
+    local along=x*isle.x+z*isle.z
+    local sideways=math.abs(x*isle.z-z*isle.x)
+    local function point(r)
+        return Vector3.new(r*isle.x,position.Y,r*isle.z)
+    end
+    if along>387 and sideways<52 then return nil end
+    if radius>395 then
+        local step=math.pi/8
+        local a=math.atan2(x,-z)
+        local diff=math.atan2(isle.x,-isle.z)-a
+        diff=math.atan2(math.sin(diff),math.cos(diff))
+        local direction=if diff>0 then 1 else -1
+        local index=(a/step-.5)
+        local nextNode=if direction>0 then math.floor(index+.14)+1 else math.ceil(index-.14)-1
+        local angle=(nextNode+.5)*step
+        return Vector3.new(440*math.sin(angle),position.Y,-440*math.cos(angle)),"Đi theo cầu vòng"
+    end
+    if along>=241 and sideways<=12 then return point(401),"Qua cầu tới đảo" end
+    local theta=math.atan2(x,-z)
+    if radius>266 then
+        -- Leave a spawn pier via its opening or finish crossing another bridge.
+        local quarter=math.pi/2
+        local offset=theta%quarter
+        for _,gate in {math.pi/16,3*math.pi/16} do
+            if math.abs(offset-gate)<.06 then
+                local a=theta-offset+gate
+                return Vector3.new(431*math.sin(a),position.Y,-431*math.cos(a)),"Đi tới cầu vòng"
+            end
+        end
+        if radius<356 then
+            local step=math.pi/8
+            local a=math.round(theta/step)*step
+            return Vector3.new(246*math.sin(a),position.Y,-246*math.cos(a)),"Ra đầu cầu căn cứ"
+        end
+    end
+    -- Short chords keep the route on the shore instead of cutting through buildings.
+    local delta=math.atan2(isle.x,-isle.z)-theta
+    delta=math.atan2(math.sin(delta),math.cos(delta))
+    if radius>=235 and math.abs(delta)>.27 then
+        local a=theta+math.sign(delta)*.2
+        return Vector3.new(246*math.sin(a),position.Y,-246*math.cos(a)),"Đi dọc bờ biển"
+    end
+    return point(246),"Tới cầu "..string.format("%02d",isle.area-8)
+end
+
 function FlightHUD.new(ui,el,text,btn,callbacks)
     local self={visited={}}
     local root=el(ui,0,0,0,0,nil)
@@ -321,6 +371,10 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         if s.core then
             objective.Text="Giao pin về nhà "..s.unit
             hint.Text=if s.home then "Mở kho và gửi pin" else "Đến quầy kho"..dist
+        elseif pin and pin.isle then
+            objective.Text=pin.source
+            hint.Text=if pin.route then pin.route..dist elseif pin.done then "Đã lấy đồ ở cả 2 rương"
+                elseif near then open else "Đến rương trên đảo"..dist
         elseif pin then
             objective.Text="Đang ghim"
             hint.Text=if pin.chest=="RedDrop" then (s.redArea or (s.active and "Đã có người nhặt" or "Chờ tín hiệu đỏ"))
@@ -364,6 +418,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         elseif weaponDur==0 then tip="Vũ khí đã hỏng! Sửa tại quầy Nâng cấp."
         elseif weaponDur and weaponDur<=4 then tip="Vũ khí sắp hỏng ("..weaponDur.."/"..weaponSpec[4].."). Nhớ sửa ở căn cứ."
         elseif inside then tip="Trong lõi có thể bị tấn công."
+        elseif pin and pin.isle then tip="Index → Đảo xa để đổi hoặc bỏ ghim."
         elseif not pin and cells==0 then tip="Mỗi rương ngoài cho 1 mảnh mỗi đợt."
         elseif not pin and cells==1 then tip="Đổi rương hoặc chờ đợt mới."
         end

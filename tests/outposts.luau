@@ -1,4 +1,4 @@
--- Run the local dock builder over the actual eight sets of parts shipped in Studio.
+-- Run the local dock builder over the actual twelve sets of parts shipped in Studio.
 local fs=require("@lune/fs")
 local rb=require("@lune/roblox")
 local luau=require("@lune/luau")
@@ -72,17 +72,17 @@ for _,p in created do
         end
     end
 end
-for i=65,72 do assert(added["Dock_"..string.char(i)] and signs["Base_"..string.char(i)]) end
+for i=65,76 do assert(added["Dock_"..string.char(i)] and signs["Base_"..string.char(i)]) end
 tick.fire(1/20)
 local moved,total=0,0
 for p,cf in rotors do
     total+=1
     if p.CFrame~=cf then
         moved+=1
-        assert(p.Parent.Name=="Dock_A")
+        assert(p.Parent.Name=="Dock_A" or p.Parent.Name=="Dock_I")
     end
 end
-assert(moved==6 and total==48)
+assert(moved==12 and total==72)
 local function gems(unit)
     local count=0
     for _,p in created do
@@ -119,4 +119,4 @@ print("PASS: UI-12 simultaneous galleries, guest cleanup and changed tier during
 n=#created
 docks.DescendantAdded.fire(roof)
 assert(#created==n)
-print("PASS: docks A-H, spawn and locker alignment, non-colliding trim, proximity animation and streaming")
+print("PASS: docks A-L, spawn and locker alignment, non-colliding trim, proximity animation and streaming")
