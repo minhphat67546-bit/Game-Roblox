@@ -156,6 +156,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     -- survives a trip to the counter and takes priority over auto-guidance.
     local choice=round(btn(goal,"",202,94,108,44,T.accent,ink,function()
         if self.canEvac then self.toShip=not self.toShip
+        elseif self.radar then self.radar=nil
         elseif self.offer then self.returning=not self.returning
         else self.skipped=not self.skipped end
     end),10)
@@ -303,6 +304,9 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
                 elseif s.home and self.hadJob then (if s.jobs.locked then "Mở khóa đồ nhiệm vụ" else "Mở kho → Nhiệm vụ → Nộp")
                 elseif s.home and #s.bag==0 and #s.safe>0 then "An toàn → Lấy ra → Gửi"
                 elseif s.home then "Mở kho và bấm Gửi" else "Đến quầy kho"..dist
+        elseif pin and pin.radar then
+            objective.Text="Radar • "..cfg.botNames[s.bot.name]
+            hint.Text=if near then open else pin.source..dist
         elseif pin and pin.job then
             objective.Text=pin.job.area
             hint.Text=if s.claimed[pin.chest] or s.jobs.waiting then "Đổi việc hoặc chờ "..clock(s.reset-now)
@@ -348,8 +352,8 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             alert.Text="Rương có đồ mới sau  "..clock(untilReset)
             alert.Visible=true
         end
-        choice.Visible=not riding and (self.canEvac or self.offer or (not pin and (cells<2 or self.skipped==true)))
-        choice.Text=if self.canEvac then (if self.toShip then "Bỏ ghim tàu" else "Đến tàu") elseif self.offer then (if self.returning then "Tìm tiếp" else "Về nhà "..s.unit)
+        choice.Visible=not riding and (self.canEvac or self.radar~=nil or self.offer or (not pin and (cells<2 or self.skipped==true)))
+        choice.Text=if self.canEvac then (if self.toShip then "Bỏ ghim tàu" else "Đến tàu") elseif self.radar then "Tắt radar" elseif self.offer then (if self.returning then "Tìm tiếp" else "Về nhà "..s.unit)
             elseif self.skipped then "Chỉ đường" else "Bỏ qua"
         local width=if choice.Visible then 196 else 310
         guide.Size=UDim2.fromOffset(width,44)
@@ -367,6 +371,8 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         elseif self.full then tip="Còn "..(total-used).." ô. Thử món nhỏ hơn."
         elseif s.core then tip="Gửi pin ở quầy nhà "..s.unit.."."
         elseif inside then tip="Trong lõi có thể bị tấn công."
+        elseif not pin and s.bot and s.bot.level==0 and cells==1 then tip="Mở rương ngoài để cứu Lumi."
+        elseif not pin and s.bot and s.bot.ready and s.bot.level>0 and s.baseLit then tip="Sửa trạm ở rương ngoài để mở màu."
         elseif not pin and cells==0 then tip="Mỗi rương cho 1 mảnh mỗi đợt."
         elseif not pin and cells==1 then tip="Đổi rương hoặc chờ đợt mới."
         elseif not s.baseLit and #s.bag>0 then tip="Gửi đồ để bật đèn căn cứ!"

@@ -56,7 +56,7 @@ Mỗi dòng được tính một lần. Dấu tích có nghĩa là mã đã có 
 
 Giao diện đọc hồ sơ máy chủ sau mỗi lần cập nhật. Không có lệnh cấp thưởng từ máy người chơi hay thay đổi định dạng lưu. Đã thử `tests/inventory.luau` và `tests/ui.luau` trên bản dựng tạm dùng `src/server` và `src/shared` từ [gameplay 965da48](https://github.com/minhphat67546-bit/Game-Roblox/commit/965da48b0b151cf983ecbb83fb644080dc60d05d). Cả hai đều qua. Thử thêm `tests/outposts.luau` trên main cho việc đổi chủ và tải lại căn cứ.
 
-**Còn chờ** · Nhóm gameplay xác nhận quyền trưng bày theo bộ sưu tập cá nhân và phạm vi hiển thị. Nếu muốn khách tới thăm cũng thấy thành tích, máy chủ cần gửi cấp trưng bày 0–4 theo từng căn cứ và xóa cấp khi chủ rời máy chủ. Không cần công khai danh sách vật phẩm. Chỉ đánh dấu UI-12 sau khi thống nhất.
+**Đã thử trên gameplay-p3** · Khách thấy bậc 0–4 qua thuộc tính Gallery_A đến Gallery_H của bản đồ. Máy chủ đếm mã Index hợp lệ, xóa bậc khi chủ rời và giữ kho riêng. Người có 8 mã nhận màu robot Cực quang. Đã thử đổi căn cứ, khách tới thăm, tải lại khu và thu hồi biển cũ bằng Lune. Chờ kiểm tra hai tài khoản, xác nhận phạm vi hiển thị và gộp lên main trước khi đánh dấu UI-12. [Xem bản thử](docs/LastCore-P3.md).
 
 ## QA 0.12.2
 

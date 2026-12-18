@@ -99,7 +99,7 @@ env.game={GetService=function(_,name) return services[name] end}
 env.task={spawn=function()end,delay=function()end}
 env.os={clock=function()return now end}
 local cache={
-    [client.FieldView]={weather=function()end,award=function()end},
+    [client.FieldView]={robot={step=function()end},weather=function()end,award=function()end},
     [client.ItemModels]={thumbnail=function(parent,id,w,h,rotated,silhouette)
         if id<48 then return false end
         local f=new("ImageLabel",parent)
@@ -1066,4 +1066,83 @@ do
     key("B")
     assert(line("Objective")=="Đã lên tàu" and not find(screen,"PackButton") and not find(screen,"Grid_bag"))
     print("PASS: packaged daily board, 4 viewport sizes, keyboard isolation, guidance, hand-in confirmation and shuttle HUD")
+end
+
+-- Robot actions must stay reachable without replacing the quick pickup,
+-- lock, shop, or menu controls, including the smallest supported landscape.
+do
+    local sim=require("./server")(false)
+    sim.data["p.65"]={version=1,vault={
+        {name="Pin plasma",icon=8,x=1,y=1,w=1,h=2,value=2160,grade=3},
+        specimen(68,2,1),
+        {name="Cảm biến",icon=6,x=3,y=1,w=1,h=2,value=540,grade=2},
+    }}
+    local p=sim:join(65)
+    local function send()
+        sim:step(sim.time+.1)
+        notify(sim:request(p,net.op,net.cmd,net.seq))
+    end
+    now=0
+    screen.AbsoluteSize=r.Vector2.new(480,284)
+    resize.fire()
+    notify(p.state)
+    notify(sim:open(p,"Outer_03"))
+    assert(not find(screen,"Cứu Lumi"))
+    sim:step(9)
+    notify(p.state)
+    frame()
+    assert(find(screen,"Nhặt tất cả") and find(screen,"Cứu Lumi") and commands(4)==4)
+    click("Cứu Lumi")
+    assert(net.op=="robot" and net.cmd.action=="rescue")
+    send()
+    assert(p.state.bot.level==1 and not find(screen,"Cứu Lumi") and find(screen,"Nhặt tất cả"))
+    key("B") send()
+    p.root.Position=sim.stores.A.Position
+    sim.stores.A.Locker.Triggered.dispatch(p)
+    notify(p.state)
+    click("An toàn")
+    click("Robot")
+    for _,size in {{480,284},{320,626},{1120,684},{788,322}} do
+        screen.AbsoluteSize=r.Vector2.new(size[1],size[2])
+        resize.fire()
+        frame("robot-"..size[1])
+        assert(find(screen,"BotBack").AbsoluteSize.Y>=44 and not find(screen,"Grid_safe"))
+        local prev=net.op
+        key("G") key("Q") key("J")
+        assert(prev==net.op)
+    end
+    click("BotName") send()
+    assert(p.state.bot.name==2)
+    click("BotColor") send()
+    assert(p.state.bot.paint==2)
+    click("BotDock") send()
+    assert(p.state.bot.mode=="home")
+    click("BotHide") send()
+    assert(p.state.bot.mode=="hide")
+    click("BotHide") send()
+    assert(p.state.bot.mode=="follow")
+    click("BotUpgrade")
+    assert(line("RobotHint"):find("1 Pin plasma") and line("BotRadar")=="Xác nhận")
+    click("Hủy")
+    assert(#p.state.vault==3 and line("BotRadar")=="Dò rương")
+    for _,target in {"BotUpgrade","BotPower","BotUpgrade"} do
+        click(target)
+        click("Xác nhận")
+        assert(net.op=="robot" and net.cmd.action=="use" and net.cmd.src=="vault")
+        send()
+    end
+    assert(p.state.bot.level==3 and #p.state.vault==0 and line("BotUpgrade")=="Đã đủ cấp")
+    click("BotRadar") send()
+    assert(net.op=="radar" and line("Objective"):find("Radar") and find(screen,"Tắt radar"))
+    notify(sim:open(p,p.state.radar.chest))
+    sim:step(30)
+    notify(p.state)
+    frame()
+    assert(find(screen,"Nhặt giúp") and find(screen,"Nhặt tất cả"))
+    click("Nhặt giúp")
+    assert(net.op=="assist" and net.cmd.key==p.state.key)
+    send()
+    assert(#p.state.bag==1)
+    key("B") send()
+    print("PASS: packaged rescue, robot menu on four viewports, cancel/confirm, preferences, radar and assist")
 end

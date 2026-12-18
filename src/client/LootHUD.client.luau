@@ -454,6 +454,7 @@ end)
 
 local function trackJob()
     journal.target=nil
+    flight.radar=nil
     flight.skipped,flight.toShip,flight.returning=false,false,false
     close(false)
 end
@@ -466,9 +467,30 @@ local missions=command("Nhiệm vụ",accent,deep,function()
     main.Visible=false
     board:show(st,ui.AbsoluteSize)
 end)
+local robot=require(script.Parent:WaitForChild("RobotPanel"))(panel,el,text,btn,theme,cfg,
+    function(cmd,seq) net:FireServer("robot",cmd,seq) end,
+    function() show("safe") end,
+    function() net:FireServer("radar",0,st.seq) end)
+local robotMenu=command("Robot",accent,deep,function()
+    if not st.bot or st.key then return end
+    stopSweep()
+    cancelDrag()
+    main.Visible=false
+    robot:show(st,ui.AbsoluteSize)
+end)
+local rescue=command("Cứu Lumi",accent,deep,function()
+    if not st.key then return end
+    stopSweep()
+    net:FireServer("robot",{action="rescue",key=st.key,slot=st.slot},st.seq)
+end)
+local assist=command("Nhặt giúp",accent,deep,function()
+    if not st.key then return end
+    stopSweep()
+    net:FireServer("assist",{key=st.key,slot=st.slot,found=st.found},st.seq)
+end)
 layout={main=main,bar=bar,title=title,close=closeButton,balance=balance,tabs={tabs.loot,tabs.safe,tabs.vault,tabs.shop},
     left=left,right=right,leftBottom=leftBottom,skin=skin,info=info,footer=footer,glints=glints,
-    controls={sort,missions,rot,store,take,takeAll,goHome,flip,inspectButton,options},menu=menu,
+    controls={sort,missions,robotMenu,rescue,assist,rot,store,take,takeAll,goHome,flip,inspectButton,options},menu=menu,
     scale=scale,inspectScale=inspectScale,journal=journal}
 
 local function sizeOf(a)
@@ -548,7 +570,16 @@ local function commands(own,locked,free)
         if tab=="loot" and #st.loot>0 then
             add(if st.blockedThrough and st.blockedThrough>=st.found then goHome else takeAll)
         end
-        add(if tab=="vault" and st.home and st.jobs and not st.key then missions else sort)
+        local bot=st.bot
+        if tab=="safe" and bot and not st.key then add(robotMenu) end
+        local help=tab=="loot" and bot and bot.personal and bot.level>=3 and bot.mode=="follow" and #st.loot>0
+        if tab=="loot" and bot and bot.personal and bot.ready and st.found>0 then
+            rescue.Text=if bot.level==0 then "Cứu Lumi" else "Sửa trạm"
+            add(rescue)
+        end
+        if help then add(assist)
+        elseif tab=="vault" and st.home and st.jobs and not st.key then add(missions)
+        else add(sort) end
         if st.home and (st.core or #st.bag>0) then add(store) end
     elseif sel.src=="loot" and not suggestion then
         if sel.blocked then add(if free>0 and #st.loot>1 then takeAll else goHome)
@@ -664,6 +695,8 @@ displaySelection=function()
                 elseif st.jobs.waiting then "Chưa có món cần tìm. Đổi nhiệm vụ hoặc chờ đợt rương mới."
                 else "Nhiệm vụ • Tìm "..cfg.jobs[st.jobs.id].item
 
+        elseif st.bot and st.bot.ready and st.bot.personal and tab=="loot" and st.found>0 and st.bot.level==0 then
+            info.Text="Cứu Lumi để mở robot đồng hành. Không tốn ô ba lô."
         else info.Text=help end
     end
 end
@@ -763,6 +796,7 @@ local function shop()
 end
 render=function()
     if not active or not st then return end
+    if robot.panel.Visible then robot:draw(st,ui.AbsoluteSize) return end
     if board.panel.Visible then
         if st.home then board:draw(st,ui.AbsoluteSize) else close(false) end
         return
@@ -877,6 +911,7 @@ end
 show=function(k)
     if st and st.evac and st.evac.aboard then return end
     board:hide()
+    robot:hide()
     stopSweep()
     menu:hide()
     journal:hide()
@@ -891,6 +926,7 @@ show=function(k)
 end
 close=function(tell)
     board:hide()
+    robot:hide()
     Feedback.silence()
     glints:ClearAllChildren()
     stopSweep()
@@ -909,6 +945,7 @@ end
 toggleJournal=function()
     if not st or (st.evac and st.evac.aboard) then return end
     if journal.overlay.Visible then backJournal() return end
+    flight.radar=nil
     menu:hide()
     if not active then
         -- Open from the island without constructing a bag behind the journal.
@@ -957,6 +994,10 @@ local function quick(pos)
     drain()
 end
 input.InputBegan:Connect(function(ev,used)
+    if robot.panel.Visible then
+        if ev.KeyCode==Enum.KeyCode.B or ev.UserInputType==Enum.UserInputType.MouseButton2 then show("safe") end
+        return
+    end
     if board.panel.Visible then
         if ev.KeyCode==Enum.KeyCode.B or ev.UserInputType==Enum.UserInputType.MouseButton2 then show("vault") end
         return
@@ -1075,8 +1116,9 @@ local function update()
     end
     local returning=flight:route(st,journal.target)
     board:tick()
+    robot:tick()
     local ship=st.evac and (flight.toShip or st.evac.aboard)
-    local target=not returning and not ship and journal.target or nil
+    local target=not returning and not ship and (flight.radar or journal.target) or nil
     if not target and not returning and not ship and not flight.skipped and st.jobs and st.jobs.id and not st.jobs.source then
         local job=cfg.jobs[st.jobs.id]
         target={chest=job.chest,source=job.source,row={job.item},job=job}
@@ -1090,6 +1132,7 @@ local function update()
     local canOpen=false
     local destination=returning and (lockers[st.unit] and lockers[st.unit].tag.Adornee or st.counter and {Position=st.counter}) or nil
     if ship then destination=if st.evac.aboard then nil else {Position=st.evac.position}
+    elseif target and target.radar then destination={Position=target.position}
     elseif target and target.job and not waitingForLoot and st.jobs.position then destination={Position=st.jobs.position} end
     if marker and (active or key~=markerKey or not marker.Parent) then
         marker:Destroy()
@@ -1183,14 +1226,20 @@ net.OnClientEvent:Connect(function(data)
     local gotJob=st and data.jobs and data.jobs.source and not (st.jobs and st.jobs.source) and data.event=="moved"
     local firstCell=st and st.cells==0 and data.cells==1 and data.event=="moved"
     FlightHUD.record(flight.visited,st,data)
+    if flight.radar and (data.event=="search" or data.event=="death" or data.claimed[flight.radar.chest]
+        or (st and st.reset~=data.reset) or data.bot.mode~="follow") then flight.radar=nil end
     st=data
     if not active then index.Visible=true end
     FieldView.weather(data.disaster,data.coreNext)
     local rank,titleName=Journal.award(Journal.progress(cfg,data.discovered))
-    FieldView.award(data.unit,rank,titleName,data.baseLit)
+    FieldView.award(data.unit,rank,titleName,data.baseLit,data.baseLv,data.bot and data.bot.power)
     if data.evac and data.evac.aboard then
         if active then close(false) end
         index.Visible=false
+    elseif data.event=="radar" and robot.panel.Visible then
+        flight.radar=data.radar
+        flight.returning,flight.toShip=false,false
+        close(false)
     elseif data.event=="jobAccepted" then trackJob()
     elseif data.event=="jobDone" then
         if active and data.home then show("vault") end
@@ -1201,7 +1250,9 @@ net.OnClientEvent:Connect(function(data)
     elseif active then render() end
     update()
     if data.msg then
-        if board.panel.Visible then
+        if robot.panel.Visible then
+            if data.event=="notice" or data.event=="robot" then robot:draw(st,ui.AbsoluteSize,data.msg) end
+        elseif board.panel.Visible then
             if data.event=="notice" then show("vault") say(data.msg) end
         elseif active and tab=="loot" and sel and sel.blocked and suggestion then
             say(data.msg.."\nNhặt "..sel.it.name.." • "..money(sel.it.value).." xu")
@@ -1244,6 +1295,7 @@ end
 sync()
 game:GetService("RunService").RenderStepped:Connect(function(dt)
     updateAction()
+    if st and st.bot then FieldView.robot:step(st,cfg,dt,reduced,active) end
     flight:turn(workspace.CurrentCamera)
     if model then
         cam.CFrame=CFrame.new(0,0,orbit:step(dt))

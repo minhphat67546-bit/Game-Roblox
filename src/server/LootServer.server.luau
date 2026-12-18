@@ -9,6 +9,8 @@ local Field=require(RS:WaitForChild("Field"))
 local Encounter=require(script.Parent:WaitForChild("Encounter"))
 local Contracts=require(script.Parent:WaitForChild("Contracts"))
 local Shuttle=require(script.Parent:WaitForChild("Shuttle"))
+local cfg=require(RS:WaitForChild("Gear"))
+local Robot=require(script.Parent:WaitForChild("Robot"))
 local shuttle
 local function busy(p) return not p or p.dead or p.exiting or p.redeeming or p.aboard end
 local disaster=nil
@@ -45,7 +47,7 @@ local function isHome(plr)
 end
 -- Only successful server actions count. Buffer milestones while the client
 -- reports its input mode. Analytics failures never block a game operation.
-local variant="P2"
+local variant="P3"
 local function flush(plr,p)
     if not p.device or not p.queue then return end
     for _,event in ipairs(p.queue) do
@@ -115,6 +117,18 @@ local function send(plr,msg,special,inspect,blockedThrough)
     p.lastDay=s.jobs.day
     s.evac=shuttle:view(p)
     s.flights=p.flights
+    local level=cfg.collectorLevel(s.discovered)
+    if level~=p.display then
+        p.display=level
+        Map:SetAttribute("Gallery_"..p.unit,level)
+    end
+    s.bot=Robot.view(p,level)
+    if s.bot.personal and s.bot.ready and s.found and s.found>0 then mark(plr,p,"RescueOffer") end
+    if special=="radar" then
+        local root=alive(plr)
+        s.radar=root and Robot.radar(p,lids,shared,Loot.clock(clock()),root.Position)
+        if not s.radar then special,msg="notice","Chưa có rương ngoài mới cho radar." end
+    end
     s.unit=p.unit
     s.counter=homes[p.unit].part.Position
     s.persist=p.persist==true
@@ -258,12 +272,14 @@ local function bindPlayer(plr)
         return
     end
     Loot.restoreJournal(p)
+    Robot.init(p)
     refresh(clock())
     profiles[plr]=p
     if p.persist then
         p.marks,p.queue={},{}
         mark(plr,p,"Join")
         if p.d1 then mark(plr,p,"D1") end
+        if p.d7 then mark(plr,p,"D7") end
     end
     local function lost(ch,leaving)
         if p.character~=ch or p.dead then return end
@@ -320,7 +336,10 @@ local function mount(model,kind)
         local t=clock()
         refresh(t)
         local ok,msg=Loot.open(p,shared,key,kind,t,random)
-        if ok then mark(plr,p,"Open") end
+        if ok then
+            mark(plr,p,"Open")
+            if p.deposited and kind=="Outer" then mark(plr,p,"SecondTrip") end
+        end
         send(plr,msg,ok and "search" or "notice")
     end)
 end
@@ -358,6 +377,7 @@ local function release(plr)
     if p.onExit then p.onExit() end
     if occupied[p.unit]==plr then occupied[p.unit]=nil end
     profiles[plr]=nil
+    Map:SetAttribute("Gallery_"..p.unit,nil)
     if not Career.save(p,true) then warn("LastCore: chưa lưu được hồ sơ khi rời đảo.") end
     closing=closing-1
 end
@@ -430,6 +450,21 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
         send(plr,"Bạn đã rời rương.","end")
         return
     end
+    if op=="radar" then
+        if p.seq==seq then send(plr,nil,"radar") end
+        return
+    end
+    if op=="robot" then
+        local ok,msg,event=Robot.request(p,i,seq,isHome(plr),clock())
+        if ok and event then
+            mark(plr,p,event)
+            if (event=="Rescue" or event=="Repair") and p.persist and not p.writing then
+                task.spawn(Career.save,p,false)
+            end
+        end
+        if not p.exiting and not p.dead then send(plr,msg,ok and "robot" or "notice") end
+        return
+    end
     if op=="acceptJob" or op=="finishJob" then
         local ok,msg=Contracts.request(p,op,i,seq,isHome(plr),Career)
         local event=if op=="acceptJob" then "jobAccepted" else "jobDone"
@@ -445,8 +480,18 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
         return
     end
     local before=#p.vault
-    local ok,msg,event,inspect,blocked=Loot.manage(p,op,i,isHome(plr),seq,clock())
-    if ok and (op=="takeAll" or (op=="move" and i.src=="loot")) then mark(plr,p,"Take") end
+    local ok,msg,event,inspect,blocked
+    if op=="assist" then
+        ok,msg,event,inspect,blocked=Robot.assist(p,i,seq,clock())
+        if ok then mark(plr,p,"RobotPickup") end
+    else
+        ok,msg,event,inspect,blocked=Loot.manage(p,op,i,isHome(plr),seq,clock())
+    end
+    if ok and (op=="assist" or op=="takeAll" or (op=="move" and i.src=="loot")) then mark(plr,p,"Take") end
+    if ok and #p.vault>before and not p.deposited then
+        p.deposited=true
+        mark(plr,p,"FirstDeposit")
+    end
     if p.trial then
         if ok and p.cells>=2 then observe(p,"TwoCells") end
         if ok and #p.vault>before then observe(p,"Deposit") end
@@ -458,7 +503,7 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
         end
     end
     if blocked then p.bagBlocked=true
-    elseif ok and (op=="move" or op=="takeAll" or op=="all" or op=="discard" or op=="pack" or op=="sell" or op=="sort") then
+    elseif ok and (op=="move" or op=="assist" or op=="takeAll" or op=="all" or op=="discard" or op=="pack" or op=="sell" or op=="sort") then
         p.bagBlocked=nil
     end
     if event=="delivered" then
@@ -490,6 +535,7 @@ task.spawn(function()
             local root=alive(plr)
             if root and root.Position.Y>0 then p.last=root.Position end
             local b=p.search
+            if not p.botAwake and os.time()>=p.bot.readyAt then send(plr) end
             if b and (not Loot.current(p,clock()) or not reachable(plr,b.key)) then
                 Loot.close(p)
                 send(plr,"Lượt tìm đã kết thúc.","end")

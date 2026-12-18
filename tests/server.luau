@@ -43,6 +43,8 @@ return function(studio)
     local sim={time=0,drops={},data={},events={}}
     local island,lids,stores=map()
     sim.lids,sim.stores=lids,stores
+    sim.gallery={}
+    function island:SetAttribute(key,value) sim.gallery[key]=value end
     local function instance(class)
         local obj={ClassName=class}
         function obj:PivotTo(cf) self.position=cf.Position end
@@ -81,7 +83,11 @@ return function(studio)
             assert(value==1)
             table.insert(sim.events,{player=plr,name=name,fields=fields})
         end},
-        DataStoreService={GetDataStore=function() return db end},
+        DataStoreService={GetDataStore=function(_,name)
+            assert(name=="LastCore_Playtest_P3_01","unexpected profile namespace")
+            sim.storeName=name
+            return db
+        end},
     }
     local env=table.clone(rb)
     sim.logs={}
@@ -113,8 +119,8 @@ return function(studio)
             if due<=t then tasks[thread]=nil resume(thread) end
         end
     end
-    env.script={Parent=mock({Shuttle="Shuttle",Contracts="Contracts",Packing="Packing",Career="Career",Encounter="Encounter",Loot="Loot"})}
-    env.Random={new=function() return {NextInteger=function(_,lo,hi) return if hi==10000 and sim.roll then sim.roll else lo end} end}
+    env.script={Parent=mock({Robot="Robot",Shuttle="Shuttle",Contracts="Contracts",Packing="Packing",Career="Career",Encounter="Encounter",Loot="Loot"})}
+    env.Random={new=function() return {NextInteger=function(_,lo,hi) return if sim.random then sim.random(lo,hi) elseif hi==10000 and sim.roll then sim.roll else lo end} end}
     env.os={clock=function() return sim.time end,time=function() return math.floor(sim.time) end}
     sim.spawnTask=env.task.spawn
     local mods={}
@@ -130,7 +136,7 @@ return function(studio)
     luau.load(place.ServerScriptService.LootServer.Source,{environment=env,debugName="LootServer"})()
     sim.field,sim.loot,sim.gear,sim.contracts,sim.career=mods.Field,mods.Loot,mods.Gear,mods.Contracts,mods.Career
     function sim:spawn(p)
-        local ch=mock({Humanoid={Health=100,Died=signal()},HumanoidRootPart=mock({})})
+        local ch=mock({Humanoid={Health=100,MaxHealth=100,Died=signal()},HumanoidRootPart=mock({})})
         ch.HumanoidRootPart.Parent=ch
         ch.HumanoidRootPart.CFrame=rb.CFrame.identity
         function ch:FindFirstChildOfClass(name) return self[name] end

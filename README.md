@@ -4,6 +4,14 @@
 
 Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (F5). Tệp này chứa bản đồ, mã, ảnh thu nhỏ và dữ liệu dựng vật phẩm. Không cần nhập GLB hay chạy Rojo để chơi thử.
 
+**Bản thử riêng P3.** Nhánh này nối tiếp P2. Các thay đổi mới về vũ khí, tình trạng vật phẩm và di chuyển trên main chưa được tích hợp. Studio tắt lưu. Trên máy chủ thử, P3 dùng kho riêng `LastCore_Playtest_P3_01`. Lần đầu vào sẽ tạo hồ sơ thử mới. Không chuyển đồ từ main hoặc P2.
+
+## P3 · Cứu Lumi khi lõi đóng
+
+- Mở rương vòng ngoài riêng, đợi soi một món rồi chọn **Cứu Lumi**. Vào **Ba lô → An toàn → Robot** để đổi tên, chọn màu hoặc nâng cấp. Sau 5 phút có thể sửa trạm để mở thêm màu.
+- Giữ Pin plasma để lắp radar. Dùng Cầu dao cấp điện rồi lắp Cảm biến cho tay gắp. Băng cuộn hồi tối đa 25 HP. Luôn xem món sắp dùng trước khi xác nhận.
+- [Hướng dẫn và số liệu thử P3](docs/LastCore-P3.md) · [Tiến độ 43 mục](LastCore-Gameplay-TODO.md). Chưa phát hành lên Roblox.
+
 ## P2 · Chọn chuyến tiếp theo
 
 - Bật đèn căn cứ rồi mở **Kho → Nhiệm vụ** ở quầy của mình. Chọn một trong 8 khu, tìm đúng món, về nộp và nhận thêm xu. Mỗi khu làm mới lúc 07:00 giờ Việt Nam.

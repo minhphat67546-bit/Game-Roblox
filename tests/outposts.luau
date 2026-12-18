@@ -110,3 +110,29 @@ n=#created
 docks.DescendantAdded.fire(roof)
 assert(#created==n)
 print("PASS: docks A-H, spawn and locker alignment, non-colliding trim, proximity animation and streaming")
+
+local function visible(letter,name)
+    local n=0
+    for _,part in created do
+        if part.Name==name and part.Parent.Name=="Dock_"..letter and not part.Parent.dead and part.Transparency==0 then
+            assert(not part.CanCollide and not part.CanTouch and not part.CanQuery)
+            n+=1
+        end
+    end
+    return n
+end
+mod.visit("B",2,"Nhà sưu tập")
+assert(gems("Dock_B")==2 and not lamp("B"))
+mod.award("A",1,"Nhà thám hiểm",true,1,false)
+assert(visible("A","Workbench")==0)
+mod.award("A",1,"Nhà thám hiểm",true,2,false)
+assert(visible("A","Workbench")==1 and visible("A","RobotDock")==0)
+mod.award("A",1,"Nhà thám hiểm",true,3,true)
+assert(visible("A","RobotDock")==1 and visible("A","PowerRail")==2 and visible("A","DockTool")==2)
+mod.award("A",1,"Nhà thám hiểm",true,4,true)
+assert(visible("A","TrophyStar")==3 and gems("Dock_B")==2)
+mod.visit("B",0,"")
+mod.award("C",1,"Nhà thám hiểm",true,4,true)
+assert(gems("Dock_B")==0 and visible("A","Workbench")==0 and visible("A","TrophyStar")==0)
+assert(visible("C","TrophyStar")==3 and visible("C","PowerRail")==2)
+print("PASS: local base tiers and power, visitor gallery and owner cleanup")
