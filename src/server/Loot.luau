@@ -312,6 +312,18 @@ local function personalItem(p,cmd)
     return nil
 end
 
+local function consumePicks(p,picks,count)
+    local byContainer={bag={},vault={}}
+    for n=1,count do
+        local pick=picks[n]
+        table.insert(byContainer[pick.src],pick.i)
+    end
+    for src,indices in pairs(byContainer) do
+        table.sort(indices,function(a,b) return a>b end)
+        for _,idx in ipairs(indices) do table.remove(p[src],idx) end
+    end
+end
+
 function M.manage(p,op,cmd,home,seq,t)
     if seq~=p.seq then return false,"Đồ đã thay đổi, hãy chọn lại." end
     if op=="sort" then return M.sortBag(p) end
@@ -379,12 +391,25 @@ function M.manage(p,op,cmd,home,seq,t)
         local data=cfg.weapons[cmd]
         local key=tostring(cmd)
         if p.weapon==cmd then return false,"Đã trang bị." end
+        local crafted=false
+        local spentMats=0
         if not p.owned[key] then
-            if p.cash<data[2] then return false,"Còn thiếu "..(data[2]-p.cash).." xu." end
-            p.cash=p.cash-data[2]
+            local plan=cfg.craftPlan(cmd,p.bag,p.vault)
+            if p.cash<plan.cash then return false,"Còn thiếu "..(plan.cash-p.cash).." xu." end
+            if not plan.canCraft then
+                local needList={}
+                for _,r in ipairs(plan.reqs) do
+                    if r.have<r.need then table.insert(needList,(r.need-r.have).." "..r.name) end
+                end
+                return false,"Thiếu tài nguyên chưa khóa: "..table.concat(needList,", ").."."
+            end
+            spentMats=#plan.picks
+            if spentMats>0 then consumePicks(p,plan.picks,spentMats) end
+            p.cash=p.cash-plan.cash
             p.owned[key]=true
             p.durability=p.durability or {}
             p.durability[key]=data[4]
+            crafted=true
         end
         p.weapon=cmd
         p.seq=p.seq+1
@@ -393,7 +418,10 @@ function M.manage(p,op,cmd,home,seq,t)
         if cur<=0 then
             return true,"Đã trang bị "..data[1].." (Đang hỏng 0/"..maxDur..", hãy sửa để dùng)."
         end
-        local extra=keepCount>0 and ("Giữ thêm "..keepCount.." món đắt nhất khi bị hạ.") or "Vũ khí khởi đầu gọn nhẹ."
+        local extra=keepCount>0 and ("Giữ thêm "..keepCount.." món đắt nhất khi bị hạ.") or "Vũ khí cơ động."
+        if crafted and spentMats>0 then
+            return true,"Đã chế tạo "..data[1].." (−"..data[2].." xu, −"..spentMats.." nguyên liệu). "..extra
+        end
         return true,"Đã trang bị "..data[1]..". "..extra
     end
     if home and op=="repair" and integer(cmd) and cfg.weapons[cmd] then
@@ -404,15 +432,7 @@ function M.manage(p,op,cmd,home,seq,t)
         if not plan or not plan.needed then return false,"Vũ khí đang ở độ bền tối đa." end
         if p.cash<plan.cash then return false,"Còn thiếu "..(plan.cash-p.cash).." xu." end
         if plan.have<plan.mats then return false,"Cần "..plan.mats.." vật liệu chưa khóa trong Ba lô hoặc Kho." end
-        local byContainer={bag={},vault={}}
-        for n=1,plan.mats do
-            local pick=plan.picks[n]
-            table.insert(byContainer[pick.src],pick.i)
-        end
-        for src,indices in pairs(byContainer) do
-            table.sort(indices,function(a,b) return a>b end)
-            for _,idx in ipairs(indices) do table.remove(p[src],idx) end
-        end
+        consumePicks(p,plan.picks,plan.mats)
         p.cash=p.cash-plan.cash
         p.durability=p.durability or {}
         p.durability[key]=plan.max

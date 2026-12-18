@@ -134,7 +134,7 @@ assert(Field.inCore(v(120,0,0)) and not Field.inCore(v(121,0,0)))
 print("PASS: both directions across boundary, wall, facing, range, force field, death and search")
 
 a.held=a.bag[1]
-for weapon=0,4 do
+for weapon=0,10 do
     a.weapon=weapon
     a.durability=nil
     local stats=Field.combat[weapon]
@@ -166,6 +166,13 @@ starter.bag={{name="Ốc titan",value=200,w=1,h=1,x=1,y=1,icon=2,grade=1,locked=
 starter.cash=100
 assert(Loot.manage(starter,"repair",4,true,starter.seq,now))
 assert(starter.durability["4"]==20 and starter.cash==0 and #starter.bag==1 and starter.bag[1].locked)
+local crafter=Loot.new()
+crafter.cash=1000
+crafter.bag={{name="Dây đồng",value=200,w=1,h=1,x=1,y=1,icon=1,grade=1,locked=true},{name="Dây đồng",value=200,w=1,h=1,x=2,y=1,icon=1,grade=1}}
+assert(not Loot.manage(crafter,"weapon",5,true,crafter.seq,now))
+table.insert(crafter.vault,{name="Tấm hợp kim",value=270,w=2,h=1,x=1,y=1,icon=3,grade=1})
+assert(Loot.manage(crafter,"weapon",5,true,crafter.seq,now))
+assert(crafter.weapon==5 and crafter.owned["5"] and crafter.cash==350 and #crafter.bag==1 and crafter.bag[1].locked and #crafter.vault==0 and Loot.weaponDurability(crafter,5)==26)
 local daggerDead=Loot.new()
 daggerDead.bag=values({4200,500})
 daggerDead.bag[1].risk=true daggerDead.bag[2].risk=true
@@ -222,4 +229,4 @@ for _,weapon in ipairs(loadModule(rs.Gear).weapons) do
         assert(piece.Massless and not piece.CanCollide and not piece.CanTouch and not piece.CanQuery)
     end
 end
-print("PASS: four noncolliding weapon models, independent clones")
+print("PASS: ten noncolliding weapon models, independent clones")

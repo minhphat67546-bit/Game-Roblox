@@ -25,7 +25,13 @@ local cfg = {
         "......WW/.....WCB/....WCB./...WCB../G.WCB.../.GCB..../.OG...../Y..G....",
         "...CC.../..CWGC../..GWCG../...GC.../..YBBY../...CS.../...CS.../...C....",
         "...YY.../..YWWY../.YY..YY./.O.CC.O./..YCCY../...OO.../..Y..Y../.Y....Y.",
-        "......WW/.....WSB/....WCSB/...WCSB./.Y.CSB../..YYB.../.BYY.Y../BB......"},
+        "......WW/.....WSB/....WCSB/...WCSB./.Y.CSB../..YYB.../.BYY.Y../BB......",
+        "...SS.../..S..S../.OO..OO./.OY..YO./.OO..OO./.OB..BO./.BB..BB./........",
+        "......GG/.....GYG/....BSB./...BSB../..BSB.../.BSB..../GYG...../GG......",
+        "..SSSS../.SWSSWS./.SSOOSS./.SSSSSS./..BBBB../...BB.../..YBBY../...BB...",
+        "......CC/.....WCC/....SWC./...BSB../..BSB.../.BSB..../BSB...../B.......",
+        ".......W/......WS/.....WS./....WS../..YWS.../..YY..../.RR...../B.......",
+        ".RR..RR./RSWSSWSR/RSWBBWSR/.R.BB.R./...BB.../...BB.../...YY.../...BB..."},
     palette={O="D46B31",Y="FFD064",B="374759",W="F2F7F4",S="99B5BC",G="4DB590",C="8CEDE9",R="D34745"},
     lead=0.55,
     scan={0.65,1.15,1.95,3.1,4.6,6.5},
@@ -36,6 +42,12 @@ local cfg = {
         {"Trượng băng",8100,15,35,1200,2,2},
         {"Cung nhật thực",32000,16,40,3000,3,3},
         {"Dao găm",0,17,20,100,1,0},
+        {"Côn nhị khúc",650,18,26,180,1,0,{{"Dây đồng",1},{"Tấm hợp kim",1}}},
+        {"Gậy chiến",1100,19,32,280,1,1,{{"Tấm hợp kim",2},{"Vải cách nhiệt",1}}},
+        {"Chùy titan",2400,20,34,520,2,1,{{"Ốc titan",2},{"Mô-tơ nhỏ",1}}},
+        {"Giáo năng lượng",4200,21,32,750,2,1,{{"Mạch nguồn",1},{"Pin plasma",1}}},
+        {"Katana",11500,22,36,1400,2,2,{{"Tấm hợp kim",2},{"Chip giải mã",1}}},
+        {"Đại rìu lõi",18000,23,38,2000,3,2,{{"Bộ lọc khí",1},{"Bộ ổn áp",1}}},
     },
     repairMaterials={
         ["Dây đồng"]=true,["Ốc titan"]=true,["Tấm hợp kim"]=true,["Vải cách nhiệt"]=true,
@@ -91,6 +103,44 @@ function cfg.salePlan(items,below)
 end
 
 cfg.starterWeapon = 4
+
+function cfg.craftPlan(weaponId,bag,vault)
+    local spec=cfg.weapons[weaponId]
+    if not spec then return nil end
+    local recipe=spec[8]
+    if not recipe then
+        return {cash=spec[2],reqs={},missing=0,canCraft=true,picks={}}
+    end
+    local counts,pools={},{}
+    for _,req in ipairs(recipe) do
+        counts[req[1]]=0
+        pools[req[1]]={}
+    end
+    for _,pair in ipairs({{"bag",bag},{"vault",vault}}) do
+        local src,arr=pair[1],pair[2]
+        if type(arr)=="table" then
+            for i,it in ipairs(arr) do
+                if not it.locked and pools[it.name] then
+                    counts[it.name]+=1
+                    table.insert(pools[it.name],{src=src,i=i,name=it.name})
+                end
+            end
+        end
+    end
+    local reqs,picks={},{}
+    local missing=0
+    for _,req in ipairs(recipe) do
+        local name,need=req[1],req[2]
+        local have=counts[name] or 0
+        table.insert(reqs,{name=name,need=need,have=have})
+        if have<need then
+            missing+=(need-have)
+        else
+            for n=1,need do table.insert(picks,pools[name][n]) end
+        end
+    end
+    return {cash=spec[2],reqs=reqs,missing=missing,canCraft=missing==0,picks=picks}
+end
 
 function cfg.repairPlan(weaponId,dur,bag,vault)
     local spec=cfg.weapons[weaponId]

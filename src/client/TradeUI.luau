@@ -76,6 +76,16 @@ function TradeUI.new(parent,ui)
         source=id
         filter(below and 4)
     end
+    local function pager(p,pages)
+        if pages<=1 then return end
+        local function jump(delta)
+            page=math.clamp(page+delta,1,pages)
+            choose(nil)
+        end
+        button(p,"PrevPage","‹",16,360,56,48,slot,paper,function() jump(-1) end).TextSize=28
+        label(p,page.." / "..pages,78,360,64,48,16,paper,true)
+        button(p,"NextPage","›",148,360,56,48,slot,paper,function() jump(1) end).TextSize=28
+    end
     local function sellList(p)
         local plan=below and cfg.salePlan(state[source],below)
         local items=plan and plan.sell or state[source]
@@ -122,15 +132,7 @@ function TradeUI.new(parent,ui)
             sprite(empty,2,198,26,92)
             label(empty,plan and "Không có món phù hợp" or "Ngăn này đang trống",10,120,468,35,19,muted,true)
         end
-        if pages>1 then
-            local function jump(delta)
-                page=math.clamp(page+delta,1,pages)
-                choose(nil)
-            end
-            button(p,"PrevPage","‹",16,360,56,48,slot,paper,function() jump(-1) end).TextSize=28
-            label(p,page.." / "..pages,78,360,64,48,16,paper,true)
-            button(p,"NextPage","›",148,360,56,48,slot,paper,function() jump(1) end).TextSize=28
-        end
+        pager(p,pages)
         if plan then
             return {name=compartment.."   •   "..#items.." / "..#state[source].." món",count=#items,
                 amount=plan.total,gold=plan.gold,disabled=#items==0 and "Không có món để bán" or nil,
@@ -173,6 +175,7 @@ function TradeUI.new(parent,ui)
                 local curDur=if state.durability and type(state.durability[key])=="number"
                     then math.clamp(math.floor(state.durability[key]),0,maxDur) else maxDur
                 local plan=owned and cfg.repairPlan(i,curDur,state.bag,state.vault) or nil
+                local craft=not owned and cfg.craftPlan(i,state.bag,state.vault) or nil
                 local equipped=state.weapon==i
                 local broken=curDur<=0
                 local keep=row[7] or 0
@@ -181,13 +184,14 @@ function TradeUI.new(parent,ui)
                 local desc=damage.." ST"..keepText.."  •  Bền "..curDur.."/"..maxDur
                 local badge=if equipped then (broken and "Hỏng!" or "Đang dùng")
                     elseif owned then (broken and "Hỏng!" or "Đã có")
+                    elseif craft and #craft.reqs>0 then (craft.canCraft and money(row[2]).." xu" or "Chế tạo")
                     else money(row[2]).." xu"
                 if equipped and plan and plan.needed then
                     table.insert(offers,{name=row[1],art={icon=row[3]},tone=broken and red or mint,desc=desc,
                         badge=badge,broken=broken,amount=plan.cash,repair=plan,op="repair",cmd=i})
                 else
                     table.insert(offers,{name=row[1],art={icon=row[3]},tone=broken and owned and red or mint,desc=desc,
-                        badge=badge,broken=broken,amount=owned and 0 or row[2],repair=plan,
+                        badge=badge,broken=broken,amount=owned and 0 or row[2],repair=plan,craft=craft,
                         disabled=equipped and "Đang dùng" or nil,op="weapon",cmd=i})
                 end
             end
@@ -204,14 +208,20 @@ function TradeUI.new(parent,ui)
                     disabled=not cost and "Đã tối đa" or nil})
             end
         end
-        selection=selection or 1
-        local compact=gear and #offers>3
-        for i,o in ipairs(offers) do
+        local perPage=gear and 4 or #offers
+        local pages=math.max(1,math.ceil(#offers/perPage))
+        page=math.min(page,pages)
+        local first=(page-1)*perPage+1
+        local last=math.min(#offers,first+perPage-1)
+        if not selection or selection<first or selection>last then selection=first end
+        local compact=gear and (last-first+1)>3
+        for idx=first,last do
+            local o=offers[idx]
             local height=if compact then 51 elseif gear then 64 else 100
             local gap=compact and 4 or 8
-            local selected=selection==i
-            local b=button(p,"Upgrade"..i,"",16,145+(i-1)*(height+gap),488,height,selected and hex("22495B") or slot,
-                paper,function() choose(i) end)
+            local selected=selection==idx
+            local b=button(p,"Upgrade"..idx,"",16,145+(idx-first)*(height+gap),488,height,selected and hex("22495B") or slot,
+                paper,function() choose(idx) end)
             if selected then edge(b,mint,2.5) end
             local size=if compact then 42 elseif gear then 52 else 82
             image(b,o.art,14,(height-size)/2,size)
@@ -221,7 +231,8 @@ function TradeUI.new(parent,ui)
             local price=o.badge or o.disabled or (o.amount==0 and "Đã có" or money(o.amount).." xu")
             label(b,price,356,0,122,height,16,o.broken and red or ((o.disabled or o.badge=="Đang dùng" or o.badge=="Đã có") and muted or amber),true)
         end
-        return offers[selection]
+        pager(p,pages)
+        return offers[selection],pages
     end
 
     draw=function()
@@ -249,7 +260,7 @@ function TradeUI.new(parent,ui)
         close.Name="CloseMarket"
         close.TextSize=34
         local offer,pages
-        if sell then offer,pages=sellList(canvas) else offer=upgradeList(canvas) end
+        if sell then offer,pages=sellList(canvas) else offer,pages=upgradeList(canvas) end
         local pane=box(canvas,520,86,344,321,ink,16)
         local hint=if sell then "Chọn món để xem giá bán." else "Chọn nâng cấp để xem chi phí."
         if offer then
@@ -267,6 +278,7 @@ function TradeUI.new(parent,ui)
             local after=state.cash+(sell and amount or -amount)
             local positive=after>=0
             local repairing=offer.op=="repair" and offer.repair
+            local crafting=offer.op=="weapon" and offer.craft and #offer.craft.reqs>0 and offer.craft
             local altRepair=offer.op=="weapon" and offer.repair and offer.repair.needed and offer.repair
             local revision=state.seq
             local function row(y,caption,s,color)
@@ -315,13 +327,25 @@ function TradeUI.new(parent,ui)
                     rb.TextSize=14
                     rb.AutoButtonColor=canFix and not pending
                 else
-                    row(218,positive and "Số dư mới" or "Còn thiếu",money(math.abs(after)).." xu",positive and mint or red)
+                    if crafting then
+                        local parts={}
+                        for _,r in ipairs(crafting.reqs) do
+                            table.insert(parts,(r.have>=r.need and "✓ " or "")..r.name.." "..r.have.."/"..r.need)
+                        end
+                        local reqLine=label(pane,table.concat(parts,"  •  "),16,218,312,29,14,crafting.canCraft and mint or red,true)
+                        reqLine.TextScaled=true
+                        Instance.new("UITextSizeConstraint",reqLine).MaxTextSize=14
+                    else
+                        row(218,positive and "Số dư mới" or "Còn thiếu",money(math.abs(after)).." xu",positive and mint or red)
+                    end
                 end
-                disabled=offer.disabled or (not positive and "Chưa đủ xu")
+                disabled=offer.disabled or (crafting and not crafting.canCraft and "Thiếu tài nguyên") or (not positive and "Chưa đủ xu")
                 verb=if below then "Bán "..offer.count.." món" elseif sell then "Bán món này" elseif offer.op~="weapon" then "Nâng cấp"
-                    elseif amount==0 then "Trang bị" else "Mua vũ khí"
+                    elseif crafting then "Chế tạo vũ khí" elseif amount==0 then "Trang bị" else "Mua vũ khí"
                 if source=="weapons" then
-                    hint=if altRepair then "Có thể trang bị ngay hoặc sửa bằng xu và vật liệu." else "Khi bị hạ, bạn giữ các món đắt nhất."
+                    hint=if altRepair then "Có thể trang bị ngay hoặc sửa bằng xu và vật liệu."
+                        elseif crafting then "Chế tạo trừ xu và tài nguyên chưa khóa trong Ba lô hoặc Kho."
+                        else "Khi bị hạ, bạn giữ các món đắt nhất."
                 end
             end
             if sell and offer.disabled then hint="Mở khóa trong ba lô trước khi bán." end
@@ -329,7 +353,7 @@ function TradeUI.new(parent,ui)
             if confirmRepair then hint="Sẽ trừ xu và vật liệu chưa khóa trong Ba lô hoặc Kho." end
             if below then hint="Bán trên mọi trang của ngăn này. Giữ đồ khóa." end
             local action=if pending then "Đang xử lý…" elseif disabled then disabled elseif confirm then
-                (if below then "Xác nhận bán "..offer.count.." món" elseif sell then "Xác nhận bán" elseif repairing then "Xác nhận sửa" else "Xác nhận mua") else verb
+                (if below then "Xác nhận bán "..offer.count.." món" elseif sell then "Xác nhận bán" elseif repairing then "Xác nhận sửa" elseif crafting then "Xác nhận chế tạo" else "Xác nhận mua") else verb
             local b=button(pane,"TradeAction",action,12,254,320,56,disabled and slot or confirm and hex("FF996E") or accent,
                 disabled and muted or ink,function()
                     if disabled or revision~=state.seq then return end
@@ -358,7 +382,7 @@ function TradeUI.new(parent,ui)
             label(pane,"Chưa chọn món",8,165,328,42,20,paper,true)
             hint="Chọn ngăn khác để bán đồ."
         end
-        local x=if sell and pages>1 then 215 else 18
+        local x=if (pages or 1)>1 then 215 else 18
         local note=label(canvas,notice or hint,x,362,503-x,46,15,notice and accent or muted)
         note.TextWrapped=true
         note.Name="TradeHint"

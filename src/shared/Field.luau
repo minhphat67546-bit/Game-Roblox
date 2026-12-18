@@ -9,6 +9,12 @@ local Field = {
         {label="Trượng băng", range=22, aim=0.82, cooldown=1.1, damage=27, color="83E9FF"},
         {label="Cung nhật thực", range=40, aim=0.94, cooldown=1.45, damage=32, color="E3AAFF"},
         {label="Dao găm", range=8, aim=0.5, cooldown=0.75, damage=17, color="9EEBFF"},
+        {label="Côn nhị khúc", range=7.5, aim=0.48, cooldown=0.62, damage=20, color="FFB86C"},
+        {label="Gậy chiến", range=9.5, aim=0.48, cooldown=0.78, damage=22, color="7CF2B8"},
+        {label="Chùy titan", range=8.5, aim=0.46, cooldown=1.05, damage=29, color="FF8F70"},
+        {label="Giáo năng lượng", range=13, aim=0.72, cooldown=0.95, damage=26, color="6FE3FF"},
+        {label="Katana", range=11, aim=0.5, cooldown=0.72, damage=28, color="FF74B8"},
+        {label="Đại rìu lõi", range=10.5, aim=0.52, cooldown=1.2, damage=36, color="FF5E6C"},
     },
     events = {
         {name="Mưa thiên thạch", color="FF9960"},

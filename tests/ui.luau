@@ -860,7 +860,25 @@ assert(find(screen,"Sửa vũ khí"))
 click("RepairWeapon")
 click("RepairWeapon")
 assert(net.op=="repair" and net.cmd==1)
-fresh.seq=repairState.seq+1
+click("NextPage")
+assert(find(screen,"Upgrade5") and find(screen,"Thiếu tài nguyên"))
+local craftState=table.clone(repairState)
+craftState.seq+=1
+craftState.cash=1000
+craftState.bag={
+    {name="Dây đồng",icon=1,grade=1,value=200,w=1,h=1,x=1,y=1},
+    {name="Tấm hợp kim",icon=3,grade=1,value=270,w=2,h=1,x=2,y=1},
+}
+notify(craftState)
+click("Upgrade5")
+net.op,net.cmd=nil,nil
+click("TradeAction")
+assert(not net.op and find(screen,"Xác nhận chế tạo"))
+click("TradeAction")
+assert(net.op=="weapon" and net.cmd==5)
+click("NextPage")
+assert(find(screen,"Upgrade9") and find(screen,"Upgrade10"))
+fresh.seq=craftState.seq+1
 fresh.stall="sell"
 fresh.safe={specimen(49,1,1)}
 for i=1,9 do table.insert(fresh.vault,specimen(49,1,1)) end

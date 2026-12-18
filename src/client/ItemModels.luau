@@ -129,6 +129,52 @@ local function nativeModel(id)
         shape(v(.22,1.18,.08),cf(0,1.02,0),"C6DCE3")
         shape(v(.06,1.12,.11),cf(0,1.02,0),ivory,nil,true)
         shape(v(.18,.18,.08),cf(0,1.62,0)*rot(0,0,.785),ivory,nil,true)
+    elseif id==18 then
+        for _,s in {-1,1} do
+            shape(v(.18,1.08,.18),cf(s*.22,.35,0)*rot(0,0,-s*.18),"B8652F")
+            shape(v(.2,.12,.2),cf(s*.14,.84,0)*rot(0,0,-s*.18),gold)
+            shape(v(.2,.1,.2),cf(s*.3,-.15,0)*rot(0,0,-s*.18),dark)
+        end
+        for i=-1,1 do
+            shape(v(.1,.08,.1),cf(i*.09,.96,0)*rot(0,0,i*.35),"A7C1CB")
+        end
+    elseif id==19 then
+        shape(v(.14,3.8,.14),cf(0,.45,0),dark)
+        for _,s in {-1,1} do
+            shape(v(.19,.24,.19),cf(0,s*.55,0),gold)
+            shape(v(.22,.28,.22),cf(0,.45+s*1.85,0),"52E8AC",nil,true)
+            shape(v(.24,.14,.24),cf(0,.45+s*1.68,0),gold)
+        end
+    elseif id==20 then
+        shape(v(.17,1.9,.17),cf(0,.15,0),dark)
+        shape(v(.26,.2,.26),cf(0,-.8,0),gold)
+        shape(v(.74,.82,.74),cf(0,1.35,0),"7E96A4")
+        shape(v(.84,.24,.84),cf(0,1.35,0),"FF8F70",nil,true)
+        for _,a in {0,math.pi/2} do
+            shape(v(1.06,.18,.18),cf(0,1.52,0)*rot(0,a,0),gold)
+            shape(v(1.06,.18,.18),cf(0,1.18,0)*rot(0,a,0),gold)
+        end
+    elseif id==21 then
+        shape(v(.13,3.6,.13),cf(0,.35,0),dark)
+        shape(v(.26,.22,.26),cf(0,2.15,0),gold)
+        shape(v(.32,.95,.12),cf(0,2.72,0),"90B8C7")
+        shape(v(.16,1.12,.16),cf(0,2.82,0),"6FE3FF",nil,true)
+        shape(v(.22,.22,.12),cf(0,3.35,0)*rot(0,0,.785),ivory,nil,true)
+    elseif id==22 then
+        shape(v(.15,1.02,.18),cf(0,-.08,0),dark)
+        for y=-2,2 do shape(v(.16,.07,.19),cf(0,y*.18-.08,0)*rot(.3,0,0),"D94854") end
+        shape(v(.44,.08,.44),cf(0,.46,0),gold)
+        shape(v(.1,.2,.26),cf(0,.52,0),gold)
+        shape(v(.08,2.56,.22),cf(0,1.82,-.02)*rot(-.04,0,0),"E3EFF4")
+        shape(v(.04,2.5,.24),cf(0,1.82,.04)*rot(-.04,0,0),"FF86C8",nil,true)
+    elseif id==23 then
+        shape(v(.18,3.2,.18),cf(0,.4,0),dark)
+        shape(v(.28,.22,.28),cf(0,-1.15,0),gold)
+        shape(v(.42,.74,.36),cf(0,1.65,0),"536B7C")
+        for _,s in {-1,1} do
+            shape(v(.18,1.18,.58),cf(0,1.68,s*.48)*rot(s*.18,0,0),"98B2BE")
+            shape(v(.09,1.24,.18),cf(0,1.68,s*.78)*rot(s*.18,0,0),"FF5E6C",nil,true)
+        end
     elseif id==76 then
         disk(1.44,.3,cf(),gold)
         disk(1.32,.32,cf(),dark)
@@ -190,7 +236,8 @@ local function equipWeapon(model,hand,weapon)
     grip.Size=Vector3.new(.1,.1,.1)
     grip.Transparency=1
     grip.CanCollide,grip.CanQuery,grip.CanTouch,grip.Massless=false,false,false,true
-    local offset=CFrame.new(0,-hand.Size.Y*.34,-.36)*CFrame.Angles((weapon==1 or weapon==4) and -.92 or -.28,0,0)
+    local pitch=if weapon==2 or weapon==3 then -.28 elseif weapon==6 or weapon==8 then -.62 else -.92
+    local offset=CFrame.new(0,-hand.Size.Y*.34,-.36)*CFrame.Angles(pitch,0,0)
     grip.CFrame=hand.CFrame*offset
     model:PivotTo(grip.CFrame)
     for _,part in model:GetChildren() do
@@ -212,7 +259,12 @@ function Art.swing(uid,weapon)
     local model=char and char:FindFirstChild("HeldRelic")
     local joint=model and model:FindFirstChild("Swing")
     if not joint then return end
-    local turn=if weapon==4 then CFrame.Angles(-.5,.85,0) elseif weapon==1 then CFrame.Angles(-.65,.9,0) else CFrame.Angles(-.32,0,0)
+    local turn=if weapon==8 then CFrame.new(0,0,-.5)*CFrame.Angles(-.18,0,0)
+        elseif weapon==5 or weapon==9 then CFrame.Angles(-.7,1.05,0)
+        elseif weapon==7 or weapon==10 or weapon==6 then CFrame.Angles(-.95,.4,0)
+        elseif weapon==4 then CFrame.Angles(-.5,.85,0)
+        elseif weapon==1 then CFrame.Angles(-.65,.9,0)
+        else CFrame.Angles(-.32,0,0)
     local info=TweenInfo.new(.14,Enum.EasingStyle.Quad,Enum.EasingDirection.Out,0,true)
     game:GetService("TweenService"):Create(joint,info,{C0=joint.C0*turn}):Play()
 end
