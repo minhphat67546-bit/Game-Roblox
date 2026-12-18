@@ -250,6 +250,10 @@ local function transfer(p,cmd,home,t)
     if not integer(cmd.i) or not arr[cmd.i] then return false,"Chọn lại vật phẩm." end
     local it=arr[cmd.i]
     if b and it.order>M.progress(p,t) then return false,"Đang tìm món này." end
+    -- A ground pickup may have supplied a core since open. Check before
+    -- either placement path mutates the item, the bag or the chest.
+    local first=b and not b.owner
+    if first and b.kind=="Core" and p.core then return false,"Hãy giao pin lõi trước." end
     -- Quick pickups may compact the bag if explicitly enabled. A manual drop
     -- always commits the exact coordinates shown in the preview.
     if cmd.quick==true then
@@ -272,7 +276,6 @@ local function transfer(p,cmd,home,t)
         table.insert(p[dst],it)
     end
     table.remove(arr,cmd.i)
-    local first=b and not b.owner
     if first then
         b.owner=p.uid
         if b.kind=="Outer" then p.cells=p.cells+1

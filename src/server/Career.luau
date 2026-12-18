@@ -20,6 +20,10 @@ local function snapshot(p)
     return d
 end
 local function change(p,load,release)
+    -- UpdateAsync can yield while the player loses more items. Only confirm
+    -- the revision in this snapshot, never the live revision on return.
+    local seq=p.seq
+    local alreadyReleased=false
     local copy=not load and snapshot(p) or nil
     local ok,d=pcall(function()
         db=db or game:GetService("DataStoreService"):GetDataStore("LastCore_Player_04")
@@ -27,16 +31,25 @@ local function change(p,load,release)
             if old and old.version~=1 then return nil end
             if load then
                 if old and old.lock and old.lock~=p.lock and old.untilTime>os.time() then return nil end
-            elseif not old or old.lock~=p.lock then return nil end
+            elseif not old or old.lock~=p.lock then
+                -- The previous attempt may have committed but lost its reply.
+                -- Cancel this write even if a different session has since joined.
+                alreadyReleased=release and old and old.lastRelease==p.lock
+                return nil
+            end
             local data=copy or old or snapshot(p)
-            if release then data.lock=nil data.untilTime=nil
+            if release then
+                data.lastRelease=p.lock
+                data.lock=nil
+                data.untilTime=nil
             else data.lock=p.lock data.untilTime=os.time()+150 end
             return data
         end)
     end)
     if not ok then warn("LastCore: "..tostring(d)) return false end
-    if not d then return false end
+    if not d and not alreadyReleased then return false end
     if load then for _,k in ipairs(keys) do if d[k]~=nil then p[k]=d[k] end end end
+    p.savedSeq=seq
     p.saved=os.time()
     return true
 end
@@ -55,10 +68,13 @@ function M.save(p,release)
     if p.released or (p.exiting and not release) then return true end
     p.writing=true
     local ok=false
-    for i=1,3 do
+    -- A departing player has no later autosave. Allow transient outages
+    -- to recover within the server's 25-second shutdown window.
+    local attempts=release and 6 or 3
+    for i=1,attempts do
         ok=change(p,false,release)
-        if ok then break end
-        if i<3 then task.wait(1.5) end
+        if ok or (p.exiting and not release) then break end
+        if i<attempts then task.wait(math.clamp((i-1)*1.5,1.5,6)) end
     end
     p.writing=false
     if ok and release then p.released=true end

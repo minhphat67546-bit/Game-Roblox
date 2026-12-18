@@ -48,7 +48,7 @@ return function(profiles,alive,net,send,makeDrop)
         if action == Field.outside then
             local drop,err = Loot.jostle(selected.profile,now)
             if not drop then miss(err) return end
-            makeDrop(drop,position)
+            makeDrop(drop,position,selected.profile)
             local name = drop.items[1].name
             send(target,"Bạn làm rơi "..name.." • Bảo vệ "..Field.protection.." giây.","jostle")
             feedback = target.DisplayName.." làm rơi "..name
