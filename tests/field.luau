@@ -134,8 +134,9 @@ assert(Field.inCore(v(120,0,0)) and not Field.inCore(v(121,0,0)))
 print("PASS: both directions across boundary, wall, facing, range, force field, death and search")
 
 a.held=a.bag[1]
-for weapon=0,3 do
+for weapon=0,4 do
     a.weapon=weapon
+    a.durability=nil
     local stats=Field.combat[weapon]
     now+=5
     try(80,80-stats.range-1)
@@ -148,6 +149,28 @@ for weapon=0,3 do
     assert(health.Health==100-stats.damage)
     health.Health=100
 end
+local starter=Loot.new()
+assert(starter.weapon==4 and starter.owned["4"] and Loot.weaponDurability(starter,4)==20)
+starter.durability["4"]=1
+a.weapon=4
+a.durability=starter.durability
+now+=5
+try(80,72)
+assert(health.Health==100-Field.combat[4].damage and a.durability["4"]==0 and Loot.activeWeapon(a)==0)
+health.Health=100
+now+=5
+try(80,74)
+assert(health.Health==100-Field.combat[0].damage and events[#events].weapon==0 and a.durability["4"]==0)
+health.Health=100
+starter.bag={{name="Ốc titan",value=200,w=1,h=1,x=1,y=1,icon=2,grade=1,locked=true},{name="Dây đồng",value=200,w=1,h=1,x=2,y=1,icon=1,grade=1}}
+starter.cash=100
+assert(Loot.manage(starter,"repair",4,true,starter.seq,now))
+assert(starter.durability["4"]==20 and starter.cash==0 and #starter.bag==1 and starter.bag[1].locked)
+local daggerDead=Loot.new()
+daggerDead.bag=values({4200,500})
+daggerDead.bag[1].risk=true daggerDead.bag[2].risk=true
+local daggerLoss=Loot.loss(daggerDead,true)
+assert(daggerLoss and #daggerLoss.items==2)
 local third,c=actor(3)
 c.root.Position=v(0,3,79)
 now+=3 try(80,75)
@@ -199,4 +222,4 @@ for _,weapon in ipairs(loadModule(rs.Gear).weapons) do
         assert(piece.Massless and not piece.CanCollide and not piece.CanTouch and not piece.CanQuery)
     end
 end
-print("PASS: three noncolliding weapon models, independent clones")
+print("PASS: four noncolliding weapon models, independent clones")

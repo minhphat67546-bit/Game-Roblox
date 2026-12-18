@@ -49,12 +49,13 @@ function View.strike(data)
     local action = Field.combat[data.weapon] or Field.outside
     local color = Color3.fromHex(action.color)
     local origin,target = data.from,data.to
-    if data.weapon==1 then
+    if data.weapon==1 or data.weapon==4 then
         local base = CFrame.lookAt(origin,target)
+        local span = data.weapon==4 and 3 or 5
         local last
-        for i=-5,5 do
+        for i=-span,span do
             local point = (base*CFrame.Angles(0,i*.16,0)*CFrame.new(0,i*.19,-(target-origin).Magnitude)).Position
-            if last then line(last,point,.18,color,.23) end
+            if last then line(last,point,data.weapon==4 and .14 or .18,color,.23) end
             last = point
         end
     elseif data.weapon>=2 then

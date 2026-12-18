@@ -709,8 +709,31 @@ assert(atlases==1 and line("BagSpace")=="Đầy  30/30")
 print("PASS: shared bag icons, wallet and capacity indicators")
 
 key("B")
+-- Double-click on a revealed chest item quick-loots on desktop without breaking single click.
+input.TouchEnabled=false
+net.op,net.cmd=nil,nil
+local dblState=sample()
+dblState.seq=full.seq+1
+dblState.loot={specimen(49,1,1)}
+dblState.loot[1].order=1
+dblState.total,dblState.found,dblState.scan=1,1,nil
+dblState.event="search"
+notify(dblState)
+local clickPos=coordinate("loot",1,1,4)
+local click1={UserInputType=E.UserInputType.MouseButton1,Position=clickPos}
+input.InputBegan.fire(click1,false)
+input.InputEnded.fire(click1)
+assert(not net.op)
+local click2={UserInputType=E.UserInputType.MouseButton1,Position=clickPos}
+input.InputBegan.fire(click2,false)
+input.InputEnded.fire(click2)
+assert(net.op=="move" and net.cmd.quick and net.cmd.src=="loot" and net.cmd.dst=="bag")
+dblState.event="end"
+notify(dblState)
+print("PASS: mouse double-click quick loot in chest")
+
 local fresh=sample()
-fresh.seq=full.seq+1
+fresh.seq=dblState.seq+1
 fresh.event=nil
 fresh.discovered.LC51=true
 notify(fresh)
@@ -812,6 +835,32 @@ assert(not net.op and find(screen,"Chưa đủ xu") and find(screen,"1.900 xu"))
 click("Weapons")
 click("TradeAction")
 assert(net.op=="weapon" and net.cmd==1)
+local repairState=table.clone(fresh)
+repairState.seq+=1
+repairState.cash=200
+repairState.weapon=4
+repairState.owned={["1"]=true,["4"]=true}
+repairState.durability={["1"]=20,["4"]=10}
+repairState.bag={
+    {name="Dây đồng",icon=1,grade=1,value=200,w=1,h=1,x=1,y=1},
+    {name="Ốc titan",icon=2,grade=1,value=200,w=1,h=1,x=2,y=1},
+}
+repairState.vault={}
+repairState.event=nil
+notify(repairState)
+click("Upgrade4")
+net.op,net.cmd=nil,nil
+click("TradeAction")
+assert(not net.op and find(screen,"Xác nhận sửa"))
+click("TradeAction")
+assert(net.op=="repair" and net.cmd==4)
+click("Upgrade1")
+net.op,net.cmd=nil,nil
+assert(find(screen,"Sửa vũ khí"))
+click("RepairWeapon")
+click("RepairWeapon")
+assert(net.op=="repair" and net.cmd==1)
+fresh.seq=repairState.seq+1
 fresh.stall="sell"
 fresh.safe={specimen(49,1,1)}
 for i=1,9 do table.insert(fresh.vault,specimen(49,1,1)) end

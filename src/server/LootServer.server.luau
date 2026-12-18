@@ -41,7 +41,7 @@ local function isHome(plr)
 end
 -- Booth access is temporary. The locker keeps its independent home radius.
 local stations={}
-local counters={sell="sell",sellAll="sell",pack="upgrade",base="upgrade",weapon="upgrade"}
+local counters={sell="sell",sellAll="sell",pack="upgrade",base="upgrade",weapon="upgrade",repair="upgrade"}
 local function atCounter(plr,p,side)
     local station=stations[p.unit]
     local desk=station and station[side]
@@ -82,7 +82,7 @@ local function send(plr,msg,special,inspect)
     s.event=special
     s.inspect=inspect
     plr:SetAttribute("LastCoreHeld",Loot.heldId(p))
-    plr:SetAttribute("LastCoreWeapon",p.weapon)
+    plr:SetAttribute("LastCoreWeapon",Loot.activeWeapon(p))
     p.lastFound=s.found
     p.home=s.home
     net:FireClient(plr,s)
@@ -180,6 +180,7 @@ local function bindPlayer(plr)
         elseif plr.Parent==Players then plr:Kick("Chưa thể tải kho. Vui lòng thử lại sau để bảo toàn đồ.") end
         return
     end
+    Loot.ensureWeapons(p)
     Loot.restoreJournal(p)
     profiles[plr]=p
     local function lost(ch,leaving)

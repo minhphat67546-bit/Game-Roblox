@@ -8,6 +8,7 @@ local Field = {
         {label="Kiếm sao", range=10, aim=0.45, cooldown=0.85, damage=24, color="FFD169"},
         {label="Trượng băng", range=22, aim=0.82, cooldown=1.1, damage=27, color="83E9FF"},
         {label="Cung nhật thực", range=40, aim=0.94, cooldown=1.45, damage=32, color="E3AAFF"},
+        {label="Dao găm", range=8, aim=0.5, cooldown=0.75, damage=17, color="9EEBFF"},
     },
     events = {
         {name="Mưa thiên thạch", color="FF9960"},
@@ -19,8 +20,9 @@ function Field.inCore(position)
     return position.X^2 + position.Z^2 <= Field.radius^2
 end
 
-function Field.action(position, weapon)
+function Field.action(position, weapon, broken)
     if not Field.inCore(position) then return Field.outside end
+    if broken then return Field.combat[0] end
     return Field.combat[weapon] or Field.combat[0]
 end
 

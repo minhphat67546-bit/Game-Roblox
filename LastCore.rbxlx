@@ -129,7 +129,8 @@ return function(profiles,alive,net,send,makeDrop)
         if not p or p.dead or p.exiting or p.search or now < (p.nextAction or 0) then return end
         local root = alive(player)
         if not root or root.Parent ~= p.character then return end
-        local action = Field.action(root.Position,p.weapon)
+        local activeWeapon = Loot.activeWeapon(p)
+        local action = Field.action(root.Position,activeWeapon)
         local candidates = {}
         for other,profile in pairs(profiles) do
             if other~=player and not profile.dead and not profile.exiting then
@@ -172,9 +173,18 @@ return function(profiles,alive,net,send,makeDrop)
             local before = hum.Health
             hum:TakeDamage(action.damage)
             feedback = target.DisplayName.."  −"..math.ceil(before-hum.Health).." HP"
+            if activeWeapon > 0 then
+                local cur,_,broke = Loot.wearWeapon(p)
+                if broke then
+                    feedback = feedback.." • "..action.label.." đã hỏng!"
+                elseif cur <= 4 then
+                    feedback = feedback.." • Độ bền "..cur
+                end
+                send(player)
+            end
         end
         net:FireAllClients({effect="strike",from=root.Position,to=position,actor=player.UserId,
-            target=target.UserId,ready=p.nextAction,weapon=action==Field.outside and -1 or p.weapon,msg=feedback})
+            target=target.UserId,ready=p.nextAction,weapon=action==Field.outside and -1 or activeWeapon,msg=feedback})
     end
 end
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBXA000000000000000000000000000001F"><Properties><string name="Name">Loot</string><ProtectedString name="Source"><![CDATA[-- Lõi cuối cùng • toạ độ lưới bắt đầu từ 1, góc trên bên trái.
@@ -227,7 +237,50 @@ local function put(arr,k,it,autoTurn,p)
     return true
 end
 function M.new()
-    return {cash=0,discovered={},autoPack=false,packLv=1,baseLv=1,owned={},weapon=0,scans={},bag={},safe={},vault={},opened={},seq=0,cells=0,delivered=0,core=false}
+    local starter=cfg.starterWeapon
+    local key=tostring(starter)
+    return {cash=0,discovered={},autoPack=false,packLv=1,baseLv=1,owned={[key]=true},weapon=starter,durability={[key]=cfg.weapons[starter][4]},scans={},bag={},safe={},vault={},opened={},seq=0,cells=0,delivered=0,core=false}
+end
+function M.ensureWeapons(p)
+    p.owned=p.owned or {}
+    p.durability=p.durability or {}
+    local starter=cfg.starterWeapon
+    local starterKey=tostring(starter)
+    local hadOther=next(p.owned)~=nil or (p.weapon and p.weapon~=0)
+    p.owned[starterKey]=true
+    if not hadOther then p.weapon=starter end
+    for id,spec in ipairs(cfg.weapons) do
+        local k=tostring(id)
+        if p.owned[k] or p.weapon==id then
+            local cur=p.durability[k]
+            p.durability[k]=if type(cur)=="number" then math.clamp(math.floor(cur),0,spec[4]) else spec[4]
+        end
+    end
+end
+function M.weaponDurability(p,id)
+    local spec=cfg.weapons[id]
+    if not spec then return 0,0 end
+    local maxDur=spec[4]
+    local cur=p and p.durability and p.durability[tostring(id)]
+    if type(cur)~="number" then return maxDur,maxDur end
+    return math.clamp(math.floor(cur),0,maxDur),maxDur
+end
+function M.activeWeapon(p)
+    if not p or not p.weapon or p.weapon==0 then return 0 end
+    local cur=M.weaponDurability(p,p.weapon)
+    return cur>0 and p.weapon or 0
+end
+function M.wearWeapon(p)
+    local id=M.activeWeapon(p)
+    if id==0 then return 0,0,false end
+    local spec=cfg.weapons[id]
+    local k=tostring(id)
+    p.durability=p.durability or {}
+    local cur=M.weaponDurability(p,id)
+    local nextDur=math.max(0,cur-1)
+    p.durability[k]=nextDur
+    p.seq=p.seq+1
+    return nextDur,spec[4],nextDur==0
 end
 -- Only verified acquisitions and existing inventory grant journal entries.
 -- Keys are stable LC codes so this also works with DataStore dictionaries.
@@ -513,15 +566,47 @@ function M.manage(p,op,cmd,home,seq,t)
     end
     if home and op=="weapon" and integer(cmd) and cfg.weapons[cmd] then
         local data=cfg.weapons[cmd]
+        local key=tostring(cmd)
         if p.weapon==cmd then return false,"Đã trang bị." end
-        if not p.owned[tostring(cmd)] then
+        if not p.owned[key] then
             if p.cash<data[2] then return false,"Còn thiếu "..(data[2]-p.cash).." xu." end
             p.cash=p.cash-data[2]
-            p.owned[tostring(cmd)]=true
+            p.owned[key]=true
+            p.durability=p.durability or {}
+            p.durability[key]=data[4]
         end
         p.weapon=cmd
         p.seq=p.seq+1
-        return true,"Đã trang bị "..data[1]..". Giữ thêm "..cmd.." món đắt nhất khi bị hạ."
+        local cur,maxDur=M.weaponDurability(p,cmd)
+        local keepCount=data[7] or 0
+        if cur<=0 then
+            return true,"Đã trang bị "..data[1].." (Đang hỏng 0/"..maxDur..", hãy sửa để dùng)."
+        end
+        local extra=keepCount>0 and ("Giữ thêm "..keepCount.." món đắt nhất khi bị hạ.") or "Vũ khí khởi đầu gọn nhẹ."
+        return true,"Đã trang bị "..data[1]..". "..extra
+    end
+    if home and op=="repair" and integer(cmd) and cfg.weapons[cmd] then
+        local data=cfg.weapons[cmd]
+        local key=tostring(cmd)
+        if not p.owned[key] and p.weapon~=cmd then return false,"Bạn chưa sở hữu vũ khí này." end
+        local plan=cfg.repairPlan(cmd,M.weaponDurability(p,cmd),p.bag,p.vault)
+        if not plan or not plan.needed then return false,"Vũ khí đang ở độ bền tối đa." end
+        if p.cash<plan.cash then return false,"Còn thiếu "..(plan.cash-p.cash).." xu." end
+        if plan.have<plan.mats then return false,"Cần "..plan.mats.." vật liệu chưa khóa trong Ba lô hoặc Kho." end
+        local byContainer={bag={},vault={}}
+        for n=1,plan.mats do
+            local pick=plan.picks[n]
+            table.insert(byContainer[pick.src],pick.i)
+        end
+        for src,indices in pairs(byContainer) do
+            table.sort(indices,function(a,b) return a>b end)
+            for _,idx in ipairs(indices) do table.remove(p[src],idx) end
+        end
+        p.cash=p.cash-plan.cash
+        p.durability=p.durability or {}
+        p.durability[key]=plan.max
+        p.seq=p.seq+1
+        return true,"Đã sửa "..data[1].." ("..plan.max.."/"..plan.max..")  •  −"..plan.cash.." xu, −"..plan.mats.." vật liệu."
     end
     if op=="discard" and integer(cmd) and p.bag[cmd] then
         if p.bag[cmd].locked then return false,"Mở khóa trước khi bỏ." end
@@ -594,7 +679,8 @@ function M.loss(p,inside)
     end
     if #d.items==0 and not d.core then return nil end
     table.sort(d.items,function(a,b) return a.value>b.value end)
-    for i=1,math.min(#d.items,p.weapon) do table.insert(keep,table.remove(d.items,1)) end
+    local keepCount=cfg.weapons[p.weapon] and cfg.weapons[p.weapon][7] or 0
+    for i=1,math.min(#d.items,keepCount) do table.insert(keep,table.remove(d.items,1)) end
     -- With every risky item protected, keep indices stable for cached tiles.
     if #d.items==0 and not d.core then return nil end
     p.bag=keep
@@ -627,7 +713,7 @@ end
 function M.view(p,world,t)
     local slot,on,reset,coreNext=M.clock(t)
     if p.previousLayout and p.previousLayout.seq~=p.seq then p.previousLayout=nil end
-    local s={discovered=p.discovered,autoPack=p.autoPack,canUndo=p.previousLayout~=nil,cash=p.cash,packLv=p.packLv,baseLv=p.baseLv,weapon=p.weapon,owned=p.owned,bag=p.bag,safe=p.safe,vault=p.vault,seq=p.seq,core=p.core,cells=p.cells,delivered=p.delivered,
+    local s={discovered=p.discovered,autoPack=p.autoPack,canUndo=p.previousLayout~=nil,cash=p.cash,packLv=p.packLv,baseLv=p.baseLv,weapon=p.weapon,owned=p.owned,durability=p.durability,bag=p.bag,safe=p.safe,vault=p.vault,seq=p.seq,core=p.core,cells=p.cells,delivered=p.delivered,
         active=on,reset=reset,coreNext=coreNext,claimed={}}
     for _,boxes in ipairs({world,p.opened}) do
         for key,b in pairs(boxes) do
@@ -671,7 +757,7 @@ return M
 local M={}
 local online=not game:GetService("RunService"):IsStudio() and (game.PlaceId or 0)>0
 local db
-local keys={"discovered","autoPack","cash","weapon","owned","packLv","baseLv","vault","safe","bag","delivered"}
+local keys={"discovered","autoPack","cash","weapon","owned","durability","packLv","baseLv","vault","safe","bag","delivered"}
 local function snapshot(p)
     local d={version=1}
     for _,k in ipairs(keys) do
@@ -777,7 +863,7 @@ local function isHome(plr)
 end
 -- Booth access is temporary. The locker keeps its independent home radius.
 local stations={}
-local counters={sell="sell",sellAll="sell",pack="upgrade",base="upgrade",weapon="upgrade"}
+local counters={sell="sell",sellAll="sell",pack="upgrade",base="upgrade",weapon="upgrade",repair="upgrade"}
 local function atCounter(plr,p,side)
     local station=stations[p.unit]
     local desk=station and station[side]
@@ -818,7 +904,7 @@ local function send(plr,msg,special,inspect)
     s.event=special
     s.inspect=inspect
     plr:SetAttribute("LastCoreHeld",Loot.heldId(p))
-    plr:SetAttribute("LastCoreWeapon",p.weapon)
+    plr:SetAttribute("LastCoreWeapon",Loot.activeWeapon(p))
     p.lastFound=s.found
     p.home=s.home
     net:FireClient(plr,s)
@@ -916,6 +1002,7 @@ local function bindPlayer(plr)
         elseif plr.Parent==Players then plr:Kick("Chưa thể tải kho. Vui lòng thử lại sau để bảo toàn đồ.") end
         return
     end
+    Loot.ensureWeapons(p)
     Loot.restoreJournal(p)
     profiles[plr]=p
     local function lost(ch,leaving)
@@ -1143,6 +1230,7 @@ local Field = {
         {label="Kiếm sao", range=10, aim=0.45, cooldown=0.85, damage=24, color="FFD169"},
         {label="Trượng băng", range=22, aim=0.82, cooldown=1.1, damage=27, color="83E9FF"},
         {label="Cung nhật thực", range=40, aim=0.94, cooldown=1.45, damage=32, color="E3AAFF"},
+        {label="Dao găm", range=8, aim=0.5, cooldown=0.75, damage=17, color="9EEBFF"},
     },
     events = {
         {name="Mưa thiên thạch", color="FF9960"},
@@ -1154,8 +1242,9 @@ function Field.inCore(position)
     return position.X^2 + position.Z^2 <= Field.radius^2
 end
 
-function Field.action(position, weapon)
+function Field.action(position, weapon, broken)
     if not Field.inCore(position) then return Field.outside end
+    if broken then return Field.combat[0] end
     return Field.combat[weapon] or Field.combat[0]
 end
 
@@ -1312,13 +1401,23 @@ return Grid
         "..YYY.RR/.Y..YYSS/.YYYYYYB/.YOYYOYB/.YYOOYYB/.YOOYOYB/.YOYYOYB/.OOOOOOB",
         "......WW/.....WCB/....WCB./...WCB../G.WCB.../.GCB..../.OG...../Y..G....",
         "...CC.../..CWGC../..GWCG../...GC.../..YBBY../...CS.../...CS.../...C....",
-        "...YY.../..YWWY../.YY..YY./.O.CC.O./..YCCY../...OO.../..Y..Y../.Y....Y."},
+        "...YY.../..YWWY../.YY..YY./.O.CC.O./..YCCY../...OO.../..Y..Y../.Y....Y.",
+        "......WW/.....WSB/....WCSB/...WCSB./.Y.CSB../..YYB.../.BYY.Y../BB......"},
     palette={O="D46B31",Y="FFD064",B="374759",W="F2F7F4",S="99B5BC",G="4DB590",C="8CEDE9",R="D34745"},
     lead=0.55,
     scan={0.65,1.15,1.95,3.1,4.6,6.5},
     packFee={2000,8000,24500},
     baseFee={1800,7000,23000},
-    weapons={{"Kiếm sao",1400,14},{"Trượng băng",8100,15},{"Cung nhật thực",32000,16}}
+    weapons={
+        {"Kiếm sao",1400,14,30,400,2,1},
+        {"Trượng băng",8100,15,35,1200,2,2},
+        {"Cung nhật thực",32000,16,40,3000,3,3},
+        {"Dao găm",0,17,20,100,1,0},
+    },
+    repairMaterials={
+        ["Dây đồng"]=true,["Ốc titan"]=true,["Tấm hợp kim"]=true,["Vải cách nhiệt"]=true,
+        ["Mạch nguồn"]=true,["Cảm biến"]=true,["Bộ lọc khí"]=true,["Mô-tơ nhỏ"]=true,
+    }
 }
 
 cfg.drops = {}
@@ -1368,6 +1467,33 @@ function cfg.salePlan(items,below)
     return plan
 end
 
+cfg.starterWeapon = 4
+
+function cfg.repairPlan(weaponId,dur,bag,vault)
+    local spec=cfg.weapons[weaponId]
+    if not spec then return nil end
+    local maxDur,baseCash,maxMats=spec[4],spec[5],spec[6]
+    local cur=if type(dur)=="number" then math.clamp(math.floor(dur),0,maxDur) else maxDur
+    local missing=maxDur-cur
+    local picks={}
+    for _,pair in ipairs({{"bag",bag},{"vault",vault}}) do
+        local src,arr=pair[1],pair[2]
+        if type(arr)=="table" then
+            for i,it in ipairs(arr) do
+                if not it.locked and cfg.repairMaterials[it.name] then
+                    table.insert(picks,{src=src,i=i,name=it.name})
+                end
+            end
+        end
+    end
+    if missing<=0 then
+        return {needed=false,cur=cur,max=maxDur,missing=0,cash=0,mats=0,have=#picks,picks=picks}
+    end
+    local cash=math.max(20,math.ceil(baseCash*missing/maxDur))
+    local mats=math.max(1,math.ceil(maxMats*missing/maxDur))
+    return {needed=true,cur=cur,max=maxDur,missing=missing,cash=cash,mats=mats,have=#picks,picks=picks}
+end
+
 cfg.showcaseMin = 50000
 local legacy = {["Tinh thể nhật thực"]=1, ["Hạt sao băng"]=2, ["Di vật Mặt Trời"]=3, ["Trái tim cực quang"]=4}
 function cfg.displayId(it)
@@ -1411,7 +1537,7 @@ function TradeUI.new(parent,ui)
     local scale=Instance.new("UIScale",body)
     local canvas=ui.el(body,0,0,880,424,nil)
     local self={body=body}
-    local state,mode,selection,source,page,confirm,pending,notice
+    local state,mode,selection,source,page,confirm,confirmRepair,pending,notice
     local below,draw
     local function box(p,x,y,w,h,c,r)
         return rounded(ui.el(p,x,y,w,h,c),r or 12)
@@ -1442,7 +1568,7 @@ function TradeUI.new(parent,ui)
     end
     local function choose(id)
         selection=id
-        confirm,notice=false,nil
+        confirm,confirmRepair,notice=false,false,nil
         draw()
     end
     local function filter(grade)
@@ -1544,11 +1670,29 @@ function TradeUI.new(parent,ui)
         local offers={}
         if gear then
             for i,row in ipairs(cfg.weapons) do
-                local owned=state.owned[tostring(i)] or state.weapon==i
+                local key=tostring(i)
+                local owned=state.owned[key] or state.weapon==i
+                local maxDur=row[4]
+                local curDur=if state.durability and type(state.durability[key])=="number"
+                    then math.clamp(math.floor(state.durability[key]),0,maxDur) else maxDur
+                local plan=owned and cfg.repairPlan(i,curDur,state.bag,state.vault) or nil
+                local equipped=state.weapon==i
+                local broken=curDur<=0
+                local keep=row[7] or 0
                 local damage=cfg.field.combat[i].damage
-                table.insert(offers,{name=row[1],art={icon=row[3]},tone=mint,
-                    desc=damage.." sát thương   •   Giữ "..i.." món",
-                    amount=owned and 0 or row[2],disabled=state.weapon==i and "Đang dùng" or nil,op="weapon",cmd=i})
+                local keepText=if keep>0 then ("  •  Giữ "..keep.." món") else ""
+                local desc=damage.." ST"..keepText.."  •  Bền "..curDur.."/"..maxDur
+                local badge=if equipped then (broken and "Hỏng!" or "Đang dùng")
+                    elseif owned then (broken and "Hỏng!" or "Đã có")
+                    else money(row[2]).." xu"
+                if equipped and plan and plan.needed then
+                    table.insert(offers,{name=row[1],art={icon=row[3]},tone=broken and red or mint,desc=desc,
+                        badge=badge,broken=broken,amount=plan.cash,repair=plan,op="repair",cmd=i})
+                else
+                    table.insert(offers,{name=row[1],art={icon=row[3]},tone=broken and owned and red or mint,desc=desc,
+                        badge=badge,broken=broken,amount=owned and 0 or row[2],repair=plan,
+                        disabled=equipped and "Đang dùng" or nil,op="weapon",cmd=i})
+                end
             end
         else
             for i,k in ipairs({"pack","base"}) do
@@ -1564,19 +1708,21 @@ function TradeUI.new(parent,ui)
             end
         end
         selection=selection or 1
+        local compact=gear and #offers>3
         for i,o in ipairs(offers) do
-            local height=gear and 64 or 100
+            local height=if compact then 51 elseif gear then 64 else 100
+            local gap=compact and 4 or 8
             local selected=selection==i
-            local b=button(p,"Upgrade"..i,"",16,145+(i-1)*(height+8),488,height,selected and hex("22495B") or slot,
+            local b=button(p,"Upgrade"..i,"",16,145+(i-1)*(height+gap),488,height,selected and hex("22495B") or slot,
                 paper,function() choose(i) end)
             if selected then edge(b,mint,2.5) end
-            local size=gear and 52 or 82
+            local size=if compact then 42 elseif gear then 52 else 82
             image(b,o.art,14,(height-size)/2,size)
             local left=size+28
-            label(b,o.name,left,height/2-30,225,32,21,paper)
-            label(b,o.desc,left,height/2+1,270,27,14,muted)
-            local price=o.disabled or (o.amount==0 and "Đã có" or money(o.amount).." xu")
-            label(b,price,356,0,122,height,16,o.disabled and muted or amber,true)
+            label(b,o.name,left,compact and 3 or (height/2-30),225,compact and 24 or 32,compact and 18 or 21,paper)
+            label(b,o.desc,left,compact and 27 or (height/2+1),286,compact and 22 or 27,compact and 13 or 14,o.broken and red or muted)
+            local price=o.badge or o.disabled or (o.amount==0 and "Đã có" or money(o.amount).." xu")
+            label(b,price,356,0,122,height,16,o.broken and red or ((o.disabled or o.badge=="Đang dùng" or o.badge=="Đã có") and muted or amber),true)
         end
         return offers[selection]
     end
@@ -1623,33 +1769,82 @@ function TradeUI.new(parent,ui)
             local amount=offer.amount
             local after=state.cash+(sell and amount or -amount)
             local positive=after>=0
+            local repairing=offer.op=="repair" and offer.repair
+            local altRepair=offer.op=="weapon" and offer.repair and offer.repair.needed and offer.repair
+            local revision=state.seq
             local function row(y,caption,s,color)
                 label(pane,caption,18,y,143,29,15,muted)
                 label(pane,s,160,y,166,29,16,color,true)
             end
-            row(187,sell and "Nhận được" or "Chi phí",money(amount).." xu",amber)
-            row(218,positive and "Số dư mới" or "Còn thiếu",money(math.abs(after)).." xu",positive and mint or red)
-            local disabled=offer.disabled or (not positive and "Chưa đủ xu")
-            local verb=if below then "Bán "..offer.count.." món" elseif sell then "Bán món này" elseif offer.op~="weapon" then "Nâng cấp"
-                elseif amount==0 then "Trang bị" else "Mua vũ khí"
-            if source=="weapons" then hint="Khi bị hạ, bạn giữ các món đắt nhất." end
+            local disabled
+            local verb
+            if repairing then
+                local haveMats=repairing.have>=repairing.mats
+                row(187,"Chi phí sửa",money(amount).." xu + "..repairing.mats.." VL",amber)
+                row(218,"Vật liệu",repairing.have.." / "..repairing.mats.." có sẵn",haveMats and mint or red)
+                disabled=offer.disabled or (not haveMats and "Thiếu vật liệu") or (not positive and "Chưa đủ xu")
+                verb="Sửa vũ khí"
+                hint="Dùng xu và vật liệu chưa khóa trong Ba lô hoặc Kho."
+            else
+                row(187,sell and "Nhận được" or "Chi phí",money(amount).." xu",amber)
+                if altRepair then
+                    local enoughCash=state.cash>=altRepair.cash
+                    local enoughMats=altRepair.have>=altRepair.mats
+                    local canFix=enoughCash and enoughMats
+                    local fixText=if pending then "Đang xử lý…"
+                        elseif confirmRepair then "Xác nhận sửa ("..money(altRepair.cash).." xu + "..altRepair.mats.." VL)"
+                        elseif not enoughCash then "Sửa: thiếu "..money(altRepair.cash-state.cash).." xu"
+                        elseif not enoughMats then "Sửa: cần "..altRepair.mats.." VL (có "..altRepair.have..")"
+                        else "Sửa vũ khí ("..money(altRepair.cash).." xu + "..altRepair.mats.." VL)"
+                    local rb=button(pane,"RepairWeapon",fixText,12,217,320,31,
+                        canFix and (confirmRepair and hex("FF996E") or slot) or navy,canFix and paper or muted,function()
+                            if not canFix or revision~=state.seq then return end
+                            if not confirmRepair then
+                                confirmRepair,confirm,notice=true,false,nil
+                                draw()
+                                return
+                            end
+                            pending=offer
+                            confirmRepair=false
+                            draw()
+                            ui.send("repair",offer.cmd,revision)
+                            task.delay(3,function()
+                                if pending~=offer then return end
+                                pending=nil
+                                notice="Chưa có phản hồi. Hãy kiểm tra số dư."
+                                draw()
+                            end)
+                        end)
+                    rb.TextSize=14
+                    rb.AutoButtonColor=canFix and not pending
+                else
+                    row(218,positive and "Số dư mới" or "Còn thiếu",money(math.abs(after)).." xu",positive and mint or red)
+                end
+                disabled=offer.disabled or (not positive and "Chưa đủ xu")
+                verb=if below then "Bán "..offer.count.." món" elseif sell then "Bán món này" elseif offer.op~="weapon" then "Nâng cấp"
+                    elseif amount==0 then "Trang bị" else "Mua vũ khí"
+                if source=="weapons" then
+                    hint=if altRepair then "Có thể trang bị ngay hoặc sửa bằng xu và vật liệu." else "Khi bị hạ, bạn giữ các món đắt nhất."
+                end
+            end
             if sell and offer.disabled then hint="Mở khóa trong ba lô trước khi bán." end
             if confirm then hint="Kiểm tra lại món và số xu trước khi xác nhận." end
+            if confirmRepair then hint="Sẽ trừ xu và vật liệu chưa khóa trong Ba lô hoặc Kho." end
             if below then hint="Bán trên mọi trang của ngăn này. Giữ đồ khóa." end
             local action=if pending then "Đang xử lý…" elseif disabled then disabled elseif confirm then
-                (if below then "Xác nhận bán "..offer.count.." món" elseif sell then "Xác nhận bán" else "Xác nhận mua") else verb
-            local revision=state.seq
+                (if below then "Xác nhận bán "..offer.count.." món" elseif sell then "Xác nhận bán" elseif repairing then "Xác nhận sửa" else "Xác nhận mua") else verb
             local b=button(pane,"TradeAction",action,12,254,320,56,disabled and slot or confirm and hex("FF996E") or accent,
                 disabled and muted or ink,function()
                     if disabled or revision~=state.seq then return end
                     if not confirm and (sell or amount>0) then
                         confirm=true
+                        confirmRepair=false
                         notice=nil
                         draw()
                         return
                     end
                     pending=offer
-                    confirm=false
+                    confirm,confirmRepair=false,false
                     draw()
                     ui.send(offer.op,offer.cmd,revision)
                     task.delay(3,function()
@@ -1676,19 +1871,19 @@ function TradeUI.new(parent,ui)
     end
     function self:hide()
         body.Visible=false
-        pending,confirm,state=nil,false,nil
+        pending,confirm,confirmRepair,state=nil,false,false,nil
     end
     function self:update(data,opening)
         if opening then
             below=nil
             mode=data.stall
             source=mode=="sell" and "bag" or "storage"
-            selection,page,confirm,pending,notice=nil,1,false,nil,nil
+            selection,page,confirm,confirmRepair,pending,notice=nil,1,false,false,nil,nil
             body.Visible=true
         elseif not body.Visible then return
         elseif data.seq~=state.seq or data.event=="notice" or data.event=="moved" then
             if below and pending and data.event=="moved" then below,page=nil,1 end
-            confirm,pending=false,nil
+            confirm,confirmRepair,pending=false,false,nil
             if mode=="sell" then selection=nil end
             notice=data.msg
         else return end
@@ -2249,9 +2444,15 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             alert.Visible=true
         end
         -- The strip is reserved for a single message. Events take priority.
+        local weaponSpec=s.weapon and s.weapon>0 and cfg.weapons[s.weapon]
+        local weaponDur=if weaponSpec and s.durability and type(s.durability[tostring(s.weapon)])=="number"
+            then math.clamp(math.floor(s.durability[tostring(s.weapon)]),0,weaponSpec[4])
+            elseif weaponSpec then weaponSpec[4] else nil
         local tip
         if used>=total then tip="Túi đầy! Về kho hoặc cất đồ."
         elseif s.core then tip="Về quầy kho để giao pin nhé!"
+        elseif weaponDur==0 then tip="Vũ khí đã hỏng! Sửa tại quầy Nâng cấp."
+        elseif weaponDur and weaponDur<=4 then tip="Vũ khí sắp hỏng ("..weaponDur.."/"..weaponSpec[4].."). Nhớ sửa ở căn cứ."
         elseif inside then tip="Trong lõi có thể bị tấn công."
         elseif not pin and cells==0 then tip="Lấy đồ từ 2 rương khác nhau."
         elseif not pin and cells==1 then tip="Giỏi lắm! Tìm thêm 1 rương."
@@ -3622,12 +3823,13 @@ function View.strike(data)
     local action = Field.combat[data.weapon] or Field.outside
     local color = Color3.fromHex(action.color)
     local origin,target = data.from,data.to
-    if data.weapon==1 then
+    if data.weapon==1 or data.weapon==4 then
         local base = CFrame.lookAt(origin,target)
+        local span = data.weapon==4 and 3 or 5
         local last
-        for i=-5,5 do
+        for i=-span,span do
             local point = (base*CFrame.Angles(0,i*.16,0)*CFrame.new(0,i*.19,-(target-origin).Magnitude)).Position
-            if last then line(last,point,.18,color,.23) end
+            if last then line(last,point,data.weapon==4 and .14 or .18,color,.23) end
             last = point
         end
     elseif data.weapon>=2 then
@@ -3830,6 +4032,14 @@ local function nativeModel(id)
             shape(v(.035,2.15,.035),cf(0,s*1.07,.65),ivory,nil,true)
         end
         shape(v(.27,.27,.27),cf(0,0,-.15)*rot(.7,0,0),"D99BFF",nil,true)
+    elseif id==17 then
+        shape(v(.16,.78,.16),cf(0,-.04,0),dark)
+        shape(v(.24,.2,.24),cf(0,-.46,0),gold,Enum.PartType.Ball)
+        shape(v(.68,.12,.22),cf(0,.36,0),gold)
+        shape(v(.2,.1,.26),cf(0,.38,0)*rot(0,0,.785),"8CE8FF",nil,true)
+        shape(v(.22,1.18,.08),cf(0,1.02,0),"C6DCE3")
+        shape(v(.06,1.12,.11),cf(0,1.02,0),ivory,nil,true)
+        shape(v(.18,.18,.08),cf(0,1.62,0)*rot(0,0,.785),ivory,nil,true)
     elseif id==76 then
         disk(1.44,.3,cf(),gold)
         disk(1.32,.32,cf(),dark)
@@ -3891,7 +4101,7 @@ local function equipWeapon(model,hand,weapon)
     grip.Size=Vector3.new(.1,.1,.1)
     grip.Transparency=1
     grip.CanCollide,grip.CanQuery,grip.CanTouch,grip.Massless=false,false,false,true
-    local offset=CFrame.new(0,-hand.Size.Y*.34,-.36)*CFrame.Angles(weapon==1 and -.92 or -.28,0,0)
+    local offset=CFrame.new(0,-hand.Size.Y*.34,-.36)*CFrame.Angles((weapon==1 or weapon==4) and -.92 or -.28,0,0)
     grip.CFrame=hand.CFrame*offset
     model:PivotTo(grip.CFrame)
     for _,part in model:GetChildren() do
@@ -3913,7 +4123,7 @@ function Art.swing(uid,weapon)
     local model=char and char:FindFirstChild("HeldRelic")
     local joint=model and model:FindFirstChild("Swing")
     if not joint then return end
-    local turn=if weapon==1 then CFrame.Angles(-.65,.9,0) else CFrame.Angles(-.32,0,0)
+    local turn=if weapon==4 then CFrame.Angles(-.5,.85,0) elseif weapon==1 then CFrame.Angles(-.65,.9,0) else CFrame.Angles(-.32,0,0)
     local info=TweenInfo.new(.14,Enum.EasingStyle.Quad,Enum.EasingDirection.Out,0,true)
     game:GetService("TweenService"):Create(joint,info,{C0=joint.C0*turn}):Play()
 end
@@ -4082,11 +4292,21 @@ local function updateAction()
     local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
     action.Visible=st~=nil and not active and root~=nil
     if not action.Visible then return end
-    local style=cfg.field.action(root.Position,st.weapon)
+    local weaponId=st.weapon or 0
+    local spec=weaponId>0 and cfg.weapons[weaponId]
+    local curDur=if spec and st.durability and type(st.durability[tostring(weaponId)])=="number"
+        then math.clamp(math.floor(st.durability[tostring(weaponId)]),0,spec[4])
+        elseif spec then spec[4] else 0
+    local broken=spec~=nil and curDur<=0
+    local inCore=cfg.field.inCore(root.Position)
+    local style=cfg.field.action(root.Position,weaponId,broken)
     local remaining=math.max(0,ready-workspace:GetServerTimeNow())
-    local color=hex(style.color)
+    local color=if broken and inCore then red else hex(style.color)
     local suffix=input.TouchEnabled and "" or "   [F]"
-    action.Text=remaining>0 and string.format("%.1f s",remaining) or style.label..suffix
+    local labelText=if broken and inCore then "Hỏng • Đấm"
+        elseif spec and inCore then style.label.." ("..curDur..")"
+        else style.label
+    action.Text=remaining>0 and string.format("%.1f s",remaining) or labelText..suffix
     action.TextColor3=remaining>0 and dim or color
     action.BackgroundColor3=style.damage>0 and hex("542431") or card
     refill.BackgroundColor3=color
@@ -4542,7 +4762,7 @@ displaySelection=function()
         local help=if tab=="safe" then "Chọn món rồi bấm Thêm để khóa hoặc bỏ."
             elseif tab=="vault" then "Về quầy căn cứ "..st.unit.." để chuyển đồ."
             elseif input.TouchEnabled then "Chạm để nhặt nhanh  •  Kéo để chọn ô"
-            else "Kéo thả  •  E nhặt  •  Chuột phải hủy"
+            else "Kéo thả  •  Nhấp đúp / E nhặt  •  Chuột phải hủy"
         if tab=="loot" and st.key:match("^Outer_") and st.cells<2 then
             if flight.visited[st.key] then help="Đã nhận 1 mảnh pin! Tìm rương khác nhé."
             elseif #st.loot==0 and st.scan then help="Chờ kính lúp soi xong món đầu tiên."
@@ -4698,10 +4918,10 @@ trash.Activated:Connect(function()
         end
     end)
 end)
-local sweeping,lastOrder,mouse=false,nil,nil
+local sweeping,lastOrder,mouse,lastClick=false,nil,nil,nil
 local pending
 stopSweep=function()
-    sweeping=false lastOrder=nil pending=nil
+    sweeping=false lastOrder=nil pending=nil lastClick=nil
     table.clear(queue)
 end
 show=function(k)
@@ -4863,6 +5083,7 @@ input.InputChanged:Connect(function(ev)
     if isMouse and sweeping then quick(ev.Position) return end
     if not sel or not within(ev) then return end
     if not press.last and (ev.Position-press.pos).Magnitude<5 then return end
+    lastClick=nil
     press.last=ev.Position
     preview(ev.Position)
 end)
@@ -4877,6 +5098,22 @@ input.InputEnded:Connect(function(ev)
         and ev.UserInputState~=Enum.UserInputState.Cancel then
         lastOrder=nil
         quick(ev.Position)
+    elseif active and tab=="loot" and not modal.Visible and not menu.overlay.Visible and not journal.overlay.Visible
+        and sel and sel.src=="loot" and ev.UserInputType==Enum.UserInputType.MouseButton1
+        and ev.UserInputState~=Enum.UserInputState.Cancel then
+        local g,x,y=cursor(ev.Position)
+        local _,it
+        if g and g.k=="loot" then _,it=at(g,x,y) end
+        local now=os.clock()
+        if it and lastClick and lastClick.order==it.order and (now-lastClick.time)<=0.4 and (ev.Position-lastClick.pos).Magnitude<=12 then
+            lastClick=nil
+            lastOrder=nil
+            quick(ev.Position)
+        elseif it then
+            lastClick={order=it.order,time=now,pos=ev.Position}
+        else
+            lastClick=nil
+        end
     end
     cancelDrag()
 end)
