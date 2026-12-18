@@ -41,7 +41,7 @@ local function isHome(plr)
 end
 -- Booth access is temporary. The locker keeps its independent home radius.
 local stations={}
-local counters={sell="sell",pack="upgrade",base="upgrade",weapon="upgrade"}
+local counters={sell="sell",sellAll="sell",pack="upgrade",base="upgrade",weapon="upgrade"}
 local function atCounter(plr,p,side)
     local station=stations[p.unit]
     local desk=station and station[side]
@@ -367,7 +367,7 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
         send(plr,"Hãy đến đúng quầy tại căn cứ của bạn.","notice")
         return
     end
-    -- Only the matching four trade operations may borrow the commerce flag.
+    -- Only matching trade operations may borrow the commerce flag.
     -- A booth never authorizes vault transfers, deposits or deliveries.
     local ok,msg,event,inspect=Loot.manage(p,op,i,required~=nil or isHome(plr),seq,clock())
     send(plr,msg,ok and (op=="lock" and "locked" or "moved") or "notice",inspect)

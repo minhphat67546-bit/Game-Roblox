@@ -114,6 +114,7 @@ local function approach(counter)
     torso.Position=counter.CFrame:PointToWorldSpace(rb.Vector3.new(0,1,4))
 end
 local sale={src="bag",i=1}
+local bulk={src="bag",below=6}
 torso.Position=rb.Vector3.zero
 command("sample")
 local balance=request.cash
@@ -121,6 +122,8 @@ sale.i=#request.bag
 local amount=request.bag[sale.i].value
 assert(request.home and amount>=50000)
 command("sell",sale)
+assert(request.event=="notice" and request.cash==balance)
+command("sellAll",bulk)
 assert(request.event=="notice" and request.cash==balance)
 approach(other.CounterSell)
 other.CounterSell.TradeSell.Triggered.dispatch(player)
@@ -146,6 +149,8 @@ own.CounterUpgrade.TradeUpgrade.Triggered.dispatch(player)
 assert(request.stall=="upgrade")
 command("sell",sale)
 assert(request.event=="notice")
+command("sellAll",bulk)
+assert(request.event=="notice" and request.cash==balance+amount)
 command("pack",0)
 command("base",0)
 command("weapon",1)
@@ -162,3 +167,18 @@ assert(request.event=="notice" and request.baseLv==2)
 assert(coroutine.resume(queue[existingTasks]))
 assert(request.event=="end" and not request.stall)
 print("PASS: server enforces owner, separate counters, distance, locks, duplicate sale, fees, close and departure")
+
+approach(own.CounterSell)
+own.CounterSell.TradeSell.Triggered.dispatch(player)
+local prev=request.seq
+local expected=request.cash+request.bag[1].value+request.bag[2].value
+torso.Position=rb.Vector3.zero
+command("sellAll",bulk)
+assert(request.event=="notice" and request.seq==prev)
+approach(own.CounterSell)
+own.CounterSell.TradeSell.Triggered.dispatch(player)
+command("sellAll",bulk)
+assert(request.event=="moved" and #request.bag==0 and request.cash==expected and request.seq==prev+1)
+command("sellAll",bulk,prev)
+assert(request.event=="notice" and request.cash==expected)
+print("PASS: bulk sale restricted to the selling counter, with distance and stale request checks")

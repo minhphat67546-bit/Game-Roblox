@@ -299,6 +299,17 @@ function M.manage(p,op,cmd,home,seq,t)
         return true,p.held and "Đang cầm "..it.name or "Đã cất vật phẩm."
     end
     if op=="move" and type(cmd)=="table" then return transfer(p,cmd,home,t) end
+    if home and op=="sellAll" and type(cmd)=="table" then
+        local k=cmd.src
+        if k~="bag" and k~="vault" and k~="safe" then return false,"Chọn lại ngăn." end
+        local plan=cfg.salePlan(p[k],cmd.below)
+        if not plan or #plan.sell==0 then return false,"Không có món phù hợp." end
+        -- Commit the entire filtered sale at the checked inventory revision.
+        p[k]=plan.keep
+        p.cash+=plan.total
+        p.seq+=1
+        return true,"Đã bán "..#plan.sell.." món   •   +"..plan.total.." xu."
+    end
     if home and op=="sell" and type(cmd)=="table" then
         local k=cmd.src
         if (k~="vault" and k~="bag" and k~="safe") or not integer(cmd.i) or not p[k][cmd.i] then

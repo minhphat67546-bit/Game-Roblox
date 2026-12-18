@@ -62,6 +62,24 @@ for _,entry in ipairs(cfg.collection) do
     end
 end
 
+-- Preview and settlement use the same exclusive upper bound. Never sell
+-- the highest tier, locked items or items with unrecognized grades in bulk.
+function cfg.salePlan(items,below)
+    if type(below)~="number" or below%1~=0 or below<2 or below>6 then return nil end
+    local plan={sell={},keep={},total=0,gold=0}
+    for _,it in ipairs(items) do
+        local g=it.grade
+        if not it.locked and type(g)=="number" and g%1==0 and g>=1 and g<below then
+            table.insert(plan.sell,it)
+            plan.total+=it.value
+            if g==5 then plan.gold+=1 end
+        else
+            table.insert(plan.keep,it)
+        end
+    end
+    return plan
+end
+
 cfg.showcaseMin = 50000
 local legacy = {["Tinh thể nhật thực"]=1, ["Hạt sao băng"]=2, ["Di vật Mặt Trời"]=3, ["Trái tim cực quang"]=4}
 function cfg.displayId(it)

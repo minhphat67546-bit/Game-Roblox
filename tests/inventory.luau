@@ -230,3 +230,43 @@ second.x=2
 survivor.bag={first,second}
 assert(not Loot.loss(survivor,true) and survivor.bag[1]==first and survivor.seq==0)
 print("PASS: value per cell, safe advice for full bags, both rotations, gaps and stable item indices")
+
+-- Sell below an exclusive tier across the whole selected compartment only.
+for _,src in {"bag","safe","vault"} do
+    for limit=2,6 do
+        local user=profile()
+        user.cash=400
+        for _,k in {"bag","safe","vault"} do user[k]={item(1,1,1,1)} end
+        local records={}
+        local sum=0
+        for grade=1,6 do
+            local it=item(1,1,grade,1,grade*100)
+            it.grade=grade
+            if grade<limit then sum+=it.value end
+            table.insert(records,it)
+        end
+        local locked=item(1,1,1,2)
+        locked.locked=true
+        table.insert(records,2,locked)
+        user[src]=records
+        local cmd={src=src,below=limit,total=999999}
+        assert(not Loot.manage(user,"sellAll",cmd,false,user.seq,0))
+        assert(command(user,"sellAll",cmd))
+        assert(user.seq==1 and user.cash==400+sum and #user[src]==8-limit)
+        assert(user[src][1]==locked and user[src][2].grade==limit and user[src][#user[src]].grade==6)
+        for _,k in {"bag","safe","vault"} do
+            if k~=src then assert(#user[k]==1 and user[k][1].value==200) end
+        end
+        assert(not command(user,"sellAll",cmd) and user.seq==1 and user.cash==400+sum)
+        assert(not Loot.manage(user,"sellAll",{src=src,below=6},true,0,0))
+    end
+end
+local user=profile()
+user.bag={item(1,1,1,1)}
+for _,limit in {1,7,4.5,"6",math.huge,0/0,false,{}} do
+    assert(not command(user,"sellAll",{src="bag",below=limit}))
+end
+assert(not command(user,"sellAll",{src="loot",below=4}))
+assert(not command(user,"sellAll",{src="bag"}))
+assert(#user.bag==1 and user.cash==0 and user.seq==0)
+print("PASS: exclusive sale thresholds, lock protection, compartment isolation, invalid filters and server pricing")

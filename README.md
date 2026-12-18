@@ -4,6 +4,22 @@
 
 Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (F5). Tệp này chứa bản đồ, mã, ảnh thu nhỏ và dữ liệu dựng vật phẩm. Không cần nhập GLB hay chạy Rojo để chơi thử.
 
+## 0.13.1 • Bán tất cả theo độ hiếm
+
+Tại [quầy Bán đồ](docs/UI-Sell.png), chọn **Ba lô**, **Kho** hoặc **An toàn** rồi nhấn **Bán tất cả**. Lưới chỉ hiện các món sẽ bán. Bộ lọc áp dụng cho mọi trang của ngăn đang chọn và luôn giữ đồ khóa.
+
+[![Xem trước các món dưới tím](docs/UI-Bulk.png)](docs/UI-Bulk.png)
+
+| Bộ lọc | Các màu có thể bán |
+|---|---|
+| Dưới xanh lá | Trắng |
+| Dưới xanh dương | Trắng, xanh lá |
+| Dưới tím (mặc định) | Trắng, xanh lá, xanh dương |
+| Dưới vàng | Trắng, xanh lá, xanh dương, tím |
+| Dưới đỏ | Trắng, xanh lá, xanh dương, tím, vàng |
+
+Kiểm tra số món, số xu nhận được và số dư mới. Nếu có đồ vàng, [bảng xác nhận](docs/UI-Bulk-Gold.png) sẽ ghi rõ số món vàng. Nhấn **Bán … món** rồi **Xác nhận bán**. Đổi ngăn sẽ đưa bộ lọc về **Dưới tím**. Nhấn **Bán từng món** để thoát bộ lọc.
+
 ## 0.13 • Gian hàng 3D tại tám căn cứ
 
 [![Hai quầy giao dịch trên sàn đáp](docs/Trade-Pavilion.png)](docs/Trade-Pavilion.png)

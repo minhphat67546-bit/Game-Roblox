@@ -93,4 +93,12 @@ Chạy `python3 scripts/build.py` và `bash scripts/check.sh` sau mỗi lần s�
 - [ ] Thử nâng ba lô tại quầy xanh, kiểm tra số ô mới trong ba lô. Đổi vũ khí. Quay về quầy kho để cất đồ và giao pin.
 - [ ] Chạy hai người chơi ở hai căn cứ, kiểm tra từng người chỉ dùng được quầy của mình.
 
-**Khi hợp nhất với gameplay** giữ kiểm tra tại `src/server/LootServer.server.luau`. Sự kiện `market` mở `TradeUI`. Trường tạm `s.stall` nhận `sell` hoặc `upgrade` và trở về `nil` khi đóng. Quầy cam chỉ xử lý `sell`, quầy xanh xử lý `pack`, `base` và `weapon`. Trường `s.home` vẫn chỉ vùng quầy kho. Sau khi hợp nhất mã nguồn và bản đồ, chạy `python3 scripts/build.py` để dựng lại các quầy bằng `scripts/market.py`, rồi chạy `bash scripts/check.sh`.
+**Khi hợp nhất với gameplay** giữ kiểm tra tại `src/server/LootServer.server.luau`. Sự kiện `market` mở `TradeUI`. Trường tạm `s.stall` nhận `sell` hoặc `upgrade` và trở về `nil` khi đóng. Quầy cam xử lý `sell` và `sellAll`, quầy xanh xử lý `pack`, `base` và `weapon`. Trường `s.home` vẫn chỉ vùng quầy kho. Sau khi hợp nhất mã nguồn và bản đồ, chạy `python3 scripts/build.py` để dựng lại các quầy bằng `scripts/market.py`, rồi chạy `bash scripts/check.sh`.
+
+### UI-11 · 0.13.1 · Bán tất cả
+
+- [x] [Lọc theo 5 ngưỡng](docs/UI-Bulk.png), mặc định dưới tím. Xem trước số lượng, tổng xu và số dư, [cảnh báo nếu có vàng](docs/UI-Bulk-Gold.png).
+- [x] Kiểm tra ba ngăn, kho nhiều trang, loại đồ khóa, giữ đúng cấp ngưỡng, hủy xác nhận khi đổi lọc hoặc khi đồ thay đổi. Chặn giao dịch sai quầy, ở xa, gửi lặp hoặc sai ngưỡng.
+- [ ] Trong Studio, thử khóa một món vàng, chọn **Dưới đỏ** rồi so sánh những món còn lại và số dư với bảng xem trước. Thử lại trên điện thoại ngang.
+
+Khi hợp nhất, giữ `Gear.salePlan` dùng chung cho giao diện và máy chủ. Lệnh `sellAll` gửi `{src, below}` kèm `seq`. Máy chủ tính lại tổng giá và cập nhật ngăn được chọn trong một lần. Các ngưỡng hợp lệ là số nguyên từ 2 đến 6.

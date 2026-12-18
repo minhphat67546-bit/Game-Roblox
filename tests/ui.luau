@@ -606,6 +606,25 @@ for _,size in ipairs(sizes) do
         assert(not net.op and not find(screen,"CollectionJournal"))
         if level==1 then
             frame("sell"..size[1])
+            click("Bán tất cả")
+            assert(line("TradeAction")=="Bán 3 món" and find(screen,"5.910 xu") and find(screen,"379.930 xu"))
+            assert(find(screen,"Preview3") and not find(screen,"Preview4") and not find(screen,"Offer1"))
+            frame("bulk"..size[1])
+            click("TradeAction")
+            assert(not net.op and find(screen,"Xác nhận bán 3 món"))
+            click("Below5")
+            assert(not net.op and line("TradeAction")=="Bán 4 món" and find(screen,"32.150 xu"))
+            click("Below6")
+            assert(find(screen,"Sẽ bán cả 2 món vàng!") and find(screen,"313.750 xu") and not find(screen,"104.960"))
+            click("TradeAction")
+            assert(not net.op and find(screen,"Xác nhận bán 6 món"))
+            frame("gold"..size[1])
+            click("Source_safe")
+            click("TradeAction")
+            assert(not net.op and find(screen,"Không có món phù hợp"))
+            click("Source_bag")
+            assert(line("TradeAction")=="Bán 3 món")
+            click("Bán từng món")
             click("Offer2")
             click("TradeAction")
             assert(not net.op and find(screen,"Đang khóa"))
@@ -628,7 +647,7 @@ for _,size in ipairs(sizes) do
         offer.stall="upgrade"
         notify(offer)
         frame(if level==1 then "shop"..size[1] else nil)
-        assert(not find(screen,"Source_bag"))
+        assert(not find(screen,"Source_bag") and not find(screen,"BulkMode"))
         net.op=nil
         click("TradeAction")
         if level==1 then
@@ -796,6 +815,32 @@ assert(net.op=="weapon" and net.cmd==1)
 fresh.stall="sell"
 fresh.safe={specimen(49,1,1)}
 for i=1,9 do table.insert(fresh.vault,specimen(49,1,1)) end
+notify(fresh)
+click("Source_vault")
+net.op=nil
+click("BulkMode")
+assert(find(screen,"1.800 xu") and find(screen,"Bán 9 món"))
+click("NextPage")
+assert(find(screen,"Preview9") and not find(screen,"Preview1"))
+click("TradeAction")
+assert(find(screen,"Xác nhận bán 9 món") and not net.op)
+local refresh=table.clone(fresh)
+refresh.seq+=1
+refresh.event=nil
+notify(refresh)
+assert(not find(screen,"Xác nhận bán 9 món"))
+click("TradeAction")
+click("TradeAction")
+assert(net.op=="sellAll" and net.seq==refresh.seq and net.cmd.src=="vault" and net.cmd.below==4)
+net.op=nil
+click("TradeAction")
+assert(not net.op)
+refresh.event="moved"
+refresh.seq+=1
+refresh.vault={}
+notify(refresh)
+assert(find(screen,"Bán tất cả") and not find(screen,"Below4"))
+fresh.seq=refresh.seq+1
 notify(fresh)
 click("Source_vault")
 click("NextPage")

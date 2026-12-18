@@ -5,6 +5,7 @@ local hex=Color3.fromHex
 local ink,navy,slot,paper=hex("0C132C"),hex("151F40"),hex("27375F"),hex("F6FCFF")
 local muted,amber,mint,red=hex("B6C9E9"),hex("FFDA66"),hex("68F6DF"),hex("FF889A")
 local sources={{"bag","Ba lô"},{"vault","Kho"},{"safe","An toàn"}}
+local thresholds={[2]="xanh lá",[3]="xanh dương",[4]="tím",[5]="vàng",[6]="đỏ"}
 local function rounded(o,r)
     Instance.new("UICorner",o).CornerRadius=UDim.new(0,r)
     return o
@@ -34,7 +35,7 @@ function TradeUI.new(parent,ui)
     local canvas=ui.el(body,0,0,880,424,nil)
     local self={body=body}
     local state,mode,selection,source,page,confirm,pending,notice
-    local draw
+    local below,draw
     local function box(p,x,y,w,h,c,r)
         return rounded(ui.el(p,x,y,w,h,c),r or 12)
     end
@@ -67,19 +68,26 @@ function TradeUI.new(parent,ui)
         confirm,notice=false,nil
         draw()
     end
-    local function switch(id)
-        source,page=id,1
+    local function filter(grade)
+        below,page=grade,1
         choose(nil)
     end
+    local function switch(id)
+        source=id
+        filter(below and 4)
+    end
     local function sellList(p)
-        local items=state[source]
+        local plan=below and cfg.salePlan(state[source],below)
+        local items=plan and plan.sell or state[source]
+        local compartment
         local pages=math.max(1,math.ceil(#items/8))
         page=math.min(page,pages)
         local first=(page-1)*8+1
-        if not selection or not items[selection] then selection=first end
+        if not plan and (not selection or not items[selection]) then selection=first end
         for i,pair in ipairs(sources) do
             local id=pair[1]
             local selected=source==id
+            if selected then compartment=pair[2] end
             button(p,"Source_"..id,pair[2].."  "..#state[id],16+(i-1)*166,86,158,47,
                 selected and amber or slot,selected and ink or paper,function() switch(id) end)
         end
@@ -91,7 +99,13 @@ function TradeUI.new(parent,ui)
                 box(p,x,y,116,98,ink)
             else
                 local tone=hex(cfg.colors[it.grade])
-                local b=button(p,"Offer"..i,"",x,y,116,98,slot,paper,function() choose(i) end)
+                local b
+                if plan then
+                    b=box(p,x,y,116,98,slot)
+                    b.Name="Preview"..i
+                else
+                    b=button(p,"Offer"..i,"",x,y,116,98,slot,paper,function() choose(i) end)
+                end
                 b.BackgroundColor3=Color3.new(1,1,1)
                 gradient(b,navy:Lerp(tone,.47),ink:Lerp(tone,.12),70)
                 edge(b,i==selection and amber or tone,i==selection and 3 or 1)
@@ -106,7 +120,7 @@ function TradeUI.new(parent,ui)
         if #items==0 then
             local empty=box(p,16,144,488,205,ink)
             sprite(empty,2,198,26,92)
-            label(empty,"Ngăn này đang trống",10,120,468,35,19,muted,true)
+            label(empty,plan and "Không có món phù hợp" or "Ngăn này đang trống",10,120,468,35,19,muted,true)
         end
         if pages>1 then
             local function jump(delta)
@@ -117,11 +131,33 @@ function TradeUI.new(parent,ui)
             label(p,page.." / "..pages,78,360,64,48,16,paper,true)
             button(p,"NextPage","›",148,360,56,48,slot,paper,function() jump(1) end).TextSize=28
         end
+        if plan then
+            return {name=compartment.."   •   "..#items.." / "..#state[source].." món",count=#items,
+                amount=plan.total,gold=plan.gold,disabled=#items==0 and "Không có món để bán" or nil,
+                op="sellAll",cmd={src=source,below=below}},pages
+        end
         local it=items[selection]
         if not it then return nil,pages end
         return {name=it.name,art=it,desc=cfg.grades[it.grade].."   •   "..it.w.." × "..it.h.." ô",
             tone=hex(cfg.colors[it.grade]),amount=it.value,disabled=it.locked and "Đang khóa" or nil,
             op="sell",cmd={src=source,i=selection}},pages
+    end
+
+    local function saleFilters(pane,offer)
+        label(pane,offer.name,6,5,332,33,20,paper,true).Name="SaleCount"
+        for grade=2,6 do
+            local firstRow=grade<=3
+            local w=firstRow and 156 or 101
+            local x=12+(grade-(firstRow and 2 or 4))*(w+8)
+            local tone=hex(cfg.colors[grade])
+            local active=below==grade
+            local pick=button(pane,"Below"..grade,"Dưới "..thresholds[grade],x,firstRow and 40 or 98,w,52,
+                active and tone or navy,active and ink or tone:Lerp(paper,.22),function() filter(grade) end)
+            pick.TextSize=15
+            if active then edge(pick,paper,2) end
+        end
+        local summary=if offer.gold>0 then "Sẽ bán cả "..offer.gold.." món vàng!" else "Giữ từ "..thresholds[below].." trở lên"
+        label(pane,summary,4,154,336,26,16,offer.gold>0 and amber or mint,true)
     end
 
     local function upgradeList(p)
@@ -177,6 +213,12 @@ function TradeUI.new(parent,ui)
         sprite(bar,8,0,0,605,64)
         sprite(bar,sell and 1 or 7,12,3,58)
         label(bar,sell and "BÁN ĐỒ" or "NÂNG CẤP",82,0,286,64,30,paper).Font=Enum.Font.GothamBlack
+        if sell then
+            button(bar,"BulkMode",below and "Bán từng món" or "Bán tất cả",322,7,210,50,
+                below and navy or amber,below and paper or ink,function()
+                    filter(if below then nil else 4)
+                end).TextSize=19
+        end
         local purse=box(bar,547,10,236,44,ink,15)
         sprite(purse,1,5,4,36)
         local cash=label(purse,money(state.cash).." xu",43,0,188,44,19,amber,true)
@@ -191,12 +233,16 @@ function TradeUI.new(parent,ui)
         local pane=box(canvas,520,86,344,321,ink,16)
         local hint=if sell then "Chọn món để xem giá bán." else "Chọn nâng cấp để xem chi phí."
         if offer then
-            local hero=box(pane,9,9,326,111,Color3.new(1,1,1),13)
-            gradient(hero,navy:Lerp(offer.tone,.47),navy,25)
-            sprite(hero,8,0,21,326,58)
-            image(hero,offer.art,114,6,98)
-            label(pane,offer.name,6,123,332,33,21,paper,true).Name="TradeItem"
-            label(pane,offer.desc,4,155,336,25,15,offer.tone,true)
+            if below then
+                saleFilters(pane,offer)
+            else
+                local hero=box(pane,9,9,326,111,Color3.new(1,1,1),13)
+                gradient(hero,navy:Lerp(offer.tone,.47),navy,25)
+                sprite(hero,8,0,21,326,58)
+                image(hero,offer.art,114,6,98)
+                label(pane,offer.name,6,123,332,33,21,paper,true).Name="TradeItem"
+                label(pane,offer.desc,4,155,336,25,15,offer.tone,true)
+            end
             local amount=offer.amount
             local after=state.cash+(sell and amount or -amount)
             local positive=after>=0
@@ -207,18 +253,19 @@ function TradeUI.new(parent,ui)
             row(187,sell and "Nhận được" or "Chi phí",money(amount).." xu",amber)
             row(218,positive and "Số dư mới" or "Còn thiếu",money(math.abs(after)).." xu",positive and mint or red)
             local disabled=offer.disabled or (not positive and "Chưa đủ xu")
-            local verb=if sell then "Bán món này" elseif offer.op~="weapon" then "Nâng cấp"
+            local verb=if below then "Bán "..offer.count.." món" elseif sell then "Bán món này" elseif offer.op~="weapon" then "Nâng cấp"
                 elseif amount==0 then "Trang bị" else "Mua vũ khí"
             if source=="weapons" then hint="Khi bị hạ, bạn giữ các món đắt nhất." end
             if sell and offer.disabled then hint="Mở khóa trong ba lô trước khi bán." end
             if confirm then hint="Kiểm tra lại món và số xu trước khi xác nhận." end
+            if below then hint="Bán trên mọi trang của ngăn này. Giữ đồ khóa." end
             local action=if pending then "Đang xử lý…" elseif disabled then disabled elseif confirm then
-                (if sell then "Xác nhận bán" else "Xác nhận mua") else verb
+                (if below then "Xác nhận bán "..offer.count.." món" elseif sell then "Xác nhận bán" else "Xác nhận mua") else verb
             local revision=state.seq
             local b=button(pane,"TradeAction",action,12,254,320,56,disabled and slot or confirm and hex("FF996E") or accent,
                 disabled and muted or ink,function()
                     if disabled or revision~=state.seq then return end
-                    if not confirm and amount>0 then
+                    if not confirm and (sell or amount>0) then
                         confirm=true
                         notice=nil
                         draw()
@@ -256,12 +303,14 @@ function TradeUI.new(parent,ui)
     end
     function self:update(data,opening)
         if opening then
+            below=nil
             mode=data.stall
             source=mode=="sell" and "bag" or "storage"
             selection,page,confirm,pending,notice=nil,1,false,nil,nil
             body.Visible=true
         elseif not body.Visible then return
         elseif data.seq~=state.seq or data.event=="notice" or data.event=="moved" then
+            if below and pending and data.event=="moved" then below,page=nil,1 end
             confirm,pending=false,nil
             if mode=="sell" then selection=nil end
             notice=data.msg
