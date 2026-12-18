@@ -176,3 +176,13 @@ end
 assert(Loot.manage(solo,"all",0,true,solo.seq,2))
 assert(not Loot.heldId(solo) and #solo.vault==4)
 print("PASS: Studio sample cycle, display and release when stored")
+
+local wornGold=Loot.collection("Core_01","Core",function(lo,hi)
+    if hi==10000 then return 6200 end
+    return 60
+end)
+assert(wornGold and wornGold.icon==76 and wornGold.cond==80 and wornGold.baseValue==104960 and wornGold.value==83968)
+assert(cfg.displayId(wornGold)==76)
+local damaged=Loot.draw("Outer",function(lo,hi) return hi end)
+assert(damaged and damaged.cond==50 and damaged.value==math.round(damaged.baseValue*0.5))
+print("PASS: item condition percentage scales resale value while preserving 3D display eligibility")

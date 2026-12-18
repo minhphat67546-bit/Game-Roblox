@@ -254,7 +254,12 @@ local Loot,gear=live.loot,live.gear
 assert(#gear.labels==16)
 for i=1,16 do
     local world={}
-    local area=Loot.redDrop(world,6,function(lo,hi) assert(lo==1 and hi==16) return i end)
+    local area=Loot.redDrop(world,6,function(lo,hi)
+        assert(lo==1)
+        if hi==100 then return 50 end -- condition roll
+        assert(hi==16)
+        return i
+    end)
     local key=string.format("Outer_%02d",i)
     local box=world[key]
     assert(box and #box.items==1 and box.items[1].icon==79 and next(world,key)==nil and next(world)==key)

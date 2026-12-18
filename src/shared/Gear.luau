@@ -92,6 +92,39 @@ end
 
 cfg.starterWeapon = 4
 
+local conditionTiers={
+    {15,100,"Nguyên vẹn","68F6DF"},
+    {28,95,"Còn tốt","9EF3B8"},
+    {42,90,"Còn tốt","9EF3B8"},
+    {54,85,"Còn tốt","9EF3B8"},
+    {67,80,"Hao mòn","FFDA66"},
+    {77,75,"Hao mòn","FFDA66"},
+    {86,70,"Hao mòn","FFDA66"},
+    {93,60,"Hư hại","FF889A"},
+    {100,50,"Hư hại","FF889A"},
+}
+
+function cfg.rollCondition(rand)
+    local r=if rand then rand(1,100) else math.random(1,100)
+    for _,tier in ipairs(conditionTiers) do
+        if r<=tier[1] then return tier[2] end
+    end
+    return 100
+end
+
+function cfg.conditionInfo(cond)
+    local pct=if type(cond)=="number" then math.clamp(math.round(cond),1,100) else 100
+    for _,tier in ipairs(conditionTiers) do
+        if pct>=tier[2] then return {pct=pct,label=tier[3],color=tier[4]} end
+    end
+    return {pct=pct,label="Hư hại",color="FF889A"}
+end
+
+function cfg.valuedPrice(baseValue,cond)
+    local pct=if type(cond)=="number" then math.clamp(math.round(cond),1,100) else 100
+    return math.max(1,math.round(baseValue*pct/100))
+end
+
 function cfg.repairPlan(weaponId,dur,bag,vault)
     local spec=cfg.weapons[weaponId]
     if not spec then return nil end
@@ -120,7 +153,7 @@ end
 cfg.showcaseMin = 50000
 local legacy = {["Tinh thể nhật thực"]=1, ["Hạt sao băng"]=2, ["Di vật Mặt Trời"]=3, ["Trái tim cực quang"]=4}
 function cfg.displayId(it)
-    if not it or (it.grade~=5 and it.grade~=6) or it.value<cfg.showcaseMin then return nil end
+    if not it or (it.grade~=5 and it.grade~=6) or (it.baseValue or it.value)<cfg.showcaseMin then return nil end
     return legacy[it.name] or (it.icon>=76 and it.icon<=79 and it.icon or nil)
 end
 return cfg
