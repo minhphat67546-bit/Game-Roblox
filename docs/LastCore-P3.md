@@ -2,6 +2,8 @@
 
 Nhánh thử `gameplay-p3` kế thừa [bản P2](https://github.com/minhphat67546-bit/Game-Roblox/commit/f4fab09f52bc53f4959ce61e8a04c8ff5936a076). Mở [LastCore.rbxlx](../LastCore.rbxlx) trong Studio. Các kết quả dưới đây đến từ mô phỏng Lune. Chưa phát hành lên Roblox.
 
+**Hồ sơ thử tách biệt.** Nhánh main đã có các thay đổi về vũ khí, độ bền, giá theo tình trạng và di chuyển trong [PR #8](https://github.com/minhphat67546-bit/Game-Roblox/pull/8), [PR #10](https://github.com/minhphat67546-bit/Game-Roblox/pull/10) và [PR #11](https://github.com/minhphat67546-bit/Game-Roblox/pull/11). P3 đóng gói từ P2 nên chưa bao gồm các thay đổi này. Khi chơi trên máy chủ thử, P3 đọc và ghi `LastCore_Playtest_P3_01`, không đọc hay sao chép `LastCore_Player_04`. Lần đầu sẽ tạo hồ sơ riêng. Cần tích hợp và kiểm tra tương thích dữ liệu trước khi phát hành. Trong Studio không gọi DataStore.
+
 ## Chơi thử
 
 1. Mở một rương riêng ở vòng ngoài. Chờ soi xong món đầu tiên, chọn **Cứu Lumi**. Có thể cứu khi ba lô đã đầy. Không cần lấy món, vào lõi hay tranh rương đỏ.

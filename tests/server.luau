@@ -83,7 +83,11 @@ return function(studio)
             assert(value==1)
             table.insert(sim.events,{player=plr,name=name,fields=fields})
         end},
-        DataStoreService={GetDataStore=function() return db end},
+        DataStoreService={GetDataStore=function(_,name)
+            assert(name=="LastCore_Playtest_P3_01","unexpected profile namespace")
+            sim.storeName=name
+            return db
+        end},
     }
     local env=table.clone(rb)
     sim.logs={}

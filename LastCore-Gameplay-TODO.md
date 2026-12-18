@@ -11,7 +11,7 @@ Số thứ tự theo LastCore-TODO.xlsx. “Đã thử tự động” chỉ xá
 | Mục | Trạng thái | Kết quả và bước còn lại |
 |---|---|---|
 | 01–06 | Chờ thử thật | Đã thử tranh pin, quầy, rơi đồ, hồ sơ và sự kiện bằng Lune. Cần hai tài khoản trong trải nghiệm riêng có lưu. |
-| 07 | Đang làm | Tệp game, build và timeline đều qua. Giữ các PR ở trạng thái chờ kiểm tra trước phát hành. |
+| 07 | Đang làm | Tệp game, build và timeline đều qua. Đã tách kho thử P3. Cần ghép các cập nhật vũ khí, giá theo tình trạng và di chuyển trên main trước khi phát hành. |
 | 08 | Đang đo | Đã có các mốc theo loại điều khiển. Chưa có số nền thực tế. |
 | 09–16 | Đã thử tự động | Đường đi từ A đến H, hai mảnh pin, soi và nhặt, bật đèn, ba lô, quầy và vạch an toàn. |
 | 17–18 | Chờ thử thật | Kiểm tra điện thoại cấu hình thấp và 5 người mới không được hướng dẫn trên P1. |

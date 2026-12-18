@@ -25,6 +25,18 @@ local function profile(lv)
     return {rescues=lv>0 and 1 or 0,readyAt=0,level=lv,name=1,paint=1,mode="follow",power=lv>=3}
 end
 
+do
+    local studio=server(true)
+    local p=studio:join(1)
+    studio:leave(p)
+    assert(not studio.storeName and not next(studio.data))
+    local test=server(false)
+    local player=test:join(1)
+    test:leave(player)
+    assert(test.storeName=="LastCore_Playtest_P3_01" and test.data["p.1"].version==1)
+    print("PASS: separate P3 playtest slot, Studio never calls DataStore")
+end
+
 -- A late arrival can rescue without taking an item or entering the core.
 -- Include empty and full bags, just before a new slot, and an active red chest.
 do

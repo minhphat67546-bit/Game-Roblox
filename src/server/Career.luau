@@ -1,6 +1,9 @@
 -- Chủ động tách bản thử Studio khỏi dữ liệu của người chơi thật.
 local M={}
 local online=not game:GetService("RunService"):IsStudio() and (game.PlaceId or 0)>0
+-- P3 is a playtest branch. Main stores weapon durability and other fields
+-- that are absent from this snapshot. Never read or write the live slot.
+local playtestStore="LastCore_Playtest_P3_01"
 local db
 local keys={"discovered","autoPack","cash","weapon","owned","packLv","baseLv","vault","safe","bag","delivered","firstDay","returnedD1","returnedD7","baseLit","jobId","jobDay","jobsDone","flights","bot"}
 local function snapshot(p)
@@ -26,7 +29,7 @@ local function change(p,load,release)
     local alreadyReleased=false
     local copy=not load and snapshot(p) or nil
     local ok,d=pcall(function()
-        db=db or game:GetService("DataStoreService"):GetDataStore("LastCore_Player_04")
+        db=db or game:GetService("DataStoreService"):GetDataStore(playtestStore)
         return db:UpdateAsync("p."..p.uid,function(old)
             if old and old.version~=1 then return nil end
             if load then
