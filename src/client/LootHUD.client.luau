@@ -14,6 +14,7 @@ local Menu=require(script.Parent:WaitForChild("PackMenu"))
 local PackStyle=require(script.Parent:WaitForChild("PackStyle"))
 local Layout=require(script.Parent:WaitForChild("PackLayout"))
 local Journal=require(script.Parent:WaitForChild("Journal"))
+local Movement=require(script.Parent:WaitForChild("Movement"))
 local orbit=require(script.Parent:WaitForChild("Inspection")).new()
 local ui=Instance.new("ScreenGui")
 ui.Name="PackHUD"
@@ -92,6 +93,7 @@ local grids={}
 local bagPlane,bagRevision,bagPrices
 local render,close,show,selectTab,rotate,displaySelection,stopSweep,toggleJournal,backJournal,cancelDrag,drain
 local flight=FlightHUD.new(ui,el,text,btn,{
+    movement=Movement,
     bag=function() show("safe") end,
     index=function() toggleJournal() end,
     test=function(op) net:FireServer(op) end,
@@ -141,6 +143,11 @@ local curtain=el(ui,0,0,0,0,hex("030C12"))
 curtain.Size=UDim2.fromScale(1,1)
 curtain.BackgroundTransparency=.33
 curtain.Visible=false
+-- Release a first-person mouse while any inventory or trading view is open.
+local cursor=el(curtain,0,0,1,1,nil,"TextButton")
+cursor.Text=""
+cursor.Modal=true
+cursor.Selectable=false
 -- The CoreGui player list draws above every ScreenGui, regardless of
 -- DisplayOrder. Suppress it only for the lifetime of the shared modal layer.
 local setInventoryVisible
@@ -169,6 +176,7 @@ do
         curtain.Visible=open
         hud.Visible=not open
         prompts.Enabled=not open
+        Movement.setBlocked(open)
     end
 end
 local panel=el(curtain,0,0,0,0,nil)
@@ -307,7 +315,12 @@ local menu=Menu.new(panel,{
         reduced=not reduced
         Art.reduceMotion(reduced)
         FieldView.reduceMotion(reduced)
+        Movement.reduceMotion(reduced)
         if reduced then glints:ClearAllChildren() end
+        render()
+    end,
+    camera=function()
+        Movement.toggleCamera()
         render()
     end,
     lumi=function()
@@ -540,7 +553,7 @@ local function commands(own,locked)
     Layout.commands(layout,layoutMode,list)
     local count=Journal.progress(cfg,st.discovered)
     local removable=own and not locked and not st.home and sel.src=="bag"
-    menu:update(st,sel,own,removable,perCell,soundEnabled,lightEnabled,count,#cfg.collection,reduced,lumi)
+    menu:update(st,sel,own,removable,perCell,soundEnabled,lightEnabled,count,#cfg.collection,reduced,lumi,Movement.getState().bodycam)
 end
 
 displaySelection=function()
@@ -1107,6 +1120,8 @@ net.OnClientEvent:Connect(function(data)
 end)
 net:FireServer("sync")
 game:GetService("RunService").RenderStepped:Connect(function(dt)
+    local mov=if Movement.bound then Movement.getState() else Movement.step(dt)
+    flight:updateMovement(mov,dt)
     trade:step(dt)
     updateAction()
     flight:turn(workspace.CurrentCamera)
