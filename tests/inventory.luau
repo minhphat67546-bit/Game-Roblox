@@ -230,3 +230,43 @@ second.x=2
 survivor.bag={first,second}
 assert(not Loot.loss(survivor,true) and survivor.bag[1]==first and survivor.seq==0)
 print("PASS: value per cell, safe advice for full bags, both rotations, gaps and stable item indices")
+-- GP-01: a ground pickup can change eligibility while the chest stays open.
+for _,quick in {false,true} do
+    local carrier,rival=profile(),profile()
+    rival.uid=carrier.uid+1
+    carrier.cells,rival.cells=2,2
+    local world={}
+    local function low(lo) return lo end
+    for _,player in {carrier,rival} do
+        assert(Loot.open(player,world,"Core_01","Core",1801,low))
+    end
+    local chest=world.Core_01
+    local first=chest.items[1]
+    assert(#chest.items==3 and Loot.pickup(carrier,{core=true,items={}}))
+    local state=Loot.view(carrier,world,1830)
+    assert(state.core and state.found==3)
+    local take={src="loot",dst="bag",key=state.key,slot=state.slot,i=1,quick=quick,x=1,y=1}
+    local ok,msg,event=Loot.manage(carrier,"move",take,false,state.seq,1830)
+    assert(not ok and msg:find("giao pin") and not event,"carrier claimed a second core")
+    assert(not chest.owner and #chest.items==3 and chest.items[1]==first)
+    assert(carrier.core and carrier.seq==state.seq and #carrier.bag==0 and not next(carrier.discovered))
+    local won,_,award=Loot.manage(rival,"move",take,false,rival.seq,1830)
+    assert(won and award=="Core" and rival.core and chest.owner==rival.uid and rival.bag[1]==first)
+    assert(not Loot.manage(carrier,"move",take,false,carrier.seq,1831))
+    Loot.close(rival)
+    assert(Loot.open(rival,world,"Core_01","Core",1832,low))
+    take.quick=true
+    while #chest.items>0 do
+        local moved,_,extra=Loot.manage(rival,"move",take,false,rival.seq,1833)
+        assert(moved and not extra and rival.core)
+    end
+    assert(#rival.bag==3)
+    for _,player in {carrier,rival} do
+        Loot.close(player)
+        local sent,_,delivery=Loot.manage(player,"all",0,true,player.seq,1850)
+        assert(sent and delivery=="delivered")
+        local again,_,duplicate=Loot.manage(player,"all",0,true,player.seq,1851)
+        assert(again and not duplicate and not player.core and player.delivered==1)
+    end
+end
+print("PASS: GP-01 ground core during scan, drag and quick pickup, rival claim, owner access and delivery")

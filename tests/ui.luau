@@ -142,6 +142,12 @@ local function layout(obj,x,y,w,h,scale,out)
         y+=h*pos.Y.Scale+parentScale*pos.Y.Offset
         w=(w*sz.X.Scale+parentScale*sz.X.Offset)*scale/parentScale
         h=(h*sz.Y.Scale+parentScale*sz.Y.Offset)*scale/parentScale
+        for _,child in obj.children do
+            if child.ClassName=="UISizeConstraint" and child.MaxSize then
+                w=math.min(w,child.MaxSize.X)
+                h=math.min(h,child.MaxSize.Y)
+            end
+        end
         if obj.AnchorPoint then x-=w*obj.AnchorPoint.X y-=h*obj.AnchorPoint.Y end
         obj.AbsolutePosition=r.Vector2.new(x,y)
         obj.AbsoluteSize=r.Vector2.new(w,h)
@@ -500,6 +506,11 @@ for _,size in ipairs(sizes) do
     frame("index"..size[1])
     if size[1]==874 then
         assert(screen.AbsoluteSize==r.Vector2.new(750,344))
+        for _,name in {"PackButton","Mission","NextStep","Advice"} do
+            local f=assert(find(screen,name),name)
+            local x=f.AbsolutePosition.X
+            assert(x>=0 and x+f.AbsoluteSize.X<=screen.AbsoluteSize.X+.01,name)
+        end
         local nextChest=table.clone(first)
         nextChest.cells=1
         notify(nextChest)
@@ -525,6 +536,7 @@ for _,size in ipairs(sizes) do
     if input.TouchEnabled then
         local button=assert(find(screen,"CloseIndex"))
         assert(button.AbsoluteSize.X>=44 and button.AbsoluteSize.Y>=44,"Index target too small")
+        if size[1]==800 then print("PASS: Galaxy A06 simulated Index close size",button.AbsoluteSize) end
         assert(button.AbsolutePosition.Y+button.AbsoluteSize.Y<=find(screen,"Bệnh viện").Parent.AbsolutePosition.Y)
     end
     click(input.TouchEnabled and "Đóng" or "Đóng  [J]")
@@ -690,6 +702,17 @@ for _,enabled in {false,true} do
     click("CloseIndex")
     assert(listEnabled==enabled)
 end
+-- Test the actual HUD message, with the same instance kept across resize.
+net.OnClientEvent.fire({effect="miss",ready=1,msg="Đi tới mặt trước rương"})
+for _,size in {r.Vector2.new(750,323),r.Vector2.new(320,444),r.Vector2.new(1096,605)} do
+    screen.AbsoluteSize=size
+    resize.fire()
+    frame()
+    local toast=assert(find(screen,"Đi tới mặt trước rương"))
+    local width=math.min(size.X-16,386)
+    assert(toast.AbsoluteSize.X==width and toast.AbsolutePosition.X==(size.X-width)/2)
+end
+print("PASS: HUD notification fits the safe area before and after rotation")
 local core=sample()
 core.seq=fresh.seq+1
 core.unit="A"
@@ -720,6 +743,15 @@ notify(core)
 frame("homeQA")
 assert(line("BagSpace")=="10 / 30 ô" and line("BagValue")=="20.560 xu")
 assert(line("PackHint")=="Bấm Gửi + pin để giao pin và cất đồ.")
+click("ClosePack")
+assert(line("NextStep")=="Mở kho và chọn Gửi + pin" and listEnabled)
+local afterWindow=table.clone(core)
+afterWindow.active=false
+afterWindow.event=nil
+notify(afterWindow)
+assert(line("Advice")=="Mở kho và chọn Gửi + pin.")
+notify(core)
+assert(not listEnabled and find(screen,"Gửi + pin"))
 click("Gửi + pin")
 assert(net.op=="all" and net.seq==core.seq)
 core.event="moved"
@@ -731,6 +763,15 @@ notify(core)
 assert(line("BagSpace")=="0 / 30 ô" and find(find(screen,"Grid_vault"),"Locked"))
 assert(not line("PackHint"):find("Gửi + pin",1,true))
 core.event="death"
+notify(core)
+assert(listEnabled)
+core.event="search"
+core.key="Outer_01"
+core.home=false
+notify(core)
+assert(not listEnabled)
+core.event="end"
+core.key=nil
 notify(core)
 assert(listEnabled)
 click("PackButton")
@@ -752,3 +793,30 @@ net.op=nil
 click("Buy_pack0")
 assert(not net.op and not find(screen,"Xác nhận") and line("PackHint"):find("Thiếu 1.900 xu",1,true))
 print("PASS: album badges and ranks, Lumi and motion toggles, shop price change, confirmation and insufficient funds")
+
+key("B")
+-- P0 01: feed both Studio players' server responses through the packaged HUD.
+do
+    local sim=require("./server")(true)
+    local a,b=sim:join(101),sim:join(102)
+    assert(a.state.unit=="A" and b.state.unit=="E" and a.RespawnLocation~=b.RespawnLocation)
+    for _,p in {a,b} do
+        assert(p.RespawnLocation.Name=="Spawn_"..p.state.unit)
+        assert((p.root.Position-p.RespawnLocation.CFrame.Position).Magnitude==4)
+        assert(not p.state.test and not p.state.persist)
+        net.OnClientEvent.fire(p.state)
+        click("PackButton")
+        frame()
+        assert(find(screen,"Grid_bag") and find(screen,"Grid_safe"))
+        key("B")
+        net.OnClientEvent.fire(sim:open(p,"Outer_01"))
+        frame()
+        assert(find(screen,"Grid_bag") and find(screen,"Grid_loot"))
+        key("B")
+        assert(net.op=="close")
+        sim:request(p,net.op)
+        assert(not p.state.key)
+    end
+    assert(not next(sim.data))
+    print("PASS: two Studio profiles, separate spawns, both backpack and chest views open and close")
+end

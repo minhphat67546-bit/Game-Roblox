@@ -200,3 +200,58 @@ for _,weapon in ipairs(loadModule(rs.Gear).weapons) do
     end
 end
 print("PASS: three noncolliding weapon models, independent clones")
+
+-- GP-04: test the two timers independently, including both exact boundaries.
+actors[third]=nil
+a.weapon=0
+b.bag=values({400,200})
+b.bag[2].locked=true
+b.protectedUntil=nil
+now=200
+try(125,121)
+assert(#drops==3 and drops[3][1].items[1].locked and b.protectedUntil==210 and a.nextAction==203)
+b.protectedUntil=nil -- isolate the attacker's timer
+now=202.999 try(125,121)
+assert(#drops==3 and health.Health==100)
+now=203 try(125,121)
+assert(#drops==4 and #b.bag==0 and health.Health==100)
+b.bag=values({300})
+now=212.999 try(125,121)
+assert(#drops==4 and b.protectedUntil==213)
+a.nextAction=nil -- ignore the short miss cooldown
+now=213 try(125,121)
+assert(#drops==5 and health.Health==100)
+assert(Field.inCore(v(119,3,0)) and Field.inCore(v(120,3,0)) and not Field.inCore(v(121,3,0)))
+now+=4 try(121,119)
+assert(health.Health==100)
+now+=1 try(120,119)
+assert(health.Health==88)
+print("PASS: GP-04 locked tie, 3s attack, 10s shield, 119/120/121 stud boundary")
+
+-- 100 HP, no regeneration. First hit at t=0, all later hits exactly on cooldown.
+for weapon=0,3 do
+    a.weapon=weapon
+    local stats=Field.combat[weapon]
+    for _,range in {2,stats.range} do
+        health.Health=100
+        now+=5
+        local start,hits=now,0
+        repeat
+            local before=health.Health
+            try(80,80-range)
+            assert(health.Health==math.max(0,before-stats.damage))
+            hits+=1
+            if health.Health>0 then now=a.nextAction end
+        until health.Health==0
+        assert(hits==math.ceil(100/stats.damage))
+        assert(math.abs(now-start-(hits-1)*stats.cooldown)<0.0001)
+        local defeated=Loot.new()
+        defeated.bag=values({100,400,200,300})
+        defeated.weapon=weapon
+        for _,it in defeated.bag do it.risk=true end
+        local pack=Loot.loss(defeated,true)
+        assert(#defeated.bag==weapon and #pack.items==4-weapon)
+        for i,it in defeated.bag do assert(it.value==500-i*100) end
+        print(string.format("GP-04 %s range=%d hits=%d time=%.2fs kept=%d",stats.label,range,hits,now-start,#defeated.bag))
+    end
+end

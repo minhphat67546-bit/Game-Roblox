@@ -328,7 +328,10 @@ floatingEdge.Thickness=2
 cancelDrag=function()
     press=nil ghost.Visible=false floating.Visible=false
 end
-local toast=text(ui,"",0,0,386,48,14,gold,true)
+local toast=text(ui,"",0,0,0,48,14,gold,true)
+-- Follow the safe viewport even while a notification is already visible.
+toast.Size=UDim2.new(1,-16,0,48)
+Instance.new("UISizeConstraint",toast).MaxSize=Vector2.new(386,48)
 toast.TextWrapped=true
 Instance.new("UICorner",toast).CornerRadius=UDim.new(0,12)
 toast.AnchorPoint=Vector2.new(.5,.5) toast.Position=UDim2.fromScale(.5,.81)
@@ -338,7 +341,6 @@ local function say(s)
     if active then info.Text=s return end
     serial=serial+1
     local code=serial
-    toast.Size=UDim2.fromOffset(math.min(386,panel.Size.X.Offset-16),48)
     toast.Text=s toast.Visible=true
     task.delay(3,function() if serial==code then toast.Visible=false end end)
 end
@@ -784,7 +786,7 @@ trash.Activated:Connect(function()
         end
     end)
 end)
-local sweeping,lastOrder,mouse=false,nil,nil
+local sweeping,lastOrder=false,nil
 local pending
 stopSweep=function()
     sweeping=false lastOrder=nil pending=nil
@@ -894,8 +896,9 @@ input.InputBegan:Connect(function(ev,used)
     end
     if active and ev.KeyCode==Enum.KeyCode.E and not input:GetFocusedTextBox() then
         sweeping=true lastOrder=nil
-        if not mouse then mouse=input:GetMouseLocation()-guiService:GetGuiInset() end
-        quick(mouse)
+        -- Read the current pointer after rotation. Only the raw mouse uses
+        -- physical screen coordinates. Movement events already match the grid.
+        quick(input:GetMouseLocation()+guiService:GetInsetArea(Enum.ScreenInsets.None).Min)
         return
     end
     if not active and not used and (ev.KeyCode==Enum.KeyCode.F or ev.KeyCode==Enum.KeyCode.ButtonR2) then
@@ -925,7 +928,6 @@ local function within(ev)
 end
 input.InputChanged:Connect(function(ev)
     local isMouse=ev.UserInputType==Enum.UserInputType.MouseMovement
-    if isMouse then mouse=ev.Position end
     if modal.Visible then
         if ev.UserInputType==Enum.UserInputType.MouseWheel then
             magnify(1.16^ev.Position.Z)

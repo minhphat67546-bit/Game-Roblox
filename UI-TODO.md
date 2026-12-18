@@ -69,7 +69,13 @@ Giao diện đọc hồ sơ máy chủ sau mỗi lần cập nhật. Không có 
 | 03 · Nhắc giao pin | [Tại quầy A](docs/UI-Delivery.png), thử 2 túi cứu thương và Khóa pha đã khóa, tổng 10 ô. Khi `home` và `core` cùng đúng, hướng dẫn khớp nút Gửi + pin. Sau khi giao, hướng dẫn biến mất. | Mang pin đến quầy A, đổi sang Kho, gửi pin và đối chiếu số lần giao. |
 | 04 · Kích thước nút Index | [Galaxy A06](docs/UI-Album-Phone.png) ở 800 × 360. Vùng chạm Đóng khoảng 65 × 44 điểm. Nút nằm trên hàng chọn khu vực và không che thẻ. | Chạm sát bốn góc nút, kiểm tra không chuyển khu vực. |
 
-`bash scripts/check.sh` đã qua 12 nhóm kiểm tra trên main. Bản dựng tạm dùng mã gameplay `f5095db` và gameplay-p1 `f097dd6` đều qua `tests/ui.luau` với hai hồ sơ mô phỏng. Khi ghép P1, giữ `RouteChoice` trong danh sách nút và trong phép thử kích thước chạm, dùng giới hạn `screen.AbsoluteSize` của main cho cả hai phép thử vị trí. Ghép mã nguồn rồi dựng lại bằng `python3 scripts/build.py`. Hai nhánh gameplay giữ nguyên.
+### Ghép với gameplay
+
+Đã ghép mã từ main `a859ea2` và dựng lại tệp game. Bản gameplay tiếp tục kiểm tra hai hồ sơ. Bản P1 giữ nút `RouteChoice` trong các phép thử vị trí và kích thước. Cả hai dùng `screen.AbsoluteSize` để kiểm tra vùng an toàn.
+
+- **Thông báo trên HUD.** Bảng mới dùng chiều rộng theo tỷ lệ nên phần bù bằng 0. Phép tính cũ cho chiều rộng −16. Thông báo nay có lề ít nhất 8 điểm mỗi bên, rộng tối đa 386 điểm và tự đổi theo màn hình. Đã thử xoay khi thông báo vẫn hiện.
+- **Nhặt bằng phím E.** Đọc vị trí chuột hiện tại và đổi từ tọa độ toàn màn hình sang tọa độ lưới. Bài thử dùng lề 62 điểm bên trái và 58 điểm phía trên. Khi rê tiếp, vị trí sự kiện đã ở đúng hệ tọa độ.
+- **Lumi.** Khi đứng đúng quầy và cầm pin, lời nhắc trên đảo cũng hướng người chơi mở kho và chọn Gửi + pin. Thử đóng rồi mở lại quầy trước khi giao.
 
 ## Kiểm chứng thực tế sau khi triển khai
 
