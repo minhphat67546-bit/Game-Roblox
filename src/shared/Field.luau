@@ -42,4 +42,28 @@ function Field.target(root, action, candidates, visible)
     return nearest
 end
 
+-- XP is measured in whole training seconds. Expedition awards use the same scale.
+Field.session=30
+Field.relayDelay=300
+Field.relayPay=360
+Field.relayXP=30
+Field.stampXP=15
+Field.thresholds={0,15,45,90,150,225,315,420,540,675,825}
+Field.maxFitness=Field.thresholds[#Field.thresholds]
+Field.walkSpeed=16
+Field.maxSpeed=Field.walkSpeed*2.5
+function Field.fitness(xp)
+    local level=0
+    while level<10 and xp>=Field.thresholds[level+2] do level+=1 end
+    return level,math.min(Field.maxSpeed,25+level*1.5),100+level*10,Field.thresholds[level+2]
+end
+
+function Field.stampCount(mask)
+    local n=0
+    for i=0,7 do
+        if bit32.btest(mask,bit32.lshift(1,i)) then n+=1 end
+    end
+    return n
+end
+
 return Field

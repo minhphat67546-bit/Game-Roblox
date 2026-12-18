@@ -84,6 +84,7 @@ local function race(kind,n,equipped,start,stats)
         local pos=sim.stores[unit].Position
         local p=Loot.new()
         p.uid=uid
+        p.autoPack=true
         if kind~="Outer" then p.cells=2 end
         if equipped then p.packLv=4 p.weapon=3 end
         local r={p=p,route=routes[unit][kind],index=0,home=pos,pos=pos,
