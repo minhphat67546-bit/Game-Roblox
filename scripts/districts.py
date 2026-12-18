@@ -14,6 +14,12 @@ ROOMS = [
     ("Radio", "LIÊN LẠC", "B097FF", "515BBB", (1,)),
     ("Salvage", "TÁI CHẾ", "61EEA7", "CB7842", ()),
 ]
+CONTAINERS = {
+    "Hospital": "Hộp cứu thương", "Harbour": "Kiện tiếp tế",
+    "Orchard": "Hộp hạt giống", "PowerStation": "Hộp nguồn",
+    "FuelStop": "Hộp dụng cụ", "Apartments": "Vali sơ tán",
+    "Radio": "Tủ máy chủ", "Salvage": "Thùng tái chế",
+}
 DARK, STEEL, WHITE = '132942', '456480', 'E7F5FF'
 
 
@@ -114,6 +120,65 @@ def dress(name, title, glow, paint, foundation):
         add('Jamb',sign*5.9,6,9.35,1.25,11.8,1.15,paint,METAL)
         strip(sign*5.9,6,9.98,.29,10.4,.15)
         strip(sign*3.48,.61,-2,.18,.055,18)
+    # Non-solid, flush fronts. Keep the actual lid, its power light and distance
+    # checks in place. From the room the front of each case faces positive Z.
+    for x in (-16.5,16.5):
+        def badge(tag,dx,y,w,h,col,angle=0):
+            add(tag,x+dx,y,-12.025,w,h,.13,col,PLASTIC,angle)
+        if name in ('Hospital','Apartments','FuelStop'):
+            tint=WHITE if name=='Hospital' else DARK
+            for j in (-1,1):
+                add('HandlePost',x+j*1.15,4.91,-14.4,.29,1,.48,tint,METAL)
+            add('CarryHandle',x,5.36,-14.4,2.6,.34,.48,tint,METAL)
+        if name=='Hospital':
+            badge('FirstAid',0,2.05,1.95,1.95,WHITE)
+            for w,h in ((1.45,.46),(.46,1.45)):
+                add('MedCross',x,2.05,-11.91,w,h,.13,'EC2846')
+            for side in (-1,1):
+                badge('Latch',1.98*side,2.1,.46,2.5,WHITE)
+        elif name=='Harbour':
+            for side in (-1,1):
+                badge('TieDown',1.68*side,2.54,.27,3.94,DARK)
+                add('Webbing',x+1.68*side,4.53,-14.25,.27,.18,4.57,DARK)
+                badge('LiftArrow',.41*side,2.13,1.36,.38,WHITE,-side*.71)
+            badge('LiftStem',0,1.67,.38,1.2,WHITE)
+        elif name=='Orchard':
+            for j in (-1,1):
+                add('Sprout',x+j*.78,5.08,-14.4,1.87,.64,.74,'9FEB57',angle=j*.61)
+            for side in (-1,1):
+                badge('SeedLeaf',side*.68,2.09,1.47,.69,'C1FA64',side*.55)
+            badge('Seedling',0,1.44,.24,1.06,WHITE)
+        elif name=='PowerStation':
+            for j in (-1,1):
+                add('TerminalBase',x+j*1.92,4.76,-14.4,1.24,.64,1.46,DARK,METAL)
+                add('TerminalPin',x+j*1.92,5.19,-14.4,.74,.36,.85,glow,METAL)
+            badge('PowerCell',0,2.08,3,2,DARK)
+            for j in range(3):
+                add('Charge',x+(j-1)*.81,2,-11.92,.56,1.13,.13,glow)
+            badge('Terminal',1.66,2.08,.36,.76,DARK)
+        elif name=='FuelStop':
+            badge('Mallet',-.18,1.75,.39,1.93,WHITE,-.69)
+            badge('HammerHead',.48,2.55,1.76,.67,WHITE,-.69)
+            for j in (-1,1):
+                badge('Latch',j*1.85,3.4,.63,1.5,DARK)
+        elif name=='Apartments':
+            for side in (-1,1):
+                badge('SuitcaseBelt',1.6*side,2.03,.4,2.98,'613B38')
+                add('Buckle',x+1.6*side,2.48,-11.90,.71,.58,.13,'FFDE86')
+            badge('TravelTag',.65,1.82,.84,1.18,WHITE,-.35)
+        elif name=='Radio':
+            for j in (-1,1):
+                add('Antenna',x+j*2.6,5.39,-14.46,.22,2,.22,DARK,METAL)
+                orb(x+j*2.6,6.36,-14.46,.41,glow)
+            for j in range(3):
+                badge('ServerBay',0,1.38+j*.62,3.67,.4,DARK)
+                add('Port',x+1.4,1.38+j*.62,-11.9,.33,.19,.15,glow)
+        else:
+            for j in (-1,1):
+                add('RecyclerFin',x+j*1.9,4.98,-14.4,1.32,1.08,3.94,paint,METAL,j*.29)
+            for i in range(3):
+                a=i*math.tau/3
+                badge('Recycler',math.sin(a)*.78,2.05+math.cos(a)*.78,1.51,.48,glow,-a)
     # Reuse the two cabinet collision volumes, dressing their faces differently.
     if name not in ('Hospital', 'Apartments'):
         for x in (-5.1, 5.1):
@@ -126,7 +191,7 @@ def dress(name, title, glow, paint, foundation):
             elif name=='Orchard':
                 for y in (1.5,4):
                     add('Nursery',x,y,-14.7,8.9,.74,.9,WHITE)
-                    for dx in (-3,0,3):
+                    for dx in (-2.3,2.3):
                         orb(x+dx,y+.89,-14.52,1.55,'65CD47')
                     strip(x,y+1.99,-14.62,8.8,.12,.78)
             elif name in ('Radio','PowerStation'):
@@ -182,7 +247,7 @@ def dress(name, title, glow, paint, foundation):
                     add('Leaf',x+1*j,5,z,2.9,1,1.9,'73CE54',angle=.62*j)
                 orb(x,6,z,1.26,'FFBE38',True)
             strip(x,11,-1,1,.28,10)
-        for x in [-17,-10,-3,4,11,18]:
+        for x in [-12,12]:
             add('Vine',x,12-abs(x)%3,-18.6,.61,4+abs(x)%4,.5,'77BC52')
             orb(x,10-abs(x)%3,-18.45,1.52,glow)
     elif name=='PowerStation':
@@ -219,9 +284,9 @@ def dress(name, title, glow, paint, foundation):
         for i in range(12):
             a=i*math.pi/6
             add('HoloOrbit',10+3.3*math.cos(a),7+3.3*math.sin(a),-1,1.7,.12,.15,glow,NEON,a+math.pi/2)
-        for x in (-7,-4,4,7):
+        for x in (-6,6):
             add('Server',x,10,-17,2.7,7,2.6,DARK)
-            for y in range(8,14):
+            for y in (8,10,12):
                 strip(x,y,-15.62,1.65,.18,.12)
     elif name=='Salvage':
         add('Rail',0,13,-8,41,.84,1,paint)
@@ -237,12 +302,18 @@ def pack_districts(xml):
     start,end='<!--DISTRICT_ART-->','<!--END_DISTRICT_ART-->'
     xml=re.sub(start+'.*?'+end,'',xml,flags=re.S)
     scenes=[]
-    for name,title,glow,paint,sides in ROOMS:
+    for index,(name,title,glow,paint,sides) in enumerate(ROOMS):
         a=xml.index(f'<string name="Name">{name}</string>',xml.index('>05_Districts<'))
         b=xml.index('>Cover</string>',a)
         room=xml[a:b]
         f=ET.fromstring(re.search(r'<CoordinateFrame name="CFrame">.*?</CoordinateFrame>',room).group())
         c,s,x,z=[float(f.findtext(k)) for k in ('R00','R02','X','Z')]
+        for n in (index*2+1, index*2+2):
+            key=f'Outer_{n:02d}'
+            pos=room.index(f'<string name="Name">{key}</string>')
+            prompt=room.index('<string name="ObjectText">',pos)+len('<string name="ObjectText">')
+            end_text=room.index('</string>',prompt)
+            room=room[:prompt]+f'{CONTAINERS[name]} · {n:02d}'+room[end_text:]
         scenes.append(dress(name,title,glow,paint,f))
         xml=xml[:a]+move_desks(room,sides,c,s,x,z)+xml[b:]
     foundry=xml[xml.index('>06_Foundry<'):xml.index('>07_Heart<')]

@@ -193,7 +193,8 @@ end
 
 local function equipWeapon(model,hand,weapon)
     local grip=Instance.new("Part")
-    grip.Name="Grip"
+    grip.Name="WeaponPivot"
+    model:SetAttribute("WeaponId",weapon)
     grip.Size=Vector3.new(.1,.1,.1)
     grip.Transparency=1
     grip.CanCollide,grip.CanQuery,grip.CanTouch,grip.Massless=false,false,false,true
@@ -217,39 +218,52 @@ function Art.reduceMotion(on)
     reduced=on
 end
 
--- The same grip follows the torso at rest and the right hand during a swing.
-local function carry(model,drawn)
+-- Preserve the world pose when switching attachments. Only the cosmetic weld
+-- moves. The authoritative attack, cooldown and durability have already resolved.
+local function carry(model,drawn,animate)
     local joint=model:FindFirstChild("Swing")
     local char=model.Parent
     local hand=char and (char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm"))
     if not joint or not hand then return end
     local torso=char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
-    local grip=joint.Part1
-    if torso and not drawn then
-        joint.C0=CFrame.new(.92,.67,torso.Size.Z/2+.26)*CFrame.Angles(0,0,math.rad(143))
-        joint.Part0=torso
+    local target=if drawn or not torso then hand else torso
+    local rest=if target==hand then CFrame.new(0,-hand.Size.Y*.34,-.36)*CFrame.Angles(-.92,0,0)
+        else CFrame.new(.92,.67,torso.Size.Z/2+.26)*CFrame.Angles(0,0,math.rad(143))
+    local duration=0
+    if animate and not reduced and joint.Part0 and joint.Part0~=target then
+        duration=if drawn then .12 else .24
+        local start=target.CFrame:ToObjectSpace(joint.Part0.CFrame*joint.C0)
+        joint.Part0=nil
+        joint.C0=start
+        joint.Part0=target
+        local info=TweenInfo.new(duration,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+        game:GetService("TweenService"):Create(joint,info,{C0=rest}):Play()
     else
-        joint.C0=CFrame.new(0,-hand.Size.Y*.34,-.36)*CFrame.Angles(-.92,0,0)
-        joint.Part0=hand
+        joint.Part0=target
+        joint.C0=rest
     end
-    if drawn and not reduced then
-        local trail=grip:FindFirstChild("Slash")
-        if not trail then
-            local base,tip=Instance.new("Attachment",grip),Instance.new("Attachment",grip)
-            base.Position=Vector3.new(0,.8,0)
-            tip.Position=Vector3.new(0,grip.CFrame:PointToObjectSpace(model.Point.Position).Y,0)
-            trail=Instance.new("Trail")
-            trail.Name="Slash"
-            trail.Attachment0,trail.Attachment1=base,tip
-            trail.Lifetime=.14
-            trail.Color=ColorSequence.new(model.Point.Color)
-            trail.Transparency=NumberSequence.new(.37,1)
-            trail.LightEmission=.8
-            trail.Parent=grip
-        end
-        trail.Enabled=true
-        task.delay(.24,function() if trail.Parent then trail.Enabled=false end end)
+    return duration,rest
+end
+
+local function slash(model,joint)
+    local grip=joint.Part1
+    local trail=grip:FindFirstChild("Slash")
+    if not trail then
+        local base,tip=Instance.new("Attachment",grip),Instance.new("Attachment",grip)
+        base.Position=Vector3.new(0,.8,0)
+        tip.Position=Vector3.new(0,grip.CFrame:PointToObjectSpace(model.Point.CFrame.Position).Y+
+            model.Point.Size.Z/2,0)
+        trail=Instance.new("Trail")
+        trail.Name="Slash"
+        trail.Attachment0,trail.Attachment1=base,tip
+        trail.Lifetime=.14
+        trail.Color=ColorSequence.new(model.Point.Color)
+        trail.Transparency=NumberSequence.new(.37,1)
+        trail.LightEmission=.8
+        trail.Parent=grip
     end
+    trail.Enabled=true
+    task.delay(.24,function() if trail.Parent then trail.Enabled=false end end)
 end
 
 function Art.swing(uid,weapon)
@@ -258,18 +272,26 @@ function Art.swing(uid,weapon)
     local char=owner and owner.Character
     local model=char and char:FindFirstChild("HeldRelic")
     local joint=model and model:FindFirstChild("Swing")
-    if not joint then return end
-    if weapon==1 and model:FindFirstChild("Point") then
-        carry(model,true)
-        local serial=(model:GetAttribute("SwingId") or 0)+1
-        model:SetAttribute("SwingId",serial)
-        task.delay(1.6,function()
-            if model.Parent and model:GetAttribute("SwingId")==serial then carry(model,false) end
-        end)
+    if not joint or model:GetAttribute("WeaponId")~=weapon then return end
+    local serial=(model:GetAttribute("SwingId") or 0)+1
+    model:SetAttribute("SwingId",serial)
+    local function current()
+        return owner.Character==char and model.Parent==char and joint.Parent==model and model:GetAttribute("SwingId")==serial
     end
     local turn=if weapon==4 then CFrame.Angles(-.5,.85,0) elseif weapon==1 then CFrame.Angles(-.65,.9,0) else CFrame.Angles(-.32,0,0)
-    local info=TweenInfo.new(.14,Enum.EasingStyle.Quad,Enum.EasingDirection.Out,0,true)
-    game:GetService("TweenService"):Create(joint,info,{C0=joint.C0*turn}):Play()
+    local function strike(rest)
+        if not current() then return end
+        if weapon==1 and not reduced then slash(model,joint) end
+        local info=TweenInfo.new(.14,Enum.EasingStyle.Quad,Enum.EasingDirection.Out,0,true)
+        game:GetService("TweenService"):Create(joint,info,{C0=rest*turn}):Play()
+    end
+    if weapon~=1 then strike(joint.C0) return end
+    local duration,rest=carry(model,true,true)
+    if not duration then return end
+    if duration==0 then strike(rest) else task.delay(duration,strike,rest) end
+    task.delay(1.6,function()
+        if current() then carry(model,false,true) end
+    end)
 end
 
 local function watch(player)
@@ -306,8 +328,16 @@ local function watch(player)
         end
         model.Parent = char
     end
+    local childListener
+    local function detach(char)
+        revision+=1
+        if childListener then childListener:Disconnect() childListener=nil end
+        local old=char:FindFirstChild("HeldRelic")
+        if old then old:Destroy() end
+    end
     local function attach(char)
-        char.ChildAdded:Connect(function(c)
+        if childListener then childListener:Disconnect() end
+        childListener=char.ChildAdded:Connect(function(c)
             if c.Name=="RightHand" or c.Name=="Right Arm" or c.Name=="UpperTorso" or c.Name=="Torso" then refresh() end
         end)
         refresh()
@@ -315,6 +345,7 @@ local function watch(player)
     player:GetAttributeChangedSignal("LastCoreHeld"):Connect(refresh)
     player:GetAttributeChangedSignal("LastCoreWeapon"):Connect(refresh)
     player:GetAttributeChangedSignal("LastCoreSwordLevel"):Connect(refresh)
+    player.CharacterRemoving:Connect(detach)
     player.CharacterAdded:Connect(attach)
     if player.Character then attach(player.Character) end
 end
