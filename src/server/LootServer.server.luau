@@ -204,6 +204,12 @@ local function bindPlayer(plr)
     if not p.unit then plr:Kick("8 căn cứ đã có chủ. Hãy vào máy chủ khác.") return end
     local spawn=homes[p.unit].spawn
     plr.RespawnLocation=spawn
+    pcall(function()
+        plr.CameraMode=Enum.CameraMode.LockFirstPerson
+        plr.CameraMaxZoomDistance=0.5
+        plr.CameraMinZoomDistance=0.5
+        plr.DevEnableMouseLock=false
+    end)
     waiting[plr]=p
     local ok=Career.enter(p)
     waiting[plr]=nil

@@ -473,7 +473,7 @@ for _,size in ipairs(sizes) do
             local index=find(screen,"IndexButton")
             local a,w=index.AbsolutePosition,index.AbsoluteSize
             assert(a.X>=0 and a.Y>=0 and a.X+w.X<=screen.AbsoluteSize.X and a.Y+w.Y<=screen.AbsoluteSize.Y)
-            local controls={"PackButton","IndexButton","Wallet","Mission","Risk"}
+            local controls={"PackButton","IndexButton","Wallet","Mission","Risk","StaminaBar"}
             if weather then table.insert(controls,"Event") end
             if testing then table.insert(controls,"Studio") end
             table.insert(controls,"FieldAction")
@@ -939,4 +939,26 @@ changed.stall=nil
 notify(changed)
 assert(not find(screen,"TradingDesk") and find(screen,"PackButton") and listEnabled)
 key("B")
-print("PASS: album badges and ranks, Lumi and motion toggles, shop price change, confirmation and insufficient funds")
+key("B")
+local Movement=env.require(client.Movement)
+local sim=Movement.createState()
+sim.sprintHeld=true
+assert(Movement.stepState(sim,1,true)==Movement.sprintSpeed and sim.stamina==80 and sim.mode=="sprint")
+local slid,kind=Movement.trySlide(sim,true,r.Vector3.new(0,0,-1),r.Vector3.new(0,0,-1))
+assert(slid and kind=="slide" and sim.stamina==58 and sim.mode=="slide")
+Movement.stepState(sim,0.1,true)
+assert(sim.burstSpeed>Movement.sprintSpeed)
+Movement.zoom(sim,3)
+Movement.stepState(sim,0.5,false)
+assert(sim.zoomRatio>1.3)
+
+local live=Movement.getState()
+local fill=assert(find(screen,"StaminaFill"))
+assert(fill.Position.X.Offset==0 and fill.Size.X.Offset==164 and line("StaminaText")=="100%")
+live.stamina=50
+live.zoomRatio=2.2
+live.spotted=2
+services.RunService.RenderStepped.fire(0.05)
+assert(fill.Position.X.Offset==0 and fill.Size.X.Offset==82 and line("StaminaText")=="50%")
+assert(line("BodycamText"):match("^ZOOM 2%.2×"))
+print("PASS: album badges and ranks, Lumi and motion toggles, shop price change, confirmation, stamina right-to-left bar and bodycam zoom")

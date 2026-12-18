@@ -1045,6 +1045,12 @@ local function bindPlayer(plr)
     if not p.unit then plr:Kick("8 căn cứ đã có chủ. Hãy vào máy chủ khác.") return end
     local spawn=homes[p.unit].spawn
     plr.RespawnLocation=spawn
+    pcall(function()
+        plr.CameraMode=Enum.CameraMode.LockFirstPerson
+        plr.CameraMaxZoomDistance=0.5
+        plr.CameraMinZoomDistance=0.5
+        plr.DevEnableMouseLock=false
+    end)
     waiting[plr]=p
     local ok=Career.enter(p)
     waiting[plr]=nil
@@ -1536,7 +1542,617 @@ function cfg.displayId(it)
     return legacy[it.name] or (it.icon>=76 and it.icon<=79 and it.icon or nil)
 end
 return cfg
-]]></ProtectedString></Properties></Item></Item><Item class="StarterGui" referent="RBX09D41FDCEBC055D3848EDBC83A8C3D67"><Properties><string name="Name">StarterGui</string><token name="ScreenOrientation">2</token></Properties></Item><Item class="StarterPlayer" referent="RBXA0000000000000000000000000000025"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBXA0000000000000000000000000000026"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="ModuleScript" referent="RBX62ABF68341AA530D846CDDF1B0BDB3D6"><Properties><string name="Name">Swords</string><ProtectedString name="Source"><![CDATA[-- Local Y points to the tip. The origin is the centre of the grip.
+]]></ProtectedString></Properties></Item></Item><Item class="StarterGui" referent="RBX09D41FDCEBC055D3848EDBC83A8C3D67"><Properties><string name="Name">StarterGui</string><token name="ScreenOrientation">2</token></Properties></Item><Item class="StarterPlayer" referent="RBXA0000000000000000000000000000025"><Properties><float name="CameraMaxZoomDistance">0.5</float><float name="CameraMinZoomDistance">0.5</float><token name="CameraMode">1</token><bool name="EnableMouseLockOption">false</bool><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBXA0000000000000000000000000000026"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="ModuleScript" referent="RBXFB406F121F7455E2AA314A8C7BAA007D"><Properties><string name="Name">Movement</string><ProtectedString name="Source"><![CDATA[-- First-person bodycam, sprint, slide/dash animations, stamina and optical recon zoom.
+local Players = game:GetService("Players")
+local UserInput = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local RS = game:GetService("ReplicatedStorage")
+local Field = require(RS:WaitForChild("Gear")).field
+
+local M = {
+    maxStamina = 100,
+    walkSpeed = 16,
+    exhaustedSpeed = 13.5,
+    sprintSpeed = 25,
+    slideSpeed = 35,
+    dashSpeed = 29,
+    slideDuration = 0.64,
+    dashDuration = 0.30,
+    slideCost = 22,
+    dashCost = 18,
+    minSlideStamina = 16,
+    sprintDrain = 20,
+    regenIdle = 26,
+    regenWalk = 18,
+    regenWait = 0.60,
+    recoverGate = 20,
+    baseFov = 84,
+    minFov = 30,
+    zoomStep = 9,
+}
+
+function M.createState()
+    return {
+        stamina = M.maxStamina,
+        maxStamina = M.maxStamina,
+        exhausted = false,
+        regenDelay = 0,
+        sprintHeld = false,
+        sprinting = false,
+        blocked = false,
+        reduced = false,
+        mode = "walk",
+        burstKind = nil,
+        burstTimer = 0,
+        burstDuration = 0,
+        slideCooldown = 0,
+        burstSpeed = 0,
+        burstDir = Vector3.new(0, 0, -1),
+        zoomTarget = M.baseFov,
+        currentFov = M.baseFov,
+        zoomRatio = 1,
+        bobPhase = 0,
+        bobAmount = 0,
+        roll = 0,
+        pitchKick = 0,
+        dropKick = 0,
+        crouchOffset = 0,
+        wasAir = false,
+        airFall = 0,
+        lastLook = nil,
+    }
+end
+
+function M.zoom(s, wheelDelta)
+    if s.blocked or type(wheelDelta) ~= "number" or wheelDelta == 0 then return s.zoomTarget end
+    s.zoomTarget = math.clamp(s.zoomTarget - wheelDelta * M.zoomStep, M.minFov, M.baseFov)
+    return s.zoomTarget
+end
+
+function M.resetZoom(s)
+    s.zoomTarget = M.baseFov
+end
+
+function M.trySlide(s, moving, moveDir, lookDir)
+    if s.blocked or s.burstTimer > 0 or s.slideCooldown > 0 or s.exhausted or s.stamina < M.minSlideStamina then
+        return false
+    end
+    local fast = s.sprinting or (s.sprintHeld and moving)
+    local kind = if fast then "slide" else "dash"
+    local cost = if kind == "slide" then M.slideCost else M.dashCost
+    if s.stamina < math.min(cost, M.minSlideStamina) then return false end
+    local dir = if moveDir and moveDir.Magnitude > 0.05 then moveDir else lookDir
+    if dir then
+        local flat = Vector3.new(dir.X, 0, dir.Z)
+        if flat.Magnitude > 0.01 then s.burstDir = flat.Unit end
+    end
+    s.stamina = math.max(0, s.stamina - cost)
+    if s.stamina <= 0 then s.exhausted = true end
+    s.burstKind = kind
+    s.burstDuration = if kind == "slide" then M.slideDuration else M.dashDuration
+    s.burstTimer = s.burstDuration
+    s.slideCooldown = if kind == "slide" then 0.78 else 0.60
+    s.regenDelay = M.regenWait
+    s.sprinting = false
+    s.mode = kind
+    return true, kind
+end
+
+function M.stepState(s, dt, moving)
+    dt = math.clamp(dt, 0, 0.1)
+    if s.slideCooldown > 0 then
+        s.slideCooldown = math.max(0, s.slideCooldown - dt)
+    end
+    if s.burstTimer > 0 then
+        s.burstTimer = math.max(0, s.burstTimer - dt)
+        local progress = 1 - (s.burstTimer / math.max(0.01, s.burstDuration))
+        if s.burstKind == "slide" then
+            s.burstSpeed = M.slideSpeed - (M.slideSpeed - 14.5) * (progress ^ 1.22)
+            s.mode = "slide"
+        else
+            s.burstSpeed = M.dashSpeed - (M.dashSpeed - M.walkSpeed) * (progress ^ 1.1)
+            s.mode = "dash"
+        end
+        if s.burstTimer <= 0 then
+            s.burstKind = nil
+            s.burstSpeed = 0
+        end
+    end
+    if s.burstTimer <= 0 then
+        local canSprint = s.sprintHeld and moving and not s.blocked and not s.exhausted and s.stamina > 0
+        s.sprinting = canSprint
+        if canSprint then
+            s.mode = "sprint"
+            s.stamina = math.max(0, s.stamina - M.sprintDrain * dt)
+            s.regenDelay = M.regenWait
+            if s.stamina <= 0 then
+                s.exhausted = true
+                s.sprinting = false
+                s.mode = "walk"
+            end
+        else
+            s.mode = "walk"
+            if s.regenDelay > 0 then
+                s.regenDelay = math.max(0, s.regenDelay - dt)
+            elseif s.stamina < s.maxStamina then
+                local rate = if moving then M.regenWalk else M.regenIdle
+                s.stamina = math.min(s.maxStamina, s.stamina + rate * dt)
+                if s.exhausted and s.stamina >= M.recoverGate then
+                    s.exhausted = false
+                end
+            end
+        end
+    end
+    local zoomed = s.zoomTarget < (M.baseFov - 0.5)
+    local fovGoal = if s.blocked then M.baseFov
+        elseif zoomed then s.zoomTarget
+        elseif s.mode == "slide" then M.baseFov + 7
+        elseif s.mode == "dash" then M.baseFov + 5
+        elseif s.mode == "sprint" then M.baseFov + 4.5
+        else M.baseFov
+    local alpha = 1 - math.exp(-14 * dt)
+    s.currentFov = s.currentFov + (fovGoal - s.currentFov) * alpha
+    s.zoomRatio = M.baseFov / math.max(M.minFov, s.currentFov)
+    local targetSpeed = if s.mode == "slide" then 14
+        elseif s.mode == "sprint" then M.sprintSpeed
+        elseif s.exhausted then M.exhaustedSpeed
+        else M.walkSpeed
+    return targetSpeed
+end
+
+local state = M.createState()
+local lastChar = nil
+local rigs = setmetatable({}, {__mode = "k"})
+local reconPool = {}
+
+local function lockFirstPerson(player)
+    if not player then return end
+    pcall(function()
+        player.CameraMode = Enum.CameraMode.LockFirstPerson
+        player.CameraMaxZoomDistance = 0.5
+        player.CameraMinZoomDistance = 0.5
+    end)
+end
+
+local function inspectRig(char)
+    local cached = rigs[char]
+    if cached then return cached end
+    local r15 = char:FindFirstChild("LowerTorso") ~= nil
+    local joints, originals = {}, {}
+    local names = if r15 then {
+        root = {"LowerTorso", "Root"},
+        waist = {"UpperTorso", "Waist"},
+        neck = {"Head", "Neck"},
+        rHip = {"RightUpperLeg", "RightHip"},
+        lHip = {"LeftUpperLeg", "LeftHip"},
+        rKnee = {"RightLowerLeg", "RightKnee"},
+        lKnee = {"LeftLowerLeg", "LeftKnee"},
+        rShoulder = {"RightUpperArm", "RightShoulder"},
+        lShoulder = {"LeftUpperArm", "LeftShoulder"},
+        rElbow = {"RightLowerArm", "RightElbow"},
+        lElbow = {"LeftLowerArm", "LeftElbow"},
+    } else {
+        root = {"HumanoidRootPart", "RootJoint"},
+        rHip = {"Torso", "Right Hip"},
+        lHip = {"Torso", "Left Hip"},
+        rShoulder = {"Torso", "Right Shoulder"},
+        lShoulder = {"Torso", "Left Shoulder"},
+    }
+    for key, path in pairs(names) do
+        local part = char:FindFirstChild(path[1])
+        local joint = part and part:FindFirstChild(path[2])
+        if joint and joint:IsA("Motor6D") then
+            joints[key] = joint
+            originals[key] = joint.C0
+        end
+    end
+    if not joints.root then return nil end
+    cached = {r15 = r15, joints = joints, originals = originals, phase = 0}
+    rigs[char] = cached
+    return cached
+end
+
+local function poseJoint(rig, key, delta, alpha)
+    local joint = rig.joints[key]
+    local base = rig.originals[key]
+    if not joint or not base then return end
+    local goal
+    if rig.r15 then
+        goal = base * delta
+    else
+        local rot = base.Rotation
+        goal = base * rot:Inverse() * delta * rot
+    end
+    joint.C0 = joint.C0:Lerp(goal, alpha)
+end
+
+local function animateCharacter(char, mode, speed, dt)
+    local rig = inspectRig(char)
+    if not rig then return end
+    local alpha = 1 - math.exp(-16 * dt)
+    local cf, ang = CFrame.new, CFrame.Angles
+    if mode == "slide" then
+        poseJoint(rig, "root", cf(0, -1.32, 0.15) * ang(math.rad(38), math.rad(8), 0), alpha)
+        poseJoint(rig, "waist", ang(math.rad(-10), math.rad(-6), 0), alpha)
+        poseJoint(rig, "neck", ang(math.rad(-24), 0, 0), alpha)
+        poseJoint(rig, "rHip", ang(math.rad(54), 0, math.rad(6)), alpha)
+        poseJoint(rig, "rKnee", ang(math.rad(-14), 0, 0), alpha)
+        poseJoint(rig, "lHip", ang(math.rad(-26), 0, math.rad(-8)), alpha)
+        poseJoint(rig, "lKnee", ang(math.rad(-78), 0, 0), alpha)
+        poseJoint(rig, "rShoulder", ang(math.rad(-28), 0, math.rad(22)), alpha)
+        poseJoint(rig, "lShoulder", ang(math.rad(34), 0, math.rad(-24)), alpha)
+        poseJoint(rig, "rElbow", ang(math.rad(36), 0, 0), alpha)
+        poseJoint(rig, "lElbow", ang(math.rad(42), 0, 0), alpha)
+    elseif mode == "dash" then
+        poseJoint(rig, "root", cf(0, -0.34, -0.12) * ang(math.rad(-24), 0, 0), alpha)
+        poseJoint(rig, "waist", ang(math.rad(-10), 0, 0), alpha)
+        poseJoint(rig, "neck", ang(math.rad(18), 0, 0), alpha)
+        poseJoint(rig, "rHip", ang(math.rad(38), 0, 0), alpha)
+        poseJoint(rig, "lHip", ang(math.rad(-34), 0, 0), alpha)
+        poseJoint(rig, "rKnee", ang(math.rad(-24), 0, 0), alpha)
+        poseJoint(rig, "lKnee", ang(math.rad(-32), 0, 0), alpha)
+        poseJoint(rig, "rShoulder", ang(math.rad(-36), 0, math.rad(14)), alpha)
+        poseJoint(rig, "lShoulder", ang(math.rad(-36), 0, math.rad(-14)), alpha)
+    elseif mode == "sprint" then
+        rig.phase += dt * math.max(9, speed * 0.56)
+        local swing = math.sin(rig.phase)
+        local bounce = math.abs(math.cos(rig.phase)) * 0.10
+        poseJoint(rig, "root", cf(0, bounce - 0.08, 0) * ang(math.rad(-12), math.rad(swing * 4), 0), alpha)
+        poseJoint(rig, "waist", ang(math.rad(-7), math.rad(-swing * 5), 0), alpha)
+        poseJoint(rig, "neck", ang(math.rad(13), 0, 0), alpha)
+        poseJoint(rig, "rHip", ang(math.rad(swing * 26), 0, 0), alpha)
+        poseJoint(rig, "lHip", ang(math.rad(-swing * 26), 0, 0), alpha)
+        poseJoint(rig, "rKnee", ang(math.rad(-math.max(0, -swing) * 32 - 8), 0, 0), alpha)
+        poseJoint(rig, "lKnee", ang(math.rad(-math.max(0, swing) * 32 - 8), 0, 0), alpha)
+        poseJoint(rig, "rShoulder", ang(math.rad(-swing * 34 + 10), 0, math.rad(8)), alpha)
+        poseJoint(rig, "lShoulder", ang(math.rad(swing * 34 + 10), 0, math.rad(-8)), alpha)
+        poseJoint(rig, "rElbow", ang(math.rad(52), 0, 0), alpha)
+        poseJoint(rig, "lElbow", ang(math.rad(52), 0, 0), alpha)
+    else
+        for key in pairs(rig.joints) do
+            poseJoint(rig, key, CFrame.identity, alpha)
+        end
+    end
+end
+
+local function updateFirstPersonBody(char)
+    for _, obj in ipairs(char:GetChildren()) do
+        if obj:IsA("Accessory") then
+            for _, part in ipairs(obj:GetDescendants()) do
+                if part:IsA("BasePart") then part.LocalTransparencyModifier = 1 end
+            end
+        elseif obj:IsA("BasePart") then
+            local name = obj.Name
+            if name == "Head" or name == "UpperTorso" or name == "Torso" or name == "HumanoidRootPart" then
+                obj.LocalTransparencyModifier = 1
+            else
+                obj.LocalTransparencyModifier = 0
+            end
+        elseif obj.Name == "HeldRelic" then
+            for _, part in ipairs(obj:GetDescendants()) do
+                if part:IsA("BasePart") and part.Name ~= "Grip" then
+                    part.LocalTransparencyModifier = 0
+                end
+            end
+        end
+    end
+end
+
+local function ensureRecon(other, char, root)
+    local entry = reconPool[other]
+    if entry and entry.char == char and entry.highlight.Parent then
+        return entry
+    end
+    if entry then
+        if entry.highlight then entry.highlight:Destroy() end
+        if entry.tag then entry.tag:Destroy() end
+    end
+    local hl = Instance.new("Highlight")
+    hl.Name = "BodycamRecon"
+    hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    hl.Adornee = char
+    hl.Enabled = false
+    hl.Parent = char
+
+    local bb = Instance.new("BillboardGui")
+    bb.Name = "BodycamReconTag"
+    bb.Adornee = root
+    bb.AlwaysOnTop = true
+    bb.Size = UDim2.fromOffset(186, 36)
+    bb.StudsOffsetWorldSpace = Vector3.new(0, 3.5, 0)
+    bb.MaxDistance = 950
+    bb.Enabled = false
+
+    local box = Instance.new("Frame")
+    box.Size = UDim2.fromScale(1, 1)
+    box.BackgroundColor3 = Color3.fromHex("081328")
+    box.BackgroundTransparency = 0.16
+    box.BorderSizePixel = 0
+    box.Parent = bb
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 8)
+    corner.Parent = box
+    local stroke = Instance.new("UIStroke")
+    stroke.Thickness = 1.4
+    stroke.Parent = box
+
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, -10, 1, 0)
+    title.Position = UDim2.fromOffset(5, 0)
+    title.BackgroundTransparency = 1
+    title.Font = Enum.Font.GothamBold
+    title.TextSize = 13
+    title.TextTruncate = Enum.TextTruncate.AtEnd
+    title.Parent = box
+    bb.Parent = root
+
+    entry = {char = char, highlight = hl, tag = bb, stroke = stroke, label = title}
+    reconPool[other] = entry
+    return entry
+end
+
+local function updateRecon(localPlayer, camPos, camLook)
+    if not Players.GetPlayers then return 0 end
+    local activeZoom = not state.blocked and state.zoomRatio > 1.12
+    local intensity = if activeZoom then math.clamp((state.zoomRatio - 1.12) / 1.15, 0, 1) else 0
+    local spotted = 0
+    local present = {}
+    for _, other in ipairs(Players:GetPlayers()) do
+        if other ~= localPlayer then
+            present[other] = true
+            local char = other.Character
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            if char and hum and hum.Health > 0 and root then
+                local entry = ensureRecon(other, char, root)
+                if activeZoom and camPos and camLook then
+                    local delta = root.Position - camPos
+                    local dist = delta.Magnitude
+                    local aligned = dist < 6 or camLook:Dot(delta.Unit) > 0.25
+                    if aligned and dist <= 900 then
+                        spotted += 1
+                        local inCore = Field.inCore(root.Position)
+                        local tone = if inCore then Color3.fromHex("FF5E6C") else Color3.fromHex("57E8FF")
+                        entry.highlight.FillColor = tone
+                        entry.highlight.OutlineColor = tone
+                        entry.highlight.OutlineTransparency = 0.80 - 0.74 * intensity
+                        entry.highlight.FillTransparency = 0.95 - 0.23 * intensity
+                        entry.highlight.Enabled = true
+                        entry.stroke.Color = tone
+                        entry.label.TextColor3 = tone
+                        local zone = if inCore then "LÕI" else "NGOÀI"
+                        entry.label.Text = string.format("▲ %s • %dm [%s]", other.DisplayName or other.Name, math.round(dist), zone)
+                        entry.tag.Enabled = true
+                    else
+                        entry.highlight.Enabled = false
+                        entry.tag.Enabled = false
+                    end
+                else
+                    entry.highlight.Enabled = false
+                    entry.tag.Enabled = false
+                end
+            elseif reconPool[other] then
+                reconPool[other].highlight.Enabled = false
+                reconPool[other].tag.Enabled = false
+            end
+        end
+    end
+    for other, entry in pairs(reconPool) do
+        if not present[other] then
+            if entry.highlight then entry.highlight:Destroy() end
+            if entry.tag then entry.tag:Destroy() end
+            reconPool[other] = nil
+        end
+    end
+    return spotted
+end
+
+local plr = Players.LocalPlayer
+lockFirstPerson(plr)
+
+function M.reduceMotion(flag)
+    state.reduced = flag == true
+end
+
+function M.setBlocked(flag)
+    local nextBlocked = flag == true
+    if nextBlocked and not state.blocked then
+        state.sprintHeld = false
+        state.sprinting = false
+        M.resetZoom(state)
+    end
+    state.blocked = nextBlocked
+end
+
+function M.getState()
+    return state
+end
+
+function M.step(dt)
+    dt = math.clamp(dt or (1 / 60), 0, 0.1)
+    lockFirstPerson(plr)
+    local char = plr and plr.Character
+    local hum = char and char:FindFirstChild and char:FindFirstChildOfClass("Humanoid")
+    local root = char and char.FindFirstChild and char:FindFirstChild("HumanoidRootPart")
+    local camera = workspace.CurrentCamera
+
+    if char ~= lastChar then
+        lastChar = char
+        if char then
+            state.stamina = M.maxStamina
+            state.exhausted = false
+            state.burstTimer = 0
+            state.mode = "walk"
+        end
+    end
+
+    if not char or not hum or not root or hum.Health <= 0 then
+        state.burstTimer = 0
+        pcall(function() UserInput.MouseDeltaSensitivity = 1 end)
+        updateRecon(plr, nil, nil)
+        return state
+    end
+
+    local moveDir = hum.MoveDirection or Vector3.zero
+    local vel = root.AssemblyLinearVelocity or Vector3.zero
+    local horizVel = Vector3.new(vel.X, 0, vel.Z)
+    local horizSpeed = horizVel.Magnitude
+    local moving = moveDir.Magnitude > 0.08
+    local targetSpeed = M.stepState(state, dt, moving)
+    hum.WalkSpeed = targetSpeed
+
+    if state.burstTimer > 0 then
+        local blockedAhead = false
+        if workspace.Raycast and RaycastParams then
+            local params = RaycastParams.new()
+            params.FilterType = Enum.RaycastFilterType.Exclude
+            params.FilterDescendantsInstances = {char}
+            params.RespectCanCollide = true
+            local hit = workspace:Raycast(root.Position, state.burstDir * 2.6, params)
+            blockedAhead = hit ~= nil
+        end
+        if blockedAhead then
+            state.burstTimer = 0
+            state.burstKind = nil
+            state.mode = "walk"
+        else
+            local steer = if moving then (state.burstDir * 0.78 + Vector3.new(moveDir.X, 0, moveDir.Z) * 0.22) else state.burstDir
+            if steer.Magnitude > 0.01 then state.burstDir = steer.Unit end
+            root.AssemblyLinearVelocity = Vector3.new(
+                state.burstDir.X * state.burstSpeed,
+                vel.Y,
+                state.burstDir.Z * state.burstSpeed
+            )
+        end
+    end
+
+    local grounded = hum.FloorMaterial ~= nil and hum.FloorMaterial ~= Enum.Material.Air
+    if not grounded then
+        state.wasAir = true
+        state.airFall = math.min(state.airFall, vel.Y)
+    elseif state.wasAir then
+        local impact = math.clamp(-state.airFall / 46, 0, 1)
+        state.dropKick = -0.34 * impact
+        state.pitchKick = -math.rad(4.5 * impact)
+        state.wasAir = false
+        state.airFall = 0
+    end
+
+    updateFirstPersonBody(char)
+    animateCharacter(char, state.mode, horizSpeed, dt)
+
+    if Players.GetPlayers then
+        for _, other in ipairs(Players:GetPlayers()) do
+            if other ~= plr and other.Character then
+                local oRoot = other.Character:FindFirstChild("HumanoidRootPart")
+                local oHum = other.Character:FindFirstChildOfClass("Humanoid")
+                if oRoot and oHum and oHum.Health > 0 then
+                    local oVel = oRoot.AssemblyLinearVelocity
+                    local oSpd = Vector3.new(oVel.X, 0, oVel.Z).Magnitude
+                    local oGround = oHum.FloorMaterial ~= Enum.Material.Air
+                    local oMode = if oGround and oSpd > 26.5 then "slide"
+                        elseif oSpd > 20.2 then "sprint"
+                        else "walk"
+                    animateCharacter(other.Character, oMode, oSpd, dt)
+                end
+            end
+        end
+    end
+
+    if camera and camera.CFrame then
+        camera.FieldOfView = state.currentFov
+        local sens = if state.blocked then 1 else math.clamp(state.currentFov / M.baseFov, 0.28, 1)
+        pcall(function() UserInput.MouseDeltaSensitivity = sens end)
+
+        local motionScale = (if state.reduced then 0.2 else 1) / math.sqrt(math.max(1, state.zoomRatio))
+        local camCF = camera.CFrame
+        local look = camCF.LookVector
+
+        local yawTurn = 0
+        if state.lastLook then
+            local crossY = state.lastLook:Cross(look).Y
+            yawTurn = math.clamp(crossY / math.max(dt, 0.004), -8, 8)
+        end
+        state.lastLook = look
+
+        local strafe = camCF.RightVector:Dot(horizVel) / M.sprintSpeed
+        local targetCrouch = if state.mode == "slide" then -1.35 elseif state.mode == "dash" then -0.28 else 0
+        local fastAlpha = 1 - math.exp(-15 * dt)
+        state.crouchOffset += (targetCrouch - state.crouchOffset) * fastAlpha
+        state.dropKick += (0 - state.dropKick) * (1 - math.exp(-12 * dt))
+        state.pitchKick += (0 - state.pitchKick) * (1 - math.exp(-11 * dt))
+
+        local activeBob = if grounded and horizSpeed > 1.2 and state.mode ~= "slide" then math.clamp(horizSpeed / M.sprintSpeed, 0.2, 1.25) else 0
+        state.bobAmount += (activeBob - state.bobAmount) * (1 - math.exp(-10 * dt))
+        local freq = if state.mode == "sprint" then 13.5 else 8.8
+        state.bobPhase += dt * (if activeBob > 0 then freq else 1.6)
+
+        local bobX = math.cos(state.bobPhase * 0.5) * 0.065 * state.bobAmount * motionScale
+        local bobY = math.abs(math.sin(state.bobPhase)) * 0.095 * state.bobAmount * motionScale
+        local breathPitch = math.sin(os.clock() * 1.7) * math.rad(0.28) * motionScale
+        local breathRoll = math.cos(os.clock() * 1.15) * math.rad(0.24) * motionScale
+        local stepRoll = math.sin(state.bobPhase * 0.5) * math.rad(if state.mode == "sprint" then 2.8 else 1.3) * state.bobAmount
+        local slideRoll = if state.mode == "slide" then math.rad(5.4) else 0
+        local targetRoll = (yawTurn * math.rad(0.52) - strafe * math.rad(2.1) + stepRoll + slideRoll) * motionScale + breathRoll
+        state.roll += (targetRoll - state.roll) * (1 - math.exp(-13 * dt))
+
+        local flatLook = Vector3.new(look.X, 0, look.Z)
+        local forwardPush = if flatLook.Magnitude > 0.01 then flatLook.Unit * 0.30 else Vector3.zero
+        local worldOffset = forwardPush + Vector3.new(0, state.crouchOffset + state.dropKick + bobY - 0.10, 0)
+        camera.CFrame = (camCF + worldOffset)
+            * CFrame.new(bobX + 0.06 * motionScale, 0, 0)
+            * CFrame.Angles(breathPitch + state.pitchKick * motionScale, 0, state.roll)
+
+        state.spotted = updateRecon(plr, camera.CFrame.Position, camera.CFrame.LookVector)
+    end
+
+    return state
+end
+
+if RunService.BindToRenderStep then
+    M.bound = true
+    RunService:BindToRenderStep("LastCoreBodycam", Enum.RenderPriority.Camera.Value + 2, M.step)
+end
+
+UserInput.InputBegan:Connect(function(ev, used)
+    if used or (UserInput.GetFocusedTextBox and UserInput:GetFocusedTextBox()) then return end
+    local code = ev.KeyCode
+    if code == Enum.KeyCode.LeftShift or code == Enum.KeyCode.RightShift or code == Enum.KeyCode.ButtonL3 then
+        state.sprintHeld = not state.blocked
+    elseif code == Enum.KeyCode.C or code == Enum.KeyCode.ButtonB then
+        if state.blocked then return end
+        local char = plr and plr.Character
+        local hum = char and char.FindFirstChild and char:FindFirstChildOfClass("Humanoid")
+        local root = char and char.FindFirstChild and char:FindFirstChild("HumanoidRootPart")
+        local cam = workspace.CurrentCamera
+        local moveDir = hum and hum.MoveDirection or Vector3.zero
+        local lookDir = (cam and cam.CFrame and cam.CFrame.LookVector) or (root and root.CFrame and root.CFrame.LookVector) or Vector3.new(0, 0, -1)
+        M.trySlide(state, moveDir.Magnitude > 0.08, moveDir, lookDir)
+    elseif ev.UserInputType == Enum.UserInputType.MouseButton3 then
+        M.resetZoom(state)
+    end
+end)
+
+UserInput.InputEnded:Connect(function(ev)
+    local code = ev.KeyCode
+    if code == Enum.KeyCode.LeftShift or code == Enum.KeyCode.RightShift or code == Enum.KeyCode.ButtonL3 then
+        state.sprintHeld = false
+    end
+end)
+
+UserInput.InputChanged:Connect(function(ev, used)
+    if used or state.blocked then return end
+    if ev.UserInputType == Enum.UserInputType.MouseWheel then
+        M.zoom(state, ev.Position.Z)
+    end
+end)
+
+UserInput.WindowFocusReleased:Connect(function()
+    state.sprintHeld = false
+end)
+
+return M
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX62ABF68341AA530D846CDDF1B0BDB3D6"><Properties><string name="Name">Swords</string><ProtectedString name="Source"><![CDATA[-- Local Y points to the tip. The origin is the centre of the grip.
 -- Built from native solids so the rack also works without mesh permissions.
 local Swords={}
 local palettes={
@@ -2557,6 +3173,35 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         end),8)
     end
 
+    local staminaBar,staminaScale=panel("StaminaBar",236,24)
+    local bolt=box(staminaBar,6,4,15,15,hex("1B314E"),5)
+    box(bolt,6,2,4,6,T.gold,1).Rotation=18
+    box(bolt,5,7,5,6,T.gold,1).Rotation=18
+    local trackWidth=164
+    local staminaTrack=box(staminaBar,25,7,trackWidth,10,ink,5)
+    staminaTrack.Name="StaminaTrack"
+    local staminaTrail=box(staminaTrack,0,0,trackWidth,10,hex("FFE699"),5)
+    staminaTrail.Name="StaminaTrail"
+    staminaTrail.BackgroundTransparency=.45
+    local staminaFill=box(staminaTrack,0,0,trackWidth,10,T.accent,5)
+    staminaFill.Name="StaminaFill"
+    local staminaText=label(staminaBar,"StaminaText","100%",192,0,40,23,11,T.white,true)
+    local trailRatio=1
+
+    local bodycamBadge,bodycamScale=panel("BodycamBadge",146,22)
+    local recDot=box(bodycamBadge,8,7,8,8,hex("FF4A5A"),4)
+    recDot.Name="RecDot"
+    local camLabel=label(bodycamBadge,"BodycamText","REC • 1.0×",21,0,120,21,11,T.dim)
+    local corners={}
+    for i=1,4 do
+        local cH=el(root,0,0,18,2,T.dim)
+        local cV=el(root,0,0,2,18,T.dim)
+        cH.BackgroundTransparency=.62
+        cV.BackgroundTransparency=.62
+        corners[i]={cH,cV}
+    end
+    local smallScreen=false
+
     function self:resize(sz,inset,touch)
         local w,h=sz.X,sz.Y
         root.Position=UDim2.fromOffset(inset.X,inset.Y)
@@ -2593,8 +3238,28 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         at(book,if sideBySide then pad+148*scale+6 else pad,if sideBySide then row else row+60*scale+8)
         bagText.Text=if touch then "Ba lô" else "Ba lô [B]"
         bagText.TextSize=if touch then 20 else 17
-        at(debugButton,(w-78)/2,h-42)
-        at(debugPanel,(w-284)/2,h-193)
+        smallScreen=small
+        staminaScale.Scale=f
+        bodycamScale.Scale=f
+        local stamW,stamH=236*f,24*f
+        local stamY=h-stamH-(if compact then 6 else 12)
+        at(staminaBar,(w-stamW)/2,stamY)
+        at(debugButton,(w-78)/2,stamY-38)
+        at(debugPanel,(w-284)/2,stamY-189)
+        local leftEdge=pad+206*f
+        local rightEdge=w-pad-310*g
+        local badgeW=146*f
+        local showBadge=not small and (rightEdge-leftEdge)>=(badgeW+12)
+        smallScreen=not showBadge
+        bodycamBadge.Visible=showBadge
+        if showBadge then
+            at(bodycamBadge,leftEdge+(rightEdge-leftEdge-badgeW)/2,pad)
+        end
+        local m=if compact then 4 else 7
+        at(corners[1][1],m,m) at(corners[1][2],m,m)
+        at(corners[2][1],w-m-18,m) at(corners[2][2],w-m-2,m)
+        at(corners[3][1],m,h-m-2) at(corners[3][2],m,h-m-18)
+        at(corners[4][1],w-m-18,h-m-2) at(corners[4][2],w-m-2,h-m-18)
         self.minActionY=if small then row+35 else 142
     end
 
@@ -2688,6 +3353,45 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local look=camera.CFrame.LookVector
         local a=math.atan2(self.delta.X,-self.delta.Z)-math.atan2(look.X,-look.Z)
         pointer.Rotation=math.deg(a)
+    end
+    function self:updateMovement(mov,dt)
+        if not mov then return end
+        local maxStam=math.max(1,mov.maxStamina or 100)
+        local ratio=math.clamp((mov.stamina or maxStam)/maxStam,0,1)
+        if ratio<trailRatio then
+            trailRatio=math.max(ratio,trailRatio-(dt or 0.016)*0.55)
+        else
+            trailRatio=ratio
+        end
+        -- Anchored at X = 0 on the left so reducing width shrinks from right to left.
+        staminaFill.Size=UDim2.fromOffset(math.round(trackWidth*ratio),10)
+        staminaTrail.Size=UDim2.fromOffset(math.round(trackWidth*trailRatio),10)
+        local tone=if mov.exhausted or ratio<0.22 then T.red
+            elseif mov.mode=="slide" or mov.mode=="dash" or ratio<0.55 then T.gold
+            else T.accent
+        staminaFill.BackgroundColor3=tone
+        staminaText.TextColor3=if mov.exhausted then T.red else T.white
+        staminaText.Text=math.round(ratio*100).."%"
+
+        local zoom=mov.zoomRatio or 1
+        local zoomed=zoom>1.12
+        recDot.BackgroundTransparency=if math.floor((os.clock()*2)%2)==0 then 0 else .55
+        if zoomed then
+            local targets=mov.spotted or 0
+            camLabel.Text=if targets>0 then string.format("ZOOM %.1f× • %d",zoom,targets)
+                else string.format("ZOOM %.1f×",zoom)
+            camLabel.TextColor3=cyan
+        elseif mov.mode=="slide" then
+            camLabel.Text="REC • TRƯỢT"
+            camLabel.TextColor3=T.gold
+        elseif mov.mode=="sprint" then
+            camLabel.Text="REC • CHẠY"
+            camLabel.TextColor3=T.accent
+        else
+            camLabel.Text="REC • 1.0×"
+            camLabel.TextColor3=T.dim
+        end
+        if smallScreen then bodycamBadge.Visible=false end
     end
     return self
 end
@@ -4539,6 +5243,7 @@ local Menu=require(script.Parent:WaitForChild("PackMenu"))
 local PackStyle=require(script.Parent:WaitForChild("PackStyle"))
 local Layout=require(script.Parent:WaitForChild("PackLayout"))
 local Journal=require(script.Parent:WaitForChild("Journal"))
+local Movement=require(script.Parent:WaitForChild("Movement"))
 local orbit=require(script.Parent:WaitForChild("Inspection")).new()
 local ui=Instance.new("ScreenGui")
 ui.Name="PackHUD"
@@ -4694,6 +5399,7 @@ do
         curtain.Visible=open
         hud.Visible=not open
         prompts.Enabled=not open
+        Movement.setBlocked(open)
     end
 end
 local panel=el(curtain,0,0,0,0,nil)
@@ -4832,6 +5538,7 @@ local menu=Menu.new(panel,{
         reduced=not reduced
         Art.reduceMotion(reduced)
         FieldView.reduceMotion(reduced)
+        Movement.reduceMotion(reduced)
         if reduced then glints:ClearAllChildren() end
         render()
     end,
@@ -5630,6 +6337,8 @@ net.OnClientEvent:Connect(function(data)
 end)
 net:FireServer("sync")
 game:GetService("RunService").RenderStepped:Connect(function(dt)
+    local mov=if Movement.bound then Movement.getState() else Movement.step(dt)
+    flight:updateMovement(mov,dt)
     trade:step(dt)
     updateAction()
     flight:turn(workspace.CurrentCamera)

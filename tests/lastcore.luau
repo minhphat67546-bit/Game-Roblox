@@ -5,6 +5,7 @@ local roblox = require("@lune/roblox")
 local xml = fs.readFile("LastCore.rbxlx")
 local game = roblox.deserializePlace(xml)
 assert(game.StarterGui.ScreenOrientation == roblox.Enum.ScreenOrientation.LandscapeSensor)
+assert(game.StarterPlayer.CameraMode == roblox.Enum.CameraMode.LockFirstPerson)
 print("PASS: the packaged place accepts both landscape orientations on mobile")
 local rs = game.ReplicatedStorage
 local client = game.StarterPlayer.StarterPlayerScripts
@@ -33,7 +34,7 @@ for _,obj in game:GetDescendants() do
         count+=1
     end
 end
-assert(count==23 and client.Swords and client.TradeUI and client.PackStyle and client.FlightHUD and client.Outposts and client.Orbit and client.PackMenu and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
+assert(count==24 and client.Movement and client.Swords and client.TradeUI and client.PackStyle and client.FlightHUD and client.Outposts and client.Orbit and client.PackMenu and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
     and game.ServerScriptService.Packing and client.LootHUD and client.ItemModels and client.FieldView and rs.Field and game.ServerScriptService.Encounter)
 local map=game.Workspace.LastCore
 assert(#map:GetDescendants()-#map.TradeStations:GetDescendants()-#map.DistrictArt:GetDescendants()-2==7482)

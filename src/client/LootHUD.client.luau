@@ -14,6 +14,7 @@ local Menu=require(script.Parent:WaitForChild("PackMenu"))
 local PackStyle=require(script.Parent:WaitForChild("PackStyle"))
 local Layout=require(script.Parent:WaitForChild("PackLayout"))
 local Journal=require(script.Parent:WaitForChild("Journal"))
+local Movement=require(script.Parent:WaitForChild("Movement"))
 local orbit=require(script.Parent:WaitForChild("Inspection")).new()
 local ui=Instance.new("ScreenGui")
 ui.Name="PackHUD"
@@ -169,6 +170,7 @@ do
         curtain.Visible=open
         hud.Visible=not open
         prompts.Enabled=not open
+        Movement.setBlocked(open)
     end
 end
 local panel=el(curtain,0,0,0,0,nil)
@@ -307,6 +309,7 @@ local menu=Menu.new(panel,{
         reduced=not reduced
         Art.reduceMotion(reduced)
         FieldView.reduceMotion(reduced)
+        Movement.reduceMotion(reduced)
         if reduced then glints:ClearAllChildren() end
         render()
     end,
@@ -1105,6 +1108,8 @@ net.OnClientEvent:Connect(function(data)
 end)
 net:FireServer("sync")
 game:GetService("RunService").RenderStepped:Connect(function(dt)
+    local mov=if Movement.bound then Movement.getState() else Movement.step(dt)
+    flight:updateMovement(mov,dt)
     trade:step(dt)
     updateAction()
     flight:turn(workspace.CurrentCamera)
