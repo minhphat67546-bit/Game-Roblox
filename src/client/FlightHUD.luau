@@ -242,7 +242,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local open=if not canOpen then "Đi tới mặt trước rương" elseif touch then "Giữ nút Lục tìm" else "Giữ E để mở rương"
         if s.core then
             objective.Text="Giao pin về nhà "..s.unit
-            hint.Text=if s.home then "Mở kho và gửi pin" else "Đến quầy kho"..dist
+            hint.Text=if s.home then "Mở kho và chọn Gửi + pin" else "Đến quầy kho"..dist
         elseif pin then
             objective.Text="Đang ghim"
             hint.Text=if pin.chest=="RedDrop" then (s.redArea or (s.active and "Đã có người nhặt" or "Chờ tín hiệu đỏ"))
@@ -277,7 +277,9 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         end
         -- The strip is reserved for a single message. Events take priority.
         local tip
-        if used>=total then tip="Túi đầy! Về kho hoặc cất đồ."
+        if s.home and s.core then tip="Mở kho và chọn Gửi + pin."
+        elseif s.home and used>=total then tip="Mở kho để gửi đồ."
+        elseif used>=total then tip="Túi đầy! Về kho hoặc cất đồ."
         elseif s.core then tip="Về quầy kho để giao pin nhé!"
         elseif inside then tip="Trong lõi có thể bị tấn công."
         elseif not pin and cells==0 then tip="Lấy đồ từ 2 rương khác nhau."

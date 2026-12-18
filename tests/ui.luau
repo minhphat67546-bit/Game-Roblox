@@ -17,7 +17,7 @@ end
 local screen,resize,now=nil,signal(),0
 local function new(class,parent)
     local props={ClassName=class,Name=class,children={},Activated=signal(),InputBegan=signal(),
-        AbsolutePosition=r.Vector2.zero,AbsoluteSize=r.Vector2.new(1120,720),
+        AbsolutePosition=r.Vector2.zero,AbsoluteSize=r.Vector2.new(1120,684),Destroying=signal(),
         Visible=true,BackgroundTransparency=0,ZIndex=1}
     local t=setmetatable({},{
         __index=props,
@@ -56,10 +56,20 @@ function playerGui:GetPropertyChangedSignal(property)
     assert(property=="CurrentScreenOrientation")
     return flip
 end
-local notch,rightNotch=0,0
+local notch,rightNotch,top=0,0,36
+local listEnabled=true
+local starter={}
+function starter:GetCoreGuiEnabled(kind)
+    assert(kind==E.CoreGuiType.PlayerList)
+    return listEnabled
+end
+function starter:SetCoreGuiEnabled(kind,enabled)
+    assert(kind==E.CoreGuiType.PlayerList)
+    listEnabled=enabled
+end
 local services={
-    Players={LocalPlayer=wrap({PlayerGui=playerGui})},
-    UserInputService=input,ProximityPromptService={},GuiService={GetGuiInset=function()return r.Vector2.new(notch,36),r.Vector2.new(rightNotch,0) end},
+    StarterGui=starter,Players={LocalPlayer=wrap({PlayerGui=playerGui})},
+    UserInputService=input,ProximityPromptService={},GuiService={GetGuiInset=function()return r.Vector2.new(0,top),r.Vector2.zero end},
     ReplicatedStorage=wrap({PackArt=place.ReplicatedStorage.PackArt,LastCoreEvents=net,Gear=place.ReplicatedStorage.Gear,SlotGrid=place.ReplicatedStorage.SlotGrid}),
     RunService={RenderStepped=signal()},SoundService=new("SoundService"),
     TweenService={Create=function() return {Play=function()end} end},
@@ -114,6 +124,8 @@ env.require=function(obj)
 end
 local cfg=env.require(place.ReplicatedStorage.Gear)
 env.require(client.LootHUD)
+assert(screen.ScreenInsets==E.ScreenInsets.CoreUISafeInsets and screen.ClipToDeviceSafeArea)
+assert(screen.SafeAreaCompatibility==E.SafeAreaCompatibility.None)
 local function color(c)
     if c then return "#"..c:ToHex() end
     return "#FFFFFF"
@@ -130,6 +142,12 @@ local function layout(obj,x,y,w,h,scale,out)
         y+=h*pos.Y.Scale+parentScale*pos.Y.Offset
         w=(w*sz.X.Scale+parentScale*sz.X.Offset)*scale/parentScale
         h=(h*sz.Y.Scale+parentScale*sz.Y.Offset)*scale/parentScale
+        for _,child in obj.children do
+            if child.ClassName=="UISizeConstraint" and child.MaxSize then
+                w=math.min(w,child.MaxSize.X)
+                h=math.min(h,child.MaxSize.Y)
+            end
+        end
         if obj.AnchorPoint then x-=w*obj.AnchorPoint.X y-=h*obj.AnchorPoint.Y end
         obj.AbsolutePosition=r.Vector2.new(x,y)
         obj.AbsoluteSize=r.Vector2.new(w,h)
@@ -141,7 +159,7 @@ local function layout(obj,x,y,w,h,scale,out)
                 string.format("%s: (%.1f,%.1f) %.1fx%.1f",obj.Text,x,y,w,h))
         end
         if out then
-            local record={x=x,y=y,w=w,h=h,text=if obj.TextTransparency==1 then "" else obj.Text,align=obj.TextXAlignment~=E.TextXAlignment.Left,
+            local record={x=x+notch,y=y+top,w=w,h=h,text=if obj.TextTransparency==1 then "" else obj.Text,align=obj.TextXAlignment~=E.TextXAlignment.Left,
                 cls=obj.ClassName,alpha=1-obj.BackgroundTransparency,bg=color(obj.BackgroundColor3),
                 font=(obj.TextSize or 14)*scale,icon=obj.icon,silhouette=obj.silhouette,rotation=obj.Rotation,fg=color(obj.TextColor3),
                 wrap=obj.TextWrapped,bold=obj.Font==E.Font.GothamBlack or obj.Font==E.Font.GothamBold}
@@ -173,7 +191,7 @@ local function frame(name)
     local sz=screen.AbsoluteSize
     layout(screen,0,0,sz.X,sz.Y,1,out)
     if dump and name then
-        fs.writeFile(dump.."/"..name..".json",serde.encode("json",{w=sz.X,h=sz.Y,items=out}))
+        fs.writeFile(dump.."/"..name..".json",serde.encode("json",{w=sz.X+notch+rightNotch,h=sz.Y+top,items=out}))
     end
 end
 local function find(obj,label)
@@ -432,11 +450,15 @@ click("Cất [Q]")
 assert(net.op=="move" and net.cmd.dst=="safe" and net.seq==state.seq)
 print("PASS: selecting a locked gold item, blocked discard, Q, lock state refresh and quick safe button")
 
-local sizes={{844,390,44,0},{844,390,0,44},{1366,768},{1024,768},{812,375},{390,844},{360,740},{320,480},{320,568},{640,360},{568,320,44},{896,414,44}}
+-- The Studio report showed GetGuiInset = (0,58), yet only 750 of 874
+-- horizontal pixels were usable. Mock the actual ScreenGui contract, keeping
+-- InputObject and AbsolutePosition coordinates relative to that safe region.
+local sizes={{874,402,62,62,58},{800,360,0,0,58},{844,390,44,0},{844,390,0,44},{1366,768},{1024,768},{812,375},{390,844},{360,740},{320,480},{320,568},{640,360},{568,320,44},{896,414,44}}
 for _,size in ipairs(sizes) do
     notch=size[3] or 0
     rightNotch=size[4] or notch
-    screen.AbsoluteSize=r.Vector2.new(size[1],size[2])
+    top=size[5] or 36
+    screen.AbsoluteSize=r.Vector2.new(size[1]-notch-rightNotch,size[2]-top)
     input.TouchEnabled=size[1]<900
     resize.fire()
     key("B")
@@ -453,7 +475,7 @@ for _,size in ipairs(sizes) do
             frame()
             local index=find(screen,"IndexButton")
             local a,w=index.AbsolutePosition,index.AbsoluteSize
-            assert(a.X>=0 and a.Y>=0 and a.X+w.X<=size[1] and a.Y+w.Y<=size[2])
+            assert(a.X>=0 and a.Y>=0 and a.X+w.X<=screen.AbsoluteSize.X and a.Y+w.Y<=screen.AbsoluteSize.Y)
             local controls={"PackButton","IndexButton","Wallet","Mission","Risk"}
             if weather then table.insert(controls,"Event") end
             if testing then table.insert(controls,"Studio") end
@@ -461,7 +483,7 @@ for _,size in ipairs(sizes) do
             for i,id in ipairs(controls) do
                 local item=assert(find(screen,id),id)
                 local pos,sz=item.AbsolutePosition,item.AbsoluteSize
-                assert(pos.X>=notch and pos.Y>=36 and pos.X+sz.X<=size[1]-rightNotch+.01 and pos.Y+sz.Y<=size[2]+.01,id)
+                assert(pos.X>=0 and pos.Y>=0 and pos.X+sz.X<=screen.AbsoluteSize.X+.01 and pos.Y+sz.Y<=screen.AbsoluteSize.Y+.01,id)
                 if id=="IndexButton" or id=="PackButton" or id=="FieldAction" then
                     assert(sz.Y>=44 and sz.X>=44,"small "..id)
                 end
@@ -482,6 +504,20 @@ for _,size in ipairs(sizes) do
     end
     notify(first)
     frame("index"..size[1])
+    if size[1]==874 then
+        assert(screen.AbsoluteSize==r.Vector2.new(750,344))
+        for _,name in {"PackButton","Mission","NextStep","Advice"} do
+            local f=assert(find(screen,name),name)
+            local x=f.AbsolutePosition.X
+            assert(x>=0 and x+f.AbsoluteSize.X<=screen.AbsoluteSize.X+.01,name)
+        end
+        local nextChest=table.clone(first)
+        nextChest.cells=1
+        notify(nextChest)
+        frame("next874")
+        local hint=find(screen,"NextStep")
+        assert(hint.Text:find("rương khác") and hint.AbsolutePosition.X+hint.AbsoluteSize.X<=750)
+    end
     if input.TouchEnabled then
         root.Position=r.Vector3.new(0,4,-237)
         notify(first)
@@ -497,6 +533,12 @@ for _,size in ipairs(sizes) do
     end
     click("IndexButton")
     frame()
+    if input.TouchEnabled then
+        local button=assert(find(screen,"CloseIndex"))
+        assert(button.AbsoluteSize.X>=44 and button.AbsoluteSize.Y>=44,"Index target too small")
+        if size[1]==800 then print("PASS: Galaxy A06 simulated Index close size",button.AbsoluteSize) end
+        assert(button.AbsolutePosition.Y+button.AbsoluteSize.Y<=find(screen,"Bệnh viện").Parent.AbsolutePosition.Y)
+    end
     click(input.TouchEnabled and "Đóng" or "Đóng  [J]")
     assert(not find(screen,"PackActions"))
     for level=1,4 do
@@ -505,13 +547,14 @@ for _,size in ipairs(sizes) do
         state.event="search"
         net.OnClientEvent.fire(state)
         frame(if level==4 then "bag"..size[1] elseif level==1 then "starter"..size[1] else nil)
-        if size[1]==844 then
+        if size[1]==844 or size[1]==874 then
             local function checkLandscape()
                 local loot,bag=find(screen,"Grid_loot"),find(screen,"Grid_bag")
                 assert(loot.AbsolutePosition.X+loot.AbsoluteSize.X<=bag.AbsolutePosition.X)
                 local pack=find(screen,"Backpack")
                 local center=pack.AbsolutePosition.X+pack.AbsoluteSize.X/2
-                assert(math.abs(center-(size[1]+notch-rightNotch)/2)<.1)
+                assert(math.abs(center-screen.AbsoluteSize.X/2)<.1)
+                assert(loot.AbsolutePosition.X>=0 and bag.AbsolutePosition.X+bag.AbsoluteSize.X<=screen.AbsoluteSize.X)
                 return bag.AbsolutePosition.X
             end
             local oldX=checkLandscape()
@@ -522,7 +565,7 @@ for _,size in ipairs(sizes) do
             notch,rightNotch=rightNotch,notch
             flip.fire()
             frame()
-            assert(math.abs(checkLandscape()-oldX)>43)
+            assert(math.abs(checkLandscape()-oldX)<.1)
             net.op=nil
             input.InputEnded.fire(finger)
             assert(not net.op,"turning the phone must cancel the old drag")
@@ -585,7 +628,7 @@ for _,size in ipairs(sizes) do
         state.home=false
     end
 end
-print("PASS: drag targets and control bounds on 12 configurations including left and right cutouts and 4 bag levels")
+print("PASS: drag targets and control bounds on 14 configurations including left and right cutouts and 4 bag levels")
 
 -- After a failed touch pickup, a suggestion must require a second, deliberate tap.
 local full=sample()
@@ -637,6 +680,109 @@ local award=env.require(client.Journal).award
 for n,expected in pairs({[0]=0,[1]=1,[7]=1,[8]=2,[15]=2,[16]=3,[31]=3,[32]=4}) do
     assert(award(n)==expected)
 end
+-- A long CoreGui list can consume clicks over the inventory at any resolution.
+-- Check the on/off state across child dialogs, forced closes, and destruction.
+assert(listEnabled)
+input.TouchEnabled=false
+notch,rightNotch,top=0,0,58
+screen.AbsoluteSize=r.Vector2.new(1096,605)
+resize.fire()
+for _,enabled in {false,true} do
+    listEnabled=enabled
+    click("PackButton")
+    frame()
+    assert(not listEnabled)
+    key("J")
+    click("CloseIndex")
+    assert(not listEnabled and find(screen,"ClosePack"))
+    click("ClosePack")
+    assert(listEnabled==enabled)
+    click("IndexButton")
+    assert(not listEnabled)
+    click("CloseIndex")
+    assert(listEnabled==enabled)
+end
+-- Test the actual HUD message, with the same instance kept across resize.
+net.OnClientEvent.fire({effect="miss",ready=1,msg="Đi tới mặt trước rương"})
+for _,size in {r.Vector2.new(750,323),r.Vector2.new(320,444),r.Vector2.new(1096,605)} do
+    screen.AbsoluteSize=size
+    resize.fire()
+    frame()
+    local toast=assert(find(screen,"Đi tới mặt trước rương"))
+    local width=math.min(size.X-16,386)
+    assert(toast.AbsoluteSize.X==width and toast.AbsolutePosition.X==(size.X-width)/2)
+end
+print("PASS: HUD notification fits the safe area before and after rotation")
+local core=sample()
+core.seq=fresh.seq+1
+core.unit="A"
+core.cash=0
+core.active=true
+core.cells=2
+core.baseLv=1
+core.autoPack=false
+core.canUndo=false
+core.delivered=0
+local function medkit(x)
+    return {name="Túi cứu thương",value=1640,grade=2,w=2,h=2,x=x,y=1,icon=11}
+end
+core.bag={medkit(1),medkit(4),specimen(73,6,1)}
+core.bag[3].locked=true
+core.safe={specimen(49,1,1)}
+core.key=nil
+core.core=true
+core.event=nil
+notify(core)
+click("PackButton")
+assert(line("PackHint")=="Đang giữ pin lõi. Về kho để giao.")
+core.home=true
+core.event="locker"
+screen.AbsoluteSize=r.Vector2.new(812,605)
+resize.fire()
+notify(core)
+frame("homeQA")
+assert(line("BagSpace")=="10 / 30 ô" and line("BagValue")=="20.560 xu")
+assert(line("PackHint")=="Bấm Gửi + pin để giao pin và cất đồ.")
+click("ClosePack")
+assert(line("NextStep")=="Mở kho và chọn Gửi + pin" and listEnabled)
+local afterWindow=table.clone(core)
+afterWindow.active=false
+afterWindow.event=nil
+notify(afterWindow)
+assert(line("Advice")=="Mở kho và chọn Gửi + pin.")
+notify(core)
+assert(not listEnabled and find(screen,"Gửi + pin"))
+click("Gửi + pin")
+assert(net.op=="all" and net.seq==core.seq)
+core.event="moved"
+core.seq+=1
+core.core=false
+core.delivered=1
+core.vault,core.bag=core.bag,{}
+notify(core)
+assert(line("BagSpace")=="0 / 30 ô" and find(find(screen,"Grid_vault"),"Locked"))
+assert(not line("PackHint"):find("Gửi + pin",1,true))
+core.event="death"
+notify(core)
+assert(listEnabled)
+core.event="search"
+core.key="Outer_01"
+core.home=false
+notify(core)
+assert(not listEnabled)
+core.event="end"
+core.key=nil
+notify(core)
+assert(listEnabled)
+click("PackButton")
+assert(not listEnabled)
+screen.Destroying.fire()
+assert(listEnabled)
+key("B")
+input.TouchEnabled=true
+fresh.seq=core.seq
+print("PASS: player list restored on dismiss, death and teardown, correct core handoff before/at/after counter")
+
 fresh.event="locker"
 fresh.home=true
 fresh.cash=100

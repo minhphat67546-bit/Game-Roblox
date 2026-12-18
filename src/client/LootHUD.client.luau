@@ -18,8 +18,11 @@ local orbit=require(script.Parent:WaitForChild("Inspection")).new()
 local ui=Instance.new("ScreenGui")
 ui.Name="PackHUD"
 ui.ResetOnSpawn=false
-ui.IgnoreGuiInset=true
-ui.ScreenInsets=Enum.ScreenInsets.None
+-- Let Roblox reserve the top bar and physical cutouts together. GetGuiInset
+-- alone can report zero side margins even on a notched landscape display.
+ui.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets
+ui.SafeAreaCompatibility=Enum.SafeAreaCompatibility.None
+ui.ClipToDeviceSafeArea=true
 ui.DisplayOrder=20
 ui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
 local playerGui=plr:WaitForChild("PlayerGui")
@@ -128,8 +131,36 @@ local curtain=el(ui,0,0,0,0,hex("030C12"))
 curtain.Size=UDim2.fromScale(1,1)
 curtain.BackgroundTransparency=.33
 curtain.Visible=false
--- Reserve the engine's top bar once for the whole panel. The pointer and
--- the grid remain in the same screen space even on phones with a cutout.
+-- The CoreGui player list draws above every ScreenGui, regardless of
+-- DisplayOrder. Suppress it only for the lifetime of the shared modal layer.
+local setInventoryVisible
+do
+    local starter=game:GetService("StarterGui")
+    local list=Enum.CoreGuiType.PlayerList
+    local restoreList=false
+    local function restore()
+        if not restoreList then return end
+        if pcall(function() starter:SetCoreGuiEnabled(list,true) end) then
+            restoreList=false
+        end
+    end
+    ui.Destroying:Connect(restore)
+    setInventoryVisible=function(open)
+        if open and not restoreList then
+            pcall(function()
+                if starter:GetCoreGuiEnabled(list) then
+                    starter:SetCoreGuiEnabled(list,false)
+                    restoreList=true
+                end
+            end)
+        elseif not open then
+            restore()
+        end
+        curtain.Visible=open
+        hud.Visible=not open
+        prompts.Enabled=not open
+    end
+end
 local panel=el(curtain,0,0,0,0,nil)
 local main=el(panel,0,0,776,544,deep)
 main.AnchorPoint=Vector2.new(.5,.5)
@@ -139,15 +170,15 @@ Instance.new("UICorner",main).CornerRadius=UDim.new(0,14)
 local scale=Instance.new("UIScale",main)
 local layout,layoutMode
 local function resize()
-    local sz=ui.AbsoluteSize
-    local inset,edge=guiService:GetGuiInset()
-    local available=sz-inset-edge
-    panel.Position=UDim2.fromOffset(inset.X,inset.Y)
-    panel.Size=UDim2.fromOffset(available.X,available.Y)
+    -- AbsoluteSize already excludes both insets. InputObject.Position and
+    -- the grids' AbsolutePosition share the same core-safe origin.
+    local available=ui.AbsoluteSize
+    if available.X<=0 or available.Y<=0 then return end
+    panel.Size=UDim2.fromScale(1,1)
     if layout then
         layoutMode=Layout.apply(layout,available,st and st.packLv or 1,tab)
     end
-    flight:resize(available,inset,input.TouchEnabled)
+    flight:resize(available,Vector2.zero,input.TouchEnabled)
     actionScale.Scale=math.clamp(available.X/800,.87,1)
     action.Position=UDim2.new(1,-10,0,math.max(flight.minActionY,available.Y*.53))
 end
@@ -182,7 +213,7 @@ local info=text(main,"",16,405,742,30,14,white)
 info.Name="PackHint"
 info.TextScaled=true
 Instance.new("UITextSizeConstraint",info).MaxTextSize=15
-local journal=Journal.new(panel,{shortcut=shortcut,cfg=cfg,el=el,text=text,btn=btn,deep=deep,card=card,slot=slot,white=white,
+local journal=Journal.new(panel,{input=input,shortcut=shortcut,cfg=cfg,el=el,text=text,btn=btn,deep=deep,card=card,slot=slot,white=white,
     dim=dim,accent=accent,art=Art,icon=icon,money=money,back=function()backJournal()end})
 local footer=el(main,0,0,354,40,nil)
 footer.Name="PackActions"
@@ -297,7 +328,10 @@ floatingEdge.Thickness=2
 cancelDrag=function()
     press=nil ghost.Visible=false floating.Visible=false
 end
-local toast=text(ui,"",0,0,386,48,14,gold,true)
+local toast=text(ui,"",0,0,0,48,14,gold,true)
+-- Follow the safe viewport even while a notification is already visible.
+toast.Size=UDim2.new(1,-16,0,48)
+Instance.new("UISizeConstraint",toast).MaxSize=Vector2.new(386,48)
 toast.TextWrapped=true
 Instance.new("UICorner",toast).CornerRadius=UDim.new(0,12)
 toast.AnchorPoint=Vector2.new(.5,.5) toast.Position=UDim2.fromScale(.5,.81)
@@ -307,7 +341,6 @@ local function say(s)
     if active then info.Text=s return end
     serial=serial+1
     local code=serial
-    toast.Size=UDim2.fromOffset(math.min(386,panel.Size.X.Offset-16),48)
     toast.Text=s toast.Visible=true
     task.delay(3,function() if serial==code then toast.Visible=false end end)
 end
@@ -550,6 +583,7 @@ displaySelection=function()
             end
         end
         if tab=="shop" then info.Text="Chọn giá để xem số dư trước khi mua."
+        elseif st.core and st.home then info.Text="Bấm Gửi + pin để giao pin và cất đồ."
         elseif st.core then info.Text="Đang giữ pin lõi. Về kho để giao."
         elseif st.home then info.Text="Chọn món rồi bấm Thêm để bán hoặc khóa."
         else info.Text=help end
@@ -752,7 +786,7 @@ trash.Activated:Connect(function()
         end
     end)
 end)
-local sweeping,lastOrder,mouse=false,nil,nil
+local sweeping,lastOrder=false,nil
 local pending
 stopSweep=function()
     sweeping=false lastOrder=nil pending=nil
@@ -767,7 +801,8 @@ show=function(k)
     action.Visible=false
     main.Visible=true index.Visible=false
     active=true tab=k page=1 sel=nil cancelDrag()
-    curtain.Visible=true hud.Visible=false toast.Visible=false prompts.Enabled=false
+    toast.Visible=false
+    setInventoryVisible(true)
     render()
 end
 close=function(tell)
@@ -777,7 +812,8 @@ close=function(tell)
     menu:hide()
     journal:hide()
     dismiss()
-    active=false curtain.Visible=false hud.Visible=true prompts.Enabled=true
+    active=false
+    setInventoryVisible(false)
     index.Visible=st~=nil
     sel=nil cancelDrag() scanner=nil
     if tell and st and st.key then net:FireServer("close") end
@@ -793,7 +829,8 @@ toggleJournal=function()
         -- Open from the island without constructing a bag behind the journal.
         active=true
         main.Visible=false index.Visible=false action.Visible=false
-        curtain.Visible=true hud.Visible=false toast.Visible=false prompts.Enabled=false
+        toast.Visible=false
+        setInventoryVisible(true)
         resize()
     end
     stopSweep()
@@ -859,8 +896,9 @@ input.InputBegan:Connect(function(ev,used)
     end
     if active and ev.KeyCode==Enum.KeyCode.E and not input:GetFocusedTextBox() then
         sweeping=true lastOrder=nil
-        if not mouse then mouse=input:GetMouseLocation()-guiService:GetGuiInset() end
-        quick(mouse)
+        -- Read the current pointer after rotation. Only the raw mouse uses
+        -- physical screen coordinates. Movement events already match the grid.
+        quick(input:GetMouseLocation()+guiService:GetInsetArea(Enum.ScreenInsets.None).Min)
         return
     end
     if not active and not used and (ev.KeyCode==Enum.KeyCode.F or ev.KeyCode==Enum.KeyCode.ButtonR2) then
@@ -890,7 +928,6 @@ local function within(ev)
 end
 input.InputChanged:Connect(function(ev)
     local isMouse=ev.UserInputType==Enum.UserInputType.MouseMovement
-    if isMouse then mouse=ev.Position end
     if modal.Visible then
         if ev.UserInputType==Enum.UserInputType.MouseWheel then
             magnify(1.16^ev.Position.Z)
