@@ -287,6 +287,11 @@ local function transfer(p,cmd,home,t)
     end
     table.remove(arr,cmd.i)
     if src=="bag" or dst=="bag" then p.bagBlocked=false end
+    local job=b and cfg.jobs[p.jobId]
+    if job and b.key==job.chest and it.name==job.item and it.icon==job.icon
+        and p.jobDay==math.floor(os.time()/86400) then
+        it.jobId,it.jobDay=p.jobId,p.jobDay
+    end
     local gained=false
     if first then
         b.owner=p.uid
@@ -526,6 +531,7 @@ function M.jostle(p,now)
         end
     end
     local it=table.remove(p.bag,closest)
+    it.jobId,it.jobDay=nil,nil
     if p.held==it then p.held=nil end
     p.seq+=1
     p.protectedUntil=now+cfg.field.protection
@@ -565,6 +571,7 @@ function M.loss(p,inside)
     for i=1,math.min(#d.items,keepCount) do table.insert(keep,table.remove(d.items,1)) end
     -- With every risky item protected, keep indices stable for cached tiles.
     if #d.items==0 and not d.core then return nil end
+    for _,it in ipairs(d.items) do it.jobId,it.jobDay=nil,nil end
     p.bag=keep
     p.core=false
     p.seq=p.seq+1

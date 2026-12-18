@@ -2,14 +2,33 @@
 -- in raycasts, prompts, player movement or the server's ownership of the lockers.
 local Outposts={}
 local docks={}
-local unit,rank,title,lit
--- Only the local profile supplies these values. Never infer another player's
--- collection from the world or write a cosmetic grant back to the server.
-function Outposts.award(letter,level,name,powered)
-    if unit==letter and rank==level and title==name and lit==powered then return end
-    if unit~=letter and docks[unit] then docks[unit].display(0,"") end
-    unit,rank,title,lit=letter,level,name,powered
-    if docks[unit] then docks[unit].display(rank,title,lit) end
+local unit,rank,title,lit,baseLevel,power
+local medals=0
+local public={}
+-- The server publishes only the four cumulative Index tiers. Remote lockers
+-- stay inert. Lamp state and upgrades are shown only to the local owner.
+local function refresh(letter)
+    local dock=docks[letter]
+    if not dock then return end
+    if letter==unit then dock.display(rank,title,lit,baseLevel,power,medals)
+    else
+        local guest=public[letter]
+        dock.display(guest and guest.level or 0,guest and guest.title or "",false,1,false)
+    end
+end
+function Outposts.visit(letter,level,name)
+    public[letter]=if level>0 then {level=level,title=name} else nil
+    refresh(letter)
+end
+function Outposts.award(letter,level,name,powered,base,station,awards)
+    local count=0
+    for _ in pairs(awards or {}) do count+=1 end
+    if unit==letter and rank==level and title==name and lit==powered and baseLevel==base and power==station and count==medals then return end
+    medals=count
+    local old=unit
+    unit,rank,title,lit,baseLevel,power=letter,level,name,powered,base,station
+    if old and old~=unit then refresh(old) end
+    refresh(unit)
 end
 local V,CF,rot=Vector3.new,CFrame.new,CFrame.Angles
 local hex=Color3.fromHex
@@ -200,12 +219,67 @@ local function station(letter,accent)
     local state={center=root.Position,model=model}
     local plaque,caption,gems
     local beacon=block("FirstCargo",0,14.4,-5.46,16,.74,.7,dark)
-    local glow=lamp(beacon,"FFD269",14,1.8)
+    local glow=lamp(beacon,"FFCF53",16,2)
     glow.Enabled=false
-    function state.display(level,name,powered)
+    -- Use the recessed bays below the original cabinets, away from the
+    -- landing ring, the store and the bridge. Build each prop at most once.
+    local props={}
+    local function upgrade(id,visible,build)
+        if not props[id] and visible then
+            local pieces={}
+            build(function(...)
+                local part=block(...)
+                table.insert(pieces,part)
+            end)
+            props[id]=pieces
+        end
+        for _,part in props[id] or {} do part.Transparency=if visible then 0 else 1 end
+    end
+    local function bench(add)
+        add("Workbench",-15,3.8,-18,7.4,.5,3.6,white)
+        add("CuttingMat",-15,4.13,-17.8,4.8,.1,2.3,accent)
+        for _,x in {-18,-12} do add("BenchLeg",x,2,-18,.65,3.5,2.7,dark) end
+        for j=1,3 do add("Toolkit",-17+j,4.37,-17.65,.42,.36,1.53,ice,rot(0,.3,0)) end
+    end
+    local function stand(add)
+        add("RobotDock",15,1.2,-18,6,1.65,4,steel)
+        add("BayRim",15,2.08,-18,5.4,.15,3.6,ice,nil,light)
+        add("BayPad",15,2.2,-18,4.7,.14,3.1,dark)
+        for _,x in {12.3,17.7} do add("BayFork",x,3.1,-18,.45,2.3,1.2,white) end
+    end
+    local function bayTools(add)
+        for _,x in {13.2,16.8} do
+            add("DockTool",x,3,-19.4,.42,1.47,.42,white)
+            add("ToolGrip",x,3.76,-19.4,.66,.18,.43,accent,nil,light)
+        end
+    end
+    local function shelf(add)
+        add("TrophyShelf",-15,5.6,-18.9,6,.27,1.55,dark)
+        for i=1,3 do
+            local x=-19+2*i
+            add("TrophyStand",x,5.84,-18.9,.92,.22,.83,ice)
+            add("TrophyStar",x,6.27,-18.9,.55,.55,.55,({"FF9349","BBD5FC","FFD748"})[i],rot(.6,.15,.72),light)
+        end
+    end
+    local function circuit(add)
+        for _,x in {12.3,17.7} do add("PowerRail",x,4.5,-18,.55,.65,1.25,"70FFE7",nil,light) end
+        add("PowerStrip",15,5,-18,5.9,.22,.38,"70FFE7",nil,light)
+    end
+    function state.display(level,name,powered,base,station,count)
+        base=base or 1
+        upgrade("bench",base>=2,bench)
+        upgrade("dock",base>=3 or station==true,stand)
+        upgrade("tools",base>=3,bayTools)
+        upgrade("shelf",base>=4,shelf)
+        upgrade("power",station==true,circuit)
+        for i,tone in ipairs({"72F4EA","FF885E","A7C7FF"}) do
+            upgrade("medal"..i,(count or 0)>=i,function(add)
+                add("PlanetMedal",2.2*(i-2),4.4,-16.55,1.24,1.24,.28,tone,rot(0,0,.785),light)
+            end)
+        end
         glow.Enabled=powered==true
-        beacon.Material=if powered then light else metal
-        beacon.Color=hex(if powered then "FFD269" else dark)
+        beacon.Material=powered and light or metal
+        beacon.Color=hex(powered and "FFCF53" or dark)
         if not plaque and level<1 then return end
         if not plaque then
             plaque=block("CollectorPlaque",0,2.33,-16.46,10.5,1.35,.12,dark)
@@ -269,7 +343,7 @@ function Outposts.start()
         if not letter or docks[letter] then return end
         local dock=station(letter,p.Color:ToHex())
         docks[letter]=dock
-        if letter==unit then dock.display(rank,title,lit) end
+        refresh(letter)
         p.AncestryChanged:Connect(function()
             if not p:IsDescendantOf(bases) and docks[letter]==dock then
                 dock.model:Destroy()

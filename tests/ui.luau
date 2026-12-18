@@ -1012,6 +1012,30 @@ notify(changed)
 assert(not find(screen,"TradingDesk") and find(screen,"PackButton") and listEnabled)
 key("B")
 key("B")
+do
+    local s=sample()
+    s.key,s.loot,s.scan,s.event,s.home=nil,nil,nil,"locker",true
+    s.seq=changed.seq+1
+    s.jobs={day=0,count=0,unavailable={},done={}}
+    s.bot={level=0,name=1,paint=1,mode="follow",rescues=0,nextAt=0}
+    s.evac={phase="idle",energy=0,retry=0}
+    s.flights=0
+    notify(s)
+    commands(4)
+    click("Nhiệm vụ")
+    click("District2")
+    assert(net.op=="acceptJob" and net.seq==s.seq)
+    s.event,s.jobs.id,s.seq="jobAccepted",2,s.seq+1
+    notify(s)
+    assert(not find(screen,"JobBoard"))
+    key("B")
+    commands(4)
+    click("Lumi")
+    assert(find(screen,"RobotPanel"))
+    click("BotBack")
+    key("B")
+    print("PASS: district board and Lumi open from the integrated backpack")
+end
 local Movement=env.require(client.Movement)
 local sim=Movement.createState()
 sim.sprintHeld=true

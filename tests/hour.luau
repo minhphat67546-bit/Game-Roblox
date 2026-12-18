@@ -16,7 +16,8 @@ local queue={}
 local items={}
 local function instance(class)
     local obj={ClassName=class}
-    function obj:Clone()return instance(class) end
+    function obj:PivotTo(cf) self.position=cf.Position end
+        function obj:Clone()return instance(class) end
     function obj:IsDescendantOf()return self.Parent~=nil end
     function obj:Destroy()self.Parent=nil end
     function obj:SetAttribute(k,v)self[k]=v end
@@ -50,7 +51,7 @@ local function market(unit)
     return copy
 end
 local own,other=market("A"),market("E")
-local world=mock({LastCore={GetDescendants=function()return {base,own,other} end},GetServerTimeNow=function()return clock end})
+local world=mock({LastCore={SetAttribute=function()end,GetDescendants=function()return {base,own,other} end},GetServerTimeNow=function()return clock end})
 local remote={OnServerEvent=signal(),FireClient=function(_,p,s)assert(p==player)request=s end}
 local services={
     ReplicatedStorage=mock({LastCoreEvents=remote,Field="Field",Gear="Gear",Collection="Collection"}),
@@ -69,9 +70,9 @@ env.task={
     end,
     wait=coroutine.yield,
 }
-env.script={Parent=mock({Packing="Packing",Career="Career",Encounter="Encounter",Circuit="Circuit",Loot="Loot"})}
+env.script={Parent=mock({Packing="Packing",Career="Career",Encounter="Encounter",Circuit="Circuit",Shuttle="Shuttle",Robot="Robot",Contracts="Contracts",Voyages="Voyages",Loot="Loot"})}
 env.Random={new=function()return {NextInteger=function(_,a)return a end}end}
-env.os={clock=function()return clock end}
+env.os={time=function() return math.floor(clock) end,clock=function()return clock end}
 local mods={}
 env.require=function(name)
     if not mods[name] then

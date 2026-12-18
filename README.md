@@ -1,5 +1,7 @@
 # LastCore
 
+**[Bản P1–P4 và đường đi đến Vệ binh Mặt Trăng](docs/LastCore-P1-P4.md)** · Gửi đồ lần đầu để đánh thức Lumi. Chọn việc tại kho hoặc đi tàu sơ tán để mở cổng. Sao Hỏa và Europa chỉ mở trong Studio.
+
 [Đánh giá ngày 19/12, tiến độ 43 mục và kế hoạch chơi thử](docs/LastCore-Review-2026-12-19.md)
 
 [Tiến độ thiết kế kiếm và môi trường](ROADMAP.md) · [Xem sáu mẫu kiếm](docs/Swords.png)

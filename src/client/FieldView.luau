@@ -8,6 +8,18 @@ local Orbit = require(script.Parent:WaitForChild("Orbit"))
 task.defer(Orbit.start)
 local Outposts = require(script.Parent:WaitForChild("Outposts"))
 View.award = Outposts.award
+local Journal=require(script.Parent:WaitForChild("Journal"))
+local map=workspace:WaitForChild("LastCore")
+for n=65,72 do
+    local letter=string.char(n)
+    local key="Gallery_"..letter
+    local function refresh()
+        local level=map:GetAttribute(key) or 0
+        Outposts.visit(letter,level,Journal.titles[level] or "")
+    end
+    map:GetAttributeChangedSignal(key):Connect(refresh)
+    refresh()
+end
 task.defer(Outposts.start)
 local v = Vector3.new
 local amber = Color3.fromHex("FF9960")

@@ -119,7 +119,8 @@ local refill=el(action,10,43,125,4,accent)
 Instance.new("UICorner",refill).CornerRadius=UDim.new(0,2)
 local function updateAction()
     local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-    action.Visible=st~=nil and not active and root~=nil
+    action.Visible=st~=nil and not active and root~=nil and not (st.evac and st.evac.aboard)
+        and not (st.expedition and st.expedition.id) and not (st.circuit and st.circuit.started)
     if not action.Visible then return end
     if cfg.field.safeMargin(root.Position)>=0 then
         action.Text="An toàn"
@@ -474,9 +475,35 @@ local inspectButton=command("Ngắm 3D",gold,deep,function()
     if sel then inspect(sel.src,sel.i) end
 end)
 
+local function trackJob()
+    journal.target=nil
+    flight.radar=nil
+    flight.choice=nil
+    close(false)
+end
+local board=require(script.Parent:WaitForChild("JobBoard"))(panel,el,text,btn,theme,cfg,money,
+    function(op,arg,seq) net:FireServer(op,arg,seq) end,function() show("vault") end,trackJob)
+local missions=command("Nhiệm vụ",accent,deep,function()
+    if not st.home or not st.jobs or st.key then return end
+    stopSweep()
+    cancelDrag()
+    main.Visible=false
+    board:show(st,ui.AbsoluteSize)
+end)
+local robot=require(script.Parent:WaitForChild("RobotPanel"))(panel,el,text,btn,theme,cfg,
+    function(cmd,seq) net:FireServer("robot",cmd,seq) end,
+    function() show("safe") end,
+    function() net:FireServer("radar",0,st.seq) end)
+local robotMenu=command("Lumi",accent,deep,function()
+    if not st.bot or st.key then return end
+    stopSweep()
+    cancelDrag()
+    main.Visible=false
+    robot:show(st,ui.AbsoluteSize)
+end)
 layout={main=main,bar=bar,title=title,close=closeButton,balance=balance,tabs={tabs.loot,tabs.safe,tabs.vault},
     left=left,right=right,leftBottom=leftBottom,skin=skin,info=info,footer=footer,glints=glints,
-    controls={sort,rot,store,take,takeAll,flip,inspectButton,options},menu=menu,
+    controls={sort,rot,store,take,takeAll,flip,inspectButton,missions,robotMenu,options},menu=menu,
     scale=scale,inspectScale=inspectScale,journal=journal}
 
 local function sizeOf(a)
@@ -554,6 +581,8 @@ local function commands(own,locked)
     local personal=sel and (sel.src=="bag" or sel.src=="safe")
     if not sel then
         if tab=="loot" and st.loot and #st.loot>0 and not st.canUndo then add(takeAll)
+        elseif tab=="vault" and st.home and st.jobs and not st.key then add(missions)
+        elseif tab=="safe" and st.bot and not st.key then add(robotMenu) add(sort)
         else add(sort) end
         if st.home and (st.core or #st.bag>0) then add(store) end
     elseif sel.src=="loot" and not suggestion then
@@ -683,6 +712,11 @@ local function grid(frame,k,w,h,off)
 end
 render=function()
     if not active or not st then return end
+    if robot.panel.Visible then robot:draw(st,ui.AbsoluteSize) return end
+    if board.panel.Visible then
+        if st.home then board:draw(st,ui.AbsoluteSize) else close(false) end
+        return
+    end
     if not main.Visible then resize() return end
     if tab=="loot" and not st.key then tab="safe" end
     resize()
@@ -787,6 +821,9 @@ stopSweep=function()
     table.clear(queue)
 end
 show=function(k)
+    if st and st.evac and st.evac.aboard then return end
+    board:hide()
+    robot:hide()
     if st and st.circuit and st.circuit.started then say("Dừng tập để mở ba lô.") return end
     trade:hide()
     stopSweep()
@@ -808,6 +845,8 @@ show=function(k)
     end
 end
 close=function(tell)
+    board:hide()
+    robot:hide()
     trade:hide()
     Feedback.silence()
     glints:ClearAllChildren()
@@ -825,6 +864,7 @@ backJournal=function()
     if main.Visible then journal:hide() else close(false) end
 end
 toggleJournal=function()
+    if board.panel.Visible or robot.panel.Visible or (st and st.evac and st.evac.aboard) then return end
     if st and st.circuit and st.circuit.started then say("Dừng tập để mở sổ.") return end
     if not st then return end
     if journal.overlay.Visible then backJournal() return end
@@ -876,6 +916,10 @@ local function quick(pos)
     drain()
 end
 input.InputBegan:Connect(function(ev,used)
+    if board.panel.Visible or robot.panel.Visible then
+        if ev.KeyCode==Enum.KeyCode.B or ev.KeyCode==Enum.KeyCode.Escape or ev.UserInputType==Enum.UserInputType.MouseButton2 then close(true) end
+        return
+    end
     if trade.body.Visible then
         if ev.KeyCode==Enum.KeyCode.B or ev.UserInputType==Enum.UserInputType.MouseButton2 then close(true) end
         return
@@ -1053,18 +1097,28 @@ local function update()
             prompt.ObjectText=string.format("Cấp %d • %.1f stud/s • %d thể lực",level,speed,cap)
         end
     end
-    local pin=journal.target
+    local pin=journal.target or flight.radar
     local target=not st.core and not (c and c.started) and pin or nil
     local nearest
     local mode=flight:mission(st,target,workspace:GetServerTimeNow())
+    if mode=="planet" or mode=="ship" then target=nil end
     if root and not target and not st.core and mode=="loot" then
         nearest=FlightHUD.nearest(st,flight.visited,chests,root.Position,cfg.field)
     end
     local key=target and target.chest or nearest and nearest.key
+    local returning=mode=="job" and (st.jobs.source or st.jobs.locked or st.jobs.waiting or st.claimed[cfg.jobs[st.jobs.id].chest])
+    if mode=="job" and not returning then key=cfg.jobs[st.jobs.id].chest end
     local canOpen=false
     local destination=mode=="loot" and st.core and lockers[st.unit] and lockers[st.unit].tag.Adornee or nil
+    if target and target.radar then destination={Position=target.position} end
     if root and mode~="loot" and not c.started and (mode~="relay" or c.ready<=workspace:GetServerTimeNow()) then
-        destination=FlightHUD.route(st,root.Position,mode)
+        if mode=="ship" then
+            if not st.evac.aboard then destination={Position=st.evac.position} end
+        elseif mode=="planet" and st.expedition.position then destination={Position=st.expedition.position}
+        elseif mode=="launch" and st.expedition.gate then destination={Position=st.expedition.gate}
+        elseif mode=="job" and not returning then
+            if st.jobs.position then destination={Position=st.jobs.position} end
+        else destination=FlightHUD.route(st,root.Position,returning and "home" or mode) end
     end
     if marker and (active or key~=markerKey or not marker.Parent) then
         marker:Destroy()
@@ -1152,12 +1206,32 @@ net.OnClientEvent:Connect(function(data)
         if c.started and active then close(false) end
         Movement.setFitness(c)
     end
+    local firstLight=st and not st.baseLit and data.baseLit and data.bot
+    if st and st.expedition and data.expedition and st.expedition.id~=data.expedition.id then
+        flight.choice=nil
+        journal.target=nil
+    end
+    local gotJob=data.jobs and data.jobs.source and st and st.jobs and not st.jobs.source
+    if flight.radar and (data.key==flight.radar.chest or data.claimed[flight.radar.chest] or data.event=="death"
+        or data.reset~=st.reset or (data.expedition and data.expedition.id)) then flight.radar=nil end
     st=data
     if not active then index.Visible=true end
     FieldView.weather(data.disaster,data.coreNext)
     local rank,titleName=Journal.award(Journal.progress(cfg,data.discovered))
-    FieldView.award(data.unit,rank,titleName,data.baseLit)
-    if data.event=="market" and data.stall then show("market")
+    FieldView.award(data.unit,rank,titleName,data.baseLit,data.baseLv,data.bot and data.bot.power,data.expedition and data.expedition.awards)
+    if data.evac and data.evac.aboard then
+        if active then close(false) end
+        index.Visible=false
+    elseif data.event=="radar" and data.radar then
+        journal.target=nil
+        flight.radar=data.radar
+        flight.choice=nil
+        close(false)
+    elseif data.event=="jobAccepted" then trackJob()
+    elseif data.event=="jobDone" then
+        flight.choice=if data.expedition and not data.expedition.awards["1"] then "launch" else nil
+        if active and data.home then show("vault") end
+    elseif data.event=="market" and data.stall then show("market")
     elseif data.event=="search" then show("loot")
     elseif data.event=="sample" then show("safe")
     elseif data.event=="locker" then show("vault")
@@ -1166,7 +1240,10 @@ net.OnClientEvent:Connect(function(data)
         if data.stall then trade:update(data,false) else close(false) end
     elseif active then render() end
     update()
-    if data.msg and not trade.body.Visible then say(data.msg) end
+    if data.msg and robot.panel.Visible then robot:draw(st,ui.AbsoluteSize,data.msg)
+    elseif firstLight then say("Lumi đã thức dậy! Mở kho → Nhiệm vụ để chọn chuyến tiếp.")
+    elseif gotJob then say("Đã có món cần tìm! Về kho → Nhiệm vụ để nộp.")
+    elseif data.msg and not trade.body.Visible then say(data.msg) end
     if pickup and active and tab=="loot" then
         leftBottom.Text="Đã nhặt  •  "..pickup.name.."  •  "..cfg.grades[pickup.grade]
         leftBottom.TextColor3=hex(cfg.colors[pickup.grade])
@@ -1192,9 +1269,14 @@ net.OnClientEvent:Connect(function(data)
     end
 end)
 net:FireServer("sync")
+local companion
 game:GetService("RunService").RenderStepped:Connect(function(dt)
     local mov=if Movement.bound then Movement.getState() else Movement.step(dt)
     moveBelt()
+    if st and st.bot and st.bot.level>0 then
+        if not companion then companion=require(script.Parent:WaitForChild("Companion")).new(plr) end
+        companion:step(st,cfg,dt,reduced,active)
+    end
     flight:updateMovement(mov,dt)
     trade:step(dt)
     updateAction()
@@ -1210,6 +1292,8 @@ end)
 task.spawn(function()
     while ui.Parent do
         task.wait(.35)
+        board:tick()
+        robot:tick()
         if st then
             update()
         else net:FireServer("sync") end
@@ -1219,7 +1303,17 @@ local function watch(o)
     if not o:IsA("ProximityPrompt") then return end
     local lid=o.Parent
     local model=lid.Parent
-    if o.Name=="Train" then
+    if o.Name=="Transit" then
+        if model.Name=="Preview" then model=model.Parent end
+        if model.Name:match("^Launch_") then
+            local unit=model.Name:sub(-1)
+            desks[o]=unit
+            o.Enabled=st~=nil and st.unit==unit
+            tag(lid,"MẶT TRĂNG • "..unit,accent,48,9)
+        else
+            tag(lid,if lid.Name=="Home" then "VỀ CĂN CỨ" elseif model.Name=="Planet_1" then "SAO HỎA" else "EUROPA",gold,180,10)
+        end
+    elseif o.Name=="Train" then
         local unit=model.Name:sub(-1)
         machines[o]=unit
         o.Enabled=st~=nil and st.unit==unit
