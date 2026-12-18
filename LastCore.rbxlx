@@ -2023,9 +2023,9 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local near=d and d<=9
         local dist=d and (" · "..math.ceil(d).." stud") or ""
         local open=if not canOpen then "Đi tới mặt trước rương" elseif touch then "Giữ nút Lục tìm" else "Giữ E để mở rương"
-        if self.returning then
+        if self.returning or (s.home and s.core) then
             objective.Text=if s.core then "Giao pin về nhà "..s.unit else "Về nhà "..s.unit
-            hint.Text=if s.home then "Mở kho và bấm Gửi" else "Đến quầy kho"..dist
+            hint.Text=if s.home and s.core then "Mở kho và chọn Gửi + pin" elseif s.home then "Mở kho và bấm Gửi" else "Đến quầy kho"..dist
         elseif pin then
             objective.Text="Đang ghim"
             hint.Text=if pin.chest=="RedDrop" then (s.redArea or (s.active and "Đã có người nhặt" or "Chờ tín hiệu đỏ"))
@@ -2071,7 +2071,9 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         alert.Size=UDim2.fromOffset(width,44)
         alert.TextWrapped=true
         local tip
-        if self.full then tip="Túi thiếu chỗ. Về kho để gửi đồ."
+        if s.home and s.core then tip="Mở kho và chọn Gửi + pin."
+        elseif s.home and self.full then tip="Mở kho để gửi đồ."
+        elseif self.full then tip="Túi thiếu chỗ. Về kho để gửi đồ."
         elseif s.core then tip="Gửi pin ở quầy nhà "..s.unit.."."
         elseif inside then tip="Trong lõi có thể bị tấn công."
         elseif not pin and cells==0 then tip="Lấy đồ từ 2 rương khác nhau."
@@ -3038,10 +3040,17 @@ function Journal.new(parent,ui)
         for _,entry in ipairs(cfg.chapters[state.page].items) do state.fresh[entry.code]=nil end
     end
     function state:resize(sz,portrait)
-        self.w,self.h=if portrait then 408 else 806,if portrait then 838 else 560
+        local w,h=if portrait then 408 else 806,if portrait then 838 else 560
+        local ratio=math.min((sz.X-14)/w,(sz.Y-18)/h)
+        -- Reserve 44 screen pixels for the touch target before scaling the
+        -- remaining content. The header grows without covering the tabs.
+        if ui.input.TouchEnabled then ratio=math.min(ratio,(sz.Y-18-45)/(h-42)) end
+        scale.Scale=math.clamp(ratio,.1,1.25)
+        local extra=if ui.input.TouchEnabled then math.max(0,math.ceil(44/scale.Scale)-42) else 0
+        self.w,self.h=w,h+extra
         shell.Size=UDim2.fromOffset(self.w,self.h)
-        scale.Scale=math.clamp(math.min((sz.X-14)/self.w,(sz.Y-18)/self.h),.1,1.25)
-        if self.portrait~=portrait then
+        if self.portrait~=portrait or self.extra~=extra then
+            self.extra=extra
             self.portrait=portrait
             if overlay.Visible then self:show(self.known) end
         end
@@ -3088,18 +3097,22 @@ function Journal.new(parent,ui)
         body:ClearAllChildren()
         local narrow,width=self.portrait,self.w
         local blue=hex("68ECFF")
-        local bar=round(el(body,8,8,width-16,54,hex("14568C")),12)
-        insignia(bar,el,text,10,9)
-        bold(bar,total.." / "..#cfg.collection,153,3,103,31,18,white)
-        local track=round(el(bar,162,36,narrow and 90 or 466,9,deep),5)
+        local extra=self.extra
+        local bar=round(el(body,8,8,width-16,54+extra,hex("14568C")),12)
+        insignia(bar,el,text,10,9+extra/2)
+        bold(bar,total.." / "..#cfg.collection,153,3+extra/2,103,31,18,white)
+        local track=round(el(bar,162,36+extra/2,narrow and 90 or 466,9,deep),5)
         round(el(track,0,0,0,0,blue),5).Size=UDim2.fromScale(total/#cfg.collection,1)
-        round(btn(bar,ui.shortcut("Đóng  [J]"),width-140,6,112,42,card,white,ui.back),10)
+        local closeWidth=if extra>0 and not narrow then 140 else 112
+        local close=round(btn(bar,ui.shortcut("Đóng  [J]"),width-28-closeWidth,6,closeWidth,42+extra,card,white,ui.back),10)
+        close.Name="CloseIndex"
+        if ui.input.TouchEnabled then close.TextSize=math.clamp(math.ceil(13/scale.Scale),14,29) end
         for i,section in ipairs(cfg.chapters) do
             local current=i==self.page
             local columns=narrow and 3 or 6
             local pitch=narrow and 130 or 131
             local x=14+((i-1)%columns)*pitch
-            local button=round(btn(body,"",x,72+math.floor((i-1)/columns)*58,pitch-7,52,
+            local button=round(btn(body,"",x,72+extra+math.floor((i-1)/columns)*58,pitch-7,52,
                 current and blue or card,white,function()
                     seenPage()
                     self.page=i
@@ -3113,7 +3126,7 @@ function Journal.new(parent,ui)
             local amount=counts[i].." / "..#section.items..(if fresh then " • Mới" else "")
             bold(button,amount,0,26,pitch-7,22,13,current and deep or fresh and hex("FFDC70") or accent)
         end
-        local top=narrow and 193 or 136
+        local top=(narrow and 193 or 136)+extra
         local columns=narrow and 2 or 4
         local dx,dy=if narrow then 193 else 196,if narrow then 141 else 171
         local w,h=dx-10,dy-10
@@ -3814,8 +3827,11 @@ local orbit=require(script.Parent:WaitForChild("Inspection")).new()
 local ui=Instance.new("ScreenGui")
 ui.Name="PackHUD"
 ui.ResetOnSpawn=false
-ui.IgnoreGuiInset=true
-ui.ScreenInsets=Enum.ScreenInsets.None
+-- Let Roblox reserve the top bar and physical cutouts together. GetGuiInset
+-- alone can report zero side margins even on a notched landscape display.
+ui.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets
+ui.SafeAreaCompatibility=Enum.SafeAreaCompatibility.None
+ui.ClipToDeviceSafeArea=true
 ui.DisplayOrder=20
 ui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
 local playerGui=plr:WaitForChild("PlayerGui")
@@ -3926,8 +3942,36 @@ local curtain=el(ui,0,0,0,0,hex("030C12"))
 curtain.Size=UDim2.fromScale(1,1)
 curtain.BackgroundTransparency=.33
 curtain.Visible=false
--- Reserve the engine's top bar once for the whole panel. The pointer and
--- the grid remain in the same screen space even on phones with a cutout.
+-- The CoreGui player list draws above every ScreenGui, regardless of
+-- DisplayOrder. Suppress it only for the lifetime of the shared modal layer.
+local setInventoryVisible
+do
+    local starter=game:GetService("StarterGui")
+    local list=Enum.CoreGuiType.PlayerList
+    local restoreList=false
+    local function restore()
+        if not restoreList then return end
+        if pcall(function() starter:SetCoreGuiEnabled(list,true) end) then
+            restoreList=false
+        end
+    end
+    ui.Destroying:Connect(restore)
+    setInventoryVisible=function(open)
+        if open and not restoreList then
+            pcall(function()
+                if starter:GetCoreGuiEnabled(list) then
+                    starter:SetCoreGuiEnabled(list,false)
+                    restoreList=true
+                end
+            end)
+        elseif not open then
+            restore()
+        end
+        curtain.Visible=open
+        hud.Visible=not open
+        prompts.Enabled=not open
+    end
+end
 local panel=el(curtain,0,0,0,0,nil)
 local main=el(panel,0,0,776,544,deep)
 main.AnchorPoint=Vector2.new(.5,.5)
@@ -3937,15 +3981,15 @@ Instance.new("UICorner",main).CornerRadius=UDim.new(0,14)
 local scale=Instance.new("UIScale",main)
 local layout,layoutMode
 local function resize()
-    local sz=ui.AbsoluteSize
-    local inset,edge=guiService:GetGuiInset()
-    local available=sz-inset-edge
-    panel.Position=UDim2.fromOffset(inset.X,inset.Y)
-    panel.Size=UDim2.fromOffset(available.X,available.Y)
+    -- AbsoluteSize already excludes both insets. InputObject.Position and
+    -- the grids' AbsolutePosition share the same core-safe origin.
+    local available=ui.AbsoluteSize
+    if available.X<=0 or available.Y<=0 then return end
+    panel.Size=UDim2.fromScale(1,1)
     if layout then
         layoutMode=Layout.apply(layout,available,st and st.packLv or 1,tab)
     end
-    flight:resize(available,inset,input.TouchEnabled)
+    flight:resize(available,Vector2.zero,input.TouchEnabled)
     actionScale.Scale=math.clamp(available.X/800,.87,1)
     action.Position=UDim2.new(1,-10,0,math.max(flight.minActionY,available.Y*.53))
 end
@@ -3980,7 +4024,7 @@ local info=text(main,"",16,405,742,30,14,white)
 info.Name="PackHint"
 info.TextScaled=true
 Instance.new("UITextSizeConstraint",info).MaxTextSize=15
-local journal=Journal.new(panel,{shortcut=shortcut,cfg=cfg,el=el,text=text,btn=btn,deep=deep,card=card,slot=slot,white=white,
+local journal=Journal.new(panel,{input=input,shortcut=shortcut,cfg=cfg,el=el,text=text,btn=btn,deep=deep,card=card,slot=slot,white=white,
     dim=dim,accent=accent,art=Art,icon=icon,money=money,back=function()backJournal()end})
 local footer=el(main,0,0,354,40,nil)
 footer.Name="PackActions"
@@ -4101,7 +4145,10 @@ floatingEdge.Thickness=2
 cancelDrag=function()
     press=nil ghost.Visible=false floating.Visible=false
 end
-local toast=text(ui,"",0,0,386,48,14,gold,true)
+local toast=text(ui,"",0,0,0,48,14,gold,true)
+-- Follow the safe viewport even while a notification is already visible.
+toast.Size=UDim2.new(1,-16,0,48)
+Instance.new("UISizeConstraint",toast).MaxSize=Vector2.new(386,48)
 toast.TextWrapped=true
 Instance.new("UICorner",toast).CornerRadius=UDim.new(0,12)
 toast.AnchorPoint=Vector2.new(.5,.5) toast.Position=UDim2.fromScale(.5,.81)
@@ -4111,7 +4158,6 @@ local function say(s)
     if active then info.Text=s return end
     serial=serial+1
     local code=serial
-    toast.Size=UDim2.fromOffset(math.min(386,panel.Size.X.Offset-16),48)
     toast.Text=s toast.Visible=true
     task.delay(3,function() if serial==code then toast.Visible=false end end)
 end
@@ -4362,6 +4408,7 @@ displaySelection=function()
             end
         end
         if tab=="shop" then info.Text="Chọn giá để xem số dư trước khi mua."
+        elseif st.core and st.home then info.Text="Bấm Gửi + pin để giao pin và cất đồ."
         elseif st.core then info.Text="Đang giữ pin lõi. Về kho để giao."
         elseif st.home and not st.baseLit and #st.bag>0 then info.Text="Gửi đồ để bật đèn. Đồ vẫn ở trong kho."
         elseif st.home then info.Text="Chọn món rồi bấm Thêm để bán hoặc khóa."
@@ -4565,7 +4612,7 @@ trash.Activated:Connect(function()
         end
     end)
 end)
-local sweeping,lastOrder,mouse=false,nil,nil
+local sweeping,lastOrder=false,nil
 local pending
 stopSweep=function()
     sweeping=false lastOrder=nil pending=nil
@@ -4580,7 +4627,8 @@ show=function(k)
     action.Visible=false
     main.Visible=true index.Visible=false
     active=true tab=k page=1 sel=nil cancelDrag()
-    curtain.Visible=true hud.Visible=false toast.Visible=false prompts.Enabled=false
+    toast.Visible=false
+    setInventoryVisible(true)
     render()
 end
 close=function(tell)
@@ -4590,7 +4638,8 @@ close=function(tell)
     menu:hide()
     journal:hide()
     dismiss()
-    active=false curtain.Visible=false hud.Visible=true prompts.Enabled=true
+    active=false
+    setInventoryVisible(false)
     index.Visible=st~=nil
     sel=nil cancelDrag() scanner=nil
     if tell and st and st.key then net:FireServer("close") end
@@ -4606,7 +4655,8 @@ toggleJournal=function()
         -- Open from the island without constructing a bag behind the journal.
         active=true
         main.Visible=false index.Visible=false action.Visible=false
-        curtain.Visible=true hud.Visible=false toast.Visible=false prompts.Enabled=false
+        toast.Visible=false
+        setInventoryVisible(true)
         resize()
     end
     stopSweep()
@@ -4672,8 +4722,9 @@ input.InputBegan:Connect(function(ev,used)
     end
     if active and ev.KeyCode==Enum.KeyCode.E and not input:GetFocusedTextBox() then
         sweeping=true lastOrder=nil
-        if not mouse then mouse=input:GetMouseLocation()-guiService:GetGuiInset() end
-        quick(mouse)
+        -- Read the current pointer after rotation. Only the raw mouse uses
+        -- physical screen coordinates. Movement events already match the grid.
+        quick(input:GetMouseLocation()+guiService:GetInsetArea(Enum.ScreenInsets.None).Min)
         return
     end
     if not active and not used and (ev.KeyCode==Enum.KeyCode.F or ev.KeyCode==Enum.KeyCode.ButtonR2) then
@@ -4703,7 +4754,6 @@ local function within(ev)
 end
 input.InputChanged:Connect(function(ev)
     local isMouse=ev.UserInputType==Enum.UserInputType.MouseMovement
-    if isMouse then mouse=ev.Position end
     if modal.Visible then
         if ev.UserInputType==Enum.UserInputType.MouseWheel then
             magnify(1.16^ev.Position.Z)

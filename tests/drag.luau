@@ -16,7 +16,7 @@ local function new(class,parent)
     local obj={ClassName=class,Parent=parent,AbsolutePosition=r.Vector2.zero,
         GetAttribute=function(self,key)return self["attr"..key] end,
         SetAttribute=function(self,key,value) self["attr"..key]=value end,AbsoluteSize=r.Vector2.new(900,710),
-        Activated=signal(),InputBegan=signal(),GetPropertyChangedSignal=signal,
+        Activated=signal(),InputBegan=signal(),Destroying=signal(),GetPropertyChangedSignal=signal,
         ClearAllChildren=function() end,Destroy=function() end}
     return setmetatable(obj,{__newindex=function(self,k,v)
         rawset(self,k,v)
@@ -44,8 +44,11 @@ local rs=mock({Gear={byIcon={},chapters={},collection={},field=require("../src/s
 local input={GetFocusedTextBox=function()return nil end,InputBegan=signal(), InputChanged=signal(),InputEnded=signal(),WindowFocusReleased=signal()}
 local world=mock({GetServerTimeNow=function() return 101 end,LastCore={GetDescendants=function()return {}end,DescendantAdded=signal()},
     LastCoreDrops={GetChildren=function()return {}end,ChildAdded=signal()}})
-local services={Players={LocalPlayer=mock({PlayerGui=new("PlayerGui")})},ReplicatedStorage=rs,UserInputService=input,
-    ProximityPromptService={},GuiService={GetGuiInset=function()return r.Vector2.new(0,36),r.Vector2.zero end},RunService={RenderStepped=signal()}}
+local services={StarterGui={GetCoreGuiEnabled=function() return false end},Players={LocalPlayer=mock({PlayerGui=new("PlayerGui")})},ReplicatedStorage=rs,UserInputService=input,
+    ProximityPromptService={},GuiService={GetInsetArea=function(_,area)
+        assert(area==E.ScreenInsets.None)
+        return {Min=r.Vector2.new(-62,-58)}
+    end},RunService={RenderStepped=signal()}}
 local env=table.clone(r)
 env.Instance={new=new}
 env.game={GetService=function(_,k) return services[k] end}
@@ -115,7 +118,8 @@ planes.left.AbsoluteSize=r.Vector2.new(354,236)
 local function point(x)
     input.InputChanged.fire({UserInputType=E.UserInputType.MouseMovement,Position=r.Vector3.new(x,95,0)})
 end
-point(30)
+-- The raw pointer has a different origin than subsequent movement events.
+input.GetMouseLocation=function() return r.Vector2.new(92,153) end
 input.InputBegan.fire({KeyCode=E.KeyCode.E,UserInputType=E.UserInputType.Keyboard},false)
 assert(net.cmd.quick and net.cmd.i==1 and net.seq==1)
 point(95)

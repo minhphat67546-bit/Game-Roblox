@@ -12,6 +12,15 @@ Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (
 - Ở quầy nhà mình, chọn **Gửi + đèn**. Chỉ cần một món gửi thành công để đèn vàng trên quầy sáng. Món đồ vẫn ở trong kho.
 - Hai mảnh pin mở rương phòng máy. Qua vạch đỏ, bạn có thể mất máu. Khi ba lô thiếu chỗ hoặc đang giữ pin lõi, dùng nút **Về nhà** để xem đường đến quầy.
 
+## 0.12.2 • Sửa lỗi giao diện sau kiểm thử Studio
+
+- Ba lô, rương và chỉ đường dùng vùng an toàn của Roblox ở cả hai chiều ngang. [Xem bố cục rương](docs/UI-Bag.png) và [lời nhắc rương tiếp theo](docs/UI-Notch.png).
+- Khi ba lô hoặc Index mở, game tạm ẩn danh sách người chơi. Nếu danh sách đã tắt từ trước thì game giữ nguyên.
+- Tại quầy, khi mang pin lõi, chọn **Gửi + pin** để [giao pin và cất đồ](docs/UI-Delivery.png).
+- Nút [Đóng Index](docs/UI-Album-Phone.png) trên điện thoại cao tối thiểu 44 điểm trong các cấu hình đã thử.
+
+Ảnh trên được dựng từ bài kiểm tra giao diện. [Kết quả mô phỏng và các bước cần thử lại trong Studio](UI-TODO.md#qa-0122).
+
 ## 0.12.1 • Điện thoại chơi ngang
 
 [![Ba lô khi cầm điện thoại ngang](docs/UI-Bag.png)](docs/UI-Bag.png)

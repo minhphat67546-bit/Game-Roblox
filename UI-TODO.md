@@ -29,7 +29,7 @@ Mỗi dòng được tính một lần. Dấu tích có nghĩa là mã đã có 
 
 - **UI-01–03** · [Máy tính](docs/UI-Desktop.png) · [Điện thoại ngang](docs/UI-Landscape.png). Ảnh minh họa ghép giao diện từ bài kiểm tra với cảnh dựng căn cứ A, chưa có nút hệ thống Roblox.
 - **UI-04–05** · `tests/ui.luau` mô phỏng hai rương ngoài, xoay camera, mở rương, chuyển mục tiêu sau khi nhận pin, thay đổi vùng, ghim, bỏ ghim và đưa pin về căn cứ. Mũi tên chỉ hướng thẳng đến mục tiêu, người chơi vẫn cần tìm cửa vào.
-- **UI-06** · `scripts/check.sh` kiểm tra gói Studio và chạy 12 nhóm kiểm tra. Phần giao diện thử 12 cấu hình màn hình, gồm hai bên tai thỏ trên cùng độ phân giải 844 × 390, và 4 cấp ba lô.
+- **UI-06** · `scripts/check.sh` kiểm tra gói Studio và chạy 12 nhóm kiểm tra. Phần giao diện thử 14 cấu hình màn hình, gồm iPhone 874 × 402, Galaxy 800 × 360 và hai phía tai thỏ ở 844 × 390, và 4 cấp ba lô.
 
 ## Điện thoại trong bản 0.12.1
 
@@ -57,6 +57,25 @@ Mỗi dòng được tính một lần. Dấu tích có nghĩa là mã đã có 
 Giao diện đọc hồ sơ máy chủ sau mỗi lần cập nhật. Không có lệnh cấp thưởng từ máy người chơi hay thay đổi định dạng lưu. Đã thử `tests/inventory.luau` và `tests/ui.luau` trên bản dựng tạm dùng `src/server` và `src/shared` từ [gameplay 965da48](https://github.com/minhphat67546-bit/Game-Roblox/commit/965da48b0b151cf983ecbb83fb644080dc60d05d). Cả hai đều qua. Thử thêm `tests/outposts.luau` trên main cho việc đổi chủ và tải lại căn cứ.
 
 **Còn chờ** · Nhóm gameplay xác nhận quyền trưng bày theo bộ sưu tập cá nhân và phạm vi hiển thị. Nếu muốn khách tới thăm cũng thấy thành tích, máy chủ cần gửi cấp trưng bày 0–4 theo từng căn cứ và xóa cấp khi chủ rời máy chủ. Không cần công khai danh sách vật phẩm. Chỉ đánh dấu UI-12 sau khi thống nhất.
+
+## QA 0.12.2
+
+Đã sửa theo báo cáo Studio ngày 18/12/2026. Bản gốc thử trên main `7b4428a` và gameplay `965da48`. Các ảnh bên dưới là mô phỏng sau sửa. Cần xác nhận lại trong Studio và trên máy thật. Bốn dòng này là kiểm tra hồi quy của các mục đã có, không cộng thêm vào điểm tiến độ.
+
+| Mục | Đã kiểm tra bằng Lune | Cần thử lại trong Studio |
+|---|---|---|
+| 01 · Tai thỏ | [Rương](docs/UI-Bag.png) và [chỉ đường](docs/UI-Notch.png) ở 874 × 402 với 750 điểm ngang khả dụng, ngay cả khi `GetGuiInset()` trả 0 ở hai bên. Thử xoay trong lúc kéo, hủy lượt cũ và đặt đúng ô sau xoay. | Mở iPhone 17 Pro và chụp cả khung máy ở hai chiều. Kiểm tra nút Ba lô, cột đầu rương và cuối lời nhắc. |
+| 02 · Danh sách người chơi | Tạm ẩn riêng `PlayerList` khi mở ba lô và Index. Kiểm tra trạng thái ban đầu bật/tắt, chuyển lớp, nút đóng, bị hạ và hủy HUD. | Vào Server & Clients với 2 người rồi danh sách dài. Bấm nửa trên và dưới nút ×, kiểm tra không bật thẻ người chơi và danh sách trở lại đúng trạng thái. |
+| 03 · Nhắc giao pin | [Tại quầy A](docs/UI-Delivery.png), thử 2 túi cứu thương và Khóa pha đã khóa, tổng 10 ô. Khi `home` và `core` cùng đúng, hướng dẫn khớp nút Gửi + pin. Sau khi giao, hướng dẫn biến mất. | Mang pin đến quầy A, đổi sang Kho, gửi pin và đối chiếu số lần giao. |
+| 04 · Kích thước nút Index | [Galaxy A06](docs/UI-Album-Phone.png) ở 800 × 360. Vùng chạm Đóng khoảng 65 × 44 điểm. Nút nằm trên hàng chọn khu vực và không che thẻ. | Chạm sát bốn góc nút, kiểm tra không chuyển khu vực. |
+
+### Ghép với gameplay
+
+Đã ghép mã từ main `a859ea2` và dựng lại tệp game. Bản gameplay tiếp tục kiểm tra hai hồ sơ. Bản P1 giữ nút `RouteChoice` trong các phép thử vị trí và kích thước. Cả hai dùng `screen.AbsoluteSize` để kiểm tra vùng an toàn.
+
+- **Thông báo trên HUD.** Bảng mới dùng chiều rộng theo tỷ lệ nên phần bù bằng 0. Phép tính cũ cho chiều rộng −16. Thông báo nay có lề ít nhất 8 điểm mỗi bên, rộng tối đa 386 điểm và tự đổi theo màn hình. Đã thử xoay khi thông báo vẫn hiện.
+- **Nhặt bằng phím E.** Đọc vị trí chuột hiện tại và đổi từ tọa độ toàn màn hình sang tọa độ lưới. Bài thử dùng lề 62 điểm bên trái và 58 điểm phía trên. Khi rê tiếp, vị trí sự kiện đã ở đúng hệ tọa độ.
+- **Lumi.** Khi đứng đúng quầy và cầm pin, lời nhắc trên đảo cũng hướng người chơi mở kho và chọn Gửi + pin. Thử đóng rồi mở lại quầy trước khi giao.
 
 ## Kiểm chứng thực tế sau khi triển khai
 

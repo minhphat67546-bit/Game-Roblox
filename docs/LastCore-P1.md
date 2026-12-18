@@ -1,6 +1,6 @@
 # LastCore • Năm phút đầu
 
-**Bản thử ngày 18/12/2026.** Các mục dưới đây dùng số thứ tự trong LastCore-TODO.xlsx. Bản thử dựa trên [gameplay đã đồng bộ 0.12.1](https://github.com/minhphat67546-bit/Game-Roblox/commit/f5095db2b0ee810c5db5bca360955f145cb84ead). Chưa phát hành. Chưa có kết quả từ người chơi thật.
+**Bản thử ngày 18/12/2026.** Các mục dưới đây dùng số thứ tự trong LastCore-TODO.xlsx. Đã ghép các thay đổi [QA 0.12.2](../UI-TODO.md#qa-0122) vào bản P1. Chưa phát hành. Chưa có kết quả từ người chơi thật.
 
 ## Tiến độ
 
@@ -15,7 +15,7 @@
 | 14 | Qua mô phỏng | Nhặt tất cả chỉ lấy đồ đã soi ở thời điểm bấm và còn vừa. Thử túi còn một ô, lệnh trùng, hết đợt, sai rương, hai người tranh pin và nhặt pin rơi giữa lúc soi. |
 | 15 | Qua mô phỏng | Chỉ đường về đúng quầy khi đủ hai mảnh trong chuyến bật đèn, túi kẹt hoặc có pin lõi. Có thể chọn Tìm tiếp. Mũi tên chỉ hướng thẳng, người chơi tự di chuyển và tránh vật cản. |
 | 16 | Chờ thử hai máy | Máy chủ chặn va chạm nếu người ra đòn hoặc người nhận ở trong vạch xanh, kể cả trên vạch. Đã kiểm tra cả hai phía và va chạm bình thường bên ngoài. |
-| 17 | Chờ điện thoại thật | Đã thử 12 cấu hình màn hình, 4 cấp túi, hai phía tai thỏ và nút đổi đường. Với 8 hồ sơ lúc có bão, thử lần lượt phản hồi HUD ở 568 × 320 và trường hợp ảnh thu nhỏ lẫn mô hình 3D không tải. |
+| 17 | Chờ điện thoại thật | Đã thử 14 cấu hình màn hình, 4 cấp túi, hai phía tai thỏ và nút đổi đường. Với 8 hồ sơ lúc có bão, thử lần lượt phản hồi HUD ở 568 × 320 và trường hợp ảnh thu nhỏ lẫn mô hình 3D không tải. |
 | 18 | Đã có phiếu, chờ 5 lượt | Chưa có người tham gia. Dùng phiếu bên dưới sau khi kiểm tra trên máy thật. |
 
 ## Trình tự thử
@@ -67,6 +67,6 @@ Ba trường phân loại lần lượt là loại điều khiển (`Touch`, `Ke
 
 ## Kiểm tra kỹ thuật
 
-- `python3 scripts/build.py` và `bash scripts/check.sh` kiểm tra bản đóng gói. Tệp XML ngoài phần mã giữ nguyên so với main `7b4428a`.
+- `python3 scripts/build.py` và `bash scripts/check.sh` kiểm tra bản đóng gói. Tệp XML ngoài phần mã giữ nguyên so với main `a859ea2`.
 - `tests/milestones.luau`, `tests/onboarding.luau`, `tests/journey.luau`, `tests/outposts.luau` và `tests/ui.luau` kiểm tra các tình huống trên bằng Lune. Thử vị trí dùng tọa độ bản đồ thật và di chuyển giả lập. Chưa đo thời gian tự tìm đường của người chơi.
 - `lune run tests/soak.luau 1209 128` đã qua 19.593 lệnh ngẫu nhiên trên 128 hồ sơ, gồm cả nhặt hàng loạt. `tests/timeline.luau` chạy chín chu kỳ với tám người, hai LC79, hai lần giao pin và một đợt tiếp tế.

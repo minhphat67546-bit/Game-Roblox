@@ -275,9 +275,9 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local near=d and d<=9
         local dist=d and (" · "..math.ceil(d).." stud") or ""
         local open=if not canOpen then "Đi tới mặt trước rương" elseif touch then "Giữ nút Lục tìm" else "Giữ E để mở rương"
-        if self.returning then
+        if self.returning or (s.home and s.core) then
             objective.Text=if s.core then "Giao pin về nhà "..s.unit else "Về nhà "..s.unit
-            hint.Text=if s.home then "Mở kho và bấm Gửi" else "Đến quầy kho"..dist
+            hint.Text=if s.home and s.core then "Mở kho và chọn Gửi + pin" elseif s.home then "Mở kho và bấm Gửi" else "Đến quầy kho"..dist
         elseif pin then
             objective.Text="Đang ghim"
             hint.Text=if pin.chest=="RedDrop" then (s.redArea or (s.active and "Đã có người nhặt" or "Chờ tín hiệu đỏ"))
@@ -323,7 +323,9 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         alert.Size=UDim2.fromOffset(width,44)
         alert.TextWrapped=true
         local tip
-        if self.full then tip="Túi thiếu chỗ. Về kho để gửi đồ."
+        if s.home and s.core then tip="Mở kho và chọn Gửi + pin."
+        elseif s.home and self.full then tip="Mở kho để gửi đồ."
+        elseif self.full then tip="Túi thiếu chỗ. Về kho để gửi đồ."
         elseif s.core then tip="Gửi pin ở quầy nhà "..s.unit.."."
         elseif inside then tip="Trong lõi có thể bị tấn công."
         elseif not pin and cells==0 then tip="Lấy đồ từ 2 rương khác nhau."
