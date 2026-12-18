@@ -24,13 +24,23 @@ local cfg = {
         "..YYY.RR/.Y..YYSS/.YYYYYYB/.YOYYOYB/.YYOOYYB/.YOOYOYB/.YOYYOYB/.OOOOOOB",
         "......WW/.....WCB/....WCB./...WCB../G.WCB.../.GCB..../.OG...../Y..G....",
         "...CC.../..CWGC../..GWCG../...GC.../..YBBY../...CS.../...CS.../...C....",
-        "...YY.../..YWWY../.YY..YY./.O.CC.O./..YCCY../...OO.../..Y..Y../.Y....Y."},
+        "...YY.../..YWWY../.YY..YY./.O.CC.O./..YCCY../...OO.../..Y..Y../.Y....Y.",
+        "......WW/.....WSB/....WCSB/...WCSB./.Y.CSB../..YYB.../.BYY.Y../BB......"},
     palette={O="D46B31",Y="FFD064",B="374759",W="F2F7F4",S="99B5BC",G="4DB590",C="8CEDE9",R="D34745"},
     lead=0.55,
     scan={0.65,1.15,1.95,3.1,4.6,6.5},
     packFee={2000,8000,24500},
     baseFee={1800,7000,23000},
-    weapons={{"Kiếm sao",1400,14},{"Trượng băng",8100,15},{"Cung nhật thực",32000,16}}
+    weapons={
+        {"Kiếm sao",1400,14,30,400,2,1},
+        {"Trượng băng",8100,15,35,1200,2,2},
+        {"Cung nhật thực",32000,16,40,3000,3,3},
+        {"Dao găm",0,17,20,100,1,0},
+    },
+    repairMaterials={
+        ["Dây đồng"]=true,["Ốc titan"]=true,["Tấm hợp kim"]=true,["Vải cách nhiệt"]=true,
+        ["Mạch nguồn"]=true,["Cảm biến"]=true,["Bộ lọc khí"]=true,["Mô-tơ nhỏ"]=true,
+    }
 }
 
 cfg.drops = {}
@@ -78,6 +88,33 @@ function cfg.salePlan(items,below)
         end
     end
     return plan
+end
+
+cfg.starterWeapon = 4
+
+function cfg.repairPlan(weaponId,dur,bag,vault)
+    local spec=cfg.weapons[weaponId]
+    if not spec then return nil end
+    local maxDur,baseCash,maxMats=spec[4],spec[5],spec[6]
+    local cur=if type(dur)=="number" then math.clamp(math.floor(dur),0,maxDur) else maxDur
+    local missing=maxDur-cur
+    local picks={}
+    for _,pair in ipairs({{"bag",bag},{"vault",vault}}) do
+        local src,arr=pair[1],pair[2]
+        if type(arr)=="table" then
+            for i,it in ipairs(arr) do
+                if not it.locked and cfg.repairMaterials[it.name] then
+                    table.insert(picks,{src=src,i=i,name=it.name})
+                end
+            end
+        end
+    end
+    if missing<=0 then
+        return {needed=false,cur=cur,max=maxDur,missing=0,cash=0,mats=0,have=#picks,picks=picks}
+    end
+    local cash=math.max(20,math.ceil(baseCash*missing/maxDur))
+    local mats=math.max(1,math.ceil(maxMats*missing/maxDur))
+    return {needed=true,cur=cur,max=maxDur,missing=missing,cash=cash,mats=mats,have=#picks,picks=picks}
 end
 
 cfg.showcaseMin = 50000

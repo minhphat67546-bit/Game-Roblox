@@ -117,11 +117,21 @@ local function updateAction()
     local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
     action.Visible=st~=nil and not active and root~=nil
     if not action.Visible then return end
-    local style=cfg.field.action(root.Position,st.weapon)
+    local weaponId=st.weapon or 0
+    local spec=weaponId>0 and cfg.weapons[weaponId]
+    local curDur=if spec and st.durability and type(st.durability[tostring(weaponId)])=="number"
+        then math.clamp(math.floor(st.durability[tostring(weaponId)]),0,spec[4])
+        elseif spec then spec[4] else 0
+    local broken=spec~=nil and curDur<=0
+    local inCore=cfg.field.inCore(root.Position)
+    local style=cfg.field.action(root.Position,weaponId,broken)
     local remaining=math.max(0,ready-workspace:GetServerTimeNow())
-    local color=hex(style.color)
+    local color=if broken and inCore then red else hex(style.color)
     local suffix=input.TouchEnabled and "" or "   [F]"
-    action.Text=remaining>0 and string.format("%.1f s",remaining) or style.label..suffix
+    local labelText=if broken and inCore then "Hỏng • Đấm"
+        elseif spec and inCore then style.label.." ("..curDur..")"
+        else style.label
+    action.Text=remaining>0 and string.format("%.1f s",remaining) or labelText..suffix
     action.TextColor3=remaining>0 and dim or color
     action.BackgroundColor3=style.damage>0 and hex("542431") or card
     refill.BackgroundColor3=color
@@ -577,7 +587,7 @@ displaySelection=function()
         local help=if tab=="safe" then "Chọn món rồi bấm Thêm để khóa hoặc bỏ."
             elseif tab=="vault" then "Về quầy căn cứ "..st.unit.." để chuyển đồ."
             elseif input.TouchEnabled then "Chạm để nhặt nhanh  •  Kéo để chọn ô"
-            else "Kéo thả  •  E nhặt  •  Chuột phải hủy"
+            else "Kéo thả  •  Nhấp đúp / E nhặt  •  Chuột phải hủy"
         if tab=="loot" and st.key:match("^Outer_") and st.cells<2 then
             if flight.visited[st.key] then help="Đã nhận 1 mảnh pin! Tìm rương khác nhé."
             elseif #st.loot==0 and st.scan then help="Chờ kính lúp soi xong món đầu tiên."
@@ -733,10 +743,10 @@ trash.Activated:Connect(function()
         end
     end)
 end)
-local sweeping,lastOrder,mouse=false,nil,nil
+local sweeping,lastOrder,mouse,lastClick=false,nil,nil,nil
 local pending
 stopSweep=function()
-    sweeping=false lastOrder=nil pending=nil
+    sweeping=false lastOrder=nil pending=nil lastClick=nil
     table.clear(queue)
 end
 show=function(k)
@@ -898,6 +908,7 @@ input.InputChanged:Connect(function(ev)
     if isMouse and sweeping then quick(ev.Position) return end
     if not sel or not within(ev) then return end
     if not press.last and (ev.Position-press.pos).Magnitude<5 then return end
+    lastClick=nil
     press.last=ev.Position
     preview(ev.Position)
 end)
@@ -912,6 +923,22 @@ input.InputEnded:Connect(function(ev)
         and ev.UserInputState~=Enum.UserInputState.Cancel then
         lastOrder=nil
         quick(ev.Position)
+    elseif active and tab=="loot" and not modal.Visible and not menu.overlay.Visible and not journal.overlay.Visible
+        and sel and sel.src=="loot" and ev.UserInputType==Enum.UserInputType.MouseButton1
+        and ev.UserInputState~=Enum.UserInputState.Cancel then
+        local g,x,y=cursor(ev.Position)
+        local _,it
+        if g and g.k=="loot" then _,it=at(g,x,y) end
+        local now=os.clock()
+        if it and lastClick and lastClick.order==it.order and (now-lastClick.time)<=0.4 and (ev.Position-lastClick.pos).Magnitude<=12 then
+            lastClick=nil
+            lastOrder=nil
+            quick(ev.Position)
+        elseif it then
+            lastClick={order=it.order,time=now,pos=ev.Position}
+        else
+            lastClick=nil
+        end
     end
     cancelDrag()
 end)

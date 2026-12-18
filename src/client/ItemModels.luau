@@ -121,6 +121,14 @@ local function nativeModel(id)
             shape(v(.035,2.15,.035),cf(0,s*1.07,.65),ivory,nil,true)
         end
         shape(v(.27,.27,.27),cf(0,0,-.15)*rot(.7,0,0),"D99BFF",nil,true)
+    elseif id==17 then
+        shape(v(.16,.78,.16),cf(0,-.04,0),dark)
+        shape(v(.24,.2,.24),cf(0,-.46,0),gold,Enum.PartType.Ball)
+        shape(v(.68,.12,.22),cf(0,.36,0),gold)
+        shape(v(.2,.1,.26),cf(0,.38,0)*rot(0,0,.785),"8CE8FF",nil,true)
+        shape(v(.22,1.18,.08),cf(0,1.02,0),"C6DCE3")
+        shape(v(.06,1.12,.11),cf(0,1.02,0),ivory,nil,true)
+        shape(v(.18,.18,.08),cf(0,1.62,0)*rot(0,0,.785),ivory,nil,true)
     elseif id==76 then
         disk(1.44,.3,cf(),gold)
         disk(1.32,.32,cf(),dark)
@@ -182,7 +190,7 @@ local function equipWeapon(model,hand,weapon)
     grip.Size=Vector3.new(.1,.1,.1)
     grip.Transparency=1
     grip.CanCollide,grip.CanQuery,grip.CanTouch,grip.Massless=false,false,false,true
-    local offset=CFrame.new(0,-hand.Size.Y*.34,-.36)*CFrame.Angles(weapon==1 and -.92 or -.28,0,0)
+    local offset=CFrame.new(0,-hand.Size.Y*.34,-.36)*CFrame.Angles((weapon==1 or weapon==4) and -.92 or -.28,0,0)
     grip.CFrame=hand.CFrame*offset
     model:PivotTo(grip.CFrame)
     for _,part in model:GetChildren() do
@@ -204,7 +212,7 @@ function Art.swing(uid,weapon)
     local model=char and char:FindFirstChild("HeldRelic")
     local joint=model and model:FindFirstChild("Swing")
     if not joint then return end
-    local turn=if weapon==1 then CFrame.Angles(-.65,.9,0) else CFrame.Angles(-.32,0,0)
+    local turn=if weapon==4 then CFrame.Angles(-.5,.85,0) elseif weapon==1 then CFrame.Angles(-.65,.9,0) else CFrame.Angles(-.32,0,0)
     local info=TweenInfo.new(.14,Enum.EasingStyle.Quad,Enum.EasingDirection.Out,0,true)
     game:GetService("TweenService"):Create(joint,info,{C0=joint.C0*turn}):Play()
 end

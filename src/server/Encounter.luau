@@ -18,7 +18,8 @@ return function(profiles,alive,net,send,makeDrop)
         if not p or p.dead or p.exiting or p.search or now < (p.nextAction or 0) then return end
         local root = alive(player)
         if not root or root.Parent ~= p.character then return end
-        local action = Field.action(root.Position,p.weapon)
+        local activeWeapon = Loot.activeWeapon(p)
+        local action = Field.action(root.Position,activeWeapon)
         local candidates = {}
         for other,profile in pairs(profiles) do
             if other~=player and not profile.dead and not profile.exiting then
@@ -61,8 +62,17 @@ return function(profiles,alive,net,send,makeDrop)
             local before = hum.Health
             hum:TakeDamage(action.damage)
             feedback = target.DisplayName.."  −"..math.ceil(before-hum.Health).." HP"
+            if activeWeapon > 0 then
+                local cur,_,broke = Loot.wearWeapon(p)
+                if broke then
+                    feedback = feedback.." • "..action.label.." đã hỏng!"
+                elseif cur <= 4 then
+                    feedback = feedback.." • Độ bền "..cur
+                end
+                send(player)
+            end
         end
         net:FireAllClients({effect="strike",from=root.Position,to=position,actor=player.UserId,
-            target=target.UserId,ready=p.nextAction,weapon=action==Field.outside and -1 or p.weapon,msg=feedback})
+            target=target.UserId,ready=p.nextAction,weapon=action==Field.outside and -1 or activeWeapon,msg=feedback})
     end
 end

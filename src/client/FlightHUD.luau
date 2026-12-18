@@ -276,9 +276,15 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             alert.Visible=true
         end
         -- The strip is reserved for a single message. Events take priority.
+        local weaponSpec=s.weapon and s.weapon>0 and cfg.weapons[s.weapon]
+        local weaponDur=if weaponSpec and s.durability and type(s.durability[tostring(s.weapon)])=="number"
+            then math.clamp(math.floor(s.durability[tostring(s.weapon)]),0,weaponSpec[4])
+            elseif weaponSpec then weaponSpec[4] else nil
         local tip
         if used>=total then tip="Túi đầy! Về kho hoặc cất đồ."
         elseif s.core then tip="Về quầy kho để giao pin nhé!"
+        elseif weaponDur==0 then tip="Vũ khí đã hỏng! Sửa tại quầy Nâng cấp."
+        elseif weaponDur and weaponDur<=4 then tip="Vũ khí sắp hỏng ("..weaponDur.."/"..weaponSpec[4].."). Nhớ sửa ở căn cứ."
         elseif inside then tip="Trong lõi có thể bị tấn công."
         elseif not pin and cells==0 then tip="Lấy đồ từ 2 rương khác nhau."
         elseif not pin and cells==1 then tip="Giỏi lắm! Tìm thêm 1 rương."

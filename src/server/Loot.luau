@@ -48,7 +48,50 @@ local function put(arr,k,it,autoTurn,p)
     return true
 end
 function M.new()
-    return {cash=0,discovered={},autoPack=false,packLv=1,baseLv=1,owned={},weapon=0,scans={},bag={},safe={},vault={},opened={},seq=0,cells=0,delivered=0,core=false}
+    local starter=cfg.starterWeapon
+    local key=tostring(starter)
+    return {cash=0,discovered={},autoPack=false,packLv=1,baseLv=1,owned={[key]=true},weapon=starter,durability={[key]=cfg.weapons[starter][4]},scans={},bag={},safe={},vault={},opened={},seq=0,cells=0,delivered=0,core=false}
+end
+function M.ensureWeapons(p)
+    p.owned=p.owned or {}
+    p.durability=p.durability or {}
+    local starter=cfg.starterWeapon
+    local starterKey=tostring(starter)
+    local hadOther=next(p.owned)~=nil or (p.weapon and p.weapon~=0)
+    p.owned[starterKey]=true
+    if not hadOther then p.weapon=starter end
+    for id,spec in ipairs(cfg.weapons) do
+        local k=tostring(id)
+        if p.owned[k] or p.weapon==id then
+            local cur=p.durability[k]
+            p.durability[k]=if type(cur)=="number" then math.clamp(math.floor(cur),0,spec[4]) else spec[4]
+        end
+    end
+end
+function M.weaponDurability(p,id)
+    local spec=cfg.weapons[id]
+    if not spec then return 0,0 end
+    local maxDur=spec[4]
+    local cur=p and p.durability and p.durability[tostring(id)]
+    if type(cur)~="number" then return maxDur,maxDur end
+    return math.clamp(math.floor(cur),0,maxDur),maxDur
+end
+function M.activeWeapon(p)
+    if not p or not p.weapon or p.weapon==0 then return 0 end
+    local cur=M.weaponDurability(p,p.weapon)
+    return cur>0 and p.weapon or 0
+end
+function M.wearWeapon(p)
+    local id=M.activeWeapon(p)
+    if id==0 then return 0,0,false end
+    local spec=cfg.weapons[id]
+    local k=tostring(id)
+    p.durability=p.durability or {}
+    local cur=M.weaponDurability(p,id)
+    local nextDur=math.max(0,cur-1)
+    p.durability[k]=nextDur
+    p.seq=p.seq+1
+    return nextDur,spec[4],nextDur==0
 end
 -- Only verified acquisitions and existing inventory grant journal entries.
 -- Keys are stable LC codes so this also works with DataStore dictionaries.
@@ -334,15 +377,47 @@ function M.manage(p,op,cmd,home,seq,t)
     end
     if home and op=="weapon" and integer(cmd) and cfg.weapons[cmd] then
         local data=cfg.weapons[cmd]
+        local key=tostring(cmd)
         if p.weapon==cmd then return false,"Đã trang bị." end
-        if not p.owned[tostring(cmd)] then
+        if not p.owned[key] then
             if p.cash<data[2] then return false,"Còn thiếu "..(data[2]-p.cash).." xu." end
             p.cash=p.cash-data[2]
-            p.owned[tostring(cmd)]=true
+            p.owned[key]=true
+            p.durability=p.durability or {}
+            p.durability[key]=data[4]
         end
         p.weapon=cmd
         p.seq=p.seq+1
-        return true,"Đã trang bị "..data[1]..". Giữ thêm "..cmd.." món đắt nhất khi bị hạ."
+        local cur,maxDur=M.weaponDurability(p,cmd)
+        local keepCount=data[7] or 0
+        if cur<=0 then
+            return true,"Đã trang bị "..data[1].." (Đang hỏng 0/"..maxDur..", hãy sửa để dùng)."
+        end
+        local extra=keepCount>0 and ("Giữ thêm "..keepCount.." món đắt nhất khi bị hạ.") or "Vũ khí khởi đầu gọn nhẹ."
+        return true,"Đã trang bị "..data[1]..". "..extra
+    end
+    if home and op=="repair" and integer(cmd) and cfg.weapons[cmd] then
+        local data=cfg.weapons[cmd]
+        local key=tostring(cmd)
+        if not p.owned[key] and p.weapon~=cmd then return false,"Bạn chưa sở hữu vũ khí này." end
+        local plan=cfg.repairPlan(cmd,M.weaponDurability(p,cmd),p.bag,p.vault)
+        if not plan or not plan.needed then return false,"Vũ khí đang ở độ bền tối đa." end
+        if p.cash<plan.cash then return false,"Còn thiếu "..(plan.cash-p.cash).." xu." end
+        if plan.have<plan.mats then return false,"Cần "..plan.mats.." vật liệu chưa khóa trong Ba lô hoặc Kho." end
+        local byContainer={bag={},vault={}}
+        for n=1,plan.mats do
+            local pick=plan.picks[n]
+            table.insert(byContainer[pick.src],pick.i)
+        end
+        for src,indices in pairs(byContainer) do
+            table.sort(indices,function(a,b) return a>b end)
+            for _,idx in ipairs(indices) do table.remove(p[src],idx) end
+        end
+        p.cash=p.cash-plan.cash
+        p.durability=p.durability or {}
+        p.durability[key]=plan.max
+        p.seq=p.seq+1
+        return true,"Đã sửa "..data[1].." ("..plan.max.."/"..plan.max..")  •  −"..plan.cash.." xu, −"..plan.mats.." vật liệu."
     end
     if op=="discard" and integer(cmd) and p.bag[cmd] then
         if p.bag[cmd].locked then return false,"Mở khóa trước khi bỏ." end
@@ -415,7 +490,8 @@ function M.loss(p,inside)
     end
     if #d.items==0 and not d.core then return nil end
     table.sort(d.items,function(a,b) return a.value>b.value end)
-    for i=1,math.min(#d.items,p.weapon) do table.insert(keep,table.remove(d.items,1)) end
+    local keepCount=cfg.weapons[p.weapon] and cfg.weapons[p.weapon][7] or 0
+    for i=1,math.min(#d.items,keepCount) do table.insert(keep,table.remove(d.items,1)) end
     -- With every risky item protected, keep indices stable for cached tiles.
     if #d.items==0 and not d.core then return nil end
     p.bag=keep
@@ -448,7 +524,7 @@ end
 function M.view(p,world,t)
     local slot,on,reset,coreNext=M.clock(t)
     if p.previousLayout and p.previousLayout.seq~=p.seq then p.previousLayout=nil end
-    local s={discovered=p.discovered,autoPack=p.autoPack,canUndo=p.previousLayout~=nil,cash=p.cash,packLv=p.packLv,baseLv=p.baseLv,weapon=p.weapon,owned=p.owned,bag=p.bag,safe=p.safe,vault=p.vault,seq=p.seq,core=p.core,cells=p.cells,delivered=p.delivered,
+    local s={discovered=p.discovered,autoPack=p.autoPack,canUndo=p.previousLayout~=nil,cash=p.cash,packLv=p.packLv,baseLv=p.baseLv,weapon=p.weapon,owned=p.owned,durability=p.durability,bag=p.bag,safe=p.safe,vault=p.vault,seq=p.seq,core=p.core,cells=p.cells,delivered=p.delivered,
         active=on,reset=reset,coreNext=coreNext,claimed={}}
     for _,boxes in ipairs({world,p.opened}) do
         for key,b in pairs(boxes) do

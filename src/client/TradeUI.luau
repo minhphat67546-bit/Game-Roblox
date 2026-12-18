@@ -34,7 +34,7 @@ function TradeUI.new(parent,ui)
     local scale=Instance.new("UIScale",body)
     local canvas=ui.el(body,0,0,880,424,nil)
     local self={body=body}
-    local state,mode,selection,source,page,confirm,pending,notice
+    local state,mode,selection,source,page,confirm,confirmRepair,pending,notice
     local below,draw
     local function box(p,x,y,w,h,c,r)
         return rounded(ui.el(p,x,y,w,h,c),r or 12)
@@ -65,7 +65,7 @@ function TradeUI.new(parent,ui)
     end
     local function choose(id)
         selection=id
-        confirm,notice=false,nil
+        confirm,confirmRepair,notice=false,false,nil
         draw()
     end
     local function filter(grade)
@@ -167,11 +167,29 @@ function TradeUI.new(parent,ui)
         local offers={}
         if gear then
             for i,row in ipairs(cfg.weapons) do
-                local owned=state.owned[tostring(i)] or state.weapon==i
+                local key=tostring(i)
+                local owned=state.owned[key] or state.weapon==i
+                local maxDur=row[4]
+                local curDur=if state.durability and type(state.durability[key])=="number"
+                    then math.clamp(math.floor(state.durability[key]),0,maxDur) else maxDur
+                local plan=owned and cfg.repairPlan(i,curDur,state.bag,state.vault) or nil
+                local equipped=state.weapon==i
+                local broken=curDur<=0
+                local keep=row[7] or 0
                 local damage=cfg.field.combat[i].damage
-                table.insert(offers,{name=row[1],art={icon=row[3]},tone=mint,
-                    desc=damage.." sát thương   •   Giữ "..i.." món",
-                    amount=owned and 0 or row[2],disabled=state.weapon==i and "Đang dùng" or nil,op="weapon",cmd=i})
+                local keepText=if keep>0 then ("  •  Giữ "..keep.." món") else ""
+                local desc=damage.." ST"..keepText.."  •  Bền "..curDur.."/"..maxDur
+                local badge=if equipped then (broken and "Hỏng!" or "Đang dùng")
+                    elseif owned then (broken and "Hỏng!" or "Đã có")
+                    else money(row[2]).." xu"
+                if equipped and plan and plan.needed then
+                    table.insert(offers,{name=row[1],art={icon=row[3]},tone=broken and red or mint,desc=desc,
+                        badge=badge,broken=broken,amount=plan.cash,repair=plan,op="repair",cmd=i})
+                else
+                    table.insert(offers,{name=row[1],art={icon=row[3]},tone=broken and owned and red or mint,desc=desc,
+                        badge=badge,broken=broken,amount=owned and 0 or row[2],repair=plan,
+                        disabled=equipped and "Đang dùng" or nil,op="weapon",cmd=i})
+                end
             end
         else
             for i,k in ipairs({"pack","base"}) do
@@ -187,19 +205,21 @@ function TradeUI.new(parent,ui)
             end
         end
         selection=selection or 1
+        local compact=gear and #offers>3
         for i,o in ipairs(offers) do
-            local height=gear and 64 or 100
+            local height=if compact then 51 elseif gear then 64 else 100
+            local gap=compact and 4 or 8
             local selected=selection==i
-            local b=button(p,"Upgrade"..i,"",16,145+(i-1)*(height+8),488,height,selected and hex("22495B") or slot,
+            local b=button(p,"Upgrade"..i,"",16,145+(i-1)*(height+gap),488,height,selected and hex("22495B") or slot,
                 paper,function() choose(i) end)
             if selected then edge(b,mint,2.5) end
-            local size=gear and 52 or 82
+            local size=if compact then 42 elseif gear then 52 else 82
             image(b,o.art,14,(height-size)/2,size)
             local left=size+28
-            label(b,o.name,left,height/2-30,225,32,21,paper)
-            label(b,o.desc,left,height/2+1,270,27,14,muted)
-            local price=o.disabled or (o.amount==0 and "Đã có" or money(o.amount).." xu")
-            label(b,price,356,0,122,height,16,o.disabled and muted or amber,true)
+            label(b,o.name,left,compact and 3 or (height/2-30),225,compact and 24 or 32,compact and 18 or 21,paper)
+            label(b,o.desc,left,compact and 27 or (height/2+1),286,compact and 22 or 27,compact and 13 or 14,o.broken and red or muted)
+            local price=o.badge or o.disabled or (o.amount==0 and "Đã có" or money(o.amount).." xu")
+            label(b,price,356,0,122,height,16,o.broken and red or ((o.disabled or o.badge=="Đang dùng" or o.badge=="Đã có") and muted or amber),true)
         end
         return offers[selection]
     end
@@ -246,33 +266,82 @@ function TradeUI.new(parent,ui)
             local amount=offer.amount
             local after=state.cash+(sell and amount or -amount)
             local positive=after>=0
+            local repairing=offer.op=="repair" and offer.repair
+            local altRepair=offer.op=="weapon" and offer.repair and offer.repair.needed and offer.repair
+            local revision=state.seq
             local function row(y,caption,s,color)
                 label(pane,caption,18,y,143,29,15,muted)
                 label(pane,s,160,y,166,29,16,color,true)
             end
-            row(187,sell and "Nhận được" or "Chi phí",money(amount).." xu",amber)
-            row(218,positive and "Số dư mới" or "Còn thiếu",money(math.abs(after)).." xu",positive and mint or red)
-            local disabled=offer.disabled or (not positive and "Chưa đủ xu")
-            local verb=if below then "Bán "..offer.count.." món" elseif sell then "Bán món này" elseif offer.op~="weapon" then "Nâng cấp"
-                elseif amount==0 then "Trang bị" else "Mua vũ khí"
-            if source=="weapons" then hint="Khi bị hạ, bạn giữ các món đắt nhất." end
+            local disabled
+            local verb
+            if repairing then
+                local haveMats=repairing.have>=repairing.mats
+                row(187,"Chi phí sửa",money(amount).." xu + "..repairing.mats.." VL",amber)
+                row(218,"Vật liệu",repairing.have.." / "..repairing.mats.." có sẵn",haveMats and mint or red)
+                disabled=offer.disabled or (not haveMats and "Thiếu vật liệu") or (not positive and "Chưa đủ xu")
+                verb="Sửa vũ khí"
+                hint="Dùng xu và vật liệu chưa khóa trong Ba lô hoặc Kho."
+            else
+                row(187,sell and "Nhận được" or "Chi phí",money(amount).." xu",amber)
+                if altRepair then
+                    local enoughCash=state.cash>=altRepair.cash
+                    local enoughMats=altRepair.have>=altRepair.mats
+                    local canFix=enoughCash and enoughMats
+                    local fixText=if pending then "Đang xử lý…"
+                        elseif confirmRepair then "Xác nhận sửa ("..money(altRepair.cash).." xu + "..altRepair.mats.." VL)"
+                        elseif not enoughCash then "Sửa: thiếu "..money(altRepair.cash-state.cash).." xu"
+                        elseif not enoughMats then "Sửa: cần "..altRepair.mats.." VL (có "..altRepair.have..")"
+                        else "Sửa vũ khí ("..money(altRepair.cash).." xu + "..altRepair.mats.." VL)"
+                    local rb=button(pane,"RepairWeapon",fixText,12,217,320,31,
+                        canFix and (confirmRepair and hex("FF996E") or slot) or navy,canFix and paper or muted,function()
+                            if not canFix or revision~=state.seq then return end
+                            if not confirmRepair then
+                                confirmRepair,confirm,notice=true,false,nil
+                                draw()
+                                return
+                            end
+                            pending=offer
+                            confirmRepair=false
+                            draw()
+                            ui.send("repair",offer.cmd,revision)
+                            task.delay(3,function()
+                                if pending~=offer then return end
+                                pending=nil
+                                notice="Chưa có phản hồi. Hãy kiểm tra số dư."
+                                draw()
+                            end)
+                        end)
+                    rb.TextSize=14
+                    rb.AutoButtonColor=canFix and not pending
+                else
+                    row(218,positive and "Số dư mới" or "Còn thiếu",money(math.abs(after)).." xu",positive and mint or red)
+                end
+                disabled=offer.disabled or (not positive and "Chưa đủ xu")
+                verb=if below then "Bán "..offer.count.." món" elseif sell then "Bán món này" elseif offer.op~="weapon" then "Nâng cấp"
+                    elseif amount==0 then "Trang bị" else "Mua vũ khí"
+                if source=="weapons" then
+                    hint=if altRepair then "Có thể trang bị ngay hoặc sửa bằng xu và vật liệu." else "Khi bị hạ, bạn giữ các món đắt nhất."
+                end
+            end
             if sell and offer.disabled then hint="Mở khóa trong ba lô trước khi bán." end
             if confirm then hint="Kiểm tra lại món và số xu trước khi xác nhận." end
+            if confirmRepair then hint="Sẽ trừ xu và vật liệu chưa khóa trong Ba lô hoặc Kho." end
             if below then hint="Bán trên mọi trang của ngăn này. Giữ đồ khóa." end
             local action=if pending then "Đang xử lý…" elseif disabled then disabled elseif confirm then
-                (if below then "Xác nhận bán "..offer.count.." món" elseif sell then "Xác nhận bán" else "Xác nhận mua") else verb
-            local revision=state.seq
+                (if below then "Xác nhận bán "..offer.count.." món" elseif sell then "Xác nhận bán" elseif repairing then "Xác nhận sửa" else "Xác nhận mua") else verb
             local b=button(pane,"TradeAction",action,12,254,320,56,disabled and slot or confirm and hex("FF996E") or accent,
                 disabled and muted or ink,function()
                     if disabled or revision~=state.seq then return end
                     if not confirm and (sell or amount>0) then
                         confirm=true
+                        confirmRepair=false
                         notice=nil
                         draw()
                         return
                     end
                     pending=offer
-                    confirm=false
+                    confirm,confirmRepair=false,false
                     draw()
                     ui.send(offer.op,offer.cmd,revision)
                     task.delay(3,function()
@@ -299,19 +368,19 @@ function TradeUI.new(parent,ui)
     end
     function self:hide()
         body.Visible=false
-        pending,confirm,state=nil,false,nil
+        pending,confirm,confirmRepair,state=nil,false,false,nil
     end
     function self:update(data,opening)
         if opening then
             below=nil
             mode=data.stall
             source=mode=="sell" and "bag" or "storage"
-            selection,page,confirm,pending,notice=nil,1,false,nil,nil
+            selection,page,confirm,confirmRepair,pending,notice=nil,1,false,false,nil,nil
             body.Visible=true
         elseif not body.Visible then return
         elseif data.seq~=state.seq or data.event=="notice" or data.event=="moved" then
             if below and pending and data.event=="moved" then below,page=nil,1 end
-            confirm,pending=false,nil
+            confirm,confirmRepair,pending=false,false,nil
             if mode=="sell" then selection=nil end
             notice=data.msg
         else return end
