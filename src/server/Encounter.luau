@@ -22,7 +22,7 @@ return function(profiles,alive,net,send,makeDrop)
         local action = Field.action(root.Position,activeWeapon)
         local candidates = {}
         for other,profile in pairs(profiles) do
-            if other~=player and not profile.training and not profile.dead and not profile.exiting then
+            if other~=player and not profile.aboard and not profile.world and not profile.redeeming and not profile.training and not profile.dead and not profile.exiting then
                 local target = alive(other)
                 if target and target.Parent==profile.character and not target.Parent:FindFirstChildOfClass("ForceField") then
                     table.insert(candidates,{root=target,player=other,profile=profile})

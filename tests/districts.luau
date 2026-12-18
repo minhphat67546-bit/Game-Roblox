@@ -122,14 +122,14 @@ services.Players.LocalPlayer.Character.FindFirstChild=services.Players.LocalPlay
 local signal={Connect=function()end}
 local art={Parent=map,GetDescendants=function()return map.DistrictArt:GetDescendants()end,
     DescendantAdded=signal,DescendantRemoving=signal}
-local world=wrap({LastCore=wrap({DistrictArt=art}),CurrentCamera={CFrame=rb.CFrame.identity},GetServerTimeNow=function()return 4 end})
+local world=wrap({LastCore=wrap({DistrictArt=art,GetAttributeChangedSignal=function()return signal end,GetAttribute=function()return 0 end}),CurrentCamera={CFrame=rb.CFrame.identity},GetServerTimeNow=function()return 4 end})
 local worker
 local env=table.clone(rb)
 env.game={GetService=function(_,k)return services[k]end}
 env.workspace=world
 env.script={Parent=wrap({})}
 env.Instance={new=function()return {} end}
-env.require=function()return {radius=120,start=function()end} end
+env.require=function()return {radius=120,start=function()end,visit=function()end,titles={}} end
 env.task={defer=function(fn) worker=coroutine.create(fn) end,wait=coroutine.yield}
 local view=require("@lune/luau").load(place.StarterPlayer.StarterPlayerScripts.FieldView.Source,{environment=env})()
 local room=map.DistrictArt.Hospital

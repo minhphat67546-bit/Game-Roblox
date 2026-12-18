@@ -26,7 +26,27 @@ local function map()
     local models,lids,stores,ports={},{},{},{}
     for _,m in place.Workspace.LastCore:GetDescendants() do
         if not m:IsA("Model") then continue end
-        if m:FindFirstChild("Lid") then
+        if m.Name:match("^Planet_") or m.Name:match("^Launch_") then
+            local children,prompts={},{}
+            local model=mock({Name=m.Name,Preview={Destroy=function() end},Destroy=function() end})
+            function model:GetChildren() return children end
+            function model:GetDescendants() return prompts end
+            for _,part in m:GetDescendants() do
+                if not part:IsA("BasePart") then continue end
+                local obj=mock({Name=part.Name,Position=part.CFrame.Position,CFrame=part.CFrame})
+                if part.Name=="Forward" then model.Preview.Forward=obj end
+                model[part.Name]=obj
+                table.insert(children,obj)
+                for _,prompt in part:GetChildren() do
+                    if not prompt:IsA("ProximityPrompt") then continue end
+                    local op={Name=prompt.Name,Parent=obj,Triggered=signal(),IsA=function(_,k) return k=="ProximityPrompt" end}
+                    obj.prompt=op
+                    table.insert(prompts,op)
+                end
+            end
+            ports[m.Name]=model
+            table.insert(models,model)
+        elseif m:FindFirstChild("Lid") then
             local lid=mock({Position=m.Lid.CFrame.Position,CFrame=m.Lid.CFrame,OpenChest={Triggered=signal()}})
             lids[m.Name]=lid
             table.insert(models,mock({Name=m.Name,Lid=lid}))
@@ -44,16 +64,18 @@ local function map()
                 Landing=mock({["Spawn_"..key]=m.Landing["Spawn_"..key]})}))
         end
     end
-    return {GetDescendants=function() return models end},lids,stores,ports
+    return mock({GetDescendants=function() return models end}),lids,stores,ports
 end
 
 return function(studio)
     local sim={time=0,drops={},data={}}
     local island,lids,stores,ports=map()
     sim.ports=ports
+    sim.gallery=island
     sim.lids,sim.stores=lids,stores
     local function instance(class)
         local obj={ClassName=class}
+        function obj:PivotTo(cf) self.position=cf.Position end
         function obj:Clone() return instance(class) end
         function obj:IsDescendantOf() return self.Parent~=nil end
         function obj:Destroy() self.Parent=nil end
@@ -62,6 +84,12 @@ return function(studio)
         return setmetatable(obj,{__newindex=function(self,k,v)
             rawset(self,k,v)
             if k=="Parent" and class=="ProximityPrompt" then v.prompt=self end
+            if k=="Parent" and self.Name=="Impact" then
+                self.Position=self.CFrame.Position
+                table.insert(v:GetChildren(),self)
+                function self:Destroy() table.remove(v:GetChildren(),table.find(v:GetChildren(),self)) end
+            end
+            if k=="Parent" and self.Name=="EvacGate" then sim.gate=self end
             if k=="Parent" and self.Name=="LostPack" then table.insert(sim.drops,self) end
             if k=="Position" then rawset(self,"CFrame",rb.CFrame.new(v)) end
         end})
@@ -91,7 +119,7 @@ return function(studio)
     end
     env.Instance={new=instance}
     env.RaycastParams={new=function() return {} end}
-    env.workspace=mock({LastCore=island,GetServerTimeNow=function() return sim.time end})
+    env.workspace=mock({LastCore=island,Gravity=196.2,GetServerTimeNow=function() return sim.time end})
     function env.workspace:Raycast() return nil end
     env.game={PlaceId=1,JobId="sim",GetService=function(_,k) return services[k] end,BindToClose=function() end}
     local tasks={}
@@ -113,8 +141,9 @@ return function(studio)
             if due<=t then tasks[thread]=nil resume(thread) end
         end
     end
-    env.script={Parent=mock({Packing="Packing",Career="Career",Encounter="Encounter",Circuit="Circuit",Loot="Loot"})}
-    env.Random={new=function() return {NextInteger=function(_,lo) return lo end} end}
+    env.script={Parent=mock({Packing="Packing",Career="Career",Encounter="Encounter",Circuit="Circuit",Shuttle="Shuttle",Robot="Robot",Contracts="Contracts",Voyages="Voyages",Loot="Loot"})}
+    env.Random={new=function() return {NextInteger=function(_,lo,hi) return if hi==10000 and sim.roll then sim.roll else lo end} end}
+    sim.spawnTask=env.task.spawn
     env.os={clock=function() return sim.time end,time=function() return math.floor(sim.time) end}
     local mods={}
     env.require=function(name)
@@ -127,10 +156,14 @@ return function(studio)
         return mods[name]
     end
     luau.load(place.ServerScriptService.LootServer.Source,{environment=env,debugName="LootServer"})()
+    sim.contracts=mods.Contracts
     sim.field,sim.loot,sim.gear=mods.Field,mods.Loot,mods.Gear
     function sim:spawn(p)
         local ch=mock({Humanoid={Health=100,Died=signal(),HipHeight=2,RigType=rb.Enum.HumanoidRigType.R15},HumanoidRootPart=mock({})})
         ch.HumanoidRootPart.Parent=ch
+        ch.HumanoidRootPart.AssemblyMass=10
+        ch.Humanoid.MaxHealth=100
+        function ch.Humanoid:TakeDamage(n) self.Health-=n end
         ch.HumanoidRootPart.CFrame=rb.CFrame.identity
         function ch:FindFirstChildOfClass(name) return self[name] end
         function ch:PivotTo(cf) self.HumanoidRootPart.Position=cf.Position end

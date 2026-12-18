@@ -103,7 +103,7 @@ function Circuit.use(p,player,id,panel)
     if job and t>=job.untilTime then unplug(job.owner) job=nil end
     if job and (job.owner==p or (not p.install and #p.route~=1)) and t>=p.repairReady then
         local owner=job.owner
-        if owner.training or owner.dead or owner.exiting then return "Chủ linh kiện đang bận." end
+        if owner.training or owner.redeeming or owner.dead or owner.exiting then return "Chủ linh kiện đang bận." end
         unplug(owner)
         local msg=reward(owner,t)
         if owner==p then return msg end

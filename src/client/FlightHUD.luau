@@ -107,14 +107,26 @@ function FlightHUD.route(s,pos,mode)
     return guide("Quét trạm "..id,point(angle,516,0))
 end
 
+local function available(s,mode)
+    if mode=="job" then return s.jobs and s.jobs.id end
+    if mode=="launch" then return s.expedition and s.expedition.unlocked end
+    if mode=="ship" then return s.evac and s.evac.phase~="idle" end
+    return true
+end
 function FlightHUD:mission(s,pinned,now)
+    if s.expedition and s.expedition.id then return "planet" end
+    if s.evac and s.evac.aboard then return "ship" end
     local c=s.circuit
     if not c then return "loot" end
     if c.started then return "gym" end
     if s.core or pinned then return "loot" end
-    if self.choice then return self.choice end
-    if #c.route==2 then return "relay" end
+    if self.choice and available(s,self.choice) then return self.choice end
+    self.choice=nil
+    if available(s,"job") then return "job" end
     if #s.bag>0 and (s.bagBlocked or (s.baseLit==false and s.cells>=2 and #c.route==0)) then return "home" end
+    if available(s,"ship") and s.evac.phase~="flight" then return "ship" end
+    if available(s,"launch") and s.home and not s.expedition.awards["1"] then return "launch" end
+    if #c.route==2 then return "relay" end
     if #c.route>0 then return "relay" end
     if s.cells>=2 and not s.active then
         if c.ready<=now then return "relay" end
@@ -208,9 +220,10 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     end
     local objective=label(goal,"Objective","Đang kết nối…",52,6,191,27,17,T.white)
     local progress=label(goal,"Cells","",244,6,54,27,17,T.gold,true)
-    local nextMode={loot="relay",relay="gym",gym="home",home="loot"}
+    local modes={"loot","relay","gym","home","job","ship","launch"}
+    local labels={loot="Pin",relay="Trạm",gym="Tập",home="Nhà",job="Việc",ship="Tàu",launch="Cổng"}
     local choose=round(btn(goal,"",222,2,82,32,T.slot,cyan,function()
-        self.choice=nextMode[self.mode]
+        self.choice=self.nextMode
     end),9)
     choose.Name="ChangeMission"
     choose.TextSize=14
@@ -406,11 +419,19 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local c=s.circuit
         local mode=self:mission(s,pin,now)
         self.mode=mode
-        choose.Visible=c~=nil and not s.core and not pin and not c.started
+        choose.Visible=mode~="planet" and not (s.evac and s.evac.aboard) and c~=nil and not s.core and not pin and not c.started
         progress.Visible=not choose.Visible
         objective.Size=UDim2.fromOffset(choose.Visible and 167 or 191,27)
         objective.TextSize=choose.Visible and 15 or 17
-        choose.Text=if mode=="loot" then "Trạm ›" elseif mode=="relay" then "Tập ›" elseif mode=="gym" then "Nhà ›" else "Pin ›"
+        local current=table.find(modes,mode) or 0
+        for step=1,#modes do
+            local nextMode=modes[(current+step-1)%#modes+1]
+            if available(s,nextMode) then
+                self.nextMode=nextMode
+                choose.Text=labels[nextMode].." ›"
+                break
+            end
+        end
         local cells=math.min(2,s.cells)
         for i=1,2 do
             local color=if cells>=i or s.core then T.accent else T.slot
@@ -423,9 +444,65 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local dist=d and (" · "..math.ceil(d).." stud") or ""
         local open=if not canOpen then "Đi tới mặt trước rương" elseif touch then "Giữ nút Lục tìm" else "Giữ E để mở rương"
         track.Visible=mode=="gym"
-        for _,bar in ipairs(bars) do bar.Visible=not track.Visible end
+        for _,bar in ipairs(bars) do bar.Visible=not track.Visible and mode~="planet" and mode~="ship" end
         local detail
-        if mode=="gym" then
+        if mode=="planet" then
+            local x=s.expedition
+            local left=clock((x.untilTime or now)-now)
+            risk.Text=x.name.." • PvE"
+            risk.TextColor3=cyan
+            objective.Text=x.verb or "Về căn cứ"
+            hint.Text=x.name..dist
+            progress.Text=x.count.."/3"
+            detail="Cổng về căn cứ luôn mở."
+            if x.id==1 then
+                if x.phase=="warn" or x.phase=="open" then
+                    progress.Text=x.hp.." HP"
+                    hint.Text=x.verb..dist.." • "..left
+                    if x.phase=="warn" then
+                        objective.Text="Né vùng đỏ!"
+                        detail="Chạy ra ngoài vòng • Trụ giảm sát thương"
+                        risk.TextColor3=T.red
+                    else
+                        objective.Text="Vệ binh • "..left
+                        detail="Mỗi người đánh một lần mỗi đợt."
+                    end
+                elseif x.phase=="rest" and not x.awards["1"] then
+                    objective.Text="Vệ binh • "..left
+                    hint.Text="Chờ khởi động lại"
+                elseif not x.awards["1"] then detail="Bật cả ba trụ để gọi Vệ binh." end
+            elseif x.id==2 and x.untilTime then
+                detail="Bão sau "..left.." • Nấp cách trụ ≤12 stud"
+            elseif x.id==3 and not x.awards["3"] then
+                detail="Trụ 2 → 1 → 3  •  "..(x.untilTime and left or "45 giây")
+            end
+        elseif mode=="launch" then
+            objective.Text="Lên Mặt Trăng"
+            hint.Text="Cổng "..s.unit..dist
+            detail="Qua cổng cạnh máy chạy để lên đường."
+        elseif mode=="ship" then
+            local e=s.evac
+            local left=(e.closes or now)-now
+            objective.Text=if e.aboard then "Đã lên tàu" elseif e.phase=="flight" then "Tàu đã bay" else "Tàu sơ tán"
+            progress.Text=e.count.."/8"
+            hint.Text=if e.phase=="flight" then "Đang về căn cứ" elseif e.aboard then "Cất cánh sau "..clock(left)
+                elseif e.phase=="board" then "Lên tàu • "..clock(left)..dist else "Mở cửa sau "..clock(left-30)..dist
+            detail=e.energy.." pin chung • "..e.count.."/8 người"
+        elseif mode=="job" then
+            local j=s.jobs
+            local def=cfg.jobs[j.id]
+            objective.Text="Việc • "..def.area
+            if j.source or j.locked then
+                hint.Text=if s.home then "Kho → Nhiệm vụ" else "Về kho "..s.unit..dist
+                detail=(j.locked and "Mở khóa " or "Nộp ")..def.item.." • +"..def.reward.." xu"
+            elseif j.waiting or s.claimed[def.chest] then
+                hint.Text="Rương mới sau "..clock((s.reset or now)-now)
+                detail="Về kho đổi việc hoặc tập máy chạy."
+            else
+                hint.Text=def.source..dist
+                detail="Tìm "..def.item.." • +"..def.reward.." xu"
+            end
+        elseif mode=="gym" then
             local f=cfg.field
             local elapsed=if c.started then math.clamp(math.floor(now-c.started),0,f.session) else 0
             local xp=if c.started then math.min(f.maxFitness,c.initial+elapsed) else c.xp
@@ -468,7 +545,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         elseif pin then
             objective.Text="Đang ghim"
             hint.Text=if pin.chest=="RedDrop" then (s.redArea or (s.active and "Đã có người nhặt" or "Chờ tín hiệu đỏ"))
-                else pin.row[1]..dist
+                else (pin.radar and pin.source or pin.row[1])..dist
         elseif cells<2 then
             objective.Text=if cells==0 then "Tìm mảnh pin" else "Còn 1 mảnh pin"
             hint.Text=if near then open elseif d then (if cells==0 then "Đến rương đầu tiên" else "Qua khu khác")..dist
@@ -514,8 +591,16 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         if c and mode=="loot" and cells==1 and not pin and not inside then
             tip="Qua khu khác, hoặc chọn Trạm để đi xa."
         end
+        if mode=="loot" and not pin and s.home and s.baseLit and s.jobs and not s.jobs.id
+            and s.expedition and not s.expedition.unlocked and not s.core then
+            tip="Kho → Nhiệm vụ • Nhận việc để mở cổng"
+        end
         if detail then tip=detail end
-        if c and c.started then alert.Visible=false end
+        if s.evac and s.evac.phase=="board" and mode~="ship" and mode~="planet" then
+            alert.Visible=true
+            alert.Text="Tàu đang mở cửa • "..clock(s.evac.closes-now)
+        end
+        if mode=="planet" or mode=="ship" or mode=="job" or (c and c.started) then alert.Visible=false end
         guide.Visible=(lumi or detail~=nil) and not alert.Visible and tip~=nil
         if guide.Visible then advice.Text=tip end
     end

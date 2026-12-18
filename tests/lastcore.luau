@@ -34,10 +34,10 @@ for _,obj in game:GetDescendants() do
         count+=1
     end
 end
-assert(count==25 and game.ServerScriptService.Circuit and client.Movement and client.Swords and client.TradeUI and client.PackStyle and client.FlightHUD and client.Outposts and client.Orbit and client.PackMenu and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
+assert(count==32 and game.ServerScriptService.Voyages and client.JobBoard and client.RobotPanel and client.Companion and game.ServerScriptService.Circuit and client.Movement and client.Swords and client.TradeUI and client.PackStyle and client.FlightHUD and client.Outposts and client.Orbit and client.PackMenu and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
     and game.ServerScriptService.Packing and client.LootHUD and client.ItemModels and client.FieldView and rs.Field and game.ServerScriptService.Encounter)
 local map=game.Workspace.LastCore
-assert(#map:GetDescendants()-#map.TradeStations:GetDescendants()-#map.DistrictArt:GetDescendants()-#map.Circuit:GetDescendants()-3==7482)
+assert(#map:GetDescendants()-#map.TradeStations:GetDescendants()-#map.DistrictArt:GetDescendants()-#map.Circuit:GetDescendants()-#map.Frontier:GetDescendants()-4==7482)
 assert(#map.TradeStations:GetChildren()==8)
 for _,booth in map.TradeStations:GetChildren() do
     local unit=booth.Name:match("^Market_([A-H])$")

@@ -8,6 +8,15 @@ local Career=require(script.Parent:WaitForChild("Career"))
 local Field=require(RS:WaitForChild("Field"))
 local Encounter=require(script.Parent:WaitForChild("Encounter"))
 local Circuit=require(script.Parent:WaitForChild("Circuit"))
+local cfg=require(RS:WaitForChild("Gear"))
+local Contracts=require(script.Parent:WaitForChild("Contracts"))
+local Robot=require(script.Parent:WaitForChild("Robot"))
+local Shuttle=require(script.Parent:WaitForChild("Shuttle"))
+local Voyages=require(script.Parent:WaitForChild("Voyages"))
+local shuttle,voyages
+local function unavailable(p)
+    return not p or p.exiting or p.dead or p.aboard or p.redeeming or p.world
+end
 local disaster=nil
 local net=RS:WaitForChild("LastCoreEvents")
 local rng=Random.new()
@@ -89,6 +98,22 @@ local function send(plr,msg,special,inspect)
     end
     s.unit=p.unit
     s.circuit=Circuit.view(p)
+    s.jobs=Contracts.view(p,math.floor(os.time()/86400),lids,Loot.clock(clock()))
+    p.lastDay=s.jobs.day
+    s.evac=shuttle:view(p)
+    s.flights=p.flights
+    local level=cfg.collectorLevel(p.discovered)
+    if level~=p.display then
+        p.display=level
+        Map:SetAttribute("Gallery_"..p.unit,level)
+    end
+    s.bot=Robot.view(p,level)
+    s.expedition=voyages:view(p)
+    if special=="radar" then
+        local root=alive(plr)
+        s.radar=root and Robot.radar(p,lids,shared,Loot.clock(clock()),root.Position)
+        if not s.radar then special="notice" msg="Chưa có rương ngoài chưa lấy. Chờ đợt mới." end
+    end
     s.persist=p.persist==true
     p.glass=s.scan and s.scan.glass
     s.test=Run:IsStudio() and #Players:GetPlayers()==1
@@ -106,6 +131,8 @@ end
 local function all(except,msg)
     for plr in pairs(profiles) do if plr~=except then send(plr,msg) end end
 end
+shuttle=Shuttle(profiles,homes,alive,near,all,function(_,p,event) observe(p,event) end)
+voyages=Voyages(profiles,homes,alive,near,send)
 local function makeDrop(drop,position,owner)
     local event=drop.kind and Field.events[drop.kind]
     local color=event and Color3.fromHex(event.color) or Color3.fromRGB(255,175,76)
@@ -176,7 +203,7 @@ local function makeDrop(drop,position,owner)
     update()
     prompt.Triggered:Connect(function(plr)
         local p=profiles[plr]
-        if not p or p.training or p.dead or p.exiting or not bag.Parent or remaining()<=0 or not near(plr,bag,12) then return end
+        if unavailable(p) or p.training or not bag.Parent or remaining()<=0 or not near(plr,bag,12) then return end
         if pending() then
             send(plr,"Đang lưu đồ rơi. Hãy thử nhặt lại sau ít giây.")
             return
@@ -230,6 +257,10 @@ local function bindPlayer(plr)
         elseif plr.Parent==Players then plr:Kick("Chưa thể tải kho. Vui lòng thử lại sau để bảo toàn đồ.") end
         return
     end
+    p.jobsDone=p.jobsDone or {}
+    p.flights=p.flights or 0
+    p.expeditions=p.expeditions or {}
+    Robot.init(p)
     Circuit.restore(p)
     Loot.ensureWeapons(p)
     Loot.restoreJournal(p)
@@ -239,7 +270,10 @@ local function bindPlayer(plr)
     local function lost(ch,leaving)
         if p.character~=ch or p.dead then return end
         Circuit.cancel(p,plr)
+        shuttle:leave(p)
+        voyages:leave(p)
         p.dead=true
+        while p.redeeming do task.wait(.08) end
         p.stall=nil
         local root=ch:FindFirstChild("HumanoidRootPart")
         local v=root and root.Position or p.last
@@ -255,6 +289,8 @@ local function bindPlayer(plr)
     local function attach(ch)
         if p.character==ch then return end
         Circuit.cancel(p,plr)
+        shuttle:leave(p)
+        voyages:leave(p)
         p.character=ch
         p.dead=false
         p.last=nil
@@ -283,7 +319,7 @@ local function mount(model,kind)
     local prompt=lid:WaitForChild("OpenChest")
     prompt.Triggered:Connect(function(plr)
         local p=profiles[plr]
-        if not p or p.dead or p.training or not reachable(plr,key) then return end
+        if unavailable(p) or p.training or not reachable(plr,key) then return end
         p.stall=nil
         local t=clock()
         refresh(t)
@@ -301,7 +337,7 @@ local function locker(base)
     homes[key]={part=part,spawn=base:WaitForChild("Landing"):WaitForChild("Spawn_"..key)}
     local prompt=part:WaitForChild("Locker")
     prompt.Triggered:Connect(function(plr)
-        if not profiles[plr] or profiles[plr].training or profiles[plr].dead or not near(plr,part,13) then return end
+        if unavailable(profiles[plr]) or profiles[plr].training or not near(plr,part,13) then return end
         if profiles[plr].unit~=key or not isHome(plr) then send(plr,"Căn cứ riêng của người khác.") return end
         profiles[plr].stall=nil
         Loot.close(profiles[plr])
@@ -317,7 +353,7 @@ local function mountMarket(model)
         stations[unit][side]=desk
         desk:WaitForChild("Trade"..suffix).Triggered:Connect(function(plr)
             local p=profiles[plr]
-            if not p or p.training or p.unit~=unit or not atCounter(plr,p,side) then return end
+            if unavailable(p) or p.training or p.unit~=unit or not atCounter(plr,p,side) then return end
             Loot.close(p)
             p.stall=side
             send(plr,nil,"market")
@@ -328,7 +364,7 @@ local function mountCircuit(model,unit,id)
     local part=model:WaitForChild(unit and "Belt" or "Console")
     part:WaitForChild(unit and "Train" or "ScanRelay").Triggered:Connect(function(plr)
         local p=profiles[plr]
-        if not p or p.dead or p.exiting or not near(plr,part,8) then return end
+        if unavailable(p) or not near(plr,part,8) then return end
         local root=alive(plr)
         if root.Parent~=p.character then return end
         if unit then
@@ -345,7 +381,8 @@ for _,model in ipairs(Map:GetDescendants()) do
     if model:IsA("Model") then
         local kind=model.Name:match("^(%a+)_%d%d$")
         local unit=model.Name:match("^Treadmill_([A-H])$")
-        if unit or kind=="Relay" then mountCircuit(model,unit,tonumber(model.Name:sub(-2)))
+        if model.Name:match("^Launch_[A-H]$") or model.Name:match("^Planet_[123]$") then voyages:mount(model)
+        elseif unit or kind=="Relay" then mountCircuit(model,unit,tonumber(model.Name:sub(-2)))
         elseif kind and Loot.chances[kind] then mount(model,kind)
         elseif model.Name:match("^Base_[A-H]$") then locker(model)
         elseif model.Name:match("^Market_[A-H]$") then mountMarket(model) end
@@ -357,10 +394,14 @@ local function release(plr)
     local p=profiles[plr]
     if not p or p.exiting then return end
     closing=closing+1
+    while p.redeeming do task.wait(.08) end
     observe(p,"Exit")
     p.exiting=true
     if p.onExit then p.onExit() end
-    if occupied[p.unit]==plr then occupied[p.unit]=nil end
+    if occupied[p.unit]==plr then
+        occupied[p.unit]=nil
+        Map:SetAttribute("Gallery_"..p.unit,nil)
+    end
     profiles[plr]=nil
     if not Career.save(p,true) then warn("LastCore: chưa lưu được hồ sơ khi rời đảo.") end
     closing=closing-1
@@ -395,6 +436,7 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
         if not p.synced or t-p.synced>0.35 then p.synced=t send(plr) end
         return
     end
+    if p.redeeming or p.exiting or p.aboard then return end
     if op=="close" then
         if p.stall then p.stall=nil send(plr)
         elseif p.search then Loot.close(p) send(plr) end
@@ -403,7 +445,8 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     if p.request and t-p.request<0.045 then return end
     p.request=t
     if not alive(plr) then send(plr,"Hãy đợi hồi sinh.") return end
-    if p.training then return end
+    if p.training or p.dead then return end
+    if p.world and op~="robot" and op~="move" and op~="sort" and op~="auto" and op~="lock" then return end
     if op=="act" then act(plr) return end
     if op=="sample" or op=="skip" or op=="hour" then observe(p,"Assisted") end
     if op=="sample" then
@@ -427,6 +470,24 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
         send(plr,"Bạn đã rời rương.","end")
         return
     end
+    if op=="acceptJob" or op=="finishJob" then
+        local ok,msg=Contracts.request(p,op,i,seq,isHome(plr),Career)
+        local tag=if op=="acceptJob" then "jobAccepted" else "jobDone"
+        if ok then observe(p,tag) end
+        send(plr,msg,ok and tag or "notice")
+        return
+    elseif op=="recall" then
+        shuttle:step()
+        if not isHome(plr) or seq~=p.seq or p.search or not shuttle:recall() then send(plr,"Chưa thể gọi tàu.","notice") end
+        return
+    elseif op=="robot" then
+        local ok,msg=Robot.request(p,i,seq,isHome(plr),clock())
+        send(plr,msg,ok and "robot" or "notice")
+        return
+    elseif op=="radar" and not p.world then
+        send(plr,nil,"radar")
+        return
+    end
     local required=counters[op]
     if required and (p.stall~=required or not atCounter(plr,p,required)) then
         send(plr,"Hãy đến đúng quầy tại căn cứ của bạn.","notice")
@@ -434,11 +495,20 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     end
     -- Only matching trade operations may borrow the commerce flag.
     -- A booth never authorizes vault transfers, deposits or deliveries.
-    local before=#p.vault
+    local before,wallet=#p.vault,p.cash
     local ok,msg,event,inspect=Loot.manage(p,op,i,required~=nil or isHome(plr),seq,clock())
     if ok and (op=="takeAll" or (op=="move" and i.src=="loot")) then observe(p,"Take") end
     if ok and #p.vault>before then observe(p,"Cargo") end
+    if ok and wallet>p.cash then
+        if op=="weapon" then observe(p,"FirstWeapon") end
+        if op=="pack" then observe(p,"FirstPack") end
+    end
     if p.bagBlocked then observe(p,"Blocked") end
+    if event=="delivered" then
+        shuttle:step()
+        shuttle:charge()
+        observe(p,"Charge")
+    end
     send(plr,msg,ok and (op=="lock" and "locked" or "moved") or "notice",inspect)
     if event=="delivered" then all(plr,"Căn cứ "..p.unit.." đã giao pin lõi!")
     elseif event=="red" then all(plr,"Lõi Xích Nhật đã có chủ.")
@@ -447,6 +517,8 @@ end)
 task.spawn(function()
     while true do
         task.wait(0.08)
+        shuttle:step()
+        voyages:step()
         refresh(clock())
         for plr,p in pairs(profiles) do
             local root=alive(plr)
@@ -454,6 +526,7 @@ task.spawn(function()
             local b=p.search
             local expired=Circuit.expire(p)
             if expired then send(plr,expired) end
+            if p.lastDay~=math.floor(os.time()/86400) then send(plr) end
             if p.training then
                 local msg=Circuit.tick(p,plr,root)
                 if msg then send(plr,msg) end

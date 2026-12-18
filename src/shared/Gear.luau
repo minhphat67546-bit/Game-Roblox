@@ -157,4 +157,75 @@ function cfg.displayId(it)
     if not it or (it.grade~=5 and it.grade~=6) or (it.baseValue or it.value)<cfg.showcaseMin then return nil end
     return legacy[it.name] or (it.icon>=76 and it.icon<=79 and it.icon or nil)
 end
+-- District IDs follow the map clockwise. Resolve rewards from the same rows
+-- used by the shop, never from a client-supplied item or amount.
+cfg.jobs={}
+local function job(id,title,chest,bonus,icon)
+    local row=if icon then cfg.byIcon[icon].row else cfg.spec[id]
+    cfg.jobs[id]={id=id,name=title,area=cfg.areas[id],chest=string.format("Outer_%02d",chest),
+        source=cfg.labels[chest],item=row[1],icon=row[5],reward=math.round(row[2]*cfg.outerRate)+bonus,bonus=bonus}
+end
+job(1,"Cứu thương",1,150,49)
+job(2,"Kéo hàng lên bờ",3,200)
+job(3,"Ươm vườn mới",5,180)
+job(4,"Khôi phục điện",7,250,68)
+job(5,"Tiếp nhiên liệu",9,180,55)
+job(6,"Chuyển đồ cứu hộ",11,280)
+job(7,"Nối lại tín hiệu",14,440,66)
+job(8,"Làm mát máy",15,220)
+
+-- Stored robot preferences are small IDs. Coin prices never enter a recipe.
+cfg.botNames={"Lumi","Mây","Bắp","Sao","Mít","Bơ"}
+cfg.paint={
+    {"Ngọc","72F5D0",0},{"Đào","FF947C",0},{"Lam","66B7FF",0},
+    {"Tím","BD96FF",3},{"Mặt trời","FFD558",8},{"Cực quang","FF89D0",0},{"Bạc Trăng","DADFFF",-1},
+}
+cfg.recipes={
+    bandage={item="Băng cuộn",icon=49,effect="Hồi tối đa 25 HP"},
+    power={item="Cầu dao",icon=68,effect="Cấp điện cho trạm robot"},
+    radar={item="Pin plasma",icon=8,effect="Cấp 2 • Dò rương ngoài"},
+    arm={item="Cảm biến",icon=6,effect="Cấp 3 • Khiên Mặt Trăng"},
+}
+function cfg.collectorLevel(known)
+    local n=0
+    for _,entry in ipairs(cfg.collection) do
+        if known[entry.code]==true then n+=1 end
+    end
+    return if n>=32 then 4 elseif n>=16 then 3 elseif n>=8 then 2 elseif n>=1 then 1 else 0
+end
+function cfg.canPaint(bot,id)
+    local paint=cfg.paint[id]
+    if not paint then return false end
+    if id<=3 then return true end
+    if paint[3]==-1 then return bot.crystal==true end
+    if paint[3]==0 then return bot.collector==true end
+    return bot.rescues>=paint[3]
+end
+-- Select a single unlocked item. Prefer the bag, then the safe, then the
+-- counter. A marked item is only used after the preview names its purpose.
+function cfg.ingredient(s,recipe)
+    local def=cfg.recipes[recipe]
+    if not def then return end
+    local marked
+    for _,src in {"bag","safe","vault"} do
+        if src=="vault" and not s.home then break end
+        for i,it in ipairs(s[src]) do
+            if it.icon==def.icon and it.name==def.item and not it.locked then
+                if not it.jobId then return src,i end
+                marked=marked or {src,i}
+            end
+        end
+    end
+    if marked then return marked[1],marked[2] end
+    return nil,nil
+end
+
+function cfg.pilot(delivered)
+    if delivered>=15 then return "Hoa tiêu",nil end
+    if delivered>=5 then return "Người giữ lõi",15 end
+    if delivered>=1 then return "Người vận chuyển",5 end
+    return "Tân binh",1
+end
+
+
 return cfg

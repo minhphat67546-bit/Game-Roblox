@@ -2,7 +2,7 @@
 local M={}
 local online=not game:GetService("RunService"):IsStudio() and (game.PlaceId or 0)>0
 local db
-local keys={"discovered","autoPack","cash","weapon","owned","durability","packLv","baseLv","vault","safe","bag","delivered","fitness","stamps","relayReady","baseLit","repairs","repairReady"}
+local keys={"discovered","autoPack","cash","weapon","owned","durability","packLv","baseLv","vault","safe","bag","delivered","fitness","stamps","relayReady","baseLit","repairs","repairReady","jobsDone","jobId","jobDay","flights","bot","expeditions"}
 local function snapshot(p)
     local d={version=1}
     for _,k in ipairs(keys) do
@@ -62,6 +62,20 @@ function M.enter(p)
         if i<4 then task.wait(2) end
     end
     return false
+end
+function M.commitDraft(p,draft)
+    if p.writing or p.exiting or p.released then return false end
+    if not p.persist then return true end
+    p.writing,p.redeeming=true,true
+    local ok=false
+    for attempt=1,3 do
+        ok=change(draft,false,false)
+        if ok then break end
+        if attempt<3 then task.wait(1.5) end
+    end
+    if ok then p.savedSeq,p.saved=draft.savedSeq,draft.saved end
+    p.redeeming,p.writing=nil,false
+    return ok
 end
 function M.save(p,release)
     if not p.persist then return true end
