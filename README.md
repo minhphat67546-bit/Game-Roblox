@@ -4,6 +4,12 @@
 
 Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (F5). Tệp này chứa bản đồ, mã, ảnh thu nhỏ và dữ liệu dựng vật phẩm. Không cần nhập GLB hay chạy Rojo để chơi thử.
 
+## P2 · Chọn chuyến tiếp theo
+
+- Bật đèn căn cứ rồi mở **Kho → Nhiệm vụ** ở quầy của mình. Chọn một trong 8 khu, tìm đúng món, về nộp và nhận thêm xu. Mỗi khu làm mới lúc 07:00 giờ Việt Nam.
+- **Gửi + pin** mở một chuyến sơ tán chung. Bấm **Đến tàu** và lên trong 30 giây mở cửa. Tàu đưa bạn về nhà cùng đồ đang mang.
+- [Xem tiến độ P0–P2, kết quả mô phỏng và các bước còn chờ người chơi thật](docs/LastCore-P2.md). Bản này chưa phát hành lên Roblox.
+
 ## Mục tiêu mua sắm trong bản thử
 
 Ở quầy nhà mình, mở **Mua đồ** để xem số xu còn thiếu cho vũ khí chưa sở hữu và cấp ba lô tiếp theo. Chọn giá để xem số dư sau khi mua, rồi bấm **Xác nhận**. Hai mục tiêu cùng dùng số xu đang có. Gửi đồ vào kho chỉ cất đồ. Muốn nhận xu, chọn món rồi bấm **Thêm → Bán**.

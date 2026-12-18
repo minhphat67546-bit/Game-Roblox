@@ -2,6 +2,8 @@
 
 [Bảng Excel kiểm thử P0](LastCore-TODO-P0.xlsx) · [Hướng dẫn thử trong Studio và kiểm tra lưu hồ sơ](docs/LastCore-P0.md#việc-còn-cần-thử)
 
+[Tiến độ 6 mục P0–P2, số liệu và phần còn chờ người chơi thật](docs/LastCore-P2.md)
+
 **Mục tiêu** — Người chơi đi từ vòng ngoài vào lõi, tranh tài nguyên và mang pin về căn cứ. Mỗi chuyến đi cần có một quyết định đáng cân nhắc giữa cất đồ an toàn, tiếp tục tìm đồ và mạo hiểm vào vùng PvP.
 
 **Điểm bắt đầu** — [Nhánh gameplay](https://github.com/minhphat67546-bit/Game-Roblox/tree/gameplay) · LastCore 0.8 · [commit 1cff690](https://github.com/minhphat67546-bit/Game-Roblox/commit/1cff690). Nếu nhánh đã tiến xa hơn, đọc thay đổi mới trước khi làm. Ưu tiên GP-01 trong pull request đầu tiên.
@@ -75,13 +77,14 @@
 
 **Đạt khi** có thể chạy lại mô phỏng với cùng hạt giống ngẫu nhiên và giải thích được từng thay đổi đề xuất.
 
-## 4. P2 — Ý tưởng mở rộng để chủ game chọn
+## 4. P2 · Chuyến tiếp theo
 
-Các mục này là đề xuất thiết kế. Tách khỏi bản sửa lỗi đầu tiên.
+Đã đóng gói trên nhánh `gameplay-p2` dựa trên P1. [Bảng nhiệm vụ, phần thưởng và cách thử](docs/LastCore-P2.md). Các dấu hoàn thành dưới đây áp dụng cho mã và mô phỏng.
 
-- [x] **GP-07 · Ý nghĩa của pin lõi.** Bản hiện tại đã đếm số pin giao thành công. So sánh hai hướng thưởng gồm mốc danh hiệu cá nhân và tiến độ nạp năng lượng chung cho đĩa bay. Ghi tác động lên người chơi đơn và nhóm.
-- [x] **GP-08 · Chuyến sơ tán.** Phác thảo các giai đoạn cảnh báo, tập kết, nạp năng lượng, mở cửa và cất cánh. Xác định người đến muộn, người bị hạ và người không kịp lên tàu sẽ giữ hoặc mất gì.
-- [x] **GP-09 · Nhiệm vụ theo khu.** Đề xuất ba chuyến đi ngắn dùng đồ sẵn có, chẳng hạn tìm thiết bị y tế ở bệnh viện, phục hồi điện ở nhà máy và lấy bộ phát tại trạm sóng. Mỗi nhiệm vụ có điều kiện hoàn thành, cách tính thưởng và cách ngăn nhận thưởng lặp.
+- [x] **GP-07 · Nạp năng lượng.** Giao một pin ở quầy riêng để mở chuyến chung. Danh hiệu cá nhân theo mốc 1, 5, 15.
+- [x] **GP-08 · Chuyến sơ tán.** Kiểm tra năm giai đoạn, lên muộn, chết, rời trận, đủ 8 chỗ, hủy chuyến, gọi lại và nạp thêm trong lúc có chuyến.
+- [x] **GP-09 · Nhiệm vụ khu vực.** Nhận và hoàn thành ở cả 8 khu. Kiểm tra nguồn đồ, khóa, xác nhận, giới hạn ngày, mất kết nối và thu nhập.
+- [ ] Chơi thử trên Roblox với tài khoản thật và quan sát việc nhận chuyến thứ hai. Giữ riêng số liệu P1 và P2.
 - [ ] **GP-10 · Kỹ năng cá nhân.** Để sau theo định hướng chủ game. Khi làm, xác định điều kiện chọn kỹ năng, thời gian hồi và cách đối phó trong lõi. Duy trì luật không gây sát thương ngoài lõi.
 
 ## 5. Hoàn tất từng pull request
@@ -104,3 +107,5 @@ bash scripts/check.sh
 | GP-01 | `event="notice"`, `msg` | Chuỗi | Đang mang pin và cố nhận pin mới | Dùng thông báo hiện có để nhắc về quầy giao pin |
 | GP-03 | `Salvage.ActionText`, `msg` | Chuỗi, `msg` có thể vắng | Khi gói rơi chờ máy chủ ghi hồ sơ | Kiểm tra “Đang lưu đồ rơi…” và thông báo thử lại trên điện thoại, giữ đồng hồ hết hạn 120 giây |
 | GP-05 | `redArea` | Tên khu vực, mặc định `nil` | Khi rương đỏ đang mở và chưa có chủ | Giữ thông báo khu vực hiện có |
+| GP-07/08 | `delivered`, `flights`, `evac` | Số pin cá nhân, số chuyến và trạng thái chung. Thời gian theo đồng hồ máy chủ | Khi đồng bộ, chuyển giai đoạn, đổi hành khách và giao pin | Danh hiệu, năng lượng, hướng đến cửa và đồng hồ |
+| GP-09 | `jobs`, `jobAccepted`, `jobDone` | Ngày UTC, mã khu, tiến độ, nguồn đồ và vị trí | Khi nhận, nhặt, đổi túi, nộp hoặc qua ngày | Hiện mục tiêu, tổng tiền và nút xác nhận tại quầy |

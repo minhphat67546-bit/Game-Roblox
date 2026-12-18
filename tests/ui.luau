@@ -994,3 +994,76 @@ do
     assert(find(screen,"PackButton") and services.ProximityPromptService.Enabled)
     print("PASS: eight storm profiles at 568x320, missing thumbnail and failed 3D modal, touch pickup and exit")
 end
+
+do
+    local sim=require("./server")(true)
+    local p=sim:join(101)
+    local home=sim.stores.A
+    local function counter()
+        p.root.Position=home.Position
+        root.Position=p.root.Position
+        home.Locker.Triggered.dispatch(p)
+        notify(p.state)
+        click("Nhiệm vụ")
+        assert(find(screen,"JobBoard") and not find(screen,"Grid_bag"))
+    end
+    local function send()
+        sim:step(sim.time+.1)
+        notify(sim:request(p,net.op,net.cmd,net.seq))
+    end
+    counter()
+    for _,size in {{1120,684},{480,284},{320,625},{390,760}} do
+        screen.AbsoluteSize=r.Vector2.new(size[1],size[2])
+        resize.fire()
+        frame("jobs-"..size[1])
+        assert(line("District1")=="Nhận")
+        if size[2]<375 then
+            assert(not find(screen,"District3") and find(screen,"District1").AbsoluteSize.Y>=44)
+            click("Khu 3–4  ›")
+            click("Khu 5–6  ›")
+            click("Khu 7–8  ›")
+        else click("Khu 5–8  ›") end
+        frame()
+        assert(find(screen,"Trạm sóng  •  Nối lại tín hiệu"))
+        click(if size[2]<375 then "Khu 1–2  ›" else "Khu 1–4  ›")
+        local prev=net.op
+        key("G") key("Q") key("J")
+        assert(net.op==prev)
+    end
+    click("District2")
+    assert(net.op=="acceptJob" and net.cmd.id==2)
+    send()
+    assert(line("Objective")=="Cảng hàng" and line("NextStep"):find("Bộ tời cáp"))
+    notify(sim:open(p,"Outer_03"))
+    sim:step(20)
+    notify(sim:take(p))
+    key("B")
+    assert(net.op=="close")
+    send()
+    assert(line("Objective")=="Về nhà A")
+    counter()
+    assert(line("District2")=="Nộp")
+    click("District2")
+    assert(line("District2")=="Xác nhận" and net.op=="close")
+    click("District2")
+    assert(net.op=="finishJob" and net.cmd.id==2)
+    send()
+    assert(p.state.cash==1020 and #p.state.bag==0 and find(screen,"Nhiệm vụ"))
+    click("Nhiệm vụ")
+    assert(line("District2")=="Đã xong")
+    key("B")
+    key("B")
+    local state=table.clone(p.state)
+    state.event,state.msg=nil,nil
+    state.evac={phase="board",closes=now+22,position=sim.gate.Position,energy=1,count=1}
+    notify(state)
+    assert(line("RouteChoice")=="Đến tàu" and line("Event"):find("00:22"))
+    click("RouteChoice")
+    notify(state)
+    assert(line("Objective")=="Bãi sơ tán")
+    state.evac.aboard=true
+    notify(state)
+    key("B")
+    assert(line("Objective")=="Đã lên tàu" and not find(screen,"PackButton") and not find(screen,"Grid_bag"))
+    print("PASS: packaged daily board, 4 viewport sizes, keyboard isolation, guidance, hand-in confirmation and shuttle HUD")
+end

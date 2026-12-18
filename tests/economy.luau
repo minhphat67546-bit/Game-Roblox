@@ -1,10 +1,11 @@
--- GP-06. lune run tests/economy.luau 8311 250 [legacy|auto|batch|protect|first]
+-- GP-06. lune run tests/economy.luau 8311 250 [legacy|auto|batch|protect|first|jobs]
 -- Each group races for one route per window. Prices, grids, scans, chest
 -- ownership, loss and sales all come from the place. No live profiles.
 local args=require("@lune/process").args
 local mode=args[3] or "legacy"
 local batch=mode=="batch"
-local auto=mode=="auto"
+local jobs=mode=="jobs"
+local auto=mode=="auto" or jobs
 local protect=mode=="protect"
 local first=mode=="first"
 assert(batch or auto or protect or first or mode=="legacy","unknown strategy")
@@ -135,6 +136,19 @@ local function race(kind,n,equipped,start,stats)
         if equipped then p.packLv=4 p.weapon=3 end
         local r={p=p,route=routes[unit][kind],index=0,home=pos,pos=pos,
             time=start+4*math.random(),hit=math.random()<1-0.9^(n-1)}
+        -- One independent trip. Accept the first district job on this route
+        -- before looting. Match the original seed, movement and hazard draws.
+        if jobs then
+            for _,key in r.route do
+                for id,def in gear.jobs do
+                    if key~=def.chest then continue end
+                    r.job={id=id,day=0}
+                    assert(sim.contracts.request(p,"acceptJob",r.job,p.seq,true,sim.career))
+                    break
+                end
+                if r.job then break end
+            end
+        end
         travel(r)
         table.insert(group,r)
     end
@@ -170,6 +184,12 @@ local function race(kind,n,equipped,start,stats)
         if r.hit then
             if kind=="Outer" then Loot.jostle(p,r.time) else Loot.loss(p,true) end
         end
+        if r.job and sim.contracts.view(p,0,sim.lids).source then
+            assert(sim.contracts.request(p,"finishJob",r.job,p.seq,true,sim.career))
+            r.bonus=gear.jobs[r.job.id].bonus
+            stats.bonus+=r.bonus
+            stats.completed+=1
+        end
         for _,src in {"bag","safe"} do
             while #p[src]>0 do
                 assert(Loot.manage(p,"sell",{src=src,i=1},true,p.seq,r.time))
@@ -180,7 +200,7 @@ local function race(kind,n,equipped,start,stats)
         stats.delivered+=p.delivered
         stats.cash+=p.cash
         stats.time+=r.time-start
-        table.insert(stats.trips,{cash=p.cash,seconds=r.time-start})
+        table.insert(stats.trips,{cash=p.cash,bonus=r.bonus or 0,seconds=r.time-start})
     end
     assert(cores==(if kind=="Core" then 1 else 0))
 end
@@ -233,25 +253,35 @@ end
 local swordPrice,bagPrice=gear.weapons[1][2],gear.packFee[1]
 local both=swordPrice+bagPrice
 print(string.format("seed=%d runs=%d sword=%d bag=%d",seed,runs,swordPrice,bagPrice))
-print("route,players,kit,gross,net,seconds,net_per_active_min,net_per_calendar_min,used_pct,packed_pct,blocked_pct,sword_min,bag_min,both_pct,sword_pct,bag_pct,both_in_two_pct,mode,walk_s,wait_s,blocked_full_pct,blocked_free_pct,zero_income_pct,pins_per_window,blocked_count,recoverable_count")
+print("route,players,kit,gross,net,seconds,net_per_active_min,net_per_calendar_min,used_pct,packed_pct,blocked_pct,sword_min,bag_min,both_pct,sword_pct,bag_pct,both_in_two_pct,mode,walk_s,wait_s,blocked_full_pct,blocked_free_pct,zero_income_pct,pins_per_window,blocked_count,recoverable_count"..(jobs and ",completed,bonus_total,upper_both_pct" or ""))
 for index,kind in {"Outer","Inner","Core"} do
-    if first and kind~="Outer" then continue end
+    if (first or jobs) and kind~="Outer" then continue end
     local start=if kind=="Core" then Loot.interval else 0
     local period=if kind=="Core" then Loot.interval else Loot.period
     for _,n in {2,4,8} do
         for _,equipped in {false,true} do
-            if first and equipped then continue end
-            local stats={recovered=0,gap=0,noSpace=0,empty=0,walk=0,delivered=0,gross=0,cash=0,time=0,fill=0,packed=0,full=0,trips={}}
+            if (first or jobs) and equipped then continue end
+            local stats={completed=0,bonus=0,recovered=0,gap=0,noSpace=0,empty=0,walk=0,delivered=0,gross=0,cash=0,time=0,fill=0,packed=0,full=0,trips={}}
             for run=1,runs do
                 math.randomseed(seed+1000000*index+100000*n+run)
                 race(kind,n,equipped,start,stats)
             end
             local count=#stats.trips
-            assert(count==n*runs and stats.gross>=stats.cash and stats.time>0)
+            assert(count==n*runs and stats.gross+stats.bonus>=stats.cash and stats.time>0)
             assert(stats.full==stats.noSpace+stats.gap and stats.walk<=stats.time)
             assert(stats.delivered<=runs)
             local sword=minutes(stats,swordPrice,start,period)
             local bag=minutes(stats,bagPrice,start,period)
+            local extra=""
+            if jobs then
+                local maxBonus=0
+                for _,def in gear.jobs do maxBonus=math.max(maxBonus,def.bonus) end
+                local upper=0
+                for _,trip in stats.trips do
+                    if trip.cash-trip.bonus+maxBonus>=both then upper+=1 end
+                end
+                extra=string.format(",%d,%d,%.2f",stats.completed,stats.bonus,100*upper/count)
+            end
             print(string.format("%s,%d,%s,%.0f,%.0f,%.1f,%.0f,%.0f,%.1f,%.1f,%.1f,%s,%s,%.1f,%.1f,%.1f,%.1f",
                 kind,n,if equipped then "bow" else "new",stats.gross/count,stats.cash/count,
                 stats.time/count,60*stats.cash/stats.time,60*stats.cash/count/period,100*stats.fill/count,
@@ -260,7 +290,7 @@ for index,kind in {"Outer","Inner","Core"} do
                 afford(stats,bagPrice),affordInTwo(stats,both))..string.format(",%s,%.1f,%.1f,%.1f,%.1f,%.1f,%.3f",
                 mode,stats.walk/count,period-stats.time/count,
                 100*stats.noSpace/count,100*stats.gap/count,100*stats.empty/count,stats.delivered/runs)
-                ..string.format(",%d,%s",stats.full,if auto then tostring(stats.recovered) else ""))
+                ..string.format(",%d,%s",stats.full,if auto then tostring(stats.recovered) else "")..extra)
         end
     end
 end

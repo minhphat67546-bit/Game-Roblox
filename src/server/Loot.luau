@@ -51,7 +51,7 @@ local function put(arr,k,it,autoTurn,p)
     return true
 end
 function M.new()
-    return {cash=0,discovered={},autoPack=false,packLv=1,baseLv=1,owned={},weapon=0,scans={},bag={},safe={},vault={},opened={},seq=0,cells=0,delivered=0,core=false}
+    return {cash=0,discovered={},autoPack=false,packLv=1,baseLv=1,owned={},weapon=0,scans={},bag={},safe={},vault={},opened={},seq=0,cells=0,delivered=0,core=false,jobsDone={},flights=0}
 end
 -- Only verified acquisitions and existing inventory grant journal entries.
 -- Keys are stable LC codes so this also works with DataStore dictionaries.
@@ -256,6 +256,11 @@ local function transfer(p,cmd,home,t)
         table.insert(p[dst],it)
     end
     table.remove(arr,cmd.i)
+    local job=b and cfg.jobs[p.jobId]
+    if job and b.key==job.chest and it.name==job.item and it.icon==job.icon
+        and p.jobDay==math.floor(os.time()/86400) then
+        it.jobId,it.jobDay=p.jobId,p.jobDay
+    end
     if first then
         b.owner=p.uid
         if b.kind=="Outer" then p.cells=p.cells+1
@@ -445,6 +450,7 @@ function M.jostle(p,now)
         end
     end
     local it=table.remove(p.bag,closest)
+    it.jobId,it.jobDay=nil,nil
     if p.held==it then p.held=nil end
     p.seq+=1
     p.protectedUntil=now+cfg.field.protection
@@ -483,6 +489,7 @@ function M.loss(p,inside)
     for i=1,math.min(#d.items,p.weapon) do table.insert(keep,table.remove(d.items,1)) end
     -- With every risky item protected, keep indices stable for cached tiles.
     if #d.items==0 and not d.core then return nil end
+    for _,it in ipairs(d.items) do it.jobId,it.jobDay=nil,nil end
     p.bag=keep
     p.core=false
     p.seq=p.seq+1

@@ -101,7 +101,7 @@ local hud,index=flight.root,flight.index
 index.Visible=false
 local ready,actionDelay=0,1
 local function act()
-    if not st or active or input:GetFocusedTextBox() or workspace:GetServerTimeNow()<ready then return end
+    if not st or active or (st.evac and st.evac.aboard) or input:GetFocusedTextBox() or workspace:GetServerTimeNow()<ready then return end
     local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
     if root and cfg.field.safeMargin(root.Position)<0 then net:FireServer("act") end
 end
@@ -116,7 +116,7 @@ local refill=el(action,10,43,125,4,accent)
 Instance.new("UICorner",refill).CornerRadius=UDim.new(0,2)
 local function updateAction()
     local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-    action.Visible=st~=nil and not active and root~=nil
+    action.Visible=st~=nil and not active and root~=nil and not (st.evac and st.evac.aboard)
     if not action.Visible then return end
     local style=cfg.field.action(root.Position,st.weapon)
     local remaining=math.max(0,ready-workspace:GetServerTimeNow())
@@ -452,9 +452,23 @@ local inspectButton=command("Ngắm 3D",gold,deep,function()
     if sel then inspect(sel.src,sel.i) end
 end)
 
+local function trackJob()
+    journal.target=nil
+    flight.skipped,flight.toShip,flight.returning=false,false,false
+    close(false)
+end
+local board=require(script.Parent:WaitForChild("JobBoard"))(panel,el,text,btn,theme,cfg,money,
+    function(op,arg,seq) net:FireServer(op,arg,seq) end,function() show("vault") end,trackJob)
+local missions=command("Nhiệm vụ",accent,deep,function()
+    if not st.home or not st.jobs or st.key then return end
+    stopSweep()
+    cancelDrag()
+    main.Visible=false
+    board:show(st,ui.AbsoluteSize)
+end)
 layout={main=main,bar=bar,title=title,close=closeButton,balance=balance,tabs={tabs.loot,tabs.safe,tabs.vault,tabs.shop},
     left=left,right=right,leftBottom=leftBottom,skin=skin,info=info,footer=footer,glints=glints,
-    controls={sort,rot,store,take,takeAll,goHome,flip,inspectButton,options},menu=menu,
+    controls={sort,missions,rot,store,take,takeAll,goHome,flip,inspectButton,options},menu=menu,
     scale=scale,inspectScale=inspectScale,journal=journal}
 
 local function sizeOf(a)
@@ -534,7 +548,7 @@ local function commands(own,locked,free)
         if tab=="loot" and #st.loot>0 then
             add(if st.blockedThrough and st.blockedThrough>=st.found then goHome else takeAll)
         end
-        add(sort)
+        add(if tab=="vault" and st.home and st.jobs and not st.key then missions else sort)
         if st.home and (st.core or #st.bag>0) then add(store) end
     elseif sel.src=="loot" and not suggestion then
         if sel.blocked then add(if free>0 and #st.loot>1 then takeAll else goHome)
@@ -639,8 +653,17 @@ displaySelection=function()
         if tab=="shop" then info.Text=shopGoals()
         elseif st.core and st.home then info.Text="Bấm Gửi + pin để giao pin và cất đồ."
         elseif st.core then info.Text="Đang giữ pin lõi. Về kho để giao."
+        elseif st.home and not st.baseLit and #st.bag==0 and #st.safe>0 and not (st.jobs and st.jobs.source) then
+            info.Text="Chọn An toàn, lấy món ra ba lô rồi Gửi để bật đèn."
         elseif st.home and not st.baseLit and #st.bag>0 then info.Text="Gửi đồ để bật đèn. Đồ vẫn ở trong kho."
+        elseif tab=="vault" and st.home and st.jobs and st.jobs.source then info.Text="Nhiệm vụ • Nộp "..cfg.jobs[st.jobs.id].item.." để nhận xu."
+        elseif tab=="vault" and st.home and st.jobs and not st.jobs.id and st.jobs.count<8 then info.Text="Mở Nhiệm vụ để chọn khu tiếp theo. Chọn đồ để bán."
         elseif st.home then info.Text="Chọn món rồi bấm Thêm để bán hoặc khóa."
+        elseif st.jobs and st.jobs.id and tab=="loot" and st.key==cfg.jobs[st.jobs.id].chest then
+            info.Text=if st.jobs.source then "Đủ đồ nhiệm vụ. Về quầy để nộp."
+                elseif st.jobs.waiting then "Chưa có món cần tìm. Đổi nhiệm vụ hoặc chờ đợt rương mới."
+                else "Nhiệm vụ • Tìm "..cfg.jobs[st.jobs.id].item
+
         else info.Text=help end
     end
 end
@@ -740,6 +763,10 @@ local function shop()
 end
 render=function()
     if not active or not st then return end
+    if board.panel.Visible then
+        if st.home then board:draw(st,ui.AbsoluteSize) else close(false) end
+        return
+    end
     if not main.Visible then resize() return end
     if tab=="loot" and not st.key then tab="safe" end
     if tab=="shop" and not st.home then tab="vault" end
@@ -848,6 +875,8 @@ stopSweep=function()
     table.clear(queue)
 end
 show=function(k)
+    if st and st.evac and st.evac.aboard then return end
+    board:hide()
     stopSweep()
     menu:hide()
     journal:hide()
@@ -861,6 +890,7 @@ show=function(k)
     render()
 end
 close=function(tell)
+    board:hide()
     Feedback.silence()
     glints:ClearAllChildren()
     stopSweep()
@@ -877,7 +907,7 @@ backJournal=function()
     if main.Visible then journal:hide() else close(false) end
 end
 toggleJournal=function()
-    if not st then return end
+    if not st or (st.evac and st.evac.aboard) then return end
     if journal.overlay.Visible then backJournal() return end
     menu:hide()
     if not active then
@@ -927,6 +957,10 @@ local function quick(pos)
     drain()
 end
 input.InputBegan:Connect(function(ev,used)
+    if board.panel.Visible then
+        if ev.KeyCode==Enum.KeyCode.B or ev.UserInputType==Enum.UserInputType.MouseButton2 then show("vault") end
+        return
+    end
     if modal.Visible then
         if ev.KeyCode==Enum.KeyCode.B or ev.UserInputType==Enum.UserInputType.MouseButton2 then dismiss() end
         return
@@ -1040,14 +1074,23 @@ local function update()
         m.prompt.Enabled=st.unit==k
     end
     local returning=flight:route(st,journal.target)
-    local target=not returning and journal.target or nil
+    board:tick()
+    local ship=st.evac and (flight.toShip or st.evac.aboard)
+    local target=not returning and not ship and journal.target or nil
+    if not target and not returning and not ship and not flight.skipped and st.jobs and st.jobs.id and not st.jobs.source then
+        local job=cfg.jobs[st.jobs.id]
+        target={chest=job.chest,source=job.source,row={job.item},job=job}
+    end
     local nearest
-    if root and not target and not returning and not flight.skipped then
+    if root and not ship and not target and not returning and not flight.skipped then
         nearest=FlightHUD.nearest(st,flight.visited,chests,root.Position)
     end
-    local key=target and target.chest or nearest and nearest.key
+    local waitingForLoot=target and target.job and (st.jobs.waiting or st.claimed[target.chest])
+    local key=if waitingForLoot then nil else target and target.chest or nearest and nearest.key
     local canOpen=false
     local destination=returning and (lockers[st.unit] and lockers[st.unit].tag.Adornee or st.counter and {Position=st.counter}) or nil
+    if ship then destination=if st.evac.aboard then nil else {Position=st.evac.position}
+    elseif target and target.job and not waitingForLoot and st.jobs.position then destination={Position=st.jobs.position} end
     if marker and (active or key~=markerKey or not marker.Parent) then
         marker:Destroy()
         marker=nil
@@ -1136,6 +1179,8 @@ net.OnClientEvent:Connect(function(data)
             end
         end
     end
+    local firstLight=st and not st.baseLit and data.baseLit and data.event=="moved" and data.jobs and not data.jobs.id
+    local gotJob=st and data.jobs and data.jobs.source and not (st.jobs and st.jobs.source) and data.event=="moved"
     local firstCell=st and st.cells==0 and data.cells==1 and data.event=="moved"
     FlightHUD.record(flight.visited,st,data)
     st=data
@@ -1143,15 +1188,25 @@ net.OnClientEvent:Connect(function(data)
     FieldView.weather(data.disaster,data.coreNext)
     local rank,titleName=Journal.award(Journal.progress(cfg,data.discovered))
     FieldView.award(data.unit,rank,titleName,data.baseLit)
-    if data.event=="search" then show("loot")
+    if data.evac and data.evac.aboard then
+        if active then close(false) end
+        index.Visible=false
+    elseif data.event=="jobAccepted" then trackJob()
+    elseif data.event=="jobDone" then
+        if active and data.home then show("vault") end
+    elseif data.event=="search" then show("loot")
     elseif data.event=="sample" then show("safe")
     elseif data.event=="locker" then show("vault")
     elseif data.event=="death" or data.event=="end" then close(false)
     elseif active then render() end
     update()
     if data.msg then
-        if active and tab=="loot" and sel and sel.blocked and suggestion then
+        if board.panel.Visible then
+            if data.event=="notice" then show("vault") say(data.msg) end
+        elseif active and tab=="loot" and sel and sel.blocked and suggestion then
             say(data.msg.."\nNhặt "..sel.it.name.." • "..money(sel.it.value).." xu")
+        elseif firstLight then say("Đã bật đèn! Mở Nhiệm vụ để chọn khu mới và kiếm thêm xu.")
+        elseif gotJob then say("Đã có "..cfg.jobs[data.jobs.id].item..". Về quầy → Nhiệm vụ → Nộp.")
         elseif active and tab=="loot" and not flight.skipped and firstCell then
             say(data.msg.."\nTìm rương khác hoặc chờ rương này có đồ mới.")
         else say(data.msg) end
