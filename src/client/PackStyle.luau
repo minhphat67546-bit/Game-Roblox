@@ -163,11 +163,11 @@ function Style.new(main,bar,tabs,balance,close,el,text)
         local tabH=if compact then 54 else 60
         local top=if wide then 10 elseif portrait then 68 else 84
         for i,b in ipairs(tabs) do
-            place(b,x+(i-1)*90,top,84,tabH)
+            place(b,x+(i-1)*120,top,114,tabH)
             local t=labels[i]
             local size=if compact then 32 else 37
-            place(t.picture,(84-size)/2,1,size,size)
-            place(t.label,0,if atlas then tabH-23 else 0,84,if atlas then 23 else tabH)
+            place(t.picture,(114-size)/2,1,size,size)
+            place(t.label,0,if atlas then tabH-23 else 0,114,if atlas then 23 else tabH)
         end
         local hh=if portrait then 46 else tabH
         place(head,bx,if portrait then by-hh-12 else top,354,hh)

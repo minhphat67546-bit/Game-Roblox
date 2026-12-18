@@ -4,6 +4,18 @@
 
 Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (F5). Tệp này chứa bản đồ, mã, ảnh thu nhỏ và dữ liệu dựng vật phẩm. Không cần nhập GLB hay chạy Rojo để chơi thử.
 
+## 0.13 • Gian hàng 3D tại tám căn cứ
+
+[![Hai quầy giao dịch trên sàn đáp](docs/Trade-Pavilion.png)](docs/Trade-Pavilion.png)
+
+Từ sàn đáp, nhìn về kho rồi đi sang phải. Đến gần quầy trong căn cứ của mình, giữ **E** hoặc chạm giữ nút tương tác.
+
+- **[Bán đồ · bên trái](docs/UI-Sell.png)** có biển cam và biểu tượng đồng xu. Chọn món trong ba lô, kho hoặc túi an toàn, xem số xu nhận được và số dư mới rồi xác nhận. Muốn bán món đã khóa, hãy mở khóa trong ba lô trước.
+- **[Nâng cấp · bên phải](docs/UI-Shop.png)** có biển xanh ngọc và hai mũi tên. So sánh số ô hiện tại và cấp tiếp theo của ba lô hoặc kho. Mục [Vũ khí](docs/UI-Weapons.png) cho mua và trang bị vũ khí.
+- **Quầy kho ở giữa** vẫn dùng để cất, rút đồ và giao pin. Rời quầy giao dịch sẽ đóng bảng đang mở.
+
+Ảnh gian hàng được dựng từ mô hình trong bản đồ. Các ảnh giao diện được dựng từ bài kiểm tra Luau. [Cách kiểm tra trong Studio và lưu ý khi hợp nhất mã](UI-TODO.md#ui-11-013).
+
 ## 0.12.2 • Sửa lỗi giao diện sau kiểm thử Studio
 
 - Ba lô, rương và chỉ đường dùng vùng an toàn của Roblox ở cả hai chiều ngang. [Xem bố cục rương](docs/UI-Bag.png) và [lời nhắc rương tiếp theo](docs/UI-Notch.png).
@@ -23,14 +35,14 @@ Game dùng `StarterGui.ScreenOrientation = LandscapeSensor`. Có thể cầm má
 
 [![Túi an toàn và ba lô](docs/UI-Pack.png)](UI-TODO.md)
 
-[Rương](docs/UI-Loot.png) · [Ba lô ngang](docs/UI-Bag.png) · [Album](docs/UI-Album.png) · [Album ngang](docs/UI-Album-Phone.png) · [Cửa hàng](docs/UI-Shop.png) · [Tùy chọn](docs/UI-Options.png)
+[Rương](docs/UI-Loot.png) · [Ba lô ngang](docs/UI-Bag.png) · [Album](docs/UI-Album.png) · [Album ngang](docs/UI-Album-Phone.png) · [Bán đồ](docs/UI-Sell.png) · [Nâng cấp](docs/UI-Shop.png) · [Tùy chọn](docs/UI-Options.png)
 
 Ảnh minh họa được dựng từ mã giao diện trong bài kiểm tra. Để thử trong Studio, mở tệp game và nhấn **F5**.
 
 1. Nhấn **B** để mở ba lô. Số xu cạnh đồng tiền là số dư chi tiêu. Giá trị trong túi là tổng giá các món trong ba lô. Chạm hoặc kéo món đồ vào ô trống, chọn **Thêm** để khóa món.
 2. Mở **Tùy chọn** để bật giá mỗi ô, tự xếp khi nhặt nhanh, chỉnh âm thanh, ánh sáng, giảm chuyển động hoặc tắt lời nhắc của Lumi.
 3. Nhấn **J** để xem Index. Chạm thẻ để ghim nơi tìm món đồ. Mỗi mốc 1, 8, 16 và 32 món khác nhau mở thêm một pha lê tại quầy kho. Hiện chỉ chủ căn cứ thấy phần trang trí.
-4. Ở quầy căn cứ, chọn **Mua đồ**. Chạm giá để xem số dư dự kiến rồi **Xác nhận** nếu muốn mua.
+4. Đến quầy **Nâng cấp** ở gian hàng bên phải sàn đáp. Chọn nâng ba lô hoặc kho để xem chi phí và số dư dự kiến trước khi xác nhận.
 
 Khi sửa biểu tượng trong `assets/ui/Pack.svg`, dùng `node scripts/pack_icons.cjs` với `@napi-rs/canvas` và Python `zstandard` để tạo lại `Pack.zst`. Sau đó chạy `python3 scripts/build.py`. Bản dựng bình thường dùng tệp nén có sẵn.
 
@@ -86,7 +98,7 @@ Nhấn **Play** trong Studio để khởi động nền không gian. Bầu trờ
 
 Bấm **Index** màu xanh bên trái màn hình hoặc nhấn **J** để xem 32 món LC48–LC79 và ghim nơi tìm trên đảo. Đóng Index sẽ đưa bạn về đúng màn hình vừa mở sổ.
 
-**B** mở ba lô. Khi chưa chọn đồ và đang ở ngoài căn cứ, thanh dưới chỉ có **Xếp gọn** và **Tùy chọn**. Chọn một món để hiện các nút phù hợp. **Thêm** chứa thao tác khóa, bán hoặc bỏ và nút **Bỏ chọn**. Khi ở quầy, bạn có thể gửi cả ba lô nếu chưa chọn món.
+**B** mở ba lô. Khi chưa chọn đồ và đang ở ngoài căn cứ, thanh dưới chỉ có **Xếp gọn** và **Tùy chọn**. Chọn một món để hiện các nút phù hợp. **Thêm** chứa thao tác khóa hoặc bỏ và nút **Bỏ chọn**. Khi ở quầy, bạn có thể gửi cả ba lô nếu chưa chọn món.
 
 Trong **Tùy chọn**, bạn có thể bật hoặc tắt tự xếp, giá mỗi ô, âm thanh và ánh sáng đồ hiếm. Nút **Index** ở cuối bảng hiển thị tiến độ sưu tập. Xem thêm [ghi chú phiên bản](CAP-NHAT-0.8.md).
 
@@ -119,7 +131,7 @@ Quay nhân vật về phía người chơi gần nhất rồi nhấn **F**, **R2
 
 ## Thử trong Studio
 
-- Để thử giao tranh, chọn **Server & Clients** với hai người chơi. Cho một người lấy đồ từ rương, cất một món vào túi an toàn rồi đóng ba lô. Đứng đối mặt ở vòng ngoài và thử **F**. Đưa hai nhân vật qua vạch đỏ để thử sát thương. Có thể mua vũ khí tại quầy căn cứ.
+- Để thử giao tranh, chọn **Server & Clients** với hai người chơi. Cho một người lấy đồ từ rương, cất một món vào túi an toàn rồi đóng ba lô. Đứng đối mặt ở vòng ngoài và thử **F**. Đưa hai nhân vật qua vạch đỏ để thử sát thương. Có thể mua vũ khí tại quầy **Nâng cấp**.
 - Để thử sự kiện một mình, chọn **Thử sự kiện 1 giờ** rồi tìm cột sáng. Bấm **Tua 1 đợt** để kiểm tra việc thu hồi kiện khi sự kiện kết thúc.
 
 ### Kiểm tra vật phẩm

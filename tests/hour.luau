@@ -38,7 +38,19 @@ function players:GetPlayers()return {player} end
 local base=mock({Name="Base_A",IsA=function()return true end})
 base.Shelter=mock({Store=mock({Position=rb.Vector3.zero,Locker={Triggered=signal()},IsDescendantOf=function()return true end})})
 base.Landing=mock({Spawn_A={}})
-local world=mock({LastCore={GetDescendants=function()return {base} end},GetServerTimeNow=function()return clock end})
+-- Use the packaged booth geometry and native-like prompt events.
+local function market(unit)
+    local model=place.Workspace.LastCore.TradeStations["Market_"..unit]
+    local copy=mock({Name=model.Name,IsA=function()return true end})
+    for _,name in {"Sell","Upgrade"} do
+        local cf=model["Counter"..name].CFrame
+        copy["Counter"..name]=mock({Position=cf.Position,CFrame=cf,IsDescendantOf=function()return true end,
+            ["Trade"..name]={Triggered=signal()}})
+    end
+    return copy
+end
+local own,other=market("A"),market("E")
+local world=mock({LastCore={GetDescendants=function()return {base,own,other} end},GetServerTimeNow=function()return clock end})
 local remote={OnServerEvent=signal(),FireClient=function(_,p,s)assert(p==player)request=s end}
 local services={
     ReplicatedStorage=mock({LastCoreEvents=remote,Field="Field",Gear="Gear",Collection="Collection"}),
@@ -92,3 +104,61 @@ assert(#request.bag==2)
 for i=existingTasks+1,#queue do assert(coroutine.resume(queue[i])) end
 assert(not items[2].Parent and not items[3].Parent)
 print("PASS: actual LootServer hour button, red window, 3 world packs, pickup, expiry and cleanup")
+
+-- Exercise the actual server handler, including proximity and sequence checks.
+local function command(op,cmd,seq)
+    clock+=.12
+    remote.OnServerEvent.dispatch(player,op,cmd,seq or request.seq)
+end
+local function approach(counter)
+    torso.Position=counter.CFrame:PointToWorldSpace(rb.Vector3.new(0,1,4))
+end
+local sale={src="bag",i=1}
+torso.Position=rb.Vector3.zero
+command("sample")
+local balance=request.cash
+sale.i=#request.bag
+local amount=request.bag[sale.i].value
+assert(request.home and amount>=50000)
+command("sell",sale)
+assert(request.event=="notice" and request.cash==balance)
+approach(other.CounterSell)
+other.CounterSell.TradeSell.Triggered.dispatch(player)
+assert(not request.stall)
+approach(own.CounterSell)
+own.CounterSell.TradeSell.Triggered.dispatch(player)
+assert(request.event=="market" and request.stall=="sell" and not request.home)
+command("pack",0)
+assert(request.event=="notice" and request.packLv==1)
+command("all",0)
+assert(request.event=="notice" and #request.vault==0)
+command("lock",sale)
+command("sell",sale)
+assert(request.event=="notice" and request.cash==balance)
+command("lock",sale)
+local old=request.seq
+command("sell",sale)
+assert(request.event=="moved" and request.cash==balance+amount)
+command("sell",sale,old)
+assert(request.event=="notice" and request.cash==balance+amount)
+approach(own.CounterUpgrade)
+own.CounterUpgrade.TradeUpgrade.Triggered.dispatch(player)
+assert(request.stall=="upgrade")
+command("sell",sale)
+assert(request.event=="notice")
+command("pack",0)
+command("base",0)
+command("weapon",1)
+assert(request.weapon==1 and request.packLv==2 and request.baseLv==2)
+assert(request.cash==balance+amount-2000-1800-1400)
+command("close")
+assert(not request.stall)
+command("pack",0)
+assert(request.event=="notice" and request.packLv==2)
+own.CounterUpgrade.TradeUpgrade.Triggered.dispatch(player)
+torso.Position=rb.Vector3.zero
+command("base",0)
+assert(request.event=="notice" and request.baseLv==2)
+assert(coroutine.resume(queue[existingTasks]))
+assert(request.event=="end" and not request.stall)
+print("PASS: server enforces owner, separate counters, distance, locks, duplicate sale, fees, close and departure")

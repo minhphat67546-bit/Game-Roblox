@@ -590,28 +590,66 @@ for _,size in ipairs(sizes) do
         input.InputEnded.fire(choice)
         click("Thêm")
         frame()
-        assert(find(screen,"Bán  •  104.960 xu"))
+        assert(not find(screen,"Bán  •  104.960 xu") and not find(screen,"Bỏ"))
+        click("Xong")
+        assert(not find(screen,"Mua đồ"))
+        local offer=sample()
+        offer.event="market"
+        offer.stall="sell"
+        offer.key=nil
+        offer.seq=state.seq+1
+        offer.packLv=level
+        net.OnClientEvent.fire(offer)
+        assert(find(screen,"TradingDesk") and not find(screen,"Backpack") and not find(screen,"Storage"))
         net.op=nil
-        click("Bán  •  104.960 xu")
-        assert(not net.op)
-        click("Xác nhận bán")
-        assert(net.op=="sell" and net.cmd.i==2 and net.seq==state.seq)
-        assert(not find(screen,"PackOptions"))
-        click("Thêm")
-        click("Bỏ chọn")
-        click("Mua đồ")
-        frame(if level==1 then "shop"..size[1] else nil)
+        key("G") key("J")
+        assert(not net.op and not find(screen,"CollectionJournal"))
         if level==1 then
+            frame("sell"..size[1])
+            click("Offer2")
+            click("TradeAction")
+            assert(not net.op and find(screen,"Đang khóa"))
+            click("Source_safe")
+            assert(find(screen,"Ngăn này đang trống") and not find(screen,"TradeAction"))
+            click("Source_bag")
+            click("TradeAction")
+            assert(not net.op and find(screen,"Xác nhận bán"))
+            click("Offer3")
+            assert(not net.op and not find(screen,"Xác nhận bán"))
+            click("TradeAction")
+            click("TradeAction")
+            assert(net.op=="sell" and net.cmd.src=="bag" and net.cmd.i==3 and net.seq==offer.seq)
             net.op=nil
-            click("Buy_pack0")
-            assert(not net.op and find(screen,"Xác nhận"))
-            click("Buy_base0")
-            assert(not net.op and find(find(screen,"Buy_pack0"),"2.000 xu"))
-            click("Buy_pack0")
-            assert(line("PackHint"):find("Còn lại 372.020 xu",1,true))
-            frame("buy"..size[1])
-            click("Buy_pack0")
-            assert(net.op=="pack" and net.seq==state.seq)
+            click("TradeAction")
+            assert(not net.op)
+        end
+        click("CloseMarket")
+        assert(net.op=="close" and not find(screen,"TradingDesk"))
+        offer.stall="upgrade"
+        notify(offer)
+        frame(if level==1 then "shop"..size[1] else nil)
+        assert(not find(screen,"Source_bag"))
+        net.op=nil
+        click("TradeAction")
+        if level==1 then
+            assert(not net.op and find(screen,"Xác nhận mua") and find(screen,"372.020 xu"))
+            click("Upgrade2")
+            assert(not net.op and find(screen,"Nâng cấp"))
+            click("Upgrade1")
+            click("TradeAction")
+            click("TradeAction")
+            assert(net.op=="pack" and net.seq==offer.seq)
+        elseif level==4 then
+            assert(not net.op and find(screen,"Đã tối đa"))
+            click("Weapons")
+            frame("arms"..size[1])
+            click("Upgrade2")
+            click("TradeAction")
+            assert(not net.op and find(screen,"Đang dùng"))
+            click("Upgrade1")
+            click("TradeAction")
+            click("TradeAction")
+            assert(net.op=="weapon" and net.cmd==1)
         end
         state.home=false
     end
@@ -742,13 +780,46 @@ input.TouchEnabled=true
 fresh.seq=core.seq
 print("PASS: player list restored on dismiss, death and teardown, correct core handoff before/at/after counter")
 
-fresh.event="locker"
-fresh.home=true
+fresh.event="market"
+fresh.stall="upgrade"
+fresh.key=nil
 fresh.cash=100
+fresh.owned={["1"]=true}
 fresh.seq+=1
 notify(fresh)
-click("Mua đồ")
 net.op=nil
-click("Buy_pack0")
-assert(not net.op and not find(screen,"Xác nhận") and line("PackHint"):find("Thiếu 1.900 xu",1,true))
+click("TradeAction")
+assert(not net.op and find(screen,"Chưa đủ xu") and find(screen,"1.900 xu"))
+click("Weapons")
+click("TradeAction")
+assert(net.op=="weapon" and net.cmd==1)
+fresh.stall="sell"
+fresh.safe={specimen(49,1,1)}
+for i=1,9 do table.insert(fresh.vault,specimen(49,1,1)) end
+notify(fresh)
+click("Source_vault")
+click("NextPage")
+assert(find(screen,"Offer9") and not find(screen,"Offer1"))
+click("TradeAction")
+local changed=table.clone(fresh)
+changed.event=nil
+changed.seq+=1
+notify(changed)
+assert(not find(screen,"Xác nhận bán"))
+click("TradeAction")
+click("TradeAction")
+assert(net.op=="sell" and net.cmd.src=="vault" and net.cmd.i==9)
+changed.event="moved"
+changed.seq+=1
+changed.vault={}
+notify(changed)
+click("Source_safe")
+click("TradeAction")
+click("TradeAction")
+assert(net.op=="sell" and net.cmd.src=="safe")
+changed.event="end"
+changed.stall=nil
+notify(changed)
+assert(not find(screen,"TradingDesk") and find(screen,"PackButton") and listEnabled)
+key("B")
 print("PASS: album badges and ranks, Lumi and motion toggles, shop price change, confirmation and insufficient funds")

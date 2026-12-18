@@ -39,6 +39,16 @@ local function isHome(plr)
     local p=profiles[plr]
     return p and occupied[p.unit]==plr and near(plr,homes[p.unit].part,13) or false
 end
+-- Booth access is temporary. The locker keeps its independent home radius.
+local stations={}
+local counters={sell="sell",pack="upgrade",base="upgrade",weapon="upgrade"}
+local function atCounter(plr,p,side)
+    local station=stations[p.unit]
+    local desk=station and station[side]
+    if p.dead or occupied[p.unit]~=plr or not near(plr,desk,8) then return false end
+    local localPos=desk.CFrame:PointToObjectSpace(alive(plr).Position)
+    return localPos.Z>=0 and math.abs(localPos.X)<=5.6
+end
 local lids={}
 local function reachable(plr,key)
     local lid=lids[key]
@@ -59,6 +69,7 @@ local function send(plr,msg,special,inspect)
     s.reset=s.reset+started
     s.coreNext=s.coreNext+started
     s.home=isHome(plr)
+    s.stall=p.stall
     s.protectedUntil=p.protectedUntil
     if disaster and disaster.slot==Loot.clock(clock()) then
         s.disaster=disaster.kind
@@ -174,6 +185,7 @@ local function bindPlayer(plr)
     local function lost(ch,leaving)
         if p.character~=ch or p.dead then return end
         p.dead=true
+        p.stall=nil
         local root=ch:FindFirstChild("HumanoidRootPart")
         local v=root and root.Position or p.last
         if not v then return end
@@ -216,6 +228,7 @@ local function mount(model,kind)
     prompt.Triggered:Connect(function(plr)
         local p=profiles[plr]
         if not p or not reachable(plr,key) then return end
+        p.stall=nil
         local ok,msg=Loot.open(p,shared,key,kind,clock(),random)
         send(plr,msg,ok and "search" or "notice")
     end)
@@ -228,15 +241,32 @@ local function locker(base)
     prompt.Triggered:Connect(function(plr)
         if not profiles[plr] or not near(plr,part,13) then return end
         if profiles[plr].unit~=key or not isHome(plr) then send(plr,"Căn cứ riêng của người khác.") return end
+        profiles[plr].stall=nil
         Loot.close(profiles[plr])
         send(plr,nil,"locker")
     end)
+end
+local function mountMarket(model)
+    local unit=model.Name:sub(-1)
+    stations[unit]={}
+    for side,suffix in pairs({sell="Sell",upgrade="Upgrade"}) do
+        local desk=model:WaitForChild("Counter"..suffix)
+        stations[unit][side]=desk
+        desk:WaitForChild("Trade"..suffix).Triggered:Connect(function(plr)
+            local p=profiles[plr]
+            if not p or p.unit~=unit or not atCounter(plr,p,side) then return end
+            Loot.close(p)
+            p.stall=side
+            send(plr,nil,"market")
+        end)
+    end
 end
 for _,model in ipairs(Map:GetDescendants()) do
     if model:IsA("Model") then
         local kind=model.Name:match("^(%a+)_%d%d$")
         if kind and Loot.chances[kind] then mount(model,kind)
-        elseif model.Name:match("^Base_[A-H]$") then locker(model) end
+        elseif model.Name:match("^Base_[A-H]$") then locker(model)
+        elseif model.Name:match("^Market_[A-H]$") then mountMarket(model) end
     end
 end
 Players.PlayerAdded:Connect(bindPlayer)
@@ -303,7 +333,8 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
         return
     end
     if op=="close" then
-        if p.search then Loot.close(p) send(plr) end
+        if p.stall then p.stall=nil send(plr)
+        elseif p.search then Loot.close(p) send(plr) end
         return
     end
     if p.request and t-p.request<0.045 then return end
@@ -331,7 +362,14 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
         send(plr,"Bạn đã rời rương.","end")
         return
     end
-    local ok,msg,event,inspect=Loot.manage(p,op,i,isHome(plr),seq,clock())
+    local required=counters[op]
+    if required and (p.stall~=required or not atCounter(plr,p,required)) then
+        send(plr,"Hãy đến đúng quầy tại căn cứ của bạn.","notice")
+        return
+    end
+    -- Only the matching four trade operations may borrow the commerce flag.
+    -- A booth never authorizes vault transfers, deposits or deliveries.
+    local ok,msg,event,inspect=Loot.manage(p,op,i,required~=nil or isHome(plr),seq,clock())
     send(plr,msg,ok and (op=="lock" and "locked" or "moved") or "notice",inspect)
     if event=="delivered" then all(plr,"Căn cứ "..p.unit.." đã giao pin lõi!")
     elseif event=="red" then all(plr,"Lõi Xích Nhật đã có chủ.")
@@ -345,7 +383,10 @@ task.spawn(function()
             local root=alive(plr)
             if root and root.Position.Y>0 then p.last=root.Position end
             local b=p.search
-            if b and (not Loot.current(p,clock()) or not reachable(plr,b.key)) then
+            if p.stall and not atCounter(plr,p,p.stall) then
+                p.stall=nil
+                send(plr,"Bạn đã rời quầy.","end")
+            elseif b and (not Loot.current(p,clock()) or not reachable(plr,b.key)) then
                 Loot.close(p)
                 send(plr,"Lượt tìm đã kết thúc.","end")
             elseif b then

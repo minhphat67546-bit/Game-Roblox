@@ -55,7 +55,7 @@ function Layout.apply(v,sz,level,tab)
         place(v.info,20,h-66,374,54)
         place(v.footer,418,h-63,374,48)
     end
-    local offset=if tab=="vault" or tab=="shop" then 37 else 0
+    local offset=if tab=="vault" then 37 else 0
     place(v.left,x,y+offset,354,295)
     place(v.right,bx,by,354,bagH)
     if tab=="safe" then

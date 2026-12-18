@@ -33,9 +33,25 @@ for _,obj in game:GetDescendants() do
         count+=1
     end
 end
-assert(count==21 and client.PackStyle and client.FlightHUD and client.Outposts and client.Orbit and client.PackMenu and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
+assert(count==22 and client.TradeUI and client.PackStyle and client.FlightHUD and client.Outposts and client.Orbit and client.PackMenu and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
     and game.ServerScriptService.Packing and client.LootHUD and client.ItemModels and client.FieldView and rs.Field and game.ServerScriptService.Encounter)
-assert(#game.Workspace.LastCore:GetDescendants()==7482)
+local map=game.Workspace.LastCore
+assert(#map:GetDescendants()-#map.TradeStations:GetDescendants()-1==7482)
+assert(#map.TradeStations:GetChildren()==8)
+for _,booth in map.TradeStations:GetChildren() do
+    local unit=booth.Name:match("^Market_([A-H])$")
+    local base=map["02_Outposts"]["Base_"..unit]
+    local store=base.Shelter.Store
+    for side,z in {Sell=8.15,Upgrade=19.45} do
+        local counter=booth["Counter"..side]
+        local pos=store.CFrame:PointToObjectSpace(counter.CFrame.Position)
+        assert(math.abs(pos.X-20.15)<.01 and math.abs(pos.Z-19-z)<.01)
+        assert(counter.Anchored and counter.CanCollide and counter["Trade"..side].MaxActivationDistance==6)
+        local facing=store.CFrame:VectorToObjectSpace(counter.CFrame.ZVector)
+        assert(facing.X<-.99)
+    end
+    assert(store.Locker.ActionText=="Mở kho và giao pin")
+end
 assert(#rs.ItemArt:GetChildren()==36)
 print("PASS: place, map, modules and packed assets")
 

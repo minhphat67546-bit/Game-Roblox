@@ -22,7 +22,7 @@ Mỗi dòng được tính một lần. Dấu tích có nghĩa là mã đã có 
 ## P2 • Cá nhân hóa
 
 - [x] **UI-10 · Lumi.** Robot đồng hành tùy chọn, có thể tắt lời nhắc.
-- [x] **UI-11 · Cửa hàng.** So sánh nâng cấp, số xu cần và số dư sau mua.
+- [x] **UI-11 · Gian hàng 3D.** Tách quầy bán và quầy nâng cấp tại căn cứ A–H, hiển thị số dư sau giao dịch và yêu cầu xác nhận trước khi trừ xu hoặc bán món.
 - [ ] **UI-12 · Thành tích.** Danh hiệu và đồ trang trí căn cứ, phối hợp với nhóm gameplay về quyền sở hữu.
 
 ## Giao diện chính và chỉ dẫn từ bản 0.11
@@ -43,7 +43,7 @@ Mỗi dòng được tính một lần. Dấu tích có nghĩa là mã đã có 
 - **UI-08** · [Album](docs/UI-Album.png) · [Album ngang](docs/UI-Album-Phone.png). Có 32 thẻ trong 6 nhóm. Nhãn Mới xuất hiện khi máy chủ ghi nhận khám phá trong phiên và mất sau khi rời trang đã xem. Thử cả ghim, đổi mục tiêu và bỏ ghim.
 - **UI-09** · [Tùy chọn](docs/UI-Options.png). Kiểm tra 6 giai điệu, 6 thời gian soi và thông báo nhặt đồ theo kết quả máy chủ. Giảm chuyển động giữ thanh tiến độ, dừng kính lúp, tắt lóe sáng và dừng tự xoay khi ngắm 3D. Người chơi vẫn có thể xoay bằng tay. Điều kiện ngắm vẫn giới hạn ở đồ vàng và đỏ đủ điều kiện.
 - **UI-10** · Lumi xuất hiện cạnh nhiệm vụ khi có mẹo và nhường chỗ cho thông báo sự kiện. Đã thử công tắc lời nhắc. Lựa chọn này và giảm chuyển động chỉ áp dụng trong phiên.
-- **UI-11** · [Xác nhận nâng cấp trên điện thoại ngang](docs/UI-Shop.png). Nâng ba lô từ 30 lên 36 ô với 374.020 xu sẽ còn 372.020 xu. Nếu có 100 xu thì báo thiếu 1.900 xu. Chọn giá khác hủy lựa chọn cũ. Chỉ gửi yêu cầu mua khi xác nhận đủ tiền.
+- **UI-11** · [Gian hàng 3D](docs/Trade-Pavilion.png) · [Bán đồ](docs/UI-Sell.png) · [Nâng cấp](docs/UI-Shop.png) · [Vũ khí](docs/UI-Weapons.png). Nâng ba lô từ 30 lên 36 ô với 374.020 xu sẽ còn 372.020 xu. Nếu có 100 xu thì báo thiếu 1.900 xu. Chọn giá khác hủy lựa chọn cũ. Chỉ gửi yêu cầu mua khi xác nhận đủ tiền.
 
 ## UI-12 • Bàn giao cho nhóm gameplay
 
@@ -80,3 +80,17 @@ Giao diện đọc hồ sơ máy chủ sau mỗi lần cập nhật. Không có 
 | Lần chơi đầu trên thiết bị thật | Ghi thời gian tới lúc nhặt món đầu tiên, số lần cần trợ giúp và chỗ bị lạc | Chưa đo |
 
 Chạy `python3 scripts/build.py` và `bash scripts/check.sh` sau mỗi lần sửa. Sau khi đánh dấu và ghi bằng chứng kiểm tra, dùng `python3 scripts/ui_progress.py --write` để tính lại tiến độ. Tỉ lệ này tính theo số mục, mỗi mục có trọng số như nhau.
+
+<a id="ui-11-013"></a>
+## UI-11 · 0.13
+
+**Đã kiểm tra tự động** bằng `bash scripts/check.sh`. Bản đồ có 8 gian hàng và 16 điểm tương tác. Mô phỏng kiểm tra quyền chủ căn cứ, khoảng cách, đúng loại quầy, bán món bị khóa, yêu cầu gửi lặp và số dư. Giao diện được thử với cả màn hình máy tính và điện thoại ngang, gồm phân trang kho, túi an toàn, thiếu xu và cấp tối đa.
+
+**Cần thử trong Roblox Studio và trên điện thoại**
+
+- [ ] Đi từ sàn đáp đến hai quầy, đọc biển từ hướng đi vào và kiểm tra lối ra cầu. Đổi bên cầm máy ngang rồi thử chạm giữ từng nút.
+- [ ] Chọn một món ở quầy cam, đi ra xa trước khi xác nhận và kiểm tra món vẫn còn. Quay lại bán một lần, đối chiếu số xu và số lượng trong túi.
+- [ ] Thử nâng ba lô tại quầy xanh, kiểm tra số ô mới trong ba lô. Đổi vũ khí. Quay về quầy kho để cất đồ và giao pin.
+- [ ] Chạy hai người chơi ở hai căn cứ, kiểm tra từng người chỉ dùng được quầy của mình.
+
+**Khi hợp nhất với gameplay** giữ kiểm tra tại `src/server/LootServer.server.luau`. Sự kiện `market` mở `TradeUI`. Trường tạm `s.stall` nhận `sell` hoặc `upgrade` và trở về `nil` khi đóng. Quầy cam chỉ xử lý `sell`, quầy xanh xử lý `pack`, `base` và `weapon`. Trường `s.home` vẫn chỉ vùng quầy kho. Sau khi hợp nhất mã nguồn và bản đồ, chạy `python3 scripts/build.py` để dựng lại các quầy bằng `scripts/market.py`, rồi chạy `bash scripts/check.sh`.

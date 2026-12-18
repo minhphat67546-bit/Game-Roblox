@@ -2,6 +2,7 @@
 import argparse
 from base64 import b64encode
 from pack_orbit import item, pack
+from market import pack_market
 import re
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -43,7 +44,7 @@ def sync(xml, service, path):
 
 def build(check):
     original = PLACE.read_bytes()
-    xml = pack(original.decode("utf-8"))
+    xml = pack_market(pack(original.decode("utf-8")))
     atlas = b64encode((ROOT / "assets/ui/Pack.zst").read_bytes()).decode("ascii")
     if len(atlas) > 120000:
         raise ValueError("Split the UI atlas before it exceeds a StringValue chunk")
