@@ -60,7 +60,21 @@ local function flush(plr,p)
     end
     table.clear(p.queue)
 end
+-- Studio observation only. No user identifiers, DataStore writes or analytics.
+local function observe(p,event)
+    local trial=p.trial
+    if not trial or trial[event] then return end
+    local elapsed=os.clock()-trial.start
+    trial[event]=elapsed
+    local result="pending"
+    if trial.Assisted then result="excluded"
+    elseif trial.Open and trial.Cargo then
+        result=trial.Open<=60 and trial.Cargo<=300 and "pass" or "late"
+    elseif event=="Exit" then result="incomplete" end
+    print(string.format("[LC18] %s %s %s %.3fs %s",p.unit,p.device or "Unknown",event,elapsed,result))
+end
 local function mark(plr,p,event)
+    if p.trial then observe(p,event) return end
     if not p.marks or p.marks[event] then return end
     p.marks[event]=true
     table.insert(p.queue,event)
@@ -87,6 +101,7 @@ local function send(plr,msg,special,inspect)
     s.coreNext=s.coreNext+started
     s.home=isHome(plr)
     if s.home and p.marks and p.marks.Take then mark(plr,p,"Return") end
+    if s.home and p.trial and p.trial.Take and (#p.bag>0 or #p.safe>0) then observe(p,"Cargo") end
     s.protectedUntil=p.protectedUntil
     if disaster and disaster.slot==Loot.clock(clock()) then
         s.disaster=disaster.kind
@@ -264,6 +279,10 @@ local function bindPlayer(plr)
             local root=ch:WaitForChild("HumanoidRootPart",10)
             if not root or profiles[plr]~=p or p.character~=ch then return end
             ch:PivotTo(spawn.CFrame+Vector3.new(0,4,0))
+            if Run:IsStudio() and not p.trial then
+                p.trial={start=os.clock()}
+                observe(p,"Spawn")
+            end
             hum.Died:Connect(function() lost(ch,false) end)
             if hum.Health<=0 then lost(ch,false) end
             send(plr)
@@ -318,6 +337,7 @@ local function release(plr)
     if not p or p.exiting then return end
     closing=closing+1
     p.exiting=true
+    observe(p,"Exit")
     p.device=p.device or "Unknown"
     if os.clock()-p.joined>=300 then mark(plr,p,"FiveMinutes") end
     flush(plr,p)
@@ -374,6 +394,7 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     if op=="act" then act(plr) return end
     if op=="sample" then
         if Run:IsStudio() and #Players:GetPlayers()==1 and not p.persist and not p.search then
+            observe(p,"Assisted")
             local index,msg=Loot.sample(p)
             send(plr,msg,index and "sample" or "notice",index)
         end
@@ -381,6 +402,7 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     end
     if op=="skip" or op=="hour" then
         if Run:IsStudio() and #Players:GetPlayers()==1 then
+            observe(p,"Assisted")
             local _,_,upcoming=Loot.clock(clock())
             if op=="hour" then upcoming=(math.floor(clock()/3600)+1)*3600 end
             started=workspace:GetServerTimeNow()-upcoming-0.1
@@ -393,8 +415,13 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
         send(plr,"Bạn đã rời rương.","end")
         return
     end
+    local before=#p.vault
     local ok,msg,event,inspect,blocked=Loot.manage(p,op,i,isHome(plr),seq,clock())
     if ok and (op=="takeAll" or (op=="move" and i.src=="loot")) then mark(plr,p,"Take") end
+    if p.trial and ok then
+        if p.cells>=2 then observe(p,"TwoCells") end
+        if #p.vault>before then observe(p,"Deposit") end
+    end
     if blocked then p.bagBlocked=true
     elseif ok and (op=="move" or op=="takeAll" or op=="all" or op=="discard" or op=="pack" or op=="sell" or op=="sort") then
         p.bagBlocked=nil

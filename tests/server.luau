@@ -82,6 +82,8 @@ return function(studio)
         DataStoreService={GetDataStore=function() return db end},
     }
     local env=table.clone(rb)
+    sim.logs={}
+    env.print=function(msg) table.insert(sim.logs,msg) end
     env.warn=function(msg)
         if sim.onWarn then sim.onWarn(msg) else warn(msg) end
     end

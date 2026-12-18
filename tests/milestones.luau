@@ -55,3 +55,41 @@ local old=broken:join(5)
 broken:step(12)
 assert(broken:open(old,"Outer_01").key and warnings==1)
 print("PASS: six journey milestones, first-day cohort, no duplicates, Studio silence, analytics outage")
+
+assert(#sim.logs==0 and table.concat(fake.logs," "):find("excluded"))
+for _,t in {60,60.01} do
+    local run=server(true)
+    local u=run:join(912345)
+    run:request(u,"sync","Touch")
+    run:step(t)
+    run:open(u,"Outer_01")
+    run:open(u,"Outer_01")
+    run:step(90)
+    run:take(u)
+    run:request(u,"close")
+    run:step(91)
+    run:request(u,"discard",1)
+    u.root.Position=run.stores.A.Position
+    run:step(95)
+    assert(not table.concat(run.logs):find("Cargo"))
+    run:open(u,"Outer_02")
+    run:step(120)
+    run:take(u)
+    run:request(u,"close")
+    u.root.Position=run.stores.E.Position
+    run:step(150)
+    assert(not table.concat(run.logs):find("Cargo"))
+    u.root.Position=run.stores.A.Position
+    run:step(300)
+    run:step(301)
+    run:request(u,"all",0)
+    run:leave(u)
+    local logs=table.concat(run.logs," ")
+    assert(not logs:find("912345") and #run.events==0 and not next(run.data))
+    for _,event in {"Spawn","Open","Take","TwoCells","Cargo","Deposit","Exit"} do
+        local _,n=logs:gsub(" "..event.." ","")
+        assert(n==1,event..logs)
+    end
+    assert(logs:find("Touch Cargo 300.000s "..(t==60 and "pass" or "late"),1,true))
+end
+print("PASS: Studio LC18 timing, empty and wrong counter, 60/300s boundaries, assisted run excluded")

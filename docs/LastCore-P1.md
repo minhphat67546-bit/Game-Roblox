@@ -70,3 +70,28 @@ Ba trường phân loại lần lượt là loại điều khiển (`Touch`, `Ke
 - `python3 scripts/build.py` và `bash scripts/check.sh` kiểm tra bản đóng gói. Tệp XML ngoài phần mã giữ nguyên so với main `a859ea2`.
 - `tests/milestones.luau`, `tests/onboarding.luau`, `tests/journey.luau`, `tests/outposts.luau` và `tests/ui.luau` kiểm tra các tình huống trên bằng Lune. Thử vị trí dùng tọa độ bản đồ thật và di chuyển giả lập. Chưa đo thời gian tự tìm đường của người chơi.
 - `lune run tests/soak.luau 1209 128` đã qua 19.593 lệnh ngẫu nhiên trên 128 hồ sơ, gồm cả nhặt hàng loạt. `tests/timeline.luau` chạy chín chu kỳ với tám người, hai LC79, hai lần giao pin và một đợt tiếp tế.
+
+## Mục 18 · Đọc thời gian trong Studio
+
+Mở Output phía máy chủ và lọc `[LC18]`. Chạy một phiên mới cho mỗi lượt, không hướng dẫn trong khi chơi. Ghi vào phiếu ở trên. Mỗi dòng có căn cứ, loại điều khiển, mốc, số giây từ lúc nhân vật xuất hiện và kết quả tạm tính. Thời gian bắt đầu điều khiển được có thể muộn hơn lúc xuất hiện. Nếu có độ trễ tải, ghi thêm thời gian quan sát thực tế.
+
+- Spawn đánh dấu xuất hiện. Open là lần mở rương thành công đầu tiên. Take là lần lấy được đồ từ rương. TwoCells là lúc đủ hai mảnh.
+- Cargo là lần đầu tới đúng quầy sau khi nhặt và còn vật phẩm trong ba lô hoặc túi an toàn. Deposit là lúc kho nhận được món. Exit ghi kết quả khi rời phiên.
+- pass yêu cầu cùng một người mở trong 60 giây và về có đồ trong 300 giây. late là quá hạn, incomplete là thoát khi chưa đủ mốc. Bỏ các lượt excluded do tua giờ hoặc nhận đồ mẫu, kể cả khi trước đó đã hiện pass. Nếu dừng Studio trước khi có Exit, dùng các mốc đã quan sát. Không tính thao tác tự di chuyển nhân vật bằng lệnh là lượt chơi tự nhiên.
+- Chỉ in ở Studio. Không lưu tên, tài khoản hay gửi các dòng này lên Analytics. Đếm 5 lượt độc lập, ghi riêng điện thoại và máy tính. Chưa có dữ liệu quan sát để kết luận đạt 4/5.
+
+## Mô phỏng chuẩn bị cho mục 20, 25 và 26
+
+[Bảng kết quả](LastCore-economy.csv) gồm 36 tổ hợp, mỗi tổ hợp 250 đợt với 2, 4 hoặc 8 hồ sơ. Tổng cộng 42.000 chuyến giả lập. Chạy `lune run tests/economy.luau 8311 250` và thêm đối số `batch` cho lần thứ hai.
+
+| Vòng ngoài, 8 người mới | Nhặt từng món | Tự xếp và nhặt tất cả |
+|---|---:|---:|
+| Xu ròng mỗi chuyến | 10.274 | 11.671 |
+| Thời gian chuyến, giây | 59,5 | 63,9 |
+| Kẹt khi vẫn còn ô trống | 83,5% | 27,9% |
+| Kẹt khi kín mọi ô | 12,2% | 65,5% |
+| Đủ tiền mua cả kiếm và ba lô | 100% | 100% |
+
+Nhặt từng món dừng ở lần đầu không vừa. Chế độ batch chờ soi cả rương, tự xếp và thử các món còn lại trước khi dừng. Đây là hai chiến lược khác nhau, chưa tách riêng hiệu quả từng tính năng. packed_pct tính tất cả túi kín, hai cột blocked tính tỷ lệ chuyến bị từ chối vì thiếu chỗ. walk_s dùng đường thẳng, wait_s là thời gian còn lại tới đợt sau, zero_income_pct tính chuyến không có xu bán đồ. Mô hình bán hết đồ và giả định rủi ro theo số người. Chưa có dữ liệu hành vi mua hoặc khác biệt thiết bị. Giữ giá 1.400 và 2.000 xu để đối chiếu.
+
+`lune run tests/windows.luau` thử riêng đồng hồ lõi 30/5 và 10/3 phút, lệnh đến sát giờ đóng và hết hạn. Trong khoảng sau phút 0 tới hết phút 60 có 2 hoặc 6 lần mở, LC79 vẫn xuất hiện 2 lần và thời tiết 1 lần. Với 8 người mới ở tuyến lõi, batch cho trung bình 0,464 pin giao mỗi đợt và 7.468 xu mỗi người mỗi đợt. Nếu các đợt độc lập và ai cũng kịp tham gia từ đầu, ước tính mỗi giờ lần lượt là 0,928 hoặc 2,784 pin cả nhóm và 14.936 hoặc 44.808 xu mỗi người. Đây là phép nhân theo tần suất, chưa mô phỏng người vào muộn trong số liệu thu nhập. Chưa đổi lịch thật. Chờ mục 18 trước khi thử trong game.

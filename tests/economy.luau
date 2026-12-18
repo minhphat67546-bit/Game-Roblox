@@ -2,6 +2,7 @@
 -- Each group races for one route per window. Prices, grids, scans, chest
 -- ownership, loss and sales all come from the place. No live profiles.
 local args=require("@lune/process").args
+local batch=args[3]=="batch"
 local seed=tonumber(args[1]) or 8311
 local runs=tonumber(args[2]) or 250
 assert(runs>=1 and runs%1==0)
@@ -40,7 +41,9 @@ local function travel(r)
     r.index+=1
     local key=r.route[r.index]
     local dest=if key then sim.lids[key].Position else r.home
-    r.time+=distance(r.pos,dest)/speed
+    local duration=distance(r.pos,dest)/speed
+    r.walk=(r.walk or 0)+duration
+    r.time+=duration
     r.pos=dest
     r.key=key
 end
@@ -60,9 +63,10 @@ local function action(r,world,kind)
             return
         end
         local cmd={src="loot",dst="bag",key=key,slot=box.slot,i=1,quick=true}
-        local ok,reason=Loot.manage(p,"move",cmd,false,p.seq,r.time)
-        if not ok then
-            assert(reason:find("Balo chưa đủ chỗ"),reason)
+        cmd.found=box.total
+        local ok,reason,_,_,blocked=Loot.manage(p,batch and "takeAll" or "move",cmd,false,p.seq,r.time)
+        assert(ok or blocked,reason)
+        if blocked then
             r.full=true
             r.index=#r.route
         end
@@ -73,7 +77,7 @@ local function action(r,world,kind)
         end
     end
     local box=p.search
-    r.time=r.opened+box.ends[box.items[1].order]+0.001
+    r.time=r.opened+box.ends[batch and box.total or box.items[1].order]+0.001
 end
 
 local function race(kind,n,equipped,start,stats)
@@ -84,6 +88,7 @@ local function race(kind,n,equipped,start,stats)
         local pos=sim.stores[unit].Position
         local p=Loot.new()
         p.uid=uid
+        p.autoPack=batch
         if kind~="Outer" then p.cells=2 end
         if equipped then p.packLv=4 p.weapon=3 end
         local r={p=p,route=routes[unit][kind],index=0,home=pos,pos=pos,
@@ -111,7 +116,11 @@ local function race(kind,n,equipped,start,stats)
         local capacity=6*Loot.rows(p,"bag")
         stats.fill+=used/capacity
         if used==capacity then stats.packed+=1 end
-        if r.full then stats.full+=1 end
+        if r.full then
+            stats.full+=1
+            if used<capacity then stats.gap+=1 else stats.noSpace+=1 end
+        end
+        stats.walk+=r.walk
         if p.core then cores+=1 end
         -- Sensitivity scenario: at most one jostle or one defeat before return.
         if r.hit then
@@ -121,6 +130,8 @@ local function race(kind,n,equipped,start,stats)
             assert(Loot.manage(p,"sell",{src="bag",i=1},true,p.seq,r.time))
         end
         if p.core then assert(Loot.manage(p,"all",0,true,p.seq,r.time)) end
+        if p.cash==0 then stats.empty+=1 end
+        stats.delivered+=p.delivered
         stats.cash+=p.cash
         stats.time+=r.time-start
         table.insert(stats.trips,{cash=p.cash,seconds=r.time-start})
@@ -161,19 +172,21 @@ local function afford(stats,fee)
 end
 
 print(string.format("seed=%d runs=%d sword=%d bag=%d",seed,runs,gear.weapons[1][2],gear.packFee[1]))
-print("route,players,kit,gross,net,seconds,net_per_active_min,net_per_calendar_min,used_pct,packed_pct,blocked_pct,sword_min,bag_min,both_pct,both_if_4200_6000_pct,sword_if_4200_pct,bag_if_6000_pct")
+print("route,players,kit,gross,net,seconds,net_per_active_min,net_per_calendar_min,used_pct,packed_pct,blocked_pct,sword_min,bag_min,both_pct,both_if_4200_6000_pct,sword_if_4200_pct,bag_if_6000_pct,mode,walk_s,wait_s,blocked_full_pct,blocked_free_pct,zero_income_pct,pins_per_window")
 for index,kind in {"Outer","Inner","Core"} do
     local start=if kind=="Core" then Loot.interval else 0
     local period=if kind=="Core" then Loot.interval else Loot.period
     for _,n in {2,4,8} do
         for _,equipped in {false,true} do
-            local stats={gross=0,cash=0,time=0,fill=0,packed=0,full=0,trips={}}
+            local stats={gap=0,noSpace=0,empty=0,walk=0,delivered=0,gross=0,cash=0,time=0,fill=0,packed=0,full=0,trips={}}
             for run=1,runs do
                 math.randomseed(seed+1000000*index+100000*n+run)
                 race(kind,n,equipped,start,stats)
             end
             local count=#stats.trips
             assert(count==n*runs and stats.gross>=stats.cash and stats.time>0)
+            assert(stats.full==stats.noSpace+stats.gap and stats.walk<=stats.time)
+            assert(stats.delivered<=runs)
             local sword=minutes(stats,gear.weapons[1][2],start,period)
             local bag=minutes(stats,gear.packFee[1],start,period)
             print(string.format("%s,%d,%s,%.0f,%.0f,%.1f,%.0f,%.0f,%.1f,%.1f,%.1f,%s,%s,%.1f,%.1f,%.1f,%.1f",
@@ -181,7 +194,9 @@ for index,kind in {"Outer","Inner","Core"} do
                 stats.time/count,60*stats.cash/stats.time,60*stats.cash/count/period,100*stats.fill/count,
                 100*stats.packed/count,100*stats.full/count,sword,bag,
                 afford(stats,gear.weapons[1][2]+gear.packFee[1]),afford(stats,4200+6000),
-                afford(stats,4200),afford(stats,6000)))
+                afford(stats,4200),afford(stats,6000))..string.format(",%s,%.1f,%.1f,%.1f,%.1f,%.1f,%.3f",
+                batch and "batch" or "legacy",stats.walk/count,period-stats.time/count,
+                100*stats.noSpace/count,100*stats.gap/count,100*stats.empty/count,stats.delivered/runs))
         end
     end
 end
