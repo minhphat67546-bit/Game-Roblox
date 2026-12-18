@@ -50,7 +50,7 @@ local function market(unit)
     return copy
 end
 local own,other=market("A"),market("E")
-local world=mock({LastCore={GetDescendants=function()return {base,own,other} end},GetServerTimeNow=function()return clock end})
+local world=mock({LastCore={SetAttribute=function()end,GetDescendants=function()return {base,own,other} end},GetServerTimeNow=function()return clock end})
 local remote={OnServerEvent=signal(),FireClient=function(_,p,s)assert(p==player)request=s end}
 local services={
     ReplicatedStorage=mock({LastCoreEvents=remote,Field="Field",Gear="Gear",Collection="Collection"}),

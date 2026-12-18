@@ -72,6 +72,19 @@ for _,entry in ipairs(cfg.collection) do
     end
 end
 
+-- Only this tier is visible at a dock. Ignore codes outside the catalog.
+cfg.collectorMilestones={1,8,16,32}
+function cfg.collectorLevel(known)
+    local count=0
+    for _,entry in ipairs(cfg.collection) do
+        if known and known[entry.code]==true then count+=1 end
+    end
+    for i=#cfg.collectorMilestones,1,-1 do
+        if count>=cfg.collectorMilestones[i] then return i end
+    end
+    return 0
+end
+
 -- Preview and settlement use the same exclusive upper bound. Never sell
 -- the highest tier, locked items or items with unrecognized grades in bulk.
 function cfg.salePlan(items,below)

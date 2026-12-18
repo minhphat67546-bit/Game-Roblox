@@ -23,10 +23,23 @@ for _,p in bases:GetDescendants() do
 end
 local tick=event()
 local docks={GetDescendants=function()return parts end,DescendantAdded=event()}
+local levels={Gallery_A=2}
+local signals={}
+local map={WaitForChild=function(_,n)assert(n=="02_Outposts") return docks end}
+function map:GetAttribute(k) return levels[k] end
+function map:GetAttributeChangedSignal(k)
+    signals[k]=signals[k] or event()
+    return signals[k]
+end
+local function publish(unit,level)
+    local key="Gallery_"..unit
+    levels[key]=level
+    signals[key].fire()
+end
 local env=table.clone(rb)
 env.workspace={WaitForChild=function(_,name)
     assert(name=="LastCore")
-    return {WaitForChild=function(_,n)assert(n=="02_Outposts") return docks end}
+    return map
 end, CurrentCamera={CFrame=rb.CFrame.new(0,7,-300)}}
 env.game={GetService=function()return {Heartbeat=tick} end}
 env.os={clock=function()return 1 end}
@@ -37,7 +50,7 @@ env.Instance={new=function(class,parent)
     return p
 end}
 local mod=luau.load(source,{environment=env,debugName="Outposts"})()
-mod.start()
+mod.start({"Nhà thám hiểm","Nhà sưu tập","Thợ săn tinh tú","Bậc thầy quỹ đạo"})
 local rotors,signs={},{}
 for _,p in created do
     if p.ClassName=="Model" then
@@ -80,20 +93,29 @@ local function gems(unit)
     end
     return count
 end
-mod.award("A",2,"Nhà sưu tập")
 assert(gems("Dock_A")==2 and gems("Dock_B")==0)
-mod.award("B",1,"Nhà thám hiểm")
+publish("B",1)
+assert(gems("Dock_A")==2 and gems("Dock_B")==1)
+publish("A",nil)
 assert(gems("Dock_A")==0 and gems("Dock_B")==1)
-mod.award("A",4,"Bậc thầy quỹ đạo")
+publish("B",0)
+publish("A",4)
 assert(gems("Dock_A")==4 and gems("Dock_B")==0)
 local roof=trim.Base_A
 roof.inWorld=false
 roof.AncestryChanged.fire()
 assert(added.Dock_A.dead)
+publish("A",3)
 local n=#created
 roof.inWorld=true
 docks.DescendantAdded.fire(roof)
-assert(#created>n and gems("Dock_A")==4)
+assert(#created>n and gems("Dock_A")==3)
+publish("A",nil)
+assert(gems("Dock_A")==0)
+for _,p in created do
+    if p.Name=="CollectorTitle" and not p.Parent.Parent.Parent.dead then assert(p.Text=="") end
+end
+print("PASS: UI-12 simultaneous galleries, guest cleanup and changed tier during streaming")
 n=#created
 docks.DescendantAdded.fire(roof)
 assert(#created==n)

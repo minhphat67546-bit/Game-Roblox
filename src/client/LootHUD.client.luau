@@ -193,6 +193,12 @@ local trade=require(script.Parent:WaitForChild("TradeUI")).new(panel,{
     close=function() close(true) end,
     send=function(op,cmd,seq) net:FireServer(op,cmd,seq) end,
 })
+local toast=text(ui,"",0,0,386,48,14,gold,true)
+toast.Name="FieldNotice"
+toast.TextWrapped=true
+Instance.new("UICorner",toast).CornerRadius=UDim.new(0,12)
+toast.AnchorPoint=Vector2.new(.5,.5) toast.Position=UDim2.fromScale(.5,.81)
+toast.BackgroundColor3=deep toast.BackgroundTransparency=.05 toast.Visible=false toast.ZIndex=41
 local layout,layoutMode
 local function resize()
     -- AbsoluteSize already excludes both insets. InputObject.Position and
@@ -200,6 +206,9 @@ local function resize()
     local available=ui.AbsoluteSize
     if available.X<=0 or available.Y<=0 then return end
     panel.Size=UDim2.fromScale(1,1)
+    -- The panel is scale-sized, so its offset stays zero even on wide displays.
+    toast.Size=UDim2.fromOffset(math.clamp(available.X-16,1,386),48)
+    toast.Position=if available.Y<450 then UDim2.new(.5,0,1,-56) else UDim2.fromScale(.5,.81)
     trade:resize(available)
     if layout then
         layoutMode=Layout.apply(layout,available,st and st.packLv or 1,tab)
@@ -360,17 +369,11 @@ floatingEdge.Thickness=2
 cancelDrag=function()
     press=nil ghost.Visible=false floating.Visible=false
 end
-local toast=text(ui,"",0,0,386,48,14,gold,true)
-toast.TextWrapped=true
-Instance.new("UICorner",toast).CornerRadius=UDim.new(0,12)
-toast.AnchorPoint=Vector2.new(.5,.5) toast.Position=UDim2.fromScale(.5,.81)
-toast.BackgroundColor3=deep toast.BackgroundTransparency=.05 toast.Visible=false toast.ZIndex=41
 local serial=0
 local function say(s)
     if active then info.Text=s return end
     serial=serial+1
     local code=serial
-    toast.Size=UDim2.fromOffset(math.min(386,panel.Size.X.Offset-16),48)
     toast.Text=s toast.Visible=true
     task.delay(3,function() if serial==code then toast.Visible=false end end)
 end
@@ -607,7 +610,7 @@ displaySelection=function()
             elseif input.TouchEnabled then "Chạm để nhặt nhanh  •  Kéo để chọn ô"
             else "Kéo thả  •  Nhấp đúp / E nhặt  •  Chuột phải hủy"
         if tab=="loot" and st.key:match("^Outer_") and st.cells<2 then
-            if flight.visited[st.key] then help="Đã nhận 1 mảnh pin! Tìm rương khác nhé."
+            if flight.visited[st.key] then help="Đã có 1 mảnh. Đổi rương hoặc chờ đợt mới."
             elseif #st.loot==0 and st.scan then help="Chờ kính lúp soi xong món đầu tiên."
             elseif #st.loot>0 then
                 help=if input.TouchEnabled then "Chạm vào món vừa soi để lấy 1 mảnh pin." else "Kéo một món vào ba lô để lấy 1 mảnh pin."
@@ -1082,8 +1085,6 @@ net.OnClientEvent:Connect(function(data)
     st=data
     if not active then index.Visible=true end
     FieldView.weather(data.disaster,data.coreNext)
-    local rank,titleName=Journal.award(Journal.progress(cfg,data.discovered))
-    FieldView.award(data.unit,rank,titleName)
     if data.event=="market" and data.stall then show("market")
     elseif data.event=="search" then show("loot")
     elseif data.event=="sample" then show("safe")

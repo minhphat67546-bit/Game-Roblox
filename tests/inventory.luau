@@ -115,6 +115,14 @@ for grade=1,4 do assert(not Gear.displayId({grade=grade,icon=76,value=9999999}))
 print("PASS: mock profile save/reload, lock follows item across bags, no PvP insurance, 3D grade limit")
 
 local Journal=run(place.StarterPlayer.StarterPlayerScripts.Journal)
+local known={LC999=true,LC79="invalid"}
+assert(Gear.collectorLevel(nil)==0 and Gear.collectorLevel(known)==0)
+for n=1,32 do
+    known["LC"..(47+n)]=true
+    local expected=if n>=32 then 4 elseif n>=16 then 3 elseif n>=8 then 2 else 1
+    assert(Gear.collectorLevel(known)==expected)
+    assert(Journal.award(Journal.progress(Gear,known))==expected)
+end
 local visitor=profile()
 visitor.uid=437
 local function entry(id)

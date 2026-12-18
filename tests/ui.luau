@@ -99,7 +99,7 @@ env.game={GetService=function(_,name) return services[name] end}
 env.task={spawn=function()end,delay=function()end}
 env.os={clock=function()return now end}
 local cache={
-    [client.FieldView]={reduceMotion=function()end,weather=function()end,award=function()end},
+    [client.FieldView]={reduceMotion=function()end,weather=function()end},
     [client.ItemModels]={reduceMotion=function() end,previewSword=function(_,id)
         assert(id>=1 and id<=6)
         return function(orbit,dt) assert(orbit:step(dt)>0) end
@@ -263,7 +263,7 @@ first.seq=0 first.event=nil first.key=nil first.cells=0 first.unit="A" first.cas
 notify(first)
 assert(line("Capacity")=="0/30 ô" and line("Cells")=="0/2")
 assert(line("NextStep"):find("65 stud") and find(one,"LocationTag"))
-assert(find(screen,"Lumi"))
+assert(find(screen,"Lumi") and line("Advice"):find("1 mảnh mỗi đợt"))
 frame("first")
 assert(math.abs(math.abs(find(screen,"Direction").Rotation)-180)<.1)
 env.workspace.CurrentCamera.CFrame=r.CFrame.Angles(0,math.pi,0)
@@ -294,12 +294,17 @@ assert(find(screen,"Kéo một món vào ba lô để lấy 1 mảnh pin."))
 pickup=table.clone(pickup)
 pickup.cells=1 pickup.event="moved"
 notify(pickup)
-assert(find(screen,"Đã nhận 1 mảnh pin! Tìm rương khác nhé."))
+assert(find(screen,"Đã có 1 mảnh. Đổi rương hoặc chờ đợt mới."))
 key("B")
 pickup.key=nil pickup.event=nil
 notify(pickup)
 assert(line("Cells")=="1/2" and not find(one,"LocationTag") and find(two,"LocationTag"))
-local enough=table.clone(pickup)
+assert(line("Advice"):find("chờ đợt mới"))
+local renewed=table.clone(pickup)
+renewed.reset+=300
+notify(renewed)
+assert(find(one,"LocationTag") and not find(two,"LocationTag"))
+local enough=table.clone(renewed)
 enough.cells=2
 notify(enough)
 assert(line("NextStep"):find("phòng máy"))
@@ -467,9 +472,15 @@ for _,size in ipairs(sizes) do
             local idle=sample()
             idle.event=nil
             idle.test=testing
+            if not testing and not weather then idle.msg="Bạn đã rời quầy." end
             if weather then idle.disaster=1 end
             notify(idle)
             frame()
+            if idle.msg then
+                local notice=assert(find(screen,"FieldNotice"))
+                assert(notice.Text==idle.msg and notice.AbsoluteSize.X==math.min(386,screen.AbsoluteSize.X-16))
+                assert(notice.AbsolutePosition.Y+notice.AbsoluteSize.Y<=find(screen,"StaminaBar").AbsolutePosition.Y)
+            end
             local index=find(screen,"IndexButton")
             local a,w=index.AbsolutePosition,index.AbsoluteSize
             assert(a.X>=0 and a.Y>=0 and a.X+w.X<=screen.AbsoluteSize.X and a.Y+w.Y<=screen.AbsoluteSize.Y)
@@ -516,7 +527,7 @@ for _,size in ipairs(sizes) do
         notify(nextChest)
         frame("next874")
         local hint=find(screen,"NextStep")
-        assert(hint.Text:find("rương khác") and hint.AbsolutePosition.X+hint.AbsoluteSize.X<=750)
+        assert(hint.Text:find("rương có mảnh") and hint.AbsolutePosition.X+hint.AbsoluteSize.X<=750)
     end
     if input.TouchEnabled then
         root.Position=r.Vector3.new(0,4,-237)
@@ -639,6 +650,7 @@ for _,size in ipairs(sizes) do
             click("Offer2")
             click("TradeAction")
             assert(not net.op and find(screen,"Đang khóa"))
+            assert(find(screen,"Giá món") and find(screen,"Số dư hiện tại") and not find(screen,"Số dư mới"))
             click("Source_safe")
             assert(find(screen,"Ngăn này đang trống") and not find(screen,"TradeAction"))
             click("Source_bag")

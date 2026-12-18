@@ -211,7 +211,7 @@ end
 function M.open(p,world,key,kind,t,rand)
     local slot,on=M.clock(t)
     if kind=="Core" and not on then return false,"Chưa tới đợt mở lõi." end
-    if kind~="Outer" and p.cells<2 then return false,"Lấy đồ ở hai rương ngoài để sạc bảo hộ." end
+    if kind~="Outer" and p.cells<2 then return false,"Cần 2 mảnh pin. Mỗi rương ngoài cho 1 mảnh mỗi đợt." end
     if kind=="Core" and p.core and (not world[key] or world[key].owner~=p.uid or world[key].slot~=slot) then
         return false,"Hãy giao pin lõi trước."
     end

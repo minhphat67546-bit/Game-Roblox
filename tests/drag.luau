@@ -39,7 +39,7 @@ local net={OnClientEvent=signal(), FireServer=function(self,op,cmd,seq)
     self.op=op
     if op=="move" then self.cmd=cmd self.seq=seq end
 end}
-local rs=mock({Gear={conditionInfo=function(cond) assert(cond==100) return {label="Nguyên vẹn"} end,weapons={[2]={"Trượng băng",8100,15,35}},byIcon={},chapters={},collection={},field=require("../src/shared/Field"),colors={"ffffff"},grades={"Thường"},displayId=function() end},
+local rs=mock({Gear={collectorMilestones={1,8,16,32},conditionInfo=function(cond) assert(cond==100) return {label="Nguyên vẹn"} end,weapons={[2]={"Trượng băng",8100,15,35}},byIcon={},chapters={},collection={},field=require("../src/shared/Field"),colors={"ffffff"},grades={"Thường"},displayId=function() end},
     SlotGrid=require("../src/shared/SlotGrid"),LastCoreEvents=net})
 local input={GetFocusedTextBox=function()return nil end,InputBegan=signal(), InputChanged=signal(),InputEnded=signal(),WindowFocusReleased=signal()}
 local world=mock({GetServerTimeNow=function() return 101 end,LastCore={GetDescendants=function()return {}end,DescendantAdded=signal()},
@@ -51,7 +51,7 @@ env.Instance={new=new}
 env.game={GetService=function(_,k) return services[k] end}
 env.require=function(m) return m end
 env.workspace=world
-env.script={Parent=mock({Movement=luau.load(fs.readFile("src/client/Movement.luau"),{environment=env})(),TradeUI=luau.load(fs.readFile("src/client/TradeUI.luau"),{environment=env})(),PackStyle=luau.load(fs.readFile("src/client/PackStyle.luau"),{environment=env})(),FlightHUD=luau.load(fs.readFile("src/client/FlightHUD.luau"),{environment=env})(),PackMenu=luau.load(fs.readFile("src/client/PackMenu.luau"),{environment=env})(),PackLayout=luau.load(fs.readFile("src/client/PackLayout.luau"),{environment=env})(),Journal=luau.load(fs.readFile("src/client/Journal.luau"),{environment=env})(),Inspection=require("../src/client/Inspection"),LootFeedback={pickup=function()end,discovery=function()end,silence=function()end},FieldView={reduceMotion=function()end,weather=function()end,award=function()end},ItemModels={reduceMotion=function()end,thumbnail=function()return true end}})}
+env.script={Parent=mock({Movement=luau.load(fs.readFile("src/client/Movement.luau"),{environment=env})(),TradeUI=luau.load(fs.readFile("src/client/TradeUI.luau"),{environment=env})(),PackStyle=luau.load(fs.readFile("src/client/PackStyle.luau"),{environment=env})(),FlightHUD=luau.load(fs.readFile("src/client/FlightHUD.luau"),{environment=env})(),PackMenu=luau.load(fs.readFile("src/client/PackMenu.luau"),{environment=env})(),PackLayout=luau.load(fs.readFile("src/client/PackLayout.luau"),{environment=env})(),Journal=luau.load(fs.readFile("src/client/Journal.luau"),{environment=env})(),Inspection=require("../src/client/Inspection"),LootFeedback={pickup=function()end,discovery=function()end,silence=function()end},FieldView={reduceMotion=function()end,weather=function()end},ItemModels={reduceMotion=function()end,thumbnail=function()return true end}})}
 env.task={spawn=function()end}
 local source=fs.readFile("src/client/LootHUD.client.luau")
 luau.load(source,{environment=env,debugName="LootHUD"})()

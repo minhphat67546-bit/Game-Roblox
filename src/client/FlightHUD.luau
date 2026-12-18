@@ -327,7 +327,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
                 else pin.row[1]..dist
         elseif cells<2 then
             objective.Text=if cells==0 then "Tìm mảnh pin" else "Còn 1 mảnh pin"
-            hint.Text=if near then open elseif d then (if cells==0 then "Đến rương đầu tiên" else "Đến rương khác")..dist
+            hint.Text=if near then open elseif d then (if cells==0 then "Đến rương đầu tiên" else "Đến rương có mảnh")..dist
                 else "Tìm rương ở vòng ngoài"
         else
             objective.Text=if s.active then "Tìm pin lõi" else "Đã đủ mảnh pin"
@@ -364,8 +364,8 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         elseif weaponDur==0 then tip="Vũ khí đã hỏng! Sửa tại quầy Nâng cấp."
         elseif weaponDur and weaponDur<=4 then tip="Vũ khí sắp hỏng ("..weaponDur.."/"..weaponSpec[4].."). Nhớ sửa ở căn cứ."
         elseif inside then tip="Trong lõi có thể bị tấn công."
-        elseif not pin and cells==0 then tip="Lấy đồ từ 2 rương khác nhau."
-        elseif not pin and cells==1 then tip="Giỏi lắm! Tìm thêm 1 rương."
+        elseif not pin and cells==0 then tip="Mỗi rương ngoài cho 1 mảnh mỗi đợt."
+        elseif not pin and cells==1 then tip="Đổi rương hoặc chờ đợt mới."
         end
         guide.Visible=lumi and not alert.Visible and tip~=nil
         if guide.Visible then advice.Text=tip end

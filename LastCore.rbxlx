@@ -400,7 +400,7 @@ end
 function M.open(p,world,key,kind,t,rand)
     local slot,on=M.clock(t)
     if kind=="Core" and not on then return false,"Chưa tới đợt mở lõi." end
-    if kind~="Outer" and p.cells<2 then return false,"Lấy đồ ở hai rương ngoài để sạc bảo hộ." end
+    if kind~="Outer" and p.cells<2 then return false,"Cần 2 mảnh pin. Mỗi rương ngoài cho 1 mảnh mỗi đợt." end
     if kind=="Core" and p.core and (not world[key] or world[key].owner~=p.uid or world[key].slot~=slot) then
         return false,"Hãy giao pin lõi trước."
     end
@@ -848,6 +848,7 @@ local RS=game:GetService("ReplicatedStorage")
 local Map=workspace:WaitForChild("LastCore")
 local Loot=require(script.Parent:WaitForChild("Loot"))
 local Career=require(script.Parent:WaitForChild("Career"))
+local Gear=require(RS:WaitForChild("Gear"))
 local Field=require(RS:WaitForChild("Field"))
 local Encounter=require(script.Parent:WaitForChild("Encounter"))
 local disaster=nil
@@ -918,6 +919,11 @@ local function send(plr,msg,special,inspect)
         s.disaster=disaster.kind
     end
     s.unit=p.unit
+    local tier=Gear.collectorLevel(s.discovered)
+    if tier~=p.galleryTier and occupied[p.unit]==plr and not p.exiting then
+        p.galleryTier=tier
+        Map:SetAttribute("Gallery_"..p.unit,tier)
+    end
     s.persist=p.persist==true
     p.glass=s.scan and s.scan.glass
     s.test=Run:IsStudio() and #Players:GetPlayers()==1
@@ -1157,7 +1163,10 @@ local function release(plr)
     closing=closing+1
     p.exiting=true
     if p.onExit then p.onExit() end
-    if occupied[p.unit]==plr then occupied[p.unit]=nil end
+    if occupied[p.unit]==plr then
+        Map:SetAttribute("Gallery_"..p.unit,nil)
+        occupied[p.unit]=nil
+    end
     profiles[plr]=nil
     if not Career.save(p,true) then warn("LastCore: chưa lưu được hồ sơ khi rời đảo.") end
     closing=closing-1
@@ -1484,6 +1493,19 @@ for _,entry in ipairs(cfg.collection) do
         table.insert(pool,entry)
         cfg.drops[entry.chest] = pool
     end
+end
+
+-- Only this tier is visible at a dock. Ignore codes outside the catalog.
+cfg.collectorMilestones={1,8,16,32}
+function cfg.collectorLevel(known)
+    local count=0
+    for _,entry in ipairs(cfg.collection) do
+        if known and known[entry.code]==true then count+=1 end
+    end
+    for i=#cfg.collectorMilestones,1,-1 do
+        if count>=cfg.collectorMilestones[i] then return i end
+    end
+    return 0
 end
 
 -- Preview and settlement use the same exclusive upper bound. Never sell
@@ -2749,6 +2771,10 @@ function TradeUI.new(parent,ui)
                 disabled=offer.disabled or (not haveMats and "Thiếu vật liệu") or (not positive and "Chưa đủ xu")
                 verb="Sửa vũ khí"
                 hint="Dùng xu và vật liệu chưa khóa trong Ba lô hoặc Kho."
+            elseif sell and offer.disabled and offer.op=="sell" then
+                row(187,"Giá món",money(amount).." xu",amber)
+                row(218,"Số dư hiện tại",money(state.cash).." xu",paper)
+                disabled=offer.disabled
             else
                 row(187,sell and "Nhận được" or "Chi phí",money(amount).." xu",amber)
                 if altRepair then
@@ -3468,7 +3494,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
                 else pin.row[1]..dist
         elseif cells<2 then
             objective.Text=if cells==0 then "Tìm mảnh pin" else "Còn 1 mảnh pin"
-            hint.Text=if near then open elseif d then (if cells==0 then "Đến rương đầu tiên" else "Đến rương khác")..dist
+            hint.Text=if near then open elseif d then (if cells==0 then "Đến rương đầu tiên" else "Đến rương có mảnh")..dist
                 else "Tìm rương ở vòng ngoài"
         else
             objective.Text=if s.active then "Tìm pin lõi" else "Đã đủ mảnh pin"
@@ -3505,8 +3531,8 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         elseif weaponDur==0 then tip="Vũ khí đã hỏng! Sửa tại quầy Nâng cấp."
         elseif weaponDur and weaponDur<=4 then tip="Vũ khí sắp hỏng ("..weaponDur.."/"..weaponSpec[4].."). Nhớ sửa ở căn cứ."
         elseif inside then tip="Trong lõi có thể bị tấn công."
-        elseif not pin and cells==0 then tip="Lấy đồ từ 2 rương khác nhau."
-        elseif not pin and cells==1 then tip="Giỏi lắm! Tìm thêm 1 rương."
+        elseif not pin and cells==0 then tip="Mỗi rương ngoài cho 1 mảnh mỗi đợt."
+        elseif not pin and cells==1 then tip="Đổi rương hoặc chờ đợt mới."
         end
         guide.Visible=lumi and not alert.Visible and tip~=nil
         if guide.Visible then advice.Text=tip end
@@ -3573,15 +3599,6 @@ return FlightHUD
 -- in raycasts, prompts, player movement or the server's ownership of the lockers.
 local Outposts={}
 local docks={}
-local unit,rank,title
--- Only the local profile supplies these values. Never infer another player's
--- collection from the world or write a cosmetic grant back to the server.
-function Outposts.award(letter,level,name)
-    if unit==letter and rank==level and title==name then return end
-    if unit~=letter and docks[unit] then docks[unit].display(0,"") end
-    unit,rank,title=letter,level,name
-    if docks[unit] then docks[unit].display(rank,title) end
-end
 local V,CF,rot=Vector3.new,CFrame.new,CFrame.Angles
 local hex=Color3.fromHex
 local metal,light=Enum.Material.Metal,Enum.Material.Neon
@@ -3821,8 +3838,22 @@ local function station(letter,accent)
     return state
 end
 
-function Outposts.start()
-    local bases=workspace:WaitForChild("LastCore"):WaitForChild("02_Outposts")
+function Outposts.start(titles)
+    local map=workspace:WaitForChild("LastCore")
+    local bases=map:WaitForChild("02_Outposts")
+    -- One public tier per base for both owner and visitors. Re-read it on
+    -- stream-in so an absent owner never leaves a cached plaque behind.
+    local function refresh(letter)
+        local dock=docks[letter]
+        if not dock then return end
+        local level=map:GetAttribute("Gallery_"..letter)
+        if not titles[level] then level=0 end
+        dock.display(level,titles[level] or "")
+    end
+    for n=65,72 do
+        local letter=string.char(n)
+        map:GetAttributeChangedSignal("Gallery_"..letter):Connect(function() refresh(letter) end)
+    end
     bases.DescendantAdded:Connect(recolor)
     for _,p in bases:GetDescendants() do recolor(p) end
     local function attach(p)
@@ -3834,7 +3865,7 @@ function Outposts.start()
         if not letter or docks[letter] then return end
         local dock=station(letter,p.Color:ToHex())
         docks[letter]=dock
-        if letter==unit then dock.display(rank,title) end
+        refresh(letter)
         p.AncestryChanged:Connect(function()
             if not p:IsDescendantOf(bases) and docks[letter]==dock then
                 dock.model:Destroy()
@@ -4457,7 +4488,7 @@ function Journal.progress(cfg,known)
     for i,chapter in ipairs(cfg.chapters) do
         local n=0
         for _,entry in ipairs(chapter.items) do
-            if known and known[entry.code] then n+=1 end
+            if known and known[entry.code]==true then n+=1 end
         end
         counts[i]=n
         total+=n
@@ -4466,8 +4497,9 @@ function Journal.progress(cfg,known)
 end
 
 -- Cumulative collection only. Selling or dropping an item does not lower rank.
-local milestones={1,8,16,32}
+local milestones=require(game:GetService("ReplicatedStorage"):WaitForChild("Gear")).collectorMilestones
 local titles={"Nhà thám hiểm","Nhà sưu tập","Thợ săn tinh tú","Bậc thầy quỹ đạo"}
+Journal.titles=titles
 function Journal.award(count)
     for i=#milestones,1,-1 do
         if count>=milestones[i] then return i,titles[i] end
@@ -4884,8 +4916,8 @@ local View = {}
 local Orbit = require(script.Parent:WaitForChild("Orbit"))
 task.defer(Orbit.start)
 local Outposts = require(script.Parent:WaitForChild("Outposts"))
-View.award = Outposts.award
-task.defer(Outposts.start)
+local Journal = require(script.Parent:WaitForChild("Journal"))
+task.defer(Outposts.start,Journal.titles)
 local v = Vector3.new
 local amber = Color3.fromHex("FF9960")
 local blue = Color3.fromHex("80D7FF")
@@ -5598,6 +5630,12 @@ local trade=require(script.Parent:WaitForChild("TradeUI")).new(panel,{
     close=function() close(true) end,
     send=function(op,cmd,seq) net:FireServer(op,cmd,seq) end,
 })
+local toast=text(ui,"",0,0,386,48,14,gold,true)
+toast.Name="FieldNotice"
+toast.TextWrapped=true
+Instance.new("UICorner",toast).CornerRadius=UDim.new(0,12)
+toast.AnchorPoint=Vector2.new(.5,.5) toast.Position=UDim2.fromScale(.5,.81)
+toast.BackgroundColor3=deep toast.BackgroundTransparency=.05 toast.Visible=false toast.ZIndex=41
 local layout,layoutMode
 local function resize()
     -- AbsoluteSize already excludes both insets. InputObject.Position and
@@ -5605,6 +5643,9 @@ local function resize()
     local available=ui.AbsoluteSize
     if available.X<=0 or available.Y<=0 then return end
     panel.Size=UDim2.fromScale(1,1)
+    -- The panel is scale-sized, so its offset stays zero even on wide displays.
+    toast.Size=UDim2.fromOffset(math.clamp(available.X-16,1,386),48)
+    toast.Position=if available.Y<450 then UDim2.new(.5,0,1,-56) else UDim2.fromScale(.5,.81)
     trade:resize(available)
     if layout then
         layoutMode=Layout.apply(layout,available,st and st.packLv or 1,tab)
@@ -5765,17 +5806,11 @@ floatingEdge.Thickness=2
 cancelDrag=function()
     press=nil ghost.Visible=false floating.Visible=false
 end
-local toast=text(ui,"",0,0,386,48,14,gold,true)
-toast.TextWrapped=true
-Instance.new("UICorner",toast).CornerRadius=UDim.new(0,12)
-toast.AnchorPoint=Vector2.new(.5,.5) toast.Position=UDim2.fromScale(.5,.81)
-toast.BackgroundColor3=deep toast.BackgroundTransparency=.05 toast.Visible=false toast.ZIndex=41
 local serial=0
 local function say(s)
     if active then info.Text=s return end
     serial=serial+1
     local code=serial
-    toast.Size=UDim2.fromOffset(math.min(386,panel.Size.X.Offset-16),48)
     toast.Text=s toast.Visible=true
     task.delay(3,function() if serial==code then toast.Visible=false end end)
 end
@@ -6012,7 +6047,7 @@ displaySelection=function()
             elseif input.TouchEnabled then "Chạm để nhặt nhanh  •  Kéo để chọn ô"
             else "Kéo thả  •  Nhấp đúp / E nhặt  •  Chuột phải hủy"
         if tab=="loot" and st.key:match("^Outer_") and st.cells<2 then
-            if flight.visited[st.key] then help="Đã nhận 1 mảnh pin! Tìm rương khác nhé."
+            if flight.visited[st.key] then help="Đã có 1 mảnh. Đổi rương hoặc chờ đợt mới."
             elseif #st.loot==0 and st.scan then help="Chờ kính lúp soi xong món đầu tiên."
             elseif #st.loot>0 then
                 help=if input.TouchEnabled then "Chạm vào món vừa soi để lấy 1 mảnh pin." else "Kéo một món vào ba lô để lấy 1 mảnh pin."
@@ -6487,8 +6522,6 @@ net.OnClientEvent:Connect(function(data)
     st=data
     if not active then index.Visible=true end
     FieldView.weather(data.disaster,data.coreNext)
-    local rank,titleName=Journal.award(Journal.progress(cfg,data.discovered))
-    FieldView.award(data.unit,rank,titleName)
     if data.event=="market" and data.stall then show("market")
     elseif data.event=="search" then show("loot")
     elseif data.event=="sample" then show("safe")

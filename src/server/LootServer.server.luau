@@ -5,6 +5,7 @@ local RS=game:GetService("ReplicatedStorage")
 local Map=workspace:WaitForChild("LastCore")
 local Loot=require(script.Parent:WaitForChild("Loot"))
 local Career=require(script.Parent:WaitForChild("Career"))
+local Gear=require(RS:WaitForChild("Gear"))
 local Field=require(RS:WaitForChild("Field"))
 local Encounter=require(script.Parent:WaitForChild("Encounter"))
 local disaster=nil
@@ -75,6 +76,11 @@ local function send(plr,msg,special,inspect)
         s.disaster=disaster.kind
     end
     s.unit=p.unit
+    local tier=Gear.collectorLevel(s.discovered)
+    if tier~=p.galleryTier and occupied[p.unit]==plr and not p.exiting then
+        p.galleryTier=tier
+        Map:SetAttribute("Gallery_"..p.unit,tier)
+    end
     s.persist=p.persist==true
     p.glass=s.scan and s.scan.glass
     s.test=Run:IsStudio() and #Players:GetPlayers()==1
@@ -314,7 +320,10 @@ local function release(plr)
     closing=closing+1
     p.exiting=true
     if p.onExit then p.onExit() end
-    if occupied[p.unit]==plr then occupied[p.unit]=nil end
+    if occupied[p.unit]==plr then
+        Map:SetAttribute("Gallery_"..p.unit,nil)
+        occupied[p.unit]=nil
+    end
     profiles[plr]=nil
     if not Career.save(p,true) then warn("LastCore: chưa lưu được hồ sơ khi rời đảo.") end
     closing=closing-1

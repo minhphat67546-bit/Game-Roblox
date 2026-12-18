@@ -1,5 +1,26 @@
 -- GP-02/03: drive the shipped server through prompts, remotes and lifecycle events.
 local server=require("./server")
+do
+    local sim=server(false)
+    local a,b=sim:join(301),sim:join(302)
+    local key="Gallery_"..a.state.unit
+    local other="Gallery_"..b.state.unit
+    assert(key~=other and sim.gallery[key]==0 and sim.gallery[other]==0)
+    sim:open(a,"Outer_01")
+    sim:step(25)
+    assert(sim:take(a).cells==1 and sim:take(a).cells==1)
+    assert(sim.gallery[key]==1 and sim.gallery[other]==0 and not next(b.state.discovered))
+    sim:request(a,"close")
+    sim:step(301)
+    sim:open(a,"Outer_01")
+    sim:step(325)
+    assert(sim:take(a).cells==2 and sim.gallery[key]==1)
+    sim:leave(a)
+    assert(sim.gallery[key]==nil)
+    local replacement=sim:join(303)
+    assert("Gallery_"..replacement.state.unit==key and sim.gallery[key]==0)
+    print("PASS: same chest after renewal, private discoveries, gallery cleanup and new owner")
+end
 local v=require("@lune/roblox").Vector3.new
 local function item(name,w,h,x,y,value)
     return {name=name,w=w,h=h,x=x,y=y,value=value or 200,icon=1,grade=1}

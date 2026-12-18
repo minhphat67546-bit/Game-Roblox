@@ -36,7 +36,7 @@ function Journal.progress(cfg,known)
     for i,chapter in ipairs(cfg.chapters) do
         local n=0
         for _,entry in ipairs(chapter.items) do
-            if known and known[entry.code] then n+=1 end
+            if known and known[entry.code]==true then n+=1 end
         end
         counts[i]=n
         total+=n
@@ -45,8 +45,9 @@ function Journal.progress(cfg,known)
 end
 
 -- Cumulative collection only. Selling or dropping an item does not lower rank.
-local milestones={1,8,16,32}
+local milestones=require(game:GetService("ReplicatedStorage"):WaitForChild("Gear")).collectorMilestones
 local titles={"Nhà thám hiểm","Nhà sưu tập","Thợ săn tinh tú","Bậc thầy quỹ đạo"}
+Journal.titles=titles
 function Journal.award(count)
     for i=#milestones,1,-1 do
         if count>=milestones[i] then return i,titles[i] end

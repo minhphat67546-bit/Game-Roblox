@@ -42,6 +42,12 @@ end
 return function(studio)
     local sim={time=0,drops={},data={}}
     local island,lids,stores=map()
+    sim.gallery={}
+    function island:SetAttribute(key,value)
+        assert(key:match("^Gallery_[A-H]$"))
+        assert(value==nil or (type(value)=="number" and value%1==0 and value>=0 and value<=4))
+        sim.gallery[key]=value
+    end
     sim.lids,sim.stores=lids,stores
     local function instance(class)
         local obj={ClassName=class}

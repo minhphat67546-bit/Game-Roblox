@@ -7,8 +7,8 @@ local View = {}
 local Orbit = require(script.Parent:WaitForChild("Orbit"))
 task.defer(Orbit.start)
 local Outposts = require(script.Parent:WaitForChild("Outposts"))
-View.award = Outposts.award
-task.defer(Outposts.start)
+local Journal = require(script.Parent:WaitForChild("Journal"))
+task.defer(Outposts.start,Journal.titles)
 local v = Vector3.new
 local amber = Color3.fromHex("FF9960")
 local blue = Color3.fromHex("80D7FF")
