@@ -1069,7 +1069,10 @@ net.OnClientEvent:Connect(function(data)
         end)
     end
 end)
-net:FireServer("sync")
+local function sync()
+    net:FireServer("sync",input.TouchEnabled and "Touch" or input.KeyboardEnabled and "Keyboard" or "Other")
+end
+sync()
 game:GetService("RunService").RenderStepped:Connect(function(dt)
     updateAction()
     flight:turn(workspace.CurrentCamera)
@@ -1086,7 +1089,7 @@ task.spawn(function()
         task.wait(.35)
         if st then
             update()
-        else net:FireServer("sync") end
+        else sync() end
     end
 end)
 local function watch(o)

@@ -2,7 +2,7 @@
 local M={}
 local online=not game:GetService("RunService"):IsStudio() and (game.PlaceId or 0)>0
 local db
-local keys={"discovered","autoPack","cash","weapon","owned","packLv","baseLv","vault","safe","bag","delivered"}
+local keys={"discovered","autoPack","cash","weapon","owned","packLv","baseLv","vault","safe","bag","delivered","firstDay","returnedD1"}
 local function snapshot(p)
     local d={version=1}
     for _,k in ipairs(keys) do
@@ -38,6 +38,14 @@ local function change(p,load,release)
                 return nil
             end
             local data=copy or old or snapshot(p)
+            if load then
+                -- Only profiles created after instrumentation enter the D1 cohort.
+                local day=math.floor(os.time()/86400)
+                p.fresh=old==nil
+                if p.fresh then data.firstDay=day end
+                p.d1=data.firstDay==day-1 and not data.returnedD1
+                if p.d1 then data.returnedD1=true end
+            end
             if release then
                 data.lastRelease=p.lock
                 data.lock=nil
