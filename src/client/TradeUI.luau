@@ -224,7 +224,81 @@ function TradeUI.new(parent,ui)
         return offers[selection]
     end
 
+    -- Design preview only. Never send material or currency changes from this panel.
+    local designs={
+        {"Phế Liệu",0,"",0,"Mẫu khởi đầu"},
+        {"Hợp Kim",5000,"Mạch nguồn",3,"Rương vòng ngoài"},
+        {"Plasma",25000,"Pin plasma",2,"Rương vòng ngoài hoặc phòng máy"},
+        {"Hư Không",100000,"Lăng kính hư không",1,"Rương lõi số 1"},
+        {"Thái Dương",500000,"Trụ nhật hoa",1,"Rương lõi số 1"},
+        {"Tận Thế",2000000,"Lõi Xích Nhật",1,"Đợt đồ đỏ mỗi 30 phút"},
+    }
+    local preview
+    local function rack()
+        local level=selection or 1
+        local info=designs[level]
+        local tone=hex(cfg.colors[level])
+        local stage=box(canvas,16,86,408,322,Color3.new(1,1,1),16)
+        gradient(stage,navy:Lerp(tone,.23),ink,75)
+        sprite(stage,8,0,101,408,84)
+        local view=Instance.new("ViewportFrame")
+        view.Size=UDim2.fromScale(1,1)
+        view.Position=UDim2.fromOffset(0,0)
+        view.BackgroundTransparency=1
+        view.Active=true
+        view.Parent=stage
+        local orbit=ui.orbit
+        orbit:reset()
+        orbit.auto=not ui.reduced()
+        preview={view=view,step=ui.art.previewSword(view,level)}
+        view.InputBegan:Connect(function(ev)
+            local mouse=ev.UserInputType==Enum.UserInputType.MouseButton1
+            if mouse or ev.UserInputType==Enum.UserInputType.Touch then
+                orbit:begin(mouse and "mouse" or ev,ev.Position.X,ev.Position.Y)
+            end
+        end)
+        button(stage,"ZoomIn","+",340,131,53,51,slot,paper,function() orbit:magnify(1.25) end).TextSize=26
+        button(stage,"ZoomOut","−",340,190,53,51,slot,paper,function() orbit:magnify(.8) end).TextSize=26
+        button(stage,"ResetSword","Đặt lại",305,255,88,49,slot,paper,function()
+            orbit:reset()
+            orbit.auto=not ui.reduced()
+        end)
+        label(stage,"Kéo để xoay",12,269,130,30,15,muted,true)
+        local card=box(canvas,436,86,428,322,ink,16)
+        label(card,"BỘ KIẾM    /    CẤP "..level.." TRÊN 6",20,9,388,28,15,muted)
+        label(card,info[1],20,37,388,42,30,tone).Name="SwordName"
+        for i=1,6 do
+            local color=hex(cfg.colors[i])
+            local pick=button(card,"Tier"..i,tostring(i),20+(i-1)*66,88,56,54,i==level and color or navy,
+                i==level and ink or color,function() choose(i) end)
+            edge(pick,color,i==level and 3 or 1)
+            pick.TextSize=21
+        end
+        local count=0
+        for _,list in {state.bag,state.vault} do
+            for _,it in list do if not it.locked and it.name==info[3] then count+=1 end end
+        end
+        label(card,"Dự kiến   •   "..(level==1 and "Miễn phí" or money(info[2]).." xu"),20,156,389,30,18,amber)
+        label(card,level==1 and "Không cần nguyên liệu" or info[3].."    "..count.." / "..info[4],
+            20,191,389,28,17,count>=info[4] and mint or paper).Name="SwordRecipe"
+        label(card,info[5],20,221,389,28,15,muted)
+        label(card,"Xem thử  •  Không trừ xu hay vật liệu",14,260,400,46,16,paper,true)
+    end
+    function self:step(dt)
+        if preview then preview.step(ui.orbit,dt) end
+    end
+    function self:move(ev,mouse)
+        if not preview then return end
+        if ev.UserInputType==Enum.UserInputType.MouseWheel then
+            ui.orbit:magnify(1.16^ev.Position.Z)
+        else ui.orbit:move(mouse and "mouse" or ev,ev.Position.X,ev.Position.Y,preview.view.AbsoluteSize.X) end
+    end
+    function self:finish(ev)
+        if preview then ui.orbit:finish(ev.UserInputType==Enum.UserInputType.MouseButton1 and "mouse" or ev) end
+    end
+
     draw=function()
+        preview=nil
         canvas:ClearAllChildren()
         local sell=mode=="sell"
         local accent=sell and amber or mint
@@ -239,6 +313,11 @@ function TradeUI.new(parent,ui)
                     filter(if below then nil else 4)
                 end).TextSize=19
         end
+        if not sell then
+            button(bar,"SwordRack",source=="swords" and "Về nâng cấp" or "Kiếm 3D",322,7,210,50,mint,ink,function()
+                switch(source=="swords" and "storage" or "swords")
+            end).TextSize=19
+        end
         local purse=box(bar,547,10,236,44,ink,15)
         sprite(purse,1,5,4,36)
         local cash=label(purse,money(state.cash).." xu",43,0,188,44,19,amber,true)
@@ -248,6 +327,7 @@ function TradeUI.new(parent,ui)
         local close=rounded(ui.btn(bar,"×",794,5,56,54,hex("ED5369"),paper,ui.close),13)
         close.Name="CloseMarket"
         close.TextSize=34
+        if source=="swords" then rack() return end
         local offer,pages
         if sell then offer,pages=sellList(canvas) else offer=upgradeList(canvas) end
         local pane=box(canvas,520,86,344,321,ink,16)
@@ -367,6 +447,8 @@ function TradeUI.new(parent,ui)
         scale.Scale=math.clamp(math.min((sz.X-14)/880,(sz.Y-14)/424),.1,1.32)
     end
     function self:hide()
+        preview=nil
+        canvas:ClearAllChildren()
         body.Visible=false
         pending,confirm,confirmRepair,state=nil,false,false,nil
     end

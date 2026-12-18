@@ -1,5 +1,7 @@
 # LastCore
 
+[Tiến độ thiết kế kiếm và môi trường](ROADMAP.md) · [Xem sáu mẫu kiếm](docs/Swords.png)
+
 [Theo dõi tiến độ giao diện Space Adventure](UI-TODO.md)
 
 Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (F5). Tệp này chứa bản đồ, mã, ảnh thu nhỏ và dữ liệu dựng vật phẩm. Không cần nhập GLB hay chạy Rojo để chơi thử.

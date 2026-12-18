@@ -39,7 +39,7 @@ local net={OnClientEvent=signal(), FireServer=function(self,op,cmd,seq)
     self.op=op
     if op=="move" then self.cmd=cmd self.seq=seq end
 end}
-local rs=mock({Gear={byIcon={},chapters={},collection={},field=require("../src/shared/Field"),colors={"ffffff"},grades={"Thường"},displayId=function() end},
+local rs=mock({Gear={weapons={[2]={"Trượng băng",8100,15,35}},byIcon={},chapters={},collection={},field=require("../src/shared/Field"),colors={"ffffff"},grades={"Thường"},displayId=function() end},
     SlotGrid=require("../src/shared/SlotGrid"),LastCoreEvents=net})
 local input={GetFocusedTextBox=function()return nil end,InputBegan=signal(), InputChanged=signal(),InputEnded=signal(),WindowFocusReleased=signal()}
 local world=mock({GetServerTimeNow=function() return 101 end,LastCore={GetDescendants=function()return {}end,DescendantAdded=signal()},
@@ -149,7 +149,7 @@ net.op=nil
 state.weapon=2
 root.Position=r.Vector3.new(0,2,119)
 draw(.016)
-assert(actionButton.Text=="Trượng băng   [F]")
+assert(actionButton.Text=="Trượng băng (35)   [F]")
 actionButton.Activated.fire()
 assert(net.op=="act")
 net.op=nil

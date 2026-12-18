@@ -212,6 +212,8 @@ local services={
     Players={PlayerAdded={Connect=function() end},GetPlayers=function() return {} end},
 }
 visuals.game={GetService=function(_,key) return services[key] end}
+visuals.script={Parent=service(place.StarterPlayer.StarterPlayerScripts)}
+visuals.require=function(obj) return luau.load(obj.Source,{environment=visuals})() end
 local art=luau.load(place.StarterPlayer.StarterPlayerScripts.ItemModels.Source,
     {environment=visuals,debugName="ItemModels"})()
 for _,weapon in ipairs(loadModule(rs.Gear).weapons) do

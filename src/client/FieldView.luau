@@ -134,4 +134,72 @@ function View.beacon(pack,kind)
     end)
 end
 
+-- Decorative motion is local, time-synchronised and limited to nearby rooms.
+local moving,doors={},{}
+local function slide(part,base,amount)
+    local side=if part.Name=="DoorLeft" then -1 else 1
+    part.CFrame=base*CFrame.new(5.25*side*amount,0,0)
+end
+local function track(part)
+    if not part:IsA("BasePart") then return end
+    local tag=part.Name
+    if tag=="DoorLeft" or tag=="DoorRight" then
+        local base=part.CFrame
+        local offset=if tag=="DoorLeft" then 2.59 else -2.59
+        doors[part]={base=base,center=base:PointToWorldSpace(Vector3.new(offset,-3,0)),open=1}
+        slide(part,base,1)
+    elseif tag=="Rotor" or tag=="ScanLine" or tag=="Planet" or tag=="Beacon" or tag=="Claw" then
+        moving[part]=part.CFrame
+    end
+end
+function View.reduceMotion(on)
+    View.reduced=on
+    if on then
+        for part,base in moving do part.CFrame=base end
+        for part,door in doors do
+            door.open=1
+            slide(part,door.base,1)
+        end
+    end
+end
+task.defer(function()
+    local art=workspace:WaitForChild("LastCore"):WaitForChild("DistrictArt")
+    for _,part in art:GetDescendants() do track(part) end
+    art.DescendantAdded:Connect(track)
+    art.DescendantRemoving:Connect(function(p) moving[p]=nil doors[p]=nil end)
+    while art.Parent do
+        task.wait(.066)
+        local camera=workspace.CurrentCamera
+        if View.reduced or not camera then continue end
+        local char=game:GetService("Players").LocalPlayer.Character
+        local root=char and char:FindFirstChild("HumanoidRootPart")
+        if root then
+            for part,door in doors do
+                local near=(door.center-root.Position).Magnitude<16 or
+                    (door.center-camera.CFrame.Position).Magnitude<10
+                local target=if near then 1 else 0
+                if door.open~=target then
+                    door.open=math.clamp(door.open+(near and .32 or -.2),0,1)
+                    slide(part,door.base,door.open)
+                end
+            end
+        end
+        local time=workspace:GetServerTimeNow()
+        for part,base in moving do
+            if (base.Position-camera.CFrame.Position).Magnitude>95 then continue end
+            if part.Name=="Rotor" then
+                part.CFrame=base*CFrame.Angles(0,0,time%math.pi)
+            elseif part.Name=="ScanLine" then
+                part.CFrame=base*CFrame.new(0,0,2.7*math.sin(time*1.6))
+            elseif part.Name=="Planet" then
+                part.CFrame=base+Vector3.new(0,.52*math.sin(time),0)
+            elseif part.Name=="Beacon" then
+                part.CFrame=CFrame.Angles(0,(time*.19)%(2*math.pi),0)*base
+            elseif part.Name=="Claw" then
+                part.CFrame=base-Vector3.new(0,.55*(1+math.sin(time)),0)
+            end
+        end
+    end
+end)
+
 return View

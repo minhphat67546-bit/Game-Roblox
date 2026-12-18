@@ -99,8 +99,11 @@ env.game={GetService=function(_,name) return services[name] end}
 env.task={spawn=function()end,delay=function()end}
 env.os={clock=function()return now end}
 local cache={
-    [client.FieldView]={weather=function()end,award=function()end},
-    [client.ItemModels]={thumbnail=function(parent,id,w,h,rotated,silhouette)
+    [client.FieldView]={reduceMotion=function()end,weather=function()end,award=function()end},
+    [client.ItemModels]={reduceMotion=function() end,previewSword=function(_,id)
+        assert(id>=1 and id<=6)
+        return function(orbit,dt) assert(orbit:step(dt)>0) end
+    end,thumbnail=function(parent,id,w,h,rotated,silhouette)
         if id<48 then return false end
         local f=new("ImageLabel",parent)
         f.icon=id
@@ -649,6 +652,18 @@ for _,size in ipairs(sizes) do
         frame(if level==1 then "shop"..size[1] else nil)
         assert(not find(screen,"Source_bag") and not find(screen,"BulkMode"))
         net.op=nil
+        click("SwordRack")
+        for i=1,6 do
+            click("Tier"..i)
+            assert(find(screen,"SwordName") and not find(screen,"TradeAction"))
+            if i==5 then assert(line("SwordRecipe")=="Trụ nhật hoa    1 / 1") end
+        end
+        frame(if level==1 then "swords"..size[1] else nil)
+        click("ZoomIn") click("ZoomOut") click("ResetSword")
+        services.RunService.RenderStepped.fire(.016)
+        assert(not net.op)
+        click("SwordRack")
+        net.op=nil
         click("TradeAction")
         if level==1 then
             assert(not net.op and find(screen,"Xác nhận mua") and find(screen,"372.020 xu"))
@@ -854,13 +869,21 @@ click("TradeAction")
 assert(not net.op and find(screen,"Xác nhận sửa"))
 click("TradeAction")
 assert(net.op=="repair" and net.cmd==4)
+-- The next action is enabled only after the server acknowledges dagger repair.
+local repaired=table.clone(repairState)
+repaired.seq+=1
+repaired.cash-=50
+repaired.bag={repairState.bag[1]}
+repaired.durability={["1"]=20,["4"]=20}
+repaired.event="moved"
+notify(repaired)
 click("Upgrade1")
 net.op,net.cmd=nil,nil
-assert(find(screen,"Sửa vũ khí"))
+assert(line("RepairWeapon")=="Sửa vũ khí (134 xu + 1 VL)")
 click("RepairWeapon")
 click("RepairWeapon")
 assert(net.op=="repair" and net.cmd==1)
-fresh.seq=repairState.seq+1
+fresh.seq=repaired.seq+1
 fresh.stall="sell"
 fresh.safe={specimen(49,1,1)}
 for i=1,9 do table.insert(fresh.vault,specimen(49,1,1)) end
