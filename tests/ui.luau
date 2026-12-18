@@ -99,7 +99,7 @@ env.game={GetService=function(_,name) return services[name] end}
 env.task={spawn=function()end,delay=function()end}
 env.os={clock=function()return now end}
 local cache={
-    [client.FieldView]={weather=function()end,award=function()end},
+    [client.FieldView]={reduceMotion=function()end,weather=function()end,award=function()end},
     [client.ItemModels]={reduceMotion=function() end,previewSword=function(_,id)
         assert(id>=1 and id<=6)
         return function(orbit,dt) assert(orbit:step(dt)>0) end

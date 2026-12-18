@@ -306,6 +306,7 @@ local menu=Menu.new(panel,{
     motion=function()
         reduced=not reduced
         Art.reduceMotion(reduced)
+        FieldView.reduceMotion(reduced)
         if reduced then glints:ClearAllChildren() end
         render()
     end,

@@ -1,5 +1,7 @@
 # LastCore • Tiến độ thiết kế
 
+**23/31 mục kiếm · 14/36 mục môi trường**
+
 Nhánh `ui` dựa trên `54e79d1`. Chủ dự án duyệt và hợp nhất. Các ô trống gồm cả những phần đã làm một phần nhưng còn cần kiểm tra trong Studio.
 
 ## 0.14 • Tiến hóa kiếm
@@ -44,19 +46,42 @@ Quầy **Nâng cấp → Kiếm 3D** cho xem và xoay 6 mẫu. Đếm vật li�
 
 ## 0.15 • Thành phố sơ tán
 
-- [ ] ENV-01 · Kiểm kê bản đồ
-- [ ] ENV-02 · Đo vị trí và kích thước
-- [ ] ENV-03 · Bảng màu từng khu
+[Phòng khám](docs/Hospital.png) · [Nhà kính](docs/Orchard.png) · [Cảng hàng](docs/Harbour.png). Ảnh dựng bằng Blender từ hình học bản đồ. Ánh sáng và góc máy trong Studio cần được kiểm tra riêng.
+
+Tám khu ngoài dùng nền 86 × 52 stud và sàn chính 47 × 29. Mỗi khu giữ hai rương tại X ±16,5 và Z −14,4 theo trục nền. Bản thử đã thay đổi hướng bàn ở 6 khu, trang trí 8 phòng, thêm 8 cụm turbine và vòng đèn lõi. Đèn, cửa và chi tiết mới nằm trong `Workspace.LastCore.DistrictArt`. Máy chủ giữ nguyên luật tìm kiếm, giá, độ bền và chiến đấu.
+
+| Khu | Màu nhấn | Điểm nhận diện đã dựng |
+|---|---|---|
+| Bệnh viện | Ngọc | Giường quét, robot trang trí, điện tâm đồ |
+| Cảng hàng | Cam | Băng tải, kiện hàng, kẹp nâng |
+| Nhà kính | Xanh lá | Bồn thủy canh và giá ươm |
+| Nhà máy điện | Vàng | Biến áp và bảng công suất |
+| Trạm nhiên liệu | Đỏ cam | Tàu con đang bảo dưỡng |
+| Chung cư | Đào | Sofa, vali và đồ chơi |
+| Liên lạc | Tím | Quả cầu ba chiều, dãy máy chủ |
+| Tái chế | Xanh bạc hà | Cánh tay nam châm |
+| Phòng máy | Cam hổ phách | Hai rotor mỗi buồng |
+| Lõi | Đỏ | Vòng đèn quay quanh lõi |
+
+Mỗi khu ngoài thêm tối đa 80 đối tượng, một đèn không đổ bóng. Chi tiết động cập nhật khoảng 15 lần/giây trong 95 stud. Giảm chuyển động giữ cửa mở và dừng máy trang trí. Đây là ngân sách thiết kế, chưa đo FPS trên thiết bị thật.
+
+**Cần thử trong Studio** · Đi qua cả hai phía mỗi cửa, kiểm tra camera khi áp sát vách, mở cả hai rương và thử bật Giảm chuyển động. Các mục thiết kế khu vực còn mở cho tới khi hoàn thiện kiến trúc và tương tác. Robot hiện là mô hình tĩnh. Các loại vật chứa, phòng bí mật và sự kiện ngẫu nhiên cần phối hợp gameplay.
+
+**Dựng lại** · Chạy `python3 scripts/build.py` và `bash scripts/check.sh`. Có thể xuất dữ liệu hình học bằng `lune run tests/swords.luau swords.json` và `lune run tests/districts.luau rooms.json`. Khi hợp nhất, giữ bản đồ và thay đổi gameplay mới nhất rồi dựng lại từ mã nguồn.
+
+- [x] ENV-01 · Kiểm kê bản đồ
+- [x] ENV-02 · Đo vị trí và kích thước
+- [x] ENV-03 · Bảng màu từng khu
 - [ ] ENV-04 · Bộ cửa, kính, tường và cầu thang
-- [ ] ENV-05 · Đèn nội thất
-- [ ] ENV-06 · Biển chỉ dẫn
-- [ ] ENV-07 · Ngân sách hiệu năng
+- [x] ENV-05 · Đèn nội thất
+- [x] ENV-06 · Biển chỉ dẫn
+- [x] ENV-07 · Ngân sách hiệu năng
 - [ ] ENV-08 · Bệnh viện
 - [ ] ENV-09 · Nhà kính
 - [ ] ENV-10 · Cảng hàng
-- [ ] ENV-11 · Nội thất 3 mẫu
+- [x] ENV-11 · Nội thất 3 mẫu
 - [ ] ENV-12 · Kiểm tra góc người chơi
-- [ ] ENV-13 · Ảnh so sánh
+- [x] ENV-13 · Ảnh so sánh
 - [ ] ENV-14 · Trạm điện
 - [ ] ENV-15 · Trạm nhiên liệu
 - [ ] ENV-16 · Chung cư
@@ -65,18 +90,18 @@ Quầy **Nâng cấp → Kiếm 3D** cho xem và xoay 6 mẫu. Đếm vật li�
 - [ ] ENV-19 · Phòng máy
 - [ ] ENV-20 · Lõi
 - [ ] ENV-21 · Robot phục vụ
-- [ ] ENV-22 · Máy móc chuyển động
-- [ ] ENV-23 · Cửa tự động
-- [ ] ENV-24 · Màn hình và hologram
+- [x] ENV-22 · Máy móc chuyển động
+- [x] ENV-23 · Cửa tự động
+- [x] ENV-24 · Màn hình và hologram
 - [ ] ENV-25 · Âm thanh khu vực
 - [ ] ENV-26 · Hơi nước và ánh sáng
-- [ ] ENV-27 · Chi tiết sơ tán
+- [x] ENV-27 · Chi tiết sơ tán
 - [ ] ENV-28 · Vật chứa đặc trưng
 - [ ] ENV-29 · Trạng thái ngẫu nhiên
 - [ ] ENV-30 · Phòng bí mật
 - [ ] ENV-31 · Va chạm
-- [ ] ENV-32 · Vị trí rương
+- [x] ENV-32 · Vị trí rương
 - [ ] ENV-33 · Tầm nhìn
 - [ ] ENV-34 · Hiệu năng điện thoại
 - [ ] ENV-35 · Tương thích gameplay
-- [ ] ENV-36 · Đóng gói và kiểm thử
+- [x] ENV-36 · Đóng gói và kiểm thử

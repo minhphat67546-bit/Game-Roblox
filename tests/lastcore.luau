@@ -36,7 +36,7 @@ end
 assert(count==23 and client.Swords and client.TradeUI and client.PackStyle and client.FlightHUD and client.Outposts and client.Orbit and client.PackMenu and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
     and game.ServerScriptService.Packing and client.LootHUD and client.ItemModels and client.FieldView and rs.Field and game.ServerScriptService.Encounter)
 local map=game.Workspace.LastCore
-assert(#map:GetDescendants()-#map.TradeStations:GetDescendants()-1==7482)
+assert(#map:GetDescendants()-#map.TradeStations:GetDescendants()-#map.DistrictArt:GetDescendants()-2==7482)
 assert(#map.TradeStations:GetChildren()==8)
 for _,booth in map.TradeStations:GetChildren() do
     local unit=booth.Name:match("^Market_([A-H])$")
