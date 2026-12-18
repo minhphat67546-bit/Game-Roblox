@@ -9,6 +9,8 @@ local function now() return workspace:GetServerTimeNow() end
 
 function Circuit.restore(p)
     p.fitness=whole(p.fitness,Field.maxFitness)
+    p.repairs=whole(p.repairs,1000000)
+    p.repairReady=whole(p.repairReady,math.ceil(now()+Field.relayDelay))
     p.stamps=whole(p.stamps,255)
     p.relayReady=whole(p.relayReady,math.ceil(now()+Field.relayDelay))
     p.route={}
@@ -16,7 +18,8 @@ end
 
 function Circuit.view(p)
     local run=p.training
-    return {limit=Field.maxFitness,xp=p.fitness,stamps=p.stamps,ready=p.relayReady,route=p.route,
+    return {repairs=p.repairs,repairReady=p.repairReady,installed=p.install~=nil,
+        limit=Field.maxFitness,xp=p.fitness,stamps=p.stamps,ready=p.relayReady,route=p.route,
         started=run and run.started,initial=run and run.initial}
 end
 
@@ -65,6 +68,60 @@ function Circuit.toggle(p,player,root,belt)
     return "Bắt đầu tập • Dùng máy lần nữa để dừng."
 end
 
+-- One temporary fuse per terminal. The first scan collects the part, the
+-- second installs it. Neither the item inventory nor the cash award is shared.
+local waiting={}
+local function unplug(p)
+    local job=p.install
+    if not job then return end
+    p.install=nil
+    waiting[job.id]=nil
+    job.panel:SetAttribute("PowerUntil",nil)
+end
+
+function Circuit.expire(p)
+    if p.install and now()>=p.install.untilTime then
+        unplug(p)
+        return "Hết thời gian sửa nguồn. Vẫn có thể giao hai tín hiệu."
+    end
+end
+
+local function reward(p,t)
+    p.repairs+=1
+    p.repairReady=math.ceil(t+Field.relayDelay)
+    local xp=math.min(10,Field.maxFitness-p.fitness)
+    p.fitness+=xp
+    p.seq+=1
+    return string.format("Đã cấp điện • %d lần sửa • +%d XP",p.repairs,xp)
+end
+
+-- Called only by the distance-checked console prompt. Resolve both profiles
+-- without yielding before either receives feedback.
+function Circuit.use(p,player,id,panel)
+    local t=now()
+    local job=waiting[id]
+    if job and t>=job.untilTime then unplug(job.owner) job=nil end
+    if job and (job.owner==p or (not p.install and #p.route~=1)) and t>=p.repairReady then
+        local owner=job.owner
+        if owner.training or owner.dead or owner.exiting then return "Chủ linh kiện đang bận." end
+        unplug(owner)
+        local msg=reward(owner,t)
+        if owner==p then return msg end
+        return reward(p,t),job.player,msg
+    end
+    local before=#p.route
+    local msg=Circuit.scan(p,id)
+    if t>=p.repairReady and #p.route>before then
+        if before==0 then return "Đã lấy cầu chì • Mang đến trạm khác." end
+        if job then return "Đủ tín hiệu • Bật nguồn để hỗ trợ người đã lắp cầu chì." end
+        p.install={owner=p,player=player,id=id,panel=panel,untilTime=t+60}
+        waiting[id]=p.install
+        panel:SetAttribute("PowerUntil",t+60)
+        return "Đã lắp cầu chì • Bạn hoặc đồng đội có 60 giây để bật nguồn."
+    end
+    return msg
+end
+
 function Circuit.scan(p,id)
     local t=now()
     if t<p.relayReady then return "Còn "..math.ceil(p.relayReady-t).." giây tới chuyến mới." end
@@ -82,6 +139,7 @@ function Circuit.deposit(p)
     local t=now()
     if #p.route~=2 or t<p.relayReady then return end
     if t<p.nextScan then return "Đang đồng bộ. Mở lại kho sau "..math.ceil(p.nextScan-t).." giây." end
+    unplug(p)
     local bonus=0
     for _,id in ipairs(p.route) do
         local flag=bit32.lshift(1,id-1)
@@ -101,6 +159,7 @@ end
 
 function Circuit.cancel(p,player)
     release(p,player)
+    unplug(p)
     p.route={}
 end
 return Circuit

@@ -9,6 +9,7 @@ local function signal()
     return {Connect=function(self,cb) self.dispatch=cb end}
 end
 local function mock(t)
+    function t:SetAttribute(k,v) self[k]=v end
     function t:WaitForChild(name) return assert(self[name],name) end
     function t:FindFirstChild(name) return self[name] end
     function t:IsDescendantOf() return true end

@@ -76,7 +76,7 @@ local function visit(t)
                 assert(p.cells>=2)
                 assert(Loot.open(p,shared,"Core_01","Core",t,math.random))
             elseif phase<=2 then
-                local key=string.format("Outer_%02d",(p.uid-1)*2+phase)
+                local key=string.format("Outer_%02d",(p.uid+phase-2)%8*2+phase)
                 assert(Loot.open(p,shared,key,"Outer",t,math.random))
             elseif phase==3 then
                 if on then

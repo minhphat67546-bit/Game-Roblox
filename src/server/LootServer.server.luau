@@ -16,6 +16,17 @@ local function clock() return workspace:GetServerTimeNow()-started end
 local function random(a,b) return rng:NextInteger(a,b) end
 local profiles,shared,homes={}, {}, {}
 local occupied,waiting={},{}
+-- Studio-only milestones. No account identifiers or writes to live analytics.
+local function observe(p,event)
+    local trial=p.trial
+    if not trial or trial[event] then return end
+    local elapsed=workspace:GetServerTimeNow()-trial.start
+    trial[event]=elapsed
+    local result=if trial.Assisted then "excluded" elseif trial.Open and trial.Cargo then
+        (if trial.Open<=60 and trial.Cargo<=300 then "pass" else "late")
+        elseif event=="Exit" then "incomplete" else "pending"
+    print(string.format("[LC18] %s %s %.2fs %s",p.unit,event,elapsed,result))
+end
 local function reserve(plr)
     -- Tách các người chơi đầu tiên ra các phía của đảo.
     for _,n in ipairs({1,5,3,7,2,6,4,8}) do
@@ -204,6 +215,7 @@ local act=Encounter(profiles,alive,net,send,makeDrop)
 local function bindPlayer(plr)
     if profiles[plr] or waiting[plr] then return end
     local p=Loot.new()
+    if Run:IsStudio() then p.trial={start=workspace:GetServerTimeNow()} end
     p.uid=plr.UserId
     p.unit=reserve(plr)
     if not p.unit then plr:Kick("8 căn cứ đã có chủ. Hãy vào máy chủ khác.") return end
@@ -223,6 +235,7 @@ local function bindPlayer(plr)
     Loot.restoreJournal(p)
     refresh(clock())
     profiles[plr]=p
+    observe(p,"Join")
     local function lost(ch,leaving)
         if p.character~=ch or p.dead then return end
         Circuit.cancel(p,plr)
@@ -275,6 +288,10 @@ local function mount(model,kind)
         local t=clock()
         refresh(t)
         local ok,msg=Loot.open(p,shared,key,kind,t,random)
+        if ok then
+            observe(p,"Open")
+            if p.trial and p.trial.Cargo then observe(p,"NextOpen") end
+        end
         send(plr,msg,ok and "search" or "notice")
     end)
 end
@@ -288,6 +305,7 @@ local function locker(base)
         if profiles[plr].unit~=key or not isHome(plr) then send(plr,"Căn cứ riêng của người khác.") return end
         profiles[plr].stall=nil
         Loot.close(profiles[plr])
+        observe(profiles[plr],"Locker")
         send(plr,Circuit.deposit(profiles[plr]),"locker")
     end)
 end
@@ -317,7 +335,9 @@ local function mountCircuit(model,unit,id)
             if p.unit~=unit or occupied[unit]~=plr then return end
             send(plr,Circuit.toggle(p,plr,root,part))
         elseif not p.training and not p.stall and not p.search then
-            send(plr,Circuit.scan(p,id))
+            local msg,owner,result=Circuit.use(p,plr,id,part)
+            send(plr,msg)
+            if owner then send(owner,result) end
         end
     end)
 end
@@ -337,6 +357,7 @@ local function release(plr)
     local p=profiles[plr]
     if not p or p.exiting then return end
     closing=closing+1
+    observe(p,"Exit")
     p.exiting=true
     if p.onExit then p.onExit() end
     if occupied[p.unit]==plr then occupied[p.unit]=nil end
@@ -384,6 +405,7 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     if not alive(plr) then send(plr,"Hãy đợi hồi sinh.") return end
     if p.training then return end
     if op=="act" then act(plr) return end
+    if op=="sample" or op=="skip" or op=="hour" then observe(p,"Assisted") end
     if op=="sample" then
         if Run:IsStudio() and #Players:GetPlayers()==1 and not p.persist and not p.search then
             local index,msg=Loot.sample(p)
@@ -412,7 +434,11 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     end
     -- Only matching trade operations may borrow the commerce flag.
     -- A booth never authorizes vault transfers, deposits or deliveries.
+    local before=#p.vault
     local ok,msg,event,inspect=Loot.manage(p,op,i,required~=nil or isHome(plr),seq,clock())
+    if ok and (op=="takeAll" or (op=="move" and i.src=="loot")) then observe(p,"Take") end
+    if ok and #p.vault>before then observe(p,"Cargo") end
+    if p.bagBlocked then observe(p,"Blocked") end
     send(plr,msg,ok and (op=="lock" and "locked" or "moved") or "notice",inspect)
     if event=="delivered" then all(plr,"Căn cứ "..p.unit.." đã giao pin lõi!")
     elseif event=="red" then all(plr,"Lõi Xích Nhật đã có chủ.")
@@ -426,6 +452,8 @@ task.spawn(function()
             local root=alive(plr)
             if root and root.Position.Y>0 then p.last=root.Position end
             local b=p.search
+            local expired=Circuit.expire(p)
+            if expired then send(plr,expired) end
             if p.training then
                 local msg=Circuit.tick(p,plr,root)
                 if msg then send(plr,msg) end

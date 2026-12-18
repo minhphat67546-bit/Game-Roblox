@@ -294,7 +294,7 @@ assert(find(screen,"Kéo một món vào ba lô để lấy 1 mảnh pin."))
 pickup=table.clone(pickup)
 pickup.cells=1 pickup.event="moved"
 notify(pickup)
-assert(find(screen,"Đã nhận 1 mảnh pin! Tìm rương khác nhé."))
+assert(find(screen,"Đã nhận 1 mảnh pin! Qua khu khác nhé."))
 key("B")
 pickup.key=nil pickup.event=nil
 notify(pickup)
@@ -315,6 +315,26 @@ notify(first)
 assert(find(one,"LocationTag"))
 root.Position=r.Vector3.new(0,4,-305)
 print("PASS: first chest, cell earned, next chest, room, PvP, core return and reset")
+local trip=table.clone(first)
+trip.circuit={xp=0,limit=825,ready=0,stamps=0,route={},repairReady=0}
+trip.baseLit=false
+trip.firstZone=1
+trip.cells=1
+local third=chest("Outer_03",225,-85)
+notify(trip)
+assert(not find(one,"LocationTag") and not find(two,"LocationTag") and find(third,"LocationTag"))
+trip.bag={specimen(49,1,1)}
+trip.bagBlocked=true
+notify(trip)
+assert(line("Objective")=="Bật đèn nhà A")
+trip.bagBlocked=false
+trip.cells=2
+notify(trip)
+assert(line("Objective")=="Bật đèn nhà A")
+trip.baseLit=true
+notify(trip)
+assert(line("Objective")=="Tín hiệu 0/2")
+print("PASS: skip both lids from first district, guide blocked bag and first deposit before new signals")
 local tour=table.clone(first)
 tour.circuit={xp=0,limit=825,ready=0,stamps=0,route={}}
 notify(tour)
@@ -361,6 +381,8 @@ assert(find(screen,"IndexButton") and services.ProximityPromptService.Enabled)
 state.event="search"
 net.OnClientEvent.fire(state)
 assert(commands(2)==2 and not find(screen,"IndexButton"))
+click("TakeAll")
+assert(net.op=="takeAll" and net.cmd.key==state.key and net.cmd.found==state.found and net.seq==state.seq)
 assert(not find(screen,"Tự xếp khi nhặt nhanh") and not find(screen,"Kho C ở xa"))
 print("PASS: two default actions, standalone Index button and J return directly to island")
 services.RunService.RenderStepped.fire(.016)
@@ -545,7 +567,7 @@ for _,size in ipairs(sizes) do
         notify(nextChest)
         frame("next874")
         local hint=find(screen,"NextStep")
-        assert(hint.Text:find("rương khác") and hint.AbsolutePosition.X+hint.AbsoluteSize.X<=750)
+        assert(hint.Text:find("khu khác") and hint.AbsolutePosition.X+hint.AbsoluteSize.X<=750)
     end
     if input.TouchEnabled then
         root.Position=r.Vector3.new(0,4,-237)

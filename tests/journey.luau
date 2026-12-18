@@ -11,7 +11,7 @@ local function close(sim,p)
     assert(not sim:request(p,"close").key)
 end
 local function charge(sim,players)
-    for n,key in {"Outer_01","Outer_02"} do
+    for n,key in {"Outer_01","Outer_09"} do
         sim:step(n*30)
         for _,p in players do
             assert(p.state.cells==n-1)
@@ -34,7 +34,7 @@ local a,b=sim:join(1),sim:join(2)
 assert(a.state.unit=="A" and b.state.unit=="E" and #a.state.bag==0 and a.state.persist)
 charge(sim,{a,b})
 sim:step(81)
-assert(sim:open(a,"Outer_02").found==3)
+assert(sim:open(a,"Outer_09").found==3)
 assert(sim:take(a).cells==2 and #a.state.bag==3)
 close(sim,a)
 assert(sim:open(a,"Inner_01").event=="search" and sim.field.inCore(a.root.Position))
@@ -165,13 +165,13 @@ for _,order in {"death","character","exit"} do
     local restored=s:join(10).state
     assert(not restored.core and restored.cells==0 and restored.delivered==7 and #restored.bag==4)
     assert(restored.weapon==1 and restored.owned["1"] and restored.cash==3210)
-    assert(restored.discovered.LC73 and restored.discovered.LC79 and restored.discovered.LC48 and restored.discovered.LC52)
+    assert(restored.discovered.LC73 and restored.discovered.LC79 and restored.discovered.LC48 and restored.discovered.LC55)
     assert(#restored.safe==1 and restored.safe[1].name=="Safe" and #restored.vault==2)
     assert(restored.vault[1].name=="A" and restored.vault[2].name=="B" and not restored.autoPack)
     local byName={}
     for _,it in restored.bag do byName[it.name]=it end
     assert(byName.Protected and byName.Locked.locked and not byName.Loose)
-    assert(byName["Bình oxy y tế"] and byName["Lọ sát khuẩn"])
+    assert(byName["Bình oxy y tế"] and byName["Phễu châm dầu"])
     assert(not s.data["p.10"].core and not s.data["p.10"].cells)
 end
 print("PASS: GP-03 death, removal or exit first, respawn, one pack, split pickup, profile and Index reload")

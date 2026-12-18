@@ -104,6 +104,8 @@ index.Visible=false
 local ready,actionDelay=0,1
 local function act()
     if not st or active or input:GetFocusedTextBox() or workspace:GetServerTimeNow()<ready then return end
+    local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+    if root and cfg.field.safeMargin(root.Position)>=0 then return end
     net:FireServer("act")
 end
 local action=btn(hud,shortcut("Va chạm  [F]"),0,0,145,51,card,accent,act)
@@ -119,6 +121,13 @@ local function updateAction()
     local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
     action.Visible=st~=nil and not active and root~=nil
     if not action.Visible then return end
+    if cfg.field.safeMargin(root.Position)>=0 then
+        action.Text="An toàn"
+        action.TextColor3=accent
+        action.BackgroundColor3=card
+        refill.Size=UDim2.fromOffset(0,4)
+        return
+    end
     local weaponId=st.weapon or 0
     local spec=cfg.weapons[weaponId]
     local curDur=if spec and st.durability and type(st.durability[tostring(weaponId)])=="number"
@@ -262,6 +271,12 @@ local take=command("Nhặt [E]",accent,deep,function()
         drain()
     end
 end)
+local takeAll=command("Nhặt tất cả",accent,deep,function()
+    if tab~="loot" or not st.key or #st.loot==0 then return end
+    stopSweep()
+    net:FireServer("takeAll",{key=st.key,slot=st.slot,found=st.found},st.seq)
+end)
+takeAll.Name="TakeAll"
 local suggestion
 local suggestedEdge=Instance.new("UIStroke")
 suggestedEdge.Color=gold
@@ -461,7 +476,7 @@ end)
 
 layout={main=main,bar=bar,title=title,close=closeButton,balance=balance,tabs={tabs.loot,tabs.safe,tabs.vault},
     left=left,right=right,leftBottom=leftBottom,skin=skin,info=info,footer=footer,glints=glints,
-    controls={sort,rot,store,take,flip,inspectButton,options},menu=menu,
+    controls={sort,rot,store,take,takeAll,flip,inspectButton,options},menu=menu,
     scale=scale,inspectScale=inspectScale,journal=journal}
 
 local function sizeOf(a)
@@ -538,7 +553,8 @@ local function commands(own,locked)
     local function add(button) table.insert(list,button) end
     local personal=sel and (sel.src=="bag" or sel.src=="safe")
     if not sel then
-        add(sort)
+        if tab=="loot" and st.loot and #st.loot>0 and not st.canUndo then add(takeAll)
+        else add(sort) end
         if st.home and (st.core or #st.bag>0) then add(store) end
     elseif sel.src=="loot" and not suggestion then
         add(take)
@@ -607,7 +623,8 @@ displaySelection=function()
             elseif input.TouchEnabled then "Chạm để nhặt nhanh  •  Kéo để chọn ô"
             else "Kéo thả  •  Nhấp đúp / E nhặt  •  Chuột phải hủy"
         if tab=="loot" and st.key:match("^Outer_") and st.cells<2 then
-            if flight.visited[st.key] then help="Đã nhận 1 mảnh pin! Tìm rương khác nhé."
+            if st.firstZone and cfg.field.zone(st.key)==st.firstZone then help="Đã lấy mảnh ở đây. Qua khu khác để lấy mảnh thứ hai."
+            elseif flight.visited[st.key] then help="Đã nhận 1 mảnh pin! Qua khu khác nhé."
             elseif #st.loot==0 and st.scan then help="Chờ kính lúp soi xong món đầu tiên."
             elseif #st.loot>0 then
                 help=if input.TouchEnabled then "Chạm vào món vừa soi để lấy 1 mảnh pin." else "Kéo một món vào ba lô để lấy 1 mảnh pin."
@@ -615,6 +632,8 @@ displaySelection=function()
         end
         if st.core and st.home then info.Text="Bấm Gửi + pin để giao pin và cất đồ."
         elseif st.core then info.Text="Đang giữ pin lõi. Về kho để giao."
+        elseif st.home and st.baseLit==false and #st.bag>0 then info.Text="Gửi đồ để bật đèn. Đồ vẫn ở trong kho."
+        elseif st.bagBlocked then info.Text="Thiếu chỗ. Đóng ba lô để xem đường về kho."
         elseif st.home then info.Text="Bán đồ và nâng cấp tại gian hàng bên sàn đáp."
         else info.Text=help end
     end
@@ -690,7 +709,7 @@ render=function()
     leftBottom.Visible=tab~="vault"
     flip.TextColor3=white
     flip.Text="Kho "..page.."/"..(st.baseLv+1)
-    store.Text=st.core and "Gửi + pin" or "Gửi cả ba lô"
+    store.Text=if st.core then "Gửi + pin" elseif st.baseLit==false then "Gửi + đèn" else "Gửi cả ba lô"
     title.TextColor3=tab=="safe" and accent or white
     if tab=="loot" then
         local location=st.label:gsub("^.-/%s*","")
@@ -982,7 +1001,7 @@ local function tag(part,txt,color,range,offset)
     gui.Parent=part
     return gui
 end
-local machines={}
+local machines,terminals={},{}
 local treads={}
 local function moveBelt()
     if not next(treads) then return end
@@ -1011,6 +1030,15 @@ local function update()
         m.prompt.Enabled=st.unit==k
     end
     local c=st.circuit
+    for prompt,entry in pairs(terminals) do
+        local panel=prompt.Parent
+        if not panel then terminals[prompt]=nil continue end
+        local now=workspace:GetServerTimeNow()
+        local left=math.ceil((panel:GetAttribute("PowerUntil") or 0)-now)
+        local power=c and left>0 and now>=c.repairReady and ((not c.installed and #c.route~=1) or (c.installed and c.route[2]==entry.id))
+        prompt.ActionText=if power then "Bật nguồn" else "Quét tín hiệu"
+        entry.label.Text=if power then "BẬT NGUỒN • "..left.."s" else entry.name
+    end
     for prompt,unit in pairs(machines) do
         if not prompt.Parent then machines[prompt]=nil continue end
         prompt.Enabled=st.unit==unit
@@ -1030,7 +1058,7 @@ local function update()
     local nearest
     local mode=flight:mission(st,target,workspace:GetServerTimeNow())
     if root and not target and not st.core and mode=="loot" then
-        nearest=FlightHUD.nearest(st,flight.visited,chests,root.Position)
+        nearest=FlightHUD.nearest(st,flight.visited,chests,root.Position,cfg.field)
     end
     local key=target and target.chest or nearest and nearest.key
     local canOpen=false
@@ -1118,7 +1146,7 @@ net.OnClientEvent:Connect(function(data)
     if data.circuit then
         local c=data.circuit
         local last=st and st.circuit
-        if last and (#last.route~=#c.route or last.started~=c.started or last.ready~=c.ready) then
+        if last and (data.baseLit~=st.baseLit or data.bagBlocked~=st.bagBlocked or #last.route~=#c.route or last.started~=c.started or last.ready~=c.ready) then
             flight.choice=nil
         end
         if c.started and active then close(false) end
@@ -1128,7 +1156,7 @@ net.OnClientEvent:Connect(function(data)
     if not active then index.Visible=true end
     FieldView.weather(data.disaster,data.coreNext)
     local rank,titleName=Journal.award(Journal.progress(cfg,data.discovered))
-    FieldView.award(data.unit,rank,titleName)
+    FieldView.award(data.unit,rank,titleName,data.baseLit)
     if data.event=="market" and data.stall then show("market")
     elseif data.event=="search" then show("loot")
     elseif data.event=="sample" then show("safe")
@@ -1197,7 +1225,9 @@ local function watch(o)
         o.Enabled=st~=nil and st.unit==unit
         tag(lid,"MÁY CHẠY • "..unit,accent,54,6.6)
     elseif o.Name=="ScanRelay" then
-        tag(lid,"TRẠM "..model.Name:sub(-2),gold,155,10)
+        local name="TRẠM "..model.Name:sub(-2)
+        local gui=tag(lid,name,gold,155,10)
+        terminals[o]={name=name,id=tonumber(model.Name:sub(-2)),label=gui:FindFirstChildOfClass("TextLabel")}
     elseif o.Name=="TradeSell" or o.Name=="TradeUpgrade" then
         local unit=model.Name:match("^Market_([A-H])$")
         if unit then

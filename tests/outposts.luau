@@ -80,6 +80,15 @@ local function gems(unit)
     end
     return count
 end
+mod.award("A",0,"",true)
+local seen=0
+for _,obj in created do
+    if obj.Name=="FirstCargo" then
+        seen+=1
+        assert((obj.Material==require("@lune/roblox").Enum.Material.Neon)==(obj.Parent.Name=="Dock_A"))
+    end
+end
+assert(seen==8)
 mod.award("A",2,"Nhà sưu tập")
 assert(gems("Dock_A")==2 and gems("Dock_B")==0)
 mod.award("B",1,"Nhà thám hiểm")
