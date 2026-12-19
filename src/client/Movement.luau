@@ -7,7 +7,7 @@ local Field = require(RS:WaitForChild("Gear")).field
 
 local M = {
     maxStamina = 100,
-    walkSpeed = 16,
+    walkSpeed = Field.walkSpeed,
     exhaustedSpeed = 13.5,
     sprintSpeed = 25,
     slideSpeed = 35,
@@ -28,6 +28,7 @@ local M = {
 
 function M.createState()
     return {
+        sprintSpeed = M.sprintSpeed,
         stamina = M.maxStamina,
         maxStamina = M.maxStamina,
         exhausted = false,
@@ -70,6 +71,7 @@ function M.resetZoom(s)
 end
 
 function M.trySlide(s, moving, moveDir, lookDir)
+    if s.training then return false end
     if s.blocked or s.burstTimer > 0 or s.slideCooldown > 0 or s.exhausted then
         return false
     end
@@ -115,7 +117,7 @@ function M.stepState(s, dt, moving)
         end
     end
     if s.burstTimer <= 0 then
-        local canSprint = s.sprintHeld and moving and not s.blocked and not s.exhausted and s.stamina > 0
+        local canSprint = not s.training and s.sprintHeld and moving and not s.blocked and not s.exhausted and s.stamina > 0
         s.sprinting = canSprint
         if canSprint then
             s.mode = "sprint"
@@ -151,13 +153,25 @@ function M.stepState(s, dt, moving)
     s.currentFov = s.currentFov + (fovGoal - s.currentFov) * alpha
     s.zoomRatio = M.baseFov / math.max(M.minFov, s.currentFov)
     local targetSpeed = if s.mode == "slide" then 14
-        elseif s.mode == "sprint" then M.sprintSpeed
+        elseif s.mode == "sprint" then math.min(Field.maxSpeed, s.sprintSpeed)
         elseif s.exhausted then M.exhaustedSpeed
         else M.walkSpeed
-    return targetSpeed
+    return if s.training then 0 else targetSpeed
 end
 
 local state = M.createState()
+function M.setFitness(data)
+    local level, speed, max = Field.fitness(data.xp)
+    state.level, state.sprintSpeed = level, speed
+    state.stamina = math.clamp(state.stamina + max - state.maxStamina, 0, max)
+    state.maxStamina = max
+    state.training = data.started ~= nil
+    if state.training then
+        state.sprintHeld, state.sprinting = false, false
+        state.burstTimer, state.burstKind, state.mode = 0, nil, "walk"
+    end
+end
+
 local lastChar = nil
 local rigs = setmetatable({}, {__mode = "k"})
 local reconPool = {}
@@ -519,7 +533,7 @@ function M.step(dt)
     if char ~= lastChar then
         lastChar = char
         if char then
-            state.stamina = M.maxStamina
+            state.stamina = state.maxStamina
             state.exhausted = false
             state.burstTimer = 0
             state.mode = "walk"
@@ -582,7 +596,7 @@ function M.step(dt)
     end
 
     if cameraOwner then updateFirstPersonBody(char) end
-    animateCharacter(char, state.mode, horizSpeed, dt)
+    animateCharacter(char, state.training and "sprint" or state.mode, state.training and state.sprintSpeed or horizSpeed, dt)
 
     if Players.GetPlayers then
         for _, other in ipairs(Players:GetPlayers()) do
@@ -594,14 +608,16 @@ function M.step(dt)
                     local oSpd = Vector3.new(oVel.X, 0, oVel.Z).Magnitude
                     local oGround = oHum.FloorMaterial ~= Enum.Material.Air
                     local remaining = math.max(0, (slideRemaining[other.Character] or 0) - dt)
-                    if oGround and oSpd > M.dashSpeed + 1 and remaining == 0 then
+                    local training = other:GetAttribute("OnTreadmill")
+                    local sprint = other:GetAttribute("SprintSpeed") or M.sprintSpeed
+                    if oGround and oSpd > math.max(sprint, M.dashSpeed) + 1 and remaining == 0 then
                         remaining = M.slideDuration
                     end
                     slideRemaining[other.Character] = if oGround and oSpd > 2 then remaining else 0
                     local oMode = if slideRemaining[other.Character] > 0 then "slide"
                         elseif oSpd > 20.2 then "sprint"
                         else "walk"
-                    animateCharacter(other.Character, oMode, oSpd, dt)
+                    animateCharacter(other.Character, training and "sprint" or oMode, training and sprint or oSpd, dt)
                 end
             end
         end

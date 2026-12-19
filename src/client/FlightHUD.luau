@@ -40,7 +40,7 @@ function FlightHUD.nearest(s,visited,chests,position)
     return best
 end
 
--- Reach the public doorway, then the gap between the two stockroom shelves.
+-- Guide to the doorway. Each workshop has its own aisle layout beyond it.
 function FlightHUD.entrance(shop,position)
     local across=position.Z*shop.x-position.X*shop.z
     local along=position.X*shop.x+position.Z*shop.z
@@ -53,10 +53,6 @@ function FlightHUD.entrance(shop,position)
     end
     if along<448 and math.abs(across)>7 then return aim(441,0),"Tới cửa chính" end
     if along<453 then return aim(457,0),"Vào cửa chính" end
-    if along<468 then
-        if math.abs(across)>10 then return aim(458,0),"Ra lối giữa" end
-        return aim(473,0),"Qua dãy kệ"
-    end
     return nil
 end
 

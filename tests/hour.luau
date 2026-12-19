@@ -69,7 +69,7 @@ env.task={
     end,
     wait=coroutine.yield,
 }
-env.script={Parent=mock({Packing="Packing",Career="Career",Encounter="Encounter",Loot="Loot"})}
+env.script={Parent=mock({Packing="Packing",Career="Career",Training="Training",Encounter="Encounter",Loot="Loot"})}
 env.Random={new=function()return {NextInteger=function(_,a)return a end}end}
 env.os={clock=function()return clock end}
 local mods={}
@@ -155,7 +155,7 @@ command("pack",0)
 command("base",0)
 command("weapon",1)
 assert(request.weapon==1 and request.packLv==2 and request.baseLv==2)
-assert(request.cash==balance+amount-2000-1800-1400)
+assert(request.cash==balance+amount-6500-1800-4500)
 command("close")
 assert(not request.stall)
 command("pack",0)

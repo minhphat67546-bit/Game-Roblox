@@ -8,6 +8,7 @@ local Career=require(script.Parent:WaitForChild("Career"))
 local Gear=require(RS:WaitForChild("Gear"))
 local Field=require(RS:WaitForChild("Field"))
 local Encounter=require(script.Parent:WaitForChild("Encounter"))
+local Training=require(script.Parent:WaitForChild("Training"))
 local disaster=nil
 local net=RS:WaitForChild("LastCoreEvents")
 local rng=Random.new()
@@ -56,7 +57,9 @@ local function reachable(plr,key)
     if not near(plr,lid,10) then return false end
     local v=lid.CFrame:PointToObjectSpace(alive(plr).Position)
     if key:sub(1,5)=="Outer" then
-        local side=tonumber(key:sub(-2))%2==1 and -1 or 1
+        local index=tonumber(key:sub(-2))
+        if index>16 then return Gear.atWorkshop(index,alive(plr).Position,v) end
+        local side=index%2==1 and -1 or 1
         return math.abs(v.X+16.5*side)<22.5 and v.Z> -5 and v.Z<9.7
     elseif key:sub(1,5)=="Inner" then
         return math.abs(v.X+5)<14 and v.Z> -4.9 and v.Z<7.3
@@ -76,6 +79,9 @@ local function send(plr,msg,special,inspect)
         s.disaster=disaster.kind
     end
     s.unit=p.unit
+    s.fitness=Training.view(p)
+    local _,speed=Field.fitness(p.fitness)
+    plr:SetAttribute("SprintSpeed",speed)
     local tier=Gear.collectorLevel(s.discovered)
     if tier~=p.galleryTier and occupied[p.unit]==plr and not p.exiting then
         p.galleryTier=tier
@@ -166,7 +172,7 @@ local function makeDrop(drop,position,owner)
     update()
     prompt.Triggered:Connect(function(plr)
         local p=profiles[plr]
-        if not p or p.dead or p.exiting or not bag.Parent or remaining()<=0 or not near(plr,bag,12) then return end
+        if not p or p.training or p.dead or p.exiting or not bag.Parent or remaining()<=0 or not near(plr,bag,12) then return end
         if pending() then
             send(plr,"Đang lưu đồ rơi. Hãy thử nhặt lại sau ít giây.")
             return
@@ -219,12 +225,14 @@ local function bindPlayer(plr)
         elseif plr.Parent==Players then plr:Kick("Chưa thể tải kho. Vui lòng thử lại sau để bảo toàn đồ.") end
         return
     end
+    Training.restore(p)
     Loot.ensureWeapons(p)
     Loot.restoreJournal(p)
     refresh(clock())
     profiles[plr]=p
     local function lost(ch,leaving)
         if p.character~=ch or p.dead then return end
+        Training.cancel(p,plr)
         p.dead=true
         p.stall=nil
         local root=ch:FindFirstChild("HumanoidRootPart")
@@ -240,6 +248,7 @@ local function bindPlayer(plr)
     end
     local function attach(ch)
         if p.character==ch then return end
+        Training.cancel(p,plr)
         p.character=ch
         p.dead=false
         p.last=nil
@@ -268,7 +277,7 @@ local function mount(model,kind)
     local prompt=lid:WaitForChild("OpenChest")
     prompt.Triggered:Connect(function(plr)
         local p=profiles[plr]
-        if not p or not reachable(plr,key) then return end
+        if not p or p.dead or p.training or not reachable(plr,key) then return end
         p.stall=nil
         local t=clock()
         refresh(t)
@@ -282,7 +291,7 @@ local function locker(base)
     homes[key]={part=part,spawn=base:WaitForChild("Landing"):WaitForChild("Spawn_"..key)}
     local prompt=part:WaitForChild("Locker")
     prompt.Triggered:Connect(function(plr)
-        if not profiles[plr] or not near(plr,part,13) then return end
+        if not profiles[plr] or profiles[plr].training or profiles[plr].dead or not near(plr,part,13) then return end
         if profiles[plr].unit~=key or not isHome(plr) then send(plr,"Căn cứ riêng của người khác.") return end
         profiles[plr].stall=nil
         Loot.close(profiles[plr])
@@ -297,17 +306,30 @@ local function mountMarket(model)
         stations[unit][side]=desk
         desk:WaitForChild("Trade"..suffix).Triggered:Connect(function(plr)
             local p=profiles[plr]
-            if not p or p.unit~=unit or not atCounter(plr,p,side) then return end
+            if not p or p.training or p.unit~=unit or not atCounter(plr,p,side) then return end
             Loot.close(p)
             p.stall=side
             send(plr,nil,"market")
         end)
     end
 end
+local function mountTraining(model,unit)
+    local belt=model:WaitForChild("Belt")
+    belt:WaitForChild("Train").Triggered:Connect(function(plr)
+        local p=profiles[plr]
+        if not p or p.dead or p.exiting or p.unit~=unit or occupied[unit]~=plr then return end
+        if not near(plr,belt,8) then return end
+        local root=alive(plr)
+        if root.Parent~=p.character then return end
+        send(plr,Training.toggle(p,plr,root,belt))
+    end)
+end
 for _,model in ipairs(Map:GetDescendants()) do
     if model:IsA("Model") then
         local kind=model.Name:match("^(%a+)_%d%d$")
-        if kind and Loot.chances[kind] then mount(model,kind)
+        local gym=model.Name:match("^Treadmill_([A-L])$")
+        if gym then mountTraining(model,gym)
+        elseif kind and Loot.chances[kind] then mount(model,kind)
         elseif model.Name:match("^Base_[A-L]$") then locker(model)
         elseif model.Name:match("^Market_[A-L]$") then mountMarket(model) end
     end
@@ -366,6 +388,7 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     if p.request and t-p.request<0.045 then return end
     p.request=t
     if not alive(plr) then send(plr,"Hãy đợi hồi sinh.") return end
+    if p.training then return end
     if op=="act" then act(plr) return end
     if op=="sample" then
         if Run:IsStudio() and #Players:GetPlayers()==1 and not p.persist and not p.search then
@@ -409,7 +432,10 @@ task.spawn(function()
             local root=alive(plr)
             if root and root.Position.Y>0 then p.last=root.Position end
             local b=p.search
-            if p.stall and not atCounter(plr,p,p.stall) then
+            if p.training then
+                local msg=Training.tick(p,plr,root)
+                if msg then send(plr,msg) end
+            elseif p.stall and not atCounter(plr,p,p.stall) then
                 p.stall=nil
                 send(plr,"Bạn đã rời quầy.","end")
             elseif b and (not Loot.current(p,clock()) or not reachable(plr,b.key)) then

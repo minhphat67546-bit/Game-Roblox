@@ -335,8 +335,10 @@ do
 end
 do
     local isle=cfg.isles[1]
-    local a=chest("Outer_17",isle.x*479+19*isle.z,isle.z*479-19*isle.x)
-    local b=chest("Outer_18",isle.x*479-19*isle.z,isle.z*479+19*isle.x)
+    local a=chest("Outer_17",isle.x*457+26*isle.z,isle.z*457-26*isle.x)
+    local b=chest("Outer_18",isle.x*481-9*isle.z,isle.z*481+9*isle.x)
+    local inward=r.Vector3.new(-isle.z,0,isle.x)
+    a.CFrame=r.CFrame.lookAt(a.Position,a.Position-inward)
     click("IndexButton")
     click("IslandGuide")
     for i=1,8 do assert(find(screen,"Isle"..i)) end
@@ -355,14 +357,14 @@ do
     assert(not find(a,"LocationTag") and line("NextStep"):find("Vào cửa chính"))
     root.Position=r.Vector3.new(isle.x*458,4,isle.z*458)
     notify(first)
-    assert(line("NextStep"):find("Qua dãy kệ"))
-    root.Position=a.Position+r.Vector3.new(-isle.x*6,0,-isle.z*6)
+    assert(line("NextStep"):find("Đến rương trong phố"))
+    root.Position=a.Position+inward*6
     notify(first)
     assert(line("NextStep"):find("Giữ E") and not find(a,"LocationTag"))
     local taken=table.clone(first)
     taken.claimed={Outer_17=true}
     notify(taken)
-    assert(not find(a,"LocationTag") and not find(b,"LocationTag") and line("NextStep"):find("39 stud"))
+    assert(not find(a,"LocationTag") and not find(b,"LocationTag") and line("NextStep"):find("38 stud"))
     taken.core=true
     notify(taken)
     assert(line("Objective"):find("Giao pin"))
@@ -373,7 +375,7 @@ do
     root.Position=r.Vector3.new(0,4,-305)
     notify(first)
     assert(not find(one,"LocationTag"))
-    print("PASS: eight shop pins, entrance, stockroom, HUD-only guidance, second chest and delivery priority")
+    print("PASS: eight shop pins, entrance, rotated chest, HUD-only guidance, second chest and delivery priority")
 end
 local state=sample()
 state.event=nil
@@ -749,7 +751,7 @@ for _,size in ipairs(sizes) do
         net.op=nil
         click("TradeAction")
         if level==1 then
-            assert(not net.op and find(screen,"Xác nhận mua") and find(screen,"372.020 xu"))
+            assert(not net.op and find(screen,"Xác nhận mua") and find(screen,"367.520 xu"))
             click("Upgrade2")
             assert(not net.op and find(screen,"Nâng cấp"))
             click("Upgrade1")
@@ -929,7 +931,7 @@ fresh.seq+=1
 notify(fresh)
 net.op=nil
 click("TradeAction")
-assert(not net.op and find(screen,"Chưa đủ xu") and find(screen,"1.900 xu"))
+assert(not net.op and find(screen,"Chưa đủ xu") and find(screen,"6.400 xu"))
 click("Weapons")
 click("TradeAction")
 assert(net.op=="weapon" and net.cmd==1)
@@ -1037,6 +1039,20 @@ assert(not find(screen,"TradingDesk") and find(screen,"PackButton") and listEnab
 key("B")
 key("B")
 local Movement=env.require(client.Movement)
+for _,pair in {{0,5,25},{825,10,40}} do
+    Movement.setFitness({xp=pair[1]})
+    local runner=table.clone(Movement.getState())
+    runner.sprintHeld=true
+    runner.blocked=false
+    assert(runner.stamina==pair[2]*20 and runner.maxStamina==runner.stamina)
+    for _=1,pair[2]*10-1 do
+        assert(Movement.stepState(runner,.1,true)==pair[3] and not runner.exhausted)
+    end
+    Movement.stepState(runner,.1,true)
+    assert(runner.stamina==0 and runner.exhausted)
+end
+Movement.setFitness({xp=0})
+print("PASS: continuous sprint lasts 5s at 25 and 10s at 40 stud/s")
 local sim=Movement.createState()
 sim.sprintHeld=true
 for _=1,10 do assert(Movement.stepState(sim,.1,true)==Movement.sprintSpeed) end

@@ -22,13 +22,18 @@ local function copy(v)
     return result
 end
 local function map()
-    local models,lids,stores,markets={},{},{},{}
+    local models,lids,stores,markets,ports={},{},{},{},{}
     for _,m in place.Workspace.LastCore:GetDescendants() do
         if not m:IsA("Model") then continue end
         if m:FindFirstChild("Lid") then
             local lid=mock({Position=m.Lid.CFrame.Position,CFrame=m.Lid.CFrame,OpenChest={Triggered=signal()}})
             lids[m.Name]=lid
             table.insert(models,mock({Name=m.Name,Lid=lid}))
+        elseif m.Name:match("^Treadmill_[A-L]$") then
+            local obj=m.Belt
+            local belt=mock({Position=obj.CFrame.Position,CFrame=obj.CFrame,Size=obj.Size,Train={Triggered=signal()}})
+            ports[m.Name]=belt
+            table.insert(models,mock({Name=m.Name,Belt=belt}))
         elseif m.Name:match("^Market_[A-L]$") then
             local market=mock({Name=m.Name})
             for _,side in {"Sell","Upgrade"} do
@@ -45,12 +50,13 @@ local function map()
                 Landing=mock({["Spawn_"..key]=m.Landing["Spawn_"..key]})}))
         end
     end
-    return {GetDescendants=function() return models end},lids,stores,markets
+    return {GetDescendants=function() return models end},lids,stores,markets,ports
 end
 
 return function(studio)
     local sim={time=0,drops={},data={}}
-    local island,lids,stores,markets=map()
+    local island,lids,stores,markets,ports=map()
+    sim.ports=ports
     sim.markets=markets
     sim.gallery={}
     function island:SetAttribute(key,value)
@@ -120,7 +126,7 @@ return function(studio)
             if due<=t then tasks[thread]=nil resume(thread) end
         end
     end
-    env.script={Parent=mock({Packing="Packing",Career="Career",Encounter="Encounter",Loot="Loot"})}
+    env.script={Parent=mock({Packing="Packing",Career="Career",Training="Training",Encounter="Encounter",Loot="Loot"})}
     env.Random={new=function() return {NextInteger=function(_,lo) return lo end} end}
     env.os={clock=function() return sim.time end,time=function() return math.floor(sim.time) end}
     local mods={}
@@ -136,7 +142,7 @@ return function(studio)
     luau.load(place.ServerScriptService.LootServer.Source,{environment=env,debugName="LootServer"})()
     sim.field,sim.loot,sim.gear=mods.Field,mods.Loot,mods.Gear
     function sim:spawn(p)
-        local ch=mock({Humanoid={Health=100,Died=signal()},HumanoidRootPart=mock({})})
+        local ch=mock({Humanoid={Health=100,Died=signal(),HipHeight=2,RigType=rb.Enum.HumanoidRigType.R15},HumanoidRootPart=mock({})})
         ch.HumanoidRootPart.Parent=ch
         ch.HumanoidRootPart.CFrame=rb.CFrame.identity
         function ch:FindFirstChildOfClass(name) return self[name] end
@@ -147,7 +153,7 @@ return function(studio)
         return ch
     end
     function sim:join(uid)
-        local p={UserId=uid,DisplayName="Player "..uid,Parent=players,CharacterAdded=signal(),CharacterRemoving=signal(),SetAttribute=function() end}
+        local p={UserId=uid,DisplayName="Player "..uid,Parent=players,CharacterAdded=signal(),CharacterRemoving=signal(),SetAttribute=function(self,k,v) self[k]=v end}
         function p:Kick(reason) self.kicked=reason end
         table.insert(players.list,p)
         players.PlayerAdded.dispatch(p)

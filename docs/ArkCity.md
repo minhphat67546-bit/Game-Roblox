@@ -7,7 +7,7 @@
 ## Tuyến chơi thử
 
 1. Ra khỏi nhà A, tìm mặt trời vàng trên tháp. Cánh cổng màu cam dưới tháp đánh dấu đường vào khu tranh chấp. Hãy để dành chuyến vào lõi đến khi đã nhặt đủ mảnh pin.
-2. Mở **Index → Khu phố → Đài thiên văn**. Đóng Index, theo biển đại lộ 01 ra ngoài, vào cửa chính và tìm Tủ quang học cùng Hộp thị kính phía sau hai quầy. Đi dọc vành đai để đến xưởng tiếp theo hoặc cắt qua phố để về nhà.
+2. Mở **Index → Khu phố → Đài thiên văn**. Đóng Index, theo biển đại lộ 01 ra ngoài, vào cửa chính và tìm Tủ quang học cùng Hộp thị kính ở hốc cạnh tủ thấu kính và sau kính viễn vọng. Đi dọc vành đai để đến xưởng tiếp theo hoặc cắt qua phố để về nhà.
 3. Từ quảng trường trước nhà ga, lên dốc theo biển **Nhật ký**. Máy đọc ở sân ga cho biết gia đình An đã chọn mang thứ gì trong chuyến đi cuối. Tìm ba trang còn lại ở các ga khác.
 
 Các phố, công xưởng, ga và khu ở cùng nằm trên một boong. Mặt trời nhân tạo giúp tìm lõi từ xa. Đoàn tàu trên cao đang chạy để tạo chuyển động cho cảnh. Chưa thể lên tàu, đa số tầng cao chỉ có mặt ngoài. Các trang nhật ký không phát vật phẩm và chỉ ghi nhận trong phiên chơi.
@@ -24,13 +24,31 @@ Các phố, công xưởng, ga và khu ở cùng nằm trên một boong. Mặt 
 
 ## Cây và kho hàng
 
-[Hàng cây tại mép tàu](ArkTrees.jpg) · [Quảng trường ga Tây](ArkWest.jpg) · [Mặt tiền Đài thiên văn](ArkFacade.jpg) · [Bên trong kho](ArkInterior.jpg) · [Góc nhìn người chơi](ArkChest.jpg)
+[Hàng cây tại mép tàu](ArkTrees.jpg) · [Quảng trường ga Tây](ArkWest.jpg) · [Mặt tiền Đài thiên văn](ArkFacade.jpg)
 
-Khi Play, các tán cây dùng chung một mẫu cành lá. Nếu máy không tạo được EditableMesh, game giữ các cụm lá có sẵn trong bản đồ. Tám cửa hàng ở vành ngoài có hai rương mỗi nơi. Đi vào cửa chính, qua lối giữa rồi rẽ trái hoặc phải sau quầy. Theo dõi mũi tên trong bảng nhiệm vụ. Khi đến gần, giữ E hoặc chạm nút Lục tìm.
+Khi Play, các tán cây dùng chung một mẫu cành lá. Nếu máy không tạo được EditableMesh, game giữ các cụm lá có sẵn trong bản đồ. Mỗi khu có hai rương. Theo mũi tên qua cửa chính và đứng trước khóa để giữ E hoặc chạm Lục tìm.
+
+| Khu vực | Dấu mốc để tìm rương |
+|---|---|
+| Đài thiên văn | Hốc tủ thấu kính, sau kính viễn vọng |
+| Xưởng tinh thể | Cửa hầm sau xe quặng, vách tinh thể bên phải |
+| Xưởng tàu | Góc sau container, dưới gác kỹ thuật |
+| Vườn san hô | Ngách cạnh bộ lọc, sau bể dài |
+| Đài dẫn tàu | Hốc sau bản đồ, buồng vô tuyến |
+| Trạm băng | Lối hẹp ven tường, sau dãy bình lạnh |
+| Trạm khí | Bệ máy nén, đường bảo trì ống dẫn |
+| Lò nhiệt | Hốc cạnh tường chịu lửa, sau nồi nấu |
+
+## Máy chạy và kinh tế
+
+Mỗi căn cứ A–L có máy riêng. Giữ E để tập hoặc dừng. Mỗi giây trọn vẹn được 1 XP, tối đa 30 giây mỗi lượt. Sau 10 cấp, tốc độ chạy tăng từ 25 lên 40 stud/s, thể lực từ 100 lên 200 và thời gian chạy từ 5 lên 10 giây. Hồ sơ lưu XP. Chế độ Play trong Studio dùng hồ sơ thử riêng.
+
+Bản này lấy riêng máy chạy và giá từ [PR #15](https://github.com/minhphat67546-bit/Game-Roblox/pull/15) tại `8eabf0b`. Hệ số giá cho đồ mới ở rương ngoài 01–16 là 27%, ở rương phố 17–32 là 55%. Giá kiếm sao là 4.500 xu và lần nâng ba lô đầu là 6.500 xu. Dữ liệu đã lưu giữ giá cũ.
+
+Chạy `lune run tests/economy.luau 8311 250` với tự xếp. Xem dòng Outer, trang bị mới và thu nhập ròng. Mốc trước PR #17 là 2.534 xu cho 2.000 lượt nhóm 8 người và 2.504 xu cho 3.000 lượt nhóm 12 người. Tỷ lệ đủ mua cả hai món sau một chuyến đều bằng 0%.
 
 ## Kiểm tra bản thử
 
-- Tệp cục bộ báo giới hạn 12 người. Phiên Studio chạy một người. Mô phỏng kiểm tra 12 người nhận căn cứ riêng, mở rương cá nhân và đổi chủ căn cứ.
-- [Đo đường đi trên Server trong Play](../scripts/studio_paths.luau) đã đạt 92/92 tuyến khi tắt nhảy. Có 60 tuyến từ các nhà, 16 tuyến tới rương, 8 tuyến vành đai và 8 lối lên ga. Đã sửa đường dốc khiến hệ thống tìm đường chọn vòng qua ga khác. Lối dốc dài nhất trong lần thử này là 74 stud.
-- Nhân vật đi bộ lên cả 8 đường dốc. Đã mở máy đọc ở 4 ga và kiểm tra tiến độ từ 1/4 đến 4/4. Đặt nhân vật trước từng rương, kích hoạt tương tác và kiểm tra bảng lục tìm ở đủ 16 rương phố 17–32. Cả 18 nhóm kiểm thử bằng Lune đều qua.
-- Chưa đo hiệu năng trên điện thoại vật lý, thử 12 máy khách đồng thời hoặc kết nối dữ liệu bản phát hành.
+- [Đo đường đi trên Server trong Play](../scripts/studio_paths.luau) đạt 104/104 tuyến khi tắt nhảy. Có 72 tuyến từ 12 nhà, 16 tuyến tới rương, 8 tuyến vành đai và 8 lối lên ga. Cả 16 nắp rương đều khuất khi kiểm tra tia nhìn từ giữa đường trước cửa.
+- Chạy [bộ kiểm thử](../scripts/check.sh) để kiểm tra bản dựng, dữ liệu, giao diện, hành động và kinh tế.
+- Studio chạy một người. Kiểm thử tự động mô phỏng 12 hồ sơ. Chưa thử 12 máy khách đồng thời hoặc kết nối dữ liệu bản phát hành.

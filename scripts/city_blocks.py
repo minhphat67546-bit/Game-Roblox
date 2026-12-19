@@ -5,6 +5,7 @@ from copy import deepcopy
 from uuid import uuid5, NAMESPACE_URL
 from xml.etree import ElementTree as ET
 from districts import frame
+from interiors import BAYS, ROOMS
 from market import item, label, color3, METAL, NEON, dock_angle
 
 DARK, DECK, RIM, WHITE = "13243F", "385675", "6D8CA8", "DFEDFA"
@@ -96,7 +97,7 @@ class Deck:
         x+=self.offset
         return c*x-s*(z-self.radius), s*x+c*(z-self.radius)
 
-    def part(self,name,x,y,z,w,h,d,color,material=METAL,*,solid=False,child="",turn=0,roll=0,shape=1):
+    def part(self,name,x,y,z,w,h,d,color,material=METAL,*,solid=False,child="",turn=0,roll=0,shape=1,alpha=0):
         px,pz=self.point(x,z)
         a,b=math.cos(self.angle+turn),math.sin(self.angle+turn)
         u,v=math.cos(roll),math.sin(roll)
@@ -110,6 +111,8 @@ class Deck:
                f'<bool name="CastShadow">{flag}</bool><token name="shape">{shape}</token>'
                f'<Color3uint8 name="Color3uint8">{0xff000000+int(color,16)}</Color3uint8>'
                f'<token name="Material">{material}</token>')
+        if alpha:
+            props+=f'<float name="Transparency">{alpha}</float>'
         self.parts.append(item("Part",name,f"{self.key}/{len(self.parts)}",props,child))
 
     def sign(self,key,x,y,z,width,caption,tone,turn=0):
@@ -180,61 +183,6 @@ def lamp(key,shade,power,reach):
     return item("PointLight","WorkLight",key,props)
 
 
-def shop_fitting(deck,i,side,tone,paint):
-    """Display local supplies on the customer side of the stockroom partitions."""
-    p=deck.part
-    x=20*side
-    stock=side*21
-    p("Partition",side*18.7,5.8,-24,21.6,10.7,1.3,"283B52",solid=True)
-    p("Frame",side*18.7,11.35,-24,22.2,.67,1.6,paint)
-    p("Guide",stock,10.63,-24.75,14,.29,.21,tone,NEON)
-    for end in (-1,1):
-        p("Post",stock+end*8,5.7,-23.36,.85,10.7,1.65,RIM,solid=True)
-        p("DeskLeg",stock+end*6,2,-20,.9,3.5,5,DARK,solid=True)
-    p("Counter",stock,3.43,-20,15.5,.64,5.4,"B3C6CE",solid=True)
-    p("Casework",stock,1.87,-20,14.6,3,4.6,paint,solid=True)
-    p("Baseboard",stock,1,-17.61,14,.5,.22,DARK)
-    p("Shelf",stock,7.1,-22.4,15.7,.45,2.4,RIM)
-    if i in (0,4):
-        # Optical workshop and flight control. Recessed instrument panel and lens rack.
-        p("Monitor",x,5.4,-21,6.1,3.4,.68,DARK,solid=True)
-        p("Readout",x,5.4,-20.61,5.4,2.6,.13,"25608B")
-        for n in range(3):
-            p("Telemetry",x-1.8+n*.53,6.1-.67*n,-20.52,1.26+n,.17,.05,tone,NEON)
-        for j in range(4):
-            p("Lens",stock+3*j-4.5,8.53,-22.4,1.55,2.35,2.35,RIM,shape=2)
-        p("Keyboard",x,3.85,-19,4,.22,1,DARK)
-    elif i in (1,3):
-        # Samples in trays. Coral and mineral fragments have distinct profiles.
-        for j in range(3):
-            a=stock+j*4.5-4.5
-            p("Tray",a,4,-20,4,.56,2.8,DARK)
-            for k in (-1,0,1):
-                p("Specimen",a+k,5.24-.36*abs(k),-20,.64 if i==3 else 1.2,
-                  2.8-abs(k)*.58,1.2,tone if k==0 else paint,roll=-k*.35)
-            p("Jar",a,8.42,-22.2,2.21,1.76,1.76,WHITE,shape=2,roll=math.pi/2)
-            p("Seal",a,9.39,-22.2,.43,1.85,1.85,paint,shape=2,roll=math.pi/2)
-    elif i in (5,6):
-        for j in range(5):
-            a=stock+j*2.75-5.5
-            p("Bottle",a,5.66,-20,3.8,1.9,1.9,"C0D0D6",shape=2,roll=math.pi/2)
-            for y in (4.23,6.85):
-                p("Seal",a,y,-20,.65,2,2,paint,shape=2,roll=math.pi/2)
-            p("Valve",a,7.72,-20,.89,.9,.9,tone)
-    else:
-        for j in range(3):
-            a=stock+j*4.6-4.6
-            p("Spares",a,4.85,-20,3.8,2.4,2.8,"9C714B",solid=True)
-            p("Tape",a,4.85,-20,.5,2.46,2.85,"E4C087")
-            p("Tool",a,8.55,-22.45,2.2,2.3,1.44,paint)
-            p("Handle",a,9.9,-22.45,1.5,.45,.8,WHITE)
-    p("Endcap",side*8.8,5.7,-24,1.85,10,1.8,paint,solid=True)
-    for y in (3,4.25,5.5):
-        p("Inlay",side*8.8,y,-23.07,1.2,.26,.18,tone)
-    p("Overhead",stock,15.75,-33,12,.45,1.5,"FFE8BF",NEON,
-      child=lamp(deck.key+"/light"+str(side),"FFE7CD",1.85,23))
-
-
 def block(i,template):
     # The entire site is in the workshop's own frame. Negative Z is toward
     # the hull. Keep the road at +7 clear for circulation and supply drops.
@@ -253,8 +201,7 @@ def block(i,template):
         p("Seat",side*21,2.07,23,11,.62,3.3,"BE875D",solid=True)
         p("Bench",side*21,1.12,23,8,1.5,2.4,DARK,solid=True)
         p("Backrest",side*21,3.5,24.46,11,2.35,.52,"BE875D",solid=True)
-    # A walk-in ground floor with a recessed entrance, two windows and a
-    # sheltered back room. Both chests are behind the counter sightlines.
+    # A walk-in ground floor with a recessed entrance, two windows and themed aisles.
     trim=("9DAABF","87A5B5","CFA280","D7B7AA","D4C9AD","B7D6D8","BBD4B5","B88672")[i]
     p("Floor",0,.52,-27,64,.35,38,"637586",solid=True)
     p("Rear",0,8.7,-45.5,64,17,1.4,"40516A",solid=True)
@@ -280,17 +227,12 @@ def block(i,template):
         p("Sill",x,4.25,-7.8,23.2,.64,1.7,DARK)
         p("Guide",x,11.4,-9.46,20,.36,.27,"FFDAAD",NEON)
         p("Post",side*31,8.1,-8.1,2.3,16,2.9,"374D62",solid=True)
-        p("Stripe",side*5,.75,-20,.34,.06,23,"E9CC92")
-        # Keep the first few studs behind the door clear for the camera.
-        shop_fitting(deck,i,side,tone,paint)
-        for k in (-1,1):
-            p("Stock",side*27,2.06,-39+k*1.74,4.7,2.72,3.3,"9B7556",solid=True)
-            p("Band",side*27,2.06,-39+k*1.74,.69,2.8,3.37,"DDB783")
-        p("BackPanel",side*19,7.6,-44.66,16,11,.42,"293C51")
-        for y in (6.6,7.6,8.6):
-            p("Slat",side*19,y,-44.25,14,.38,.65,"5F7685")
-        n=17+i*2+(side==1)
-        chest=clone_at(template,f"Outer_{n:02}",angle,*deck.point(side*19,-39))
+        shade=("D9C2FF","91EBFF","FFD5A8","FFBDD5","FFEEB1","C0F0FF","B1FFDE","FFB678")[i]
+        p("Overhead",side*18,15.75,-31,11,.45,1.5,shade,NEON,
+          child=lamp(deck.key+"/light"+str(side),shade,1.95,25))
+    ROOMS[i](p,tone,paint)
+    for n,(x,z,turn) in enumerate(BAYS[i],17+i*2):
+        chest=clone_at(template,f"Outer_{n:02}",angle+math.radians(turn),*deck.point(x,z))
         for part in chest.findall("Item"):
             if prop(part,"Name").text=="Trace" and float(prop(part,"CFrame").findtext("Y"))>4:
                 chest.remove(part)
@@ -300,14 +242,6 @@ def block(i,template):
             elif prop(node,"Name").text in ("Lid","Trace"):
                 prop(node,"Color3uint8").text=str(0xff000000+int(tone,16))
         deck.parts.append(ET.tostring(chest,encoding="unicode"))
-    # A back-wall storage rack, leaving both pickup bays clear.
-    p("Rack",0,6.1,-42,13,11,4.2,"2F4056",solid=True)
-    for level in range(3):
-        y=2.5+level*3.4
-        p("Rail",0,y-1.63,-39.75,13.5,.32,.6,trim)
-        for j in range(-1,2):
-            p("Crate",4.1*j,y,-40.7,3.65,2.7,2.23,paint if (level+j)%3==0 else "81909E")
-            p("Handle",4.1*j,y+.44,-39.53,1.65,.42,.19,DARK)
     # Modest service roofs follow the scale of the adjacent shop fronts.
     floors=(1,0,0,1,1,0,1,0)[i]
     if floors:

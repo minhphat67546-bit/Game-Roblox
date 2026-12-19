@@ -34,7 +34,7 @@ for _,obj in game:GetDescendants() do
         count+=1
     end
 end
-assert(count==25 and client.Canopy and client.Movement and client.Swords and client.TradeUI and client.PackStyle and client.FlightHUD and client.Outposts and client.Orbit and client.PackMenu and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
+assert(count==26 and game.ServerScriptService.Training and client.Canopy and client.Movement and client.Swords and client.TradeUI and client.PackStyle and client.FlightHUD and client.Outposts and client.Orbit and client.PackMenu and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
     and game.ServerScriptService.Packing and client.LootHUD and client.ItemModels and client.FieldView and rs.Field and game.ServerScriptService.Encounter)
 local map=game.Workspace.LastCore
 local docks=map["02_Outposts"]
@@ -51,6 +51,7 @@ end
 -- 228 old crown blocks were replaced by the shared tree builder.
 assert(original==6069-228)
 local trees,interiors,prompts=0,0,0
+local bays={}
 for _,o in map:GetDescendants() do
     if o:IsA("BasePart") and (o.Name=="Rootstock" or o.Name=="Bough" or o.Name=="Ramp") then
         local cf=o.CFrame
@@ -66,8 +67,11 @@ for _,o in map:GetDescendants() do
     elseif o.Name:match("^Outer_%d%d$") and tonumber(o.Name:sub(-2))>16 then
         local shop=o.Parent
         local at=shop.Deck.CFrame:PointToObjectSpace(o.Lid.CFrame.Position)
-        assert(shop.Ceiling.CanCollide and shop.Rear.CanCollide and shop.Partition.CanCollide)
-        assert(math.abs(at.Z+39)<.01 and math.abs(math.abs(at.X)-19)<.01)
+        assert(shop.Ceiling.CanCollide and shop.Rear.CanCollide and not shop:FindFirstChild("Partition"))
+        assert(at.Z<=-12 and at.Z>=-42 and math.abs(at.X)<=27)
+        local key=math.round(at.X).."/"..math.round(at.Z)
+        assert(not bays[key],"Repeated workshop hiding place "..key)
+        bays[key]=true
         interiors+=1
     elseif o:IsA("TextLabel") then
         assert(not o.Text:match("RƯƠNG%s*%d+"))
@@ -161,7 +165,8 @@ for key,entries in cfg.drops do
         assert(Loot.open(p,world,key,kind,start,draw))
         local first=p.search.items[1]
         assert(first.name==entry.row[1] and first.grade==entry.grade)
-        assert(first.icon==entry.row[5] and first.value==entry.row[2])
+        local rate=if kind~="Outer" then 1 elseif tonumber(key:sub(-2))>16 then .55 else .27
+        assert(first.icon==entry.row[5] and first.value==math.round(entry.row[2]*rate))
         assert(p.search.ends[1]==cfg.lead+cfg.scan[first.grade])
         local view=Loot.view(p,world,start)
         assert(#view.loot==0 and #view.shapes==view.total and view.shapes[1].name==nil)

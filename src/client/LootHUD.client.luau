@@ -1036,6 +1036,42 @@ input.WindowFocusReleased:Connect(function()
     orbit:clear() stopSweep()
     cancelDrag()
 end)
+local machines,treads={},{}
+local function refreshMachines()
+    for prompt,unit in pairs(machines) do
+        if not prompt.Parent then machines[prompt]=nil continue end
+        prompt.Enabled=st.unit==unit
+        local data=st.fitness
+        if prompt.Enabled and data then
+            local f=cfg.field
+            local elapsed=if data.started then math.clamp(math.floor(workspace:GetServerTimeNow()-data.started),0,f.session) else 0
+            local xp=if data.started then math.min(data.limit,data.initial+elapsed) else data.xp
+            local level,speed,cap,nextXP=f.fitness(xp)
+            prompt.ActionText=if data.started then "Dừng tập  •  "..elapsed.."s" elseif xp>=data.limit then "Đã đạt tối đa" else "Bắt đầu tập"
+            prompt.ObjectText=string.format("Cấp %d • %.1f stud/s • %d thể lực",level,speed,cap)
+            local machine=prompt.Parent.Parent
+            local screen=machine:FindFirstChild("Readout")
+            local sign=screen and screen:FindFirstChild("Sign")
+            if sign and sign:FindFirstChild("Title") then
+                sign.Title.Text=if nextXP then xp.." / "..nextXP.." XP" else "CẤP 10"
+            end
+            if data.started and not next(treads) then
+                for _,strip in machine:GetChildren() do
+                    if strip.Name=="Tread" then treads[strip]=strip.CFrame end
+                end
+            end
+        end
+    end
+end
+local function moveBelt()
+    if not next(treads) then return end
+    local running=st and st.fitness and st.fitness.started
+    local offset=if running and not reduced then (workspace:GetServerTimeNow()*6)%1 else 0
+    for strip,cf in pairs(treads) do
+        if strip.Parent then strip.CFrame=cf*CFrame.new(0,0,offset) end
+        if not running or not strip.Parent then treads[strip]=nil end
+    end
+end
 local chests,lockers,signs,desks={},{},{},{}
 local function tag(part,txt,color,range,offset)
     local gui=Instance.new("BillboardGui")
@@ -1054,6 +1090,7 @@ local function update()
     if not st then return end
     local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
     archive.sync(root)
+    refreshMachines()
     for prompt,unit in pairs(desks) do
         if not prompt.Parent then desks[prompt]=nil else prompt.Enabled=unit==st.unit end
     end
@@ -1077,7 +1114,7 @@ local function update()
         target.done=used(isle.first) and used(isle.second)
         target.chest=if used(isle.first) and not target.done then isle.second else isle.first
     end
-    -- Guidance stays in the HUD. Go through the door before aiming at the shelf.
+    -- Guidance stays in the HUD. Go through the door before aiming at the selected chest.
     if nearest and nearest.kind=="Outer" and root then
         local id=tonumber(nearest.key:sub(-2))
         if id>16 then
@@ -1096,7 +1133,9 @@ local function update()
         local good=true
         if root then
             local pt=v.lid.CFrame:PointToObjectSpace(root.Position)
-            if v.kind=="Outer" then
+            if v.workshop then
+                good=cfg.atWorkshop(v.workshop,root.Position,pt)
+            elseif v.kind=="Outer" then
                 good=math.abs(pt.X+16.5*v.side)<22.5 and pt.Z> -5 and pt.Z<9.7
             elseif v.kind=="Inner" then good=math.abs(pt.X+5)<14 and pt.Z> -4.9 and pt.Z<7.3 end
         end
@@ -1146,6 +1185,10 @@ net.OnClientEvent:Connect(function(data)
         end
     end
     FlightHUD.record(flight.visited,st,data)
+    if data.fitness then
+        if data.fitness.started and active then close(false) end
+        Movement.setFitness(data.fitness)
+    end
     st=data
     if not active then index.Visible=true end
     FieldView.weather(data.disaster,data.coreNext)
@@ -1186,6 +1229,7 @@ end)
 net:FireServer("sync")
 game:GetService("RunService").RenderStepped:Connect(function(dt)
     local mov=if Movement.bound then Movement.getState() else Movement.step(dt)
+    moveBelt()
     flight:updateMovement(mov,dt)
     trade:step(dt)
     updateAction()
@@ -1210,7 +1254,11 @@ local function watch(o)
     if not o:IsA("ProximityPrompt") then return end
     local lid=o.Parent
     local model=lid.Parent
-    if o.Name=="ReadLog" then
+    if o.Name=="Train" then
+        local unit=model.Name:match("^Treadmill_([A-L])$")
+        machines[o]=unit
+        o.Enabled=st~=nil and st.unit==unit
+    elseif o.Name=="ReadLog" then
         archive.attach(o)
     elseif o.Name=="TradeSell" or o.Name=="TradeUpgrade" then
         local unit=model.Name:match("^Market_([A-L])$")
@@ -1229,7 +1277,8 @@ local function watch(o)
         for _,u in ipairs(model:GetChildren()) do
             if u:IsA("BasePart") and u.Material==Enum.Material.Neon then table.insert(neon,u) end
         end
-        table.insert(chests,{key=key,kind=kind,side=i%2==1 and -1 or 1,lid=lid,base=lid.Color,prompt=o,neon=neon})
+        table.insert(chests,{key=key,kind=kind,workshop=kind=="Outer" and i>16 and i,
+            side=i%2==1 and -1 or 1,lid=lid,base=lid.Color,prompt=o,neon=neon})
         local cover=model.Parent:FindFirstChild("Cover")
         local header=cover and cover:FindFirstChild("Header")
         if header and not signs[header] then

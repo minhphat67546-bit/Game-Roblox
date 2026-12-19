@@ -47,15 +47,18 @@ for _,isle in cfg.isles do
     for _,key in {isle.first,isle.second} do
         local lid=sim.lids[key]
         local pos=lid.Position
-        local expected=vector(isle.x*479,4.12,isle.z*479)
-        assert(math.abs((pos-expected).Magnitude-19)<.01)
+        local index=tonumber(key:sub(-2))
+        local front=lid.CFrame:PointToWorldSpace(vector(0,0,6))
+        assert(cfg.atWorkshop(index,front,vector(0,0,6)))
+        assert(not cfg.atWorkshop(index,pos,vector(0,0,-2)))
+        assert(not cfg.atWorkshop(index,vector(isle.x*448,4,isle.z*448),vector(0,0,5)))
         local s=sim:open(users[1],key)
         assert(s.label==cfg.areas[isle.area].."  /  "..cfg.labels[tonumber(key:sub(-2))],key.." got "..s.label)
         sim:step(sim.time+12)
         local items=users[1].state.loot
         if key~="Outer_17" then
             local it=items[1]
-            assert(it.name==cfg.spec[isle.area][1] and it.grade==2 and it.value==cfg.valuedPrice(it.baseValue,it.cond))
+            assert(it.name==cfg.spec[isle.area][1] and it.grade==2 and it.baseValue==math.round(cfg.spec[isle.area][2]*.55) and it.value==cfg.valuedPrice(it.baseValue,it.cond))
             local n=0
             for row in cfg.pix[it.icon]:gmatch("[^/]+") do
                 assert(#row==8)

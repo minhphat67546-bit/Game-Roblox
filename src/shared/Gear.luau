@@ -29,12 +29,13 @@ local cfg = {
     palette={O="D46B31",Y="FFD064",B="374759",W="F2F7F4",S="99B5BC",G="4DB590",C="8CEDE9",R="D34745"},
     lead=0.55,
     scan={0.65,1.15,1.95,3.1,4.6,6.5},
-    packFee={2000,8000,24500},
+    outerRate=.27,remoteRate=.55,
+    packFee={6500,20000,55000},
     baseFee={1800,7000,23000},
     weapons={
-        {"Kiếm sao",1400,14,30,400,2,1},
-        {"Trượng băng",8100,15,35,1200,2,2},
-        {"Cung nhật thực",32000,16,40,3000,3,3},
+        {"Kiếm sao",4500,14,30,400,2,1},
+        {"Trượng băng",18000,15,35,1200,2,2},
+        {"Cung nhật thực",60000,16,40,3000,3,3},
         {"Dao găm",0,17,20,100,1,0},
     },
     repairMaterials={
@@ -77,6 +78,15 @@ for i,isle in ipairs(cfg.isles) do
     isle.x,isle.z=math.sin(theta),-math.cos(theta)
     isle.first=string.format("Outer_%02d",2*area-1)
     isle.second=string.format("Outer_%02d",2*area)
+end
+-- Workshop chests can face any aisle. Only interact from inside and in front.
+function cfg.atWorkshop(index,pos,relative)
+    local shop=cfg.isles[math.ceil(index/2)-8]
+    if not shop then return false end
+    local along=pos.X*shop.x+pos.Z*shop.z
+    local across=pos.Z*shop.x-pos.X*shop.z
+    return along>449 and along<484.8 and math.abs(across)<30.7
+        and relative.Z>=-.05 and relative.Z<9.7 and math.abs(relative.X)<6.5
 end
 cfg.innerArea=#cfg.areas-1
 cfg.coreArea=#cfg.areas

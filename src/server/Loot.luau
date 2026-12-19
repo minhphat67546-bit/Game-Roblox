@@ -186,6 +186,12 @@ local function create(key,kind,slot,rand)
     local total=0
     box.ends={}
     for i,it in ipairs(box.items) do
+        -- PR #15. The remote tier maps to Ark City's eight walk-in shops.
+        -- Apply once after any compact substitution. Never reprice saved items.
+        if kind=="Outer" then
+            it.baseValue=math.round(it.baseValue*(index>16 and cfg.remoteRate or cfg.outerRate))
+            it.value=cfg.valuedPrice(it.baseValue,it.cond)
+        end
         total=total+cfg.lead+cfg.scan[it.grade]
         box.ends[i]=total
     end

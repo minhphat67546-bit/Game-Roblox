@@ -1,5 +1,5 @@
 -- Run from the Server Command Bar during a Studio playtest.
--- Read-only. Measure all 92 routes without jumping or moving the player.
+-- Read-only. Measure all 104 routes without jumping or moving the player.
 local map=workspace.LastCore
 local streets=map["08_Workshops"]
 local bases=map["02_Outposts"]
@@ -7,7 +7,7 @@ local districts={"Observatory","Geode","Shipyard","ReefLab","Beacon","Cryo","Win
 local path=game:GetService("PathfindingService"):CreatePath({
     AgentRadius=2, AgentHeight=5, AgentCanJump=false, WaypointSpacing=5,
 })
-local result={failed={},passed=0,longest=0,lowest=100,longestRamp=0}
+local result={failed={},passed=0,hidden=0,longest=0,lowest=100,longestRamp=0}
 
 local function check(a,b,key)
     path:ComputeAsync(a,b)
@@ -49,7 +49,15 @@ for i,name in districts do
     local area=streets[name]
     for j=1,2 do
         local key=("Outer_%02d"):format(14+2*i+j)
-        check(entrance(i),pos(area[key].Lid,0,0,6),key)
+        local chest=area[key]
+        local from=pos(area.Deck,0,7,7)
+        local hit=workspace:Raycast(from,chest.Lid.Position-from)
+        if hit and hit.Instance:IsDescendantOf(area) and not hit.Instance:IsDescendantOf(chest) then
+            result.hidden+=1
+        else
+            table.insert(result.failed,key.." visible from street")
+        end
+        check(entrance(i),pos(chest.Lid,0,0,6),key)
     end
     local neighbor=streets[districts[i%8+1]]
     check(pos(area.Deck,0,5,7),pos(neighbor.Deck,0,5,7),"ring "..name)
@@ -70,6 +78,8 @@ for _,base in bases:GetChildren() do
             boxDistance=(o.Position-start).Magnitude
         end
     end
+    local belt=map.Training["Treadmill_"..unit].Belt
+    check(start,pos(belt,0,3,3),"gym "..unit)
     check(start,gate,"to avenue "..unit)
     check(start,pos(box,0,0,6),"first loot "..unit)
     check(start,pos(base.Shelter.Store,0,2,6),"vault "..unit)
@@ -87,5 +97,5 @@ for _,block in map["09_ArkCity"]:GetChildren() do
     end
 end
 print(game:GetService("HttpService"):JSONEncode(result))
-assert(result.passed==92 and #result.failed==0,"Check route failures in Output")
+assert(result.passed==104 and #result.failed==0,"Check route failures in Output")
 return result
