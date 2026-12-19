@@ -34,7 +34,7 @@ for _,obj in game:GetDescendants() do
         count+=1
     end
 end
-assert(count==24 and client.Movement and client.Swords and client.TradeUI and client.PackStyle and client.FlightHUD and client.Outposts and client.Orbit and client.PackMenu and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
+assert(count==25 and client.Canopy and client.Movement and client.Swords and client.TradeUI and client.PackStyle and client.FlightHUD and client.Outposts and client.Orbit and client.PackMenu and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
     and game.ServerScriptService.Packing and client.LootHUD and client.ItemModels and client.FieldView and rs.Field and game.ServerScriptService.Encounter)
 local map=game.Workspace.LastCore
 local docks=map["02_Outposts"]
@@ -48,8 +48,32 @@ end
 for _,dock in docks:GetChildren() do
     if dock.Name:match("^Base_[I-L]$") then original-=1+#dock:GetDescendants() end
 end
--- Retired the sea, breakwater and housing rails. The rest of the original place stays intact.
-assert(original==6069)
+-- 228 old crown blocks were replaced by the shared tree builder.
+assert(original==6069-228)
+local trees,interiors,prompts=0,0,0
+for _,o in map:GetDescendants() do
+    if o:IsA("BasePart") and (o.Name=="Rootstock" or o.Name=="Bough" or o.Name=="Ramp") then
+        local cf=o.CFrame
+        assert(math.abs(cf.XVector:Cross(cf.YVector):Dot(cf.ZVector)-1)<.0001)
+        if o.Name=="Rootstock" then assert(cf.XVector.Y>.98) end
+    end
+    if o.Name=="TreeAnchor" then
+        assert(o.Transparency==1 and not o.CanCollide)
+        trees+=1
+    elseif o.Name=="OpenChest" then
+        assert(o.ObjectText=="" and not o.Parent:FindFirstChild("LocationTag"))
+        prompts+=1
+    elseif o.Name:match("^Outer_%d%d$") and tonumber(o.Name:sub(-2))>16 then
+        local shop=o.Parent
+        local at=shop.Deck.CFrame:PointToObjectSpace(o.Lid.CFrame.Position)
+        assert(shop.Ceiling.CanCollide and shop.Rear.CanCollide and shop.Partition.CanCollide)
+        assert(math.abs(at.Z+39)<.01 and math.abs(math.abs(at.X)-19)<.01)
+        interiors+=1
+    elseif o:IsA("TextLabel") then
+        assert(not o.Text:match("RƯƠNG%s*%d+"))
+    end
+end
+assert(trees==88 and interiors==16 and prompts==37)
 local city=map["09_ArkCity"]
 assert(city.Saucer.CityDeck.CanCollide and city.Saucer.CityDeck.Size.Y==1004)
 assert(city.Helios.SolarHeart and city.EvacExpress)

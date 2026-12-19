@@ -12,7 +12,7 @@ Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (
 
 Một UFO mang theo khu dân cư cuối cùng của Trái Đất. Lần đầu bước ra khỏi căn cứ, hãy tìm mặt trời nhân tạo màu vàng. Bên dưới nó là lõi năng lượng và vùng PvP. Quay lưng về phía lõi để tìm các ga sơ tán và phố công nghiệp.
 
-- **Tìm đồ** bằng cách mở **Index → Khu phố**, chọn một thẻ rồi đóng Index. Theo biển số trên đại lộ. Chọn lại thẻ để bỏ ghim. Khi mang pin lõi, hướng dẫn về căn cứ được ưu tiên.
+- **Tìm đồ** bằng cách mở **Index → Khu phố**, chọn một thẻ rồi đóng Index. Theo biển số trên đại lộ, đi vào cửa chính và qua lối giữa hai quầy. Rương nằm trong kho phía sau, đến gần để **Lục tìm**. Chọn lại thẻ để bỏ ghim. Khi mang pin lõi, hướng dẫn về căn cứ được ưu tiên.
 - **Tìm Nhật ký của An** ở bốn sân ga trên cao. Đi theo bảng ↑ Nhật ký lên dốc, đến máy đọc và nhấn E hoặc chạm vào nút tương tác. Có thể đọc theo bất kỳ thứ tự nào. Tiến độ 4 trang được giữ trong phiên hiện tại.
 - **Về nhà** tại một trong 12 căn cứ A–L. Mỗi căn cứ có điểm hồi sinh, kho và hai quầy riêng.
 

@@ -47,8 +47,8 @@ for _,isle in cfg.isles do
     for _,key in {isle.first,isle.second} do
         local lid=sim.lids[key]
         local pos=lid.Position
-        local expected=vector(isle.x*416,4.12,isle.z*416)
-        assert(math.abs((pos-expected).Magnitude-27)<.01)
+        local expected=vector(isle.x*479,4.12,isle.z*479)
+        assert(math.abs((pos-expected).Magnitude-19)<.01)
         local s=sim:open(users[1],key)
         assert(s.label==cfg.areas[isle.area].."  /  "..cfg.labels[tonumber(key:sub(-2))],key.." got "..s.label)
         sim:step(sim.time+12)
@@ -91,4 +91,4 @@ local wave=sim.loot.disaster(12,function(_,hi) return hi end)
 for _,site in wave.sites do
     assert(site.district>=9 and math.abs(math.sqrt(site.x^2+site.z^2)-433)<.01)
 end
-print("PASS: all 16 island chests, 8 themed items, refill ownership, profile rejoin, offshore supplies")
+print("PASS: all 16 indoor chests, 8 themed items, refill ownership, profile rejoin, offshore supplies")

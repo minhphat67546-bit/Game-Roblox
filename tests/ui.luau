@@ -262,7 +262,7 @@ local first=sample()
 first.seq=0 first.event=nil first.key=nil first.cells=0 first.unit="A" first.cash=0 first.bag={}
 notify(first)
 assert(line("Capacity")=="0/30 ô" and line("Cells")=="0/2")
-assert(line("NextStep"):find("65 stud") and find(one,"LocationTag"))
+assert(line("NextStep"):find("65 stud") and not find(one,"LocationTag"))
 assert(find(screen,"Lumi") and line("Advice"):find("1 mảnh mỗi đợt"))
 frame("first")
 assert(math.abs(math.abs(find(screen,"Direction").Rotation)-180)<.1)
@@ -283,7 +283,7 @@ click("Bỏ ghim")
 click("Bệnh viện")
 key("J")
 notify(first)
-assert(find(one,"LocationTag"))
+assert(not find(one,"LocationTag"))
 root.Position=r.Vector3.new(0,4,-237)
 notify(first)
 assert(line("NextStep"):find("Giữ E"))
@@ -298,12 +298,12 @@ assert(find(screen,"Đã có 1 mảnh. Đổi rương hoặc chờ đợt mới.
 key("B")
 pickup.key=nil pickup.event=nil
 notify(pickup)
-assert(line("Cells")=="1/2" and not find(one,"LocationTag") and find(two,"LocationTag"))
+assert(line("Cells")=="1/2" and not find(one,"LocationTag") and not find(two,"LocationTag"))
 assert(line("Advice"):find("chờ đợt mới"))
 local renewed=table.clone(pickup)
 renewed.reset+=300
 notify(renewed)
-assert(find(one,"LocationTag") and not find(two,"LocationTag"))
+assert(not find(one,"LocationTag") and not find(two,"LocationTag"))
 local enough=table.clone(renewed)
 enough.cells=2
 notify(enough)
@@ -317,7 +317,7 @@ notify(enough)
 assert(line("Objective"):find("Giao pin"))
 first.reset=600
 notify(first)
-assert(find(one,"LocationTag"))
+assert(not find(one,"LocationTag"))
 root.Position=r.Vector3.new(0,4,-305)
 print("PASS: first chest, cell earned, next chest, room, PvP, core return and reset")
 do
@@ -335,8 +335,8 @@ do
 end
 do
     local isle=cfg.isles[1]
-    local a=chest("Outer_17",isle.x*416-27,isle.z*416)
-    local b=chest("Outer_18",isle.x*416+27,isle.z*416)
+    local a=chest("Outer_17",isle.x*479+19*isle.z,isle.z*479-19*isle.x)
+    local b=chest("Outer_18",isle.x*479-19*isle.z,isle.z*479+19*isle.x)
     click("IndexButton")
     click("IslandGuide")
     for i=1,8 do assert(find(screen,"Isle"..i)) end
@@ -352,11 +352,17 @@ do
     assert(line("NextStep"):find("Theo đường vành đai"))
     root.Position=r.Vector3.new(isle.x*410,4,isle.z*410)
     notify(first)
-    assert(find(a,"LocationTag"))
+    assert(not find(a,"LocationTag") and line("NextStep"):find("Vào cửa chính"))
+    root.Position=r.Vector3.new(isle.x*458,4,isle.z*458)
+    notify(first)
+    assert(line("NextStep"):find("Qua dãy kệ"))
+    root.Position=a.Position+r.Vector3.new(-isle.x*6,0,-isle.z*6)
+    notify(first)
+    assert(line("NextStep"):find("Giữ E") and not find(a,"LocationTag"))
     local taken=table.clone(first)
     taken.claimed={Outer_17=true}
     notify(taken)
-    assert(not find(a,"LocationTag") and find(b,"LocationTag"))
+    assert(not find(a,"LocationTag") and not find(b,"LocationTag") and line("NextStep"):find("39 stud"))
     taken.core=true
     notify(taken)
     assert(line("Objective"):find("Giao pin"))
@@ -366,8 +372,8 @@ do
     click("CloseIndex")
     root.Position=r.Vector3.new(0,4,-305)
     notify(first)
-    assert(find(one,"LocationTag"))
-    print("PASS: eight island pins, approach via a bridge, second chest, delivery priority and unpin")
+    assert(not find(one,"LocationTag"))
+    print("PASS: eight shop pins, entrance, stockroom, HUD-only guidance, second chest and delivery priority")
 end
 local state=sample()
 state.event=nil

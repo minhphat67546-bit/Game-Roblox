@@ -1050,7 +1050,6 @@ local function tag(part,txt,color,range,offset)
     gui.Parent=part
     return gui
 end
-local marker,markerKey
 local function update()
     if not st then return end
     local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
@@ -1078,33 +1077,20 @@ local function update()
         target.done=used(isle.first) and used(isle.second)
         target.chest=if used(isle.first) and not target.done then isle.second else isle.first
     end
+    -- Guidance stays in the HUD. Go through the door before aiming at the shelf.
+    if nearest and nearest.kind=="Outer" and root then
+        local id=tonumber(nearest.key:sub(-2))
+        if id>16 then
+            waypoint=FlightHUD.entrance(cfg.isles[math.ceil(id/2)-8],root.Position)
+        end
+    end
     local key=target and target.chest or nearest and nearest.key
     if waypoint or (target and target.done) then key=nil end
     local canOpen=false
     local destination=st.core and lockers[st.unit] and lockers[st.unit].tag.Adornee or nil
-    if marker and (active or key~=markerKey or not marker.Parent) then
-        marker:Destroy()
-        marker=nil
-    end
     for _,v in ipairs(chests) do
         if not v.lid.Parent or not v.prompt.Parent then continue end
         if v.key==key then destination=v.lid end
-        if not active and v.key==key and not marker then
-            marker=tag(v.lid,"ĐÃ GHIM",gold,820,5.5)
-            markerKey=key
-            marker.Size=UDim2.fromOffset(212,30)
-            marker:FindFirstChildOfClass("TextLabel").Size=UDim2.fromScale(1,1)
-        end
-        if v.key==key and marker then
-            local distance=root and math.floor((v.lid.Position-root.Position).Magnitude+.5)
-            local status
-            if target then
-                status=if st.claimed[key] then "Đã lấy" elseif v.kind=="Core" and not st.active then "Lõi đóng" else target.source
-            else
-                status=if v.kind=="Outer" then "▼  RƯƠNG" elseif v.kind=="Core" then "▼  LÕI" else "▼  PHÒNG MÁY"
-            end
-            marker:FindFirstChildOfClass("TextLabel").Text=status..(distance and "  •  "..distance.." stud" or "")
-        end
         local ok=not st.claimed[v.key]
         local off=v.kind=="Core" and not st.active
         local good=true

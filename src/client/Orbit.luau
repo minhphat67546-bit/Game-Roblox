@@ -314,6 +314,9 @@ function Orbit.start()
     -- An empty evacuation train orbits the four stations. Keep it decorative.
     -- One model transform per frame, with the same timetable on every client.
     local city=workspace:WaitForChild("LastCore")["09_ArkCity"]
+    if city then
+        task.defer(require(script.Parent:WaitForChild("Canopy")).start,city.Parent)
+    end
     local train=city and city:FindFirstChild("EvacExpress")
     local depot=train and train:GetPivot()
     local start=os.clock()

@@ -3,6 +3,7 @@ import math
 from random import Random
 from market import item, label, METAL, NEON, PLASTIC
 from city_blocks import Deck, STEP, DARK, WHITE, RIM
+from trees import tree
 
 CYAN, AMBER, PEACH, GLASS = "5BE4F8", "FFC663", "FF826B", "1C3956"
 CONCRETE, NIGHT, MINT = "768CA5", "243756", "4BE1AB"
@@ -82,14 +83,11 @@ def heart():
 
 
 def grove(model,x,z,scale=1,pink=False,base=0):
-    p=model.part
-    p("Planter",x,base+.78,z,8*scale,1.7,7*scale,"CBD8E1",solid=True)
-    p("Soil",x,base+1.7,z,7.2*scale,.3,6.2*scale,"41877B",PLASTIC)
-    p("Trunk",x,base+5*scale,z,1.3*scale,8*scale,1.3*scale,"755356",PLASTIC,solid=True)
-    palette=("AD4276","EC779A","FFB59D") if pink else ("0C6A68","22A47A","89D87B")
-    for i,(dx,y,dz,s) in enumerate(((-2,9,-.6,6.3),(2.4,10.5,1,6.7),(.2,13,-.8,7.4))):
-        t=s*scale
-        p("Leaves",x+dx*scale,base+y*scale,z+dz*scale,t,t,t,palette[i],PLASTIC,shape=0)
+    seed=f"{model.name}/{x}/{z}/{base}"
+    rng=Random(seed)
+    tone=3 if pink else rng.choice((0,0,1,1,2))
+    tall=12.1*scale*rng.uniform(.92,1.14)
+    tree(model,x,z,tall,tone,seed,base,planter=True,compact=base>0)
 
 
 def tower(model,x,z,w,d,h,seed,quarter,store=None):
@@ -177,9 +175,9 @@ def promenade(model,q):
         grove(model,side*32,49,1.43,q==2)
         grove(model,side*22,68,1.0,q in (1,2))
         if q==3:
-            for j in range(4):
-                x=side*(45+j*9)
-                grove(model,x,65,1.25-j*.08,j==2)
+            for j in range(3):
+                x=side*(46+j*13)
+                grove(model,x,65+(j%2)*7,1.07-j*.08,j==2)
         else:
             tower(model,side*55,67,32,30,[36,57,76][q]+side*6,q*115+side,q,
                   (("THƯ VIỆN","BẢN TIN"),("HÀNH LÝ","CẤP CỨU"),("NHÀ ĂN","TRƯỜNG HỌC"))[q][side>0])
@@ -199,16 +197,6 @@ def promenade(model,q):
     model.sign("log",0,29.6,6,17,"NHẬT KÝ  0"+str(q+1),tone)
     for sign in (-1,1):
         model.sign("ramp"+str(sign),sign*49,7.5,20.1,18,"↑  NHẬT KÝ",AMBER)
-    # Memorial in the shelter of the station.
-    drum(p,"Plinth",0,1.35,52,16,3,GLASS,solid=True)
-    drum(p,"Light",0,3,52,14,.6,tone,NEON)
-    p("Orb",0,8.4,52,9,9,9,"4299D5",PLASTIC,shape=0)
-    for j in range(20):
-        a=j*math.pi/10
-        p("Orbit",7*math.cos(a),8+7*math.sin(a),52,2.29,.48,.5,AMBER,NEON,roll=a+HALF)
-    model.sign("memory",0,3.15,60.5,21,("TRÁI ĐẤT","CHUYẾN CUỐI","NHÀ CỦA TA","HẠT GIỐNG")[q],WHITE)
-
-
 def trim_color(q):
     return ("70C6D8","FFAD79","ED8DAA","70D6BB")[q]
 
@@ -279,9 +267,8 @@ def district(j):
         if j in (3,6,8,11,12,14):
             tower(model,(-1)**(j+1)*38,-110,35,33,height*.51+11,400+j,q)
     else:
-        for x in (-35,-18,18,35):
-            grove(model,x,-111,1.32,True)
-        model.sign("earth",0,4,-124,31,"ĐÀI NGẮM TRÁI ĐẤT" if j!=7 else "VƯỜN TƯỞNG NIỆM",AMBER)
+        for x,back,size in ((-32,-115,1.24),(-15,-103,.84),(28,-111,1.1)):
+            grove(model,x,back,size,True)
     # Illuminated zebra crossings guide players from transit towards the ring.
     for i in range(7):
         p("Crossing",0,.18,-8+2.6*i,11,.08,1.2,"B3C8CB")

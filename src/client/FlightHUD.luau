@@ -40,7 +40,27 @@ function FlightHUD.nearest(s,visited,chests,position)
     return best
 end
 
--- Lead the player to the correct avenue before targeting the loot bay.
+-- Reach the public doorway, then the gap between the two stockroom shelves.
+function FlightHUD.entrance(shop,position)
+    local across=position.Z*shop.x-position.X*shop.z
+    local along=position.X*shop.x+position.Z*shop.z
+    local function aim(r,x)
+        return Vector3.new(r*shop.x-x*shop.z,position.Y,r*shop.z+x*shop.x)
+    end
+    if along>=487 or (along>448 and math.abs(across)>=32) then
+        local side=if across>=0 then 37 else -37
+        return aim(if along>=487 and math.abs(across)<34 then 490 else 441,side),"Vòng ra mặt tiền"
+    end
+    if along<448 and math.abs(across)>7 then return aim(441,0),"Tới cửa chính" end
+    if along<453 then return aim(457,0),"Vào cửa chính" end
+    if along<468 then
+        if math.abs(across)>10 then return aim(458,0),"Ra lối giữa" end
+        return aim(473,0),"Qua dãy kệ"
+    end
+    return nil
+end
+
+-- Lead the player to the correct avenue before entering a workshop.
 -- A player on the ring follows its corners, never a straight line through buildings.
 function FlightHUD.waypoint(isle,position)
     local x,z=position.X,position.Z
@@ -50,7 +70,7 @@ function FlightHUD.waypoint(isle,position)
     local function point(r)
         return Vector3.new(r*isle.x,position.Y,r*isle.z)
     end
-    if along>387 and sideways<52 then return nil end
+    if along>387 and sideways<52 then return FlightHUD.entrance(isle,position) end
     if radius>395 then
         local step=math.pi/8
         local a=math.atan2(x,-z)
