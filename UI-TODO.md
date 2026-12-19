@@ -22,7 +22,7 @@ Mỗi dòng được tính một lần. Dấu tích có nghĩa là mã đã có 
 ## P2 • Cá nhân hóa
 
 - [x] **UI-10 · Lumi.** Robot đồng hành tùy chọn, có thể tắt lời nhắc.
-- [x] **UI-11 · Gian hàng 3D.** Tách quầy bán và quầy nâng cấp tại căn cứ A–H, hiển thị số dư sau giao dịch và yêu cầu xác nhận trước khi trừ xu hoặc bán món.
+- [x] **UI-11 · Gian hàng 3D.** Tách quầy bán và quầy nâng cấp tại căn cứ A–L, hiển thị số dư sau giao dịch và yêu cầu xác nhận trước khi trừ xu hoặc bán món.
 - [ ] **UI-12 · Thành tích.** Danh hiệu và đồ trang trí căn cứ, phối hợp với nhóm gameplay về quyền sở hữu.
 
 ## Giao diện chính và chỉ dẫn từ bản 0.11
@@ -45,18 +45,28 @@ Mỗi dòng được tính một lần. Dấu tích có nghĩa là mã đã có 
 - **UI-10** · Lumi xuất hiện cạnh nhiệm vụ khi có mẹo và nhường chỗ cho thông báo sự kiện. Đã thử công tắc lời nhắc. Lựa chọn này và giảm chuyển động chỉ áp dụng trong phiên.
 - **UI-11** · [Gian hàng 3D](docs/Trade-Pavilion.png) · [Bán đồ](docs/UI-Sell.png) · [Nâng cấp](docs/UI-Shop.png) · [Vũ khí](docs/UI-Weapons.png). Nâng ba lô từ 30 lên 36 ô với 374.020 xu sẽ còn 372.020 xu. Nếu có 100 xu thì báo thiếu 1.900 xu. Chọn giá khác hủy lựa chọn cũ. Chỉ gửi yêu cầu mua khi xác nhận đủ tiền.
 
-## UI-12 • Bàn giao cho nhóm gameplay
+## UI-12 • Trưng bày thành tích tại căn cứ
 
-**Đã làm trên máy người chơi** · Cứ đạt 1, 8, 16 và 32 món khác nhau sẽ đổi danh hiệu và thêm một pha lê ở quầy kho. Index hiển thị mốc tiếp theo. Trang trí chỉ hiện với chủ căn cứ, không có va chạm và không tăng chỉ số.
+**Đã làm và kiểm tra cục bộ** trên nhánh `ui/collection-gallery-f8921f2` từ [main f8921f2](https://github.com/minhphat67546-bit/Game-Roblox/commit/f8921f2b609aa22e4b3b6b65d951b30c39ef1796). Áp dụng quy ước trưng bày trong [PR #12 của gameplay](https://github.com/minhphat67546-bit/Game-Roblox/pull/12). Không ghép hệ robot, dữ liệu thử hay giao diện khác của P3.
 
-| Dữ liệu máy chủ gửi qua `LastCoreEvents` | Cách giao diện sử dụng |
-|---|---|
-| `unit` là chữ A đến H | Đặt biển tại đúng căn cứ. Ẩn biển cũ khi đổi căn cứ và dựng lại khi bản đồ tải lại khu vực. |
-| `discovered` là bảng mã LC48 đến LC79 có giá trị `true` | Đếm mỗi mã hợp lệ một lần. Khi chưa có dữ liệu, số món bằng 0. Bán đồ vẫn giữ tiến độ đã khám phá. |
+- Hồ sơ cá nhân vẫn giữ `discovered`. Máy chủ chỉ đếm mã hợp lệ LC48–79 có giá trị `true`. Các mốc 1, 8, 16, 32 mở danh hiệu và 1–4 pha lê. Bán đồ không giảm mốc.
+- Máy chủ gửi bậc 0–4 qua thuộc tính `Gallery_A` đến `Gallery_H` của `Workspace.LastCore`. Bản [quần đảo 12 người](docs/Archipelago-QA.md) mở rộng đến `Gallery_L`. Chủ và khách thấy cùng một biển. Không gửi kho, mã đã khám phá hoặc xu cho khách. Chủ rời thì xóa bậc trước khi giao căn cứ cho người khác.
+- Khi tải lại khu vực, máy khách đọc bậc hiện tại. Biển và pha lê không có va chạm, không tăng chỉ số. Khi ghép P3, giữ một nơi tính bậc và một bộ dựng biển cho mỗi căn cứ.
 
-Giao diện đọc hồ sơ máy chủ sau mỗi lần cập nhật. Không có lệnh cấp thưởng từ máy người chơi hay thay đổi định dạng lưu. Đã thử `tests/inventory.luau` và `tests/ui.luau` trên bản dựng tạm dùng `src/server` và `src/shared` từ [gameplay 965da48](https://github.com/minhphat67546-bit/Game-Roblox/commit/965da48b0b151cf983ecbb83fb644080dc60d05d). Cả hai đều qua. Thử thêm `tests/outposts.luau` trên main cho việc đổi chủ và tải lại căn cứ.
+**Bằng chứng** · `tests/inventory.luau` đối chiếu 32 mốc đếm, mã lạ và giá trị sai. `tests/journey.luau` thử hai hồ sơ, đổi chủ và giữ kín danh sách. `tests/outposts.luau` thử đồng thời hai căn cứ và đổi bậc trong lúc căn cứ vắng khỏi máy khách. Studio một người thử đặt bậc B trên máy chủ, thấy đúng 3 và 4 pha lê, xóa bậc thì còn 0 và biển trống. [Ảnh iPhone 17 Pro mô phỏng](docs/UI12-GalleryIphone.jpg).
 
-**Còn chờ** · Nhóm gameplay xác nhận quyền trưng bày theo bộ sưu tập cá nhân và phạm vi hiển thị. Nếu muốn khách tới thăm cũng thấy thành tích, máy chủ cần gửi cấp trưng bày 0–4 theo từng căn cứ và xóa cấp khi chủ rời máy chủ. Không cần công khai danh sách vật phẩm. Chỉ đánh dấu UI-12 sau khi thống nhất.
+**Chưa đánh dấu hoàn tất trên main** · Cần xác nhận phạm vi công khai với nhóm gameplay và tích hợp vào main. Kiểm tra thực tế hai máy khách là bước QA riêng.
+
+## Kiểm tra UI cục bộ sau f8921f2
+
+Bản dựng có 9.287 đối tượng và 24 script. Đã chạy kiểm tra bản dựng, biên dịch, phân tích ba tệp theo `scripts/check.sh`, 17 nhóm Lune và thử 128 hồ sơ với seed 8311. Bộ UI chạy 14 cấu hình, 4 cấp ba lô. Các kết quả Studio dưới đây dùng dữ liệu tạm trong Play một người, Galaxy A06 và iPhone 17 Pro đều là mô phỏng.
+
+- **UI-05 / UI-10** · Cùng rương, cùng đợt chỉ nhận một mảnh. Sau 300 giây có thể nhận mảnh thứ hai tại rương cũ. Lời nhắc, chỉ đường và hướng dẫn trong túi đã khớp với máy chủ.
+- **UI-03 / UI-08** · iPhone ngang trái và phải có 750 điểm ngang khả dụng. Galaxy có nút Đóng Index khoảng 59 × 44 điểm. Bốn lần chạm sát bốn góc đều đóng bảng và trả PlayerList về trạng thái bật. [Ảnh Index](docs/UI12-IndexPhoneFinal.jpg).
+- **UI-11** · Thử khóa La bàn thời gian, lọc Dưới đỏ. Xem trước 87.040 + 194.560 = 281.600 xu. Sau khi bán còn đúng một La bàn đã khóa và 281.600 xu. [Xác nhận](docs/UI12-BulkConfirm.jpg) · [Sau giao dịch](docs/UI12-BulkResult.jpg).
+- **UI-11** · Mua ba lô cấp 2 tăng 30 → 36 ô, còn 279.600 xu. Đổi dao găm sang Kiếm sao, còn 278.200 xu. Rời quầy trước khi xác nhận vẫn giữ Lõi Xích Nhật. Quay lại bán đúng một lần được 325.000 xu, số dư 603.200 xu.
+- **UI-11** · Sửa lỗi cộng giá món khóa vào số dư dự kiến và thông báo rời quầy có chiều rộng âm. Lượt thử sau sửa có hai món, số dư 0 xu. Sau khi rời quầy, đồ và xu giữ nguyên, thông báo 386 × 48 hiện đủ chữ. [Món khóa](docs/UI12-LockedFinal.jpg) · [Rời quầy](docs/UI12-NoticeFinal.jpg).
+- [ ] Thử lại với hai máy khách, danh sách người chơi dài, đổi chủ căn cứ và quầy của người khác. Thử trên điện thoại thật, kéo khi xoay, giao pin và đo chuyến đầu. Các lần di chuyển nhanh tới quầy trong QA chưa kiểm chứng toàn bộ đường đi từ sàn đáp.
 
 ## QA 0.12.2
 
@@ -89,8 +99,9 @@ Chạy `python3 scripts/build.py` và `bash scripts/check.sh` sau mỗi lần s�
 **Cần thử trong Roblox Studio và trên điện thoại**
 
 - [ ] Đi từ sàn đáp đến hai quầy, đọc biển từ hướng đi vào và kiểm tra lối ra cầu. Đổi bên cầm máy ngang rồi thử chạm giữ từng nút.
-- [ ] Chọn một món ở quầy cam, đi ra xa trước khi xác nhận và kiểm tra món vẫn còn. Quay lại bán một lần, đối chiếu số xu và số lượng trong túi.
-- [ ] Thử nâng ba lô tại quầy xanh, kiểm tra số ô mới trong ba lô. Đổi vũ khí. Quay về quầy kho để cất đồ và giao pin.
+- [x] Đã thử trong Studio trên Galaxy A06 mô phỏng. Chọn một món ở quầy cam, đi ra xa trước khi xác nhận và kiểm tra món vẫn còn. Quay lại bán một lần, đối chiếu số xu và số lượng trong túi.
+- [x] Nâng ba lô tại quầy xanh, kiểm tra số ô mới và đổi vũ khí trong Studio.
+- [ ] Quay về quầy kho để cất đồ và giao pin.
 - [ ] Chạy hai người chơi ở hai căn cứ, kiểm tra từng người chỉ dùng được quầy của mình.
 
 **Khi hợp nhất với gameplay** giữ kiểm tra tại `src/server/LootServer.server.luau`. Sự kiện `market` mở `TradeUI`. Trường tạm `s.stall` nhận `sell` hoặc `upgrade` và trở về `nil` khi đóng. Quầy cam xử lý `sell` và `sellAll`, quầy xanh xử lý `pack`, `base` và `weapon`. Trường `s.home` vẫn chỉ vùng quầy kho. Sau khi hợp nhất mã nguồn và bản đồ, chạy `python3 scripts/build.py` để dựng lại các quầy bằng `scripts/market.py`, rồi chạy `bash scripts/check.sh`.
@@ -99,6 +110,7 @@ Chạy `python3 scripts/build.py` và `bash scripts/check.sh` sau mỗi lần s�
 
 - [x] [Lọc theo 5 ngưỡng](docs/UI-Bulk.png), mặc định dưới tím. Xem trước số lượng, tổng xu và số dư, [cảnh báo nếu có vàng](docs/UI-Bulk-Gold.png).
 - [x] Kiểm tra ba ngăn, kho nhiều trang, loại đồ khóa, giữ đúng cấp ngưỡng, hủy xác nhận khi đổi lọc hoặc khi đồ thay đổi. Chặn giao dịch sai quầy, ở xa, gửi lặp hoặc sai ngưỡng.
-- [ ] Trong Studio, thử khóa một món vàng, chọn **Dưới đỏ** rồi so sánh những món còn lại và số dư với bảng xem trước. Thử lại trên điện thoại ngang.
+- [x] Trong Studio, thử khóa một món vàng, chọn **Dưới đỏ** rồi so sánh những món còn lại và số dư với bảng xem trước.
+- [ ] Thử lại trên điện thoại thật ở chế độ ngang.
 
 Khi hợp nhất, giữ `Gear.salePlan` dùng chung cho giao diện và máy chủ. Lệnh `sellAll` gửi `{src, below}` kèm `seq`. Máy chủ tính lại tổng giá và cập nhật ngăn được chọn trong một lần. Các ngưỡng hợp lệ là số nguyên từ 2 đến 6.

@@ -2,15 +2,6 @@
 -- in raycasts, prompts, player movement or the server's ownership of the lockers.
 local Outposts={}
 local docks={}
-local unit,rank,title
--- Only the local profile supplies these values. Never infer another player's
--- collection from the world or write a cosmetic grant back to the server.
-function Outposts.award(letter,level,name)
-    if unit==letter and rank==level and title==name then return end
-    if unit~=letter and docks[unit] then docks[unit].display(0,"") end
-    unit,rank,title=letter,level,name
-    if docks[unit] then docks[unit].display(rank,title) end
-end
 local V,CF,rot=Vector3.new,CFrame.new,CFrame.Angles
 local hex=Color3.fromHex
 local metal,light=Enum.Material.Metal,Enum.Material.Neon
@@ -31,6 +22,10 @@ local stencil={
     F={"11111","10000","10000","11110","10000","10000","10000"},
     G={"01111","10000","10000","10111","10001","10001","01110"},
     H={"10001","10001","10001","11111","10001","10001","10001"},
+    I={"11111","00100","00100","00100","00100","00100","11111"},
+    J={"00111","00010","00010","00010","00010","10010","01100"},
+    K={"10001","10010","10100","11000","10100","10010","10001"},
+    L={"10000","10000","10000","10000","10000","10000","11111"},
 }
 
 local function recolor(p)
@@ -47,9 +42,9 @@ local function recolor(p)
     end
 end
 
-local function station(letter,accent)
+local function station(letter,accent,trim)
     -- Local origin is the deck center. +Z points along the bridge to the city.
-    local root=rot(0,-(string.byte(letter)-65)*math.pi/4,0)*CF(0,0,-308)
+    local root=trim*CF(0,-16.8,16)
     local model=Instance.new("Model")
     model.Name="Dock_"..letter
     local function block(name,x,y,z,w,h,d,tone,angle,material)
@@ -250,8 +245,22 @@ local function station(letter,accent)
     return state
 end
 
-function Outposts.start()
-    local bases=workspace:WaitForChild("LastCore"):WaitForChild("02_Outposts")
+function Outposts.start(titles)
+    local map=workspace:WaitForChild("LastCore")
+    local bases=map:WaitForChild("02_Outposts")
+    -- One public tier per base for both owner and visitors. Re-read it on
+    -- stream-in so an absent owner never leaves a cached plaque behind.
+    local function refresh(letter)
+        local dock=docks[letter]
+        if not dock then return end
+        local level=map:GetAttribute("Gallery_"..letter)
+        if not titles[level] then level=0 end
+        dock.display(level,titles[level] or "")
+    end
+    for n=65,76 do
+        local letter=string.char(n)
+        map:GetAttributeChangedSignal("Gallery_"..letter):Connect(function() refresh(letter) end)
+    end
     bases.DescendantAdded:Connect(recolor)
     for _,p in bases:GetDescendants() do recolor(p) end
     local function attach(p)
@@ -259,11 +268,11 @@ function Outposts.start()
         -- a streamed station leaving the client and coming back.
         if p.Name~="Trim" or not p:IsA("BasePart") then return end
         local base=p.Parent.Parent
-        local letter=base.Name:match("^Base_([A-H])$")
+        local letter=base.Name:match("^Base_([A-L])$")
         if not letter or docks[letter] then return end
-        local dock=station(letter,p.Color:ToHex())
+        local dock=station(letter,p.Color:ToHex(),p.CFrame)
         docks[letter]=dock
-        if letter==unit then dock.display(rank,title) end
+        refresh(letter)
         p.AncestryChanged:Connect(function()
             if not p:IsDescendantOf(bases) and docks[letter]==dock then
                 dock.model:Destroy()

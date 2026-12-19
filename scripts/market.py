@@ -18,10 +18,10 @@ def color3(name, code):
     return f'<Color3 name="{name}">{channels}</Color3>'
 
 
-def label(key, text, color):
+def label(key, text, color, distance=115):
     gui = ('<Vector2 name="CanvasSize"><X>660</X><Y>150</Y></Vector2><token name="Face">2</token>'
            '<token name="SizingMode">0</token><float name="LightInfluence">0</float>'
-           '<float name="MaxDistance">115</float>')
+           f'<float name="MaxDistance">{distance}</float>')
     props = ('<UDim2 name="Size"><XS>1</XS><XO>0</XO><YS>1</YS><YO>0</YO></UDim2>'
              '<float name="BackgroundTransparency">1</float><token name="Font">20</token>'
              '<float name="TextSize">98</float><bool name="AutoLocalize">false</bool>'
@@ -38,9 +38,16 @@ def prompt(key, op, text):
     return item("ProximityPrompt",op,key+"/prompt",props)
 
 
+def dock_angle(unit):
+    index = ord(unit)-65
+    if index < 8:
+        return -index*math.pi/4
+    return -math.pi/8-(index-8)*math.pi/2
+
+
 def pavilion(unit):
     # X follows the shopfront left to right, +Z faces the landing pad.
-    angle = -(ord(unit)-65)*math.pi/4
+    angle = dock_angle(unit)
     c,s = math.cos(angle),math.sin(angle)
     parts = []
 
@@ -137,6 +144,6 @@ def pack_market(xml):
     anchor='<string name="Name">LastCore</string></Properties>'
     if xml.count(anchor)!=1:
         raise ValueError("Cannot locate the LastCore model")
-    markets=''.join(pavilion(unit) for unit in "ABCDEFGH")
+    markets=''.join(pavilion(unit) for unit in "ABCDEFGHIJKL")
     xml=xml.replace(anchor,anchor+start+item("Folder","TradeStations","folder",children=markets)+end)
     return xml.replace('name="ActionText">Kho, bán và nâng cấp<','name="ActionText">Mở kho và giao pin<')

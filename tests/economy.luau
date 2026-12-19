@@ -7,7 +7,7 @@ local runs=tonumber(args[2]) or 250
 assert(runs>=1 and runs%1==0)
 local sim=require("./server")(false)
 local Loot,gear=sim.loot,sim.gear
-local units={"A","E","C","G","B","F","D","H"}
+local units={"A","E","C","G","B","F","D","H","I","K","J","L"}
 local speed=16
 local function distance(a,b) return (a-b).Magnitude end
 local routes={}
@@ -78,12 +78,13 @@ end
 
 local function race(kind,n,equipped,start,stats)
     local group,world={},{}
-    local offset=math.random(0,7)
+    local offset=math.random(0,#units-1)
     for uid=1,n do
-        local unit=units[(uid-1+offset)%8+1]
+        local unit=units[(uid-1+offset)%#units+1]
         local pos=sim.stores[unit].Position
         local p=Loot.new()
         p.uid=uid
+        p.autoPack=true
         if kind~="Outer" then p.cells=2 end
         if equipped then p.packLv=4 p.weapon=3 end
         local r={p=p,route=routes[unit][kind],index=0,home=pos,pos=pos,
@@ -165,7 +166,7 @@ print("route,players,kit,gross,net,seconds,net_per_active_min,net_per_calendar_m
 for index,kind in {"Outer","Inner","Core"} do
     local start=if kind=="Core" then Loot.interval else 0
     local period=if kind=="Core" then Loot.interval else Loot.period
-    for _,n in {2,4,8} do
+    for _,n in {2,4,8,12} do
         for _,equipped in {false,true} do
             local stats={gross=0,cash=0,time=0,fill=0,packed=0,full=0,trips={}}
             for run=1,runs do

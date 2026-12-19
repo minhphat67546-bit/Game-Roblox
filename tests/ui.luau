@@ -12,7 +12,7 @@ local function signal()
     return {Connect=function(self,f)self.fire=f end}
 end
 local function wrap(p)
-    return {WaitForChild=function(_,name)return assert(p[name],name) end}
+    return {FindFirstChild=function(_,name)return p[name] end,WaitForChild=function(_,name)return assert(p[name],name) end}
 end
 local screen,resize,now=nil,signal(),0
 local function new(class,parent)
@@ -99,7 +99,7 @@ env.game={GetService=function(_,name) return services[name] end}
 env.task={spawn=function()end,delay=function()end}
 env.os={clock=function()return now end}
 local cache={
-    [client.FieldView]={reduceMotion=function()end,weather=function()end,award=function()end},
+    [client.FieldView]={reduceMotion=function()end,weather=function()end},
     [client.ItemModels]={reduceMotion=function() end,previewSword=function(_,id)
         assert(id>=1 and id<=6)
         return function(orbit,dt) assert(orbit:step(dt)>0) end
@@ -240,6 +240,7 @@ services.Players.LocalPlayer.Character={FindFirstChild=function() return root en
 local function chest(key,x,z)
     local model={Name=key,GetChildren=function()return {} end,Parent={FindFirstChild=function()end}}
     local lid=new("Part")
+    lid.Size=r.Vector3.new(6.93,.88,4.18)
     model.children={}
     lid.Parent=model
     lid.Position=r.Vector3.new(x,4,z)
@@ -262,8 +263,8 @@ local first=sample()
 first.seq=0 first.event=nil first.key=nil first.cells=0 first.unit="A" first.cash=0 first.bag={}
 notify(first)
 assert(line("Capacity")=="0/30 ô" and line("Cells")=="0/2")
-assert(line("NextStep"):find("65 stud") and find(one,"LocationTag"))
-assert(find(screen,"Lumi"))
+assert(line("NextStep"):find("65 stud") and not find(one,"LocationTag"))
+assert(find(screen,"Lumi") and line("Advice"):find("1 mảnh mỗi đợt"))
 frame("first")
 assert(math.abs(math.abs(find(screen,"Direction").Rotation)-180)<.1)
 env.workspace.CurrentCamera.CFrame=r.CFrame.Angles(0,math.pi,0)
@@ -283,7 +284,7 @@ click("Bỏ ghim")
 click("Bệnh viện")
 key("J")
 notify(first)
-assert(find(one,"LocationTag"))
+assert(not find(one,"LocationTag"))
 root.Position=r.Vector3.new(0,4,-237)
 notify(first)
 assert(line("NextStep"):find("Giữ E"))
@@ -294,12 +295,17 @@ assert(find(screen,"Kéo một món vào ba lô để lấy 1 mảnh pin."))
 pickup=table.clone(pickup)
 pickup.cells=1 pickup.event="moved"
 notify(pickup)
-assert(find(screen,"Đã nhận 1 mảnh pin! Tìm rương khác nhé."))
+assert(find(screen,"Đã có 1 mảnh. Đổi rương hoặc chờ đợt mới."))
 key("B")
 pickup.key=nil pickup.event=nil
 notify(pickup)
-assert(line("Cells")=="1/2" and not find(one,"LocationTag") and find(two,"LocationTag"))
-local enough=table.clone(pickup)
+assert(line("Cells")=="1/2" and not find(one,"LocationTag") and not find(two,"LocationTag"))
+assert(line("Advice"):find("chờ đợt mới"))
+local renewed=table.clone(pickup)
+renewed.reset+=300
+notify(renewed)
+assert(not find(one,"LocationTag") and not find(two,"LocationTag"))
+local enough=table.clone(renewed)
 enough.cells=2
 notify(enough)
 assert(line("NextStep"):find("phòng máy"))
@@ -312,9 +318,66 @@ notify(enough)
 assert(line("Objective"):find("Giao pin"))
 first.reset=600
 notify(first)
-assert(find(one,"LocationTag"))
+assert(not find(one,"LocationTag"))
 root.Position=r.Vector3.new(0,4,-305)
 print("PASS: first chest, cell earned, next chest, room, PvP, core return and reset")
+do
+    for i,id in {3,3,4,1,2} do
+        local unit={Name="Log_"..id,Position=root.Position,Parent={}}
+        local prompt={Name="ReadLog",Parent=unit,IsA=function(_,k)return k=="ProximityPrompt" end,Triggered=signal()}
+        mockMap.DescendantAdded.fire(prompt)
+        prompt.Triggered.fire(services.Players.LocalPlayer)
+        assert(find(screen,"EvacuationLog") and prompt.ActionText=="Đọc lại")
+        if i==5 then assert(find(screen,"4 / 4    •    Hạt giống cuối cùng đã nảy mầm.")) end
+        click("CloseLog")
+        assert(not find(screen,"EvacuationLog"))
+    end
+    print("PASS: four local evacuation logs, repeat visit, out-of-order reading, closure")
+end
+do
+    local isle=cfg.isles[1]
+    local a=chest("Outer_17",isle.x*457+26*isle.z,isle.z*457-26*isle.x)
+    local b=chest("Outer_18",isle.x*481-9*isle.z,isle.z*481+9*isle.x)
+    local inward=r.Vector3.new(-isle.z,0,isle.x)
+    a.CFrame=r.CFrame.lookAt(a.Position,a.Position-inward)
+    click("IndexButton")
+    click("IslandGuide")
+    for i=1,8 do assert(find(screen,"Isle"..i)) end
+    click("Isle1")
+    click("CloseIndex")
+    notify(first)
+    assert(line("Objective")=="Đài thiên văn" and line("NextStep"):find("cổng khu ở"))
+    root.Position=r.Vector3.new(isle.x*300,4,isle.z*300)
+    notify(first)
+    assert(line("NextStep"):find("Theo đại lộ"))
+    root.Position=r.Vector3.new(cfg.isles[6].x*440,4,cfg.isles[6].z*440)
+    notify(first)
+    assert(line("NextStep"):find("Theo đường vành đai"))
+    root.Position=r.Vector3.new(isle.x*410,4,isle.z*410)
+    notify(first)
+    assert(not find(a,"LocationTag") and line("NextStep"):find("Vào cửa chính"))
+    root.Position=r.Vector3.new(isle.x*458,4,isle.z*458)
+    notify(first)
+    assert(line("NextStep"):find("Đến rương trong phố"))
+    root.Position=a.Position+inward*6
+    notify(first)
+    assert(line("NextStep"):find("Giữ E") and not find(a,"LocationTag"))
+    local taken=table.clone(first)
+    taken.claimed={Outer_17=true}
+    notify(taken)
+    assert(not find(a,"LocationTag") and not find(b,"LocationTag") and line("NextStep"):find("38 stud"))
+    taken.core=true
+    notify(taken)
+    assert(line("Objective"):find("Giao pin"))
+    click("IndexButton")
+    click("IslandGuide")
+    click("Isle1")
+    click("CloseIndex")
+    root.Position=r.Vector3.new(0,4,-305)
+    notify(first)
+    assert(not find(one,"LocationTag"))
+    print("PASS: eight shop pins, entrance, rotated chest, HUD-only guidance, second chest and delivery priority")
+end
 local state=sample()
 state.event=nil
 net.OnClientEvent.fire(state)
@@ -467,9 +530,15 @@ for _,size in ipairs(sizes) do
             local idle=sample()
             idle.event=nil
             idle.test=testing
+            if not testing and not weather then idle.msg="Bạn đã rời quầy." end
             if weather then idle.disaster=1 end
             notify(idle)
             frame()
+            if idle.msg then
+                local notice=assert(find(screen,"FieldNotice"))
+                assert(notice.Text==idle.msg and notice.AbsoluteSize.X==math.min(386,screen.AbsoluteSize.X-16))
+                assert(notice.AbsolutePosition.Y+notice.AbsoluteSize.Y<=find(screen,"StaminaBar").AbsolutePosition.Y)
+            end
             local index=find(screen,"IndexButton")
             local a,w=index.AbsolutePosition,index.AbsoluteSize
             assert(a.X>=0 and a.Y>=0 and a.X+w.X<=screen.AbsoluteSize.X and a.Y+w.Y<=screen.AbsoluteSize.Y)
@@ -516,7 +585,7 @@ for _,size in ipairs(sizes) do
         notify(nextChest)
         frame("next874")
         local hint=find(screen,"NextStep")
-        assert(hint.Text:find("rương khác") and hint.AbsolutePosition.X+hint.AbsoluteSize.X<=750)
+        assert(hint.Text:find("rương có mảnh") and hint.AbsolutePosition.X+hint.AbsoluteSize.X<=750)
     end
     if input.TouchEnabled then
         root.Position=r.Vector3.new(0,4,-237)
@@ -537,6 +606,14 @@ for _,size in ipairs(sizes) do
         local button=assert(find(screen,"CloseIndex"))
         assert(button.AbsoluteSize.X>=44 and button.AbsoluteSize.Y>=44,"Index target too small")
         assert(button.AbsolutePosition.Y+button.AbsoluteSize.Y<=find(screen,"Bệnh viện").Parent.AbsolutePosition.Y)
+        click("IslandGuide")
+        frame()
+        for i=1,8 do
+            local tile=find(screen,"Isle"..i)
+            assert(tile.AbsoluteSize.Y>=44 and tile.AbsoluteSize.X>=44,"small island tile "..size[1])
+            assert(tile.AbsolutePosition.Y+tile.AbsoluteSize.Y<=screen.AbsoluteSize.Y)
+        end
+        click("IslandGuide")
     end
     click(input.TouchEnabled and "Đóng" or "Đóng  [J]")
     assert(not find(screen,"PackActions"))
@@ -639,6 +716,7 @@ for _,size in ipairs(sizes) do
             click("Offer2")
             click("TradeAction")
             assert(not net.op and find(screen,"Đang khóa"))
+            assert(find(screen,"Giá món") and find(screen,"Số dư hiện tại") and not find(screen,"Số dư mới"))
             click("Source_safe")
             assert(find(screen,"Ngăn này đang trống") and not find(screen,"TradeAction"))
             click("Source_bag")
@@ -674,7 +752,7 @@ for _,size in ipairs(sizes) do
         net.op=nil
         click("TradeAction")
         if level==1 then
-            assert(not net.op and find(screen,"Xác nhận mua") and find(screen,"372.020 xu"))
+            assert(not net.op and find(screen,"Xác nhận mua") and find(screen,"367.520 xu"))
             click("Upgrade2")
             assert(not net.op and find(screen,"Nâng cấp"))
             click("Upgrade1")
@@ -854,7 +932,7 @@ fresh.seq+=1
 notify(fresh)
 net.op=nil
 click("TradeAction")
-assert(not net.op and find(screen,"Chưa đủ xu") and find(screen,"1.900 xu"))
+assert(not net.op and find(screen,"Chưa đủ xu") and find(screen,"6.400 xu"))
 click("Weapons")
 click("TradeAction")
 assert(net.op=="weapon" and net.cmd==1)
@@ -962,6 +1040,29 @@ assert(not find(screen,"TradingDesk") and find(screen,"PackButton") and listEnab
 key("B")
 key("B")
 local Movement=env.require(client.Movement)
+for _,pair in {{0,5,25},{825,10,40}} do
+    Movement.setFitness({xp=pair[1]})
+    local runner=table.clone(Movement.getState())
+    runner.sprintHeld=true
+    runner.blocked=false
+    assert(runner.stamina==pair[2]*20 and runner.maxStamina==runner.stamina)
+    for _=1,pair[2]*10-1 do
+        assert(Movement.stepState(runner,.1,true)==pair[3] and not runner.exhausted)
+    end
+    Movement.stepState(runner,.1,true)
+    assert(runner.stamina==0 and runner.exhausted)
+end
+local upgraded=Movement.getState()
+upgraded.stamina=1
+Movement.applyBoost(6)
+assert(upgraded.stamina==200 and upgraded.boostTimer==6)
+local boosted=table.clone(upgraded)
+boosted.sprintHeld=true
+boosted.blocked=false
+assert(Movement.stepState(boosted,.1,true)==40 and math.abs(boosted.stamina-199.1)<.001)
+upgraded.boostTimer=0
+Movement.setFitness({xp=0})
+print("PASS: continuous sprint lasts 5s at 25 and 10s at 40 stud/s")
 local sim=Movement.createState()
 sim.sprintHeld=true
 for _=1,10 do assert(Movement.stepState(sim,.1,true)==Movement.sprintSpeed) end
@@ -982,30 +1083,34 @@ player.CameraMaxZoomDistance=400
 env.workspace.CurrentCamera.Focus=r.CFrame.new(0,0,-12)
 env.workspace.CurrentCamera.FieldOfView=70
 input.MouseDeltaSensitivity=.85
-assert(not live.bodycam and not find(screen,"BodycamBadge"))
+input.MouseIconEnabled=true
+assert(not live.bodycam and not find(screen,"BodycamBadge") and not find(screen,"CenterDot"))
 input.TouchEnabled=false
 screen.AbsoluteSize=r.Vector2.new(1200,680)
 resize.fire()
 Movement.toggleCamera()
-assert(live.bodycam)
+assert(live.bodycam and live.reticle and input.MouseIconEnabled==false and input.MouseBehavior==E.MouseBehavior.LockCenter)
 local fill=assert(find(screen,"StaminaFill"))
 assert(fill.Position.X.Offset==0 and fill.Size.X.Offset==164 and line("StaminaText")=="100%")
 live.stamina=50
 live.zoomRatio=2.2
 live.spotted=2
 services.RunService.RenderStepped.fire(0.05)
+assert(find(screen,"CenterDot") and input.MouseIconEnabled==false)
 assert(fill.Position.X.Offset==0 and fill.Size.X.Offset==82 and line("StaminaText")=="50%")
 assert(line("BodycamText"):match("^ZOOM 2%.2×"))
 key("B")
-assert(live.blocked and live.zoomRatio==1 and not live.sprintHeld)
+assert(live.blocked and not live.reticle and live.zoomRatio==1 and not live.sprintHeld)
+assert(input.MouseIconEnabled==true and input.MouseBehavior==E.MouseBehavior.Default and not find(screen,"CenterDot"))
 services.RunService.RenderStepped.fire(.05)
-assert(player.CameraMode==E.CameraMode.Classic and input.MouseBehavior==E.MouseBehavior.Default)
+assert(player.CameraMode==E.CameraMode.Classic and input.MouseBehavior==E.MouseBehavior.Default and input.MouseIconEnabled==true)
 key("B")
-assert(not live.blocked and live.bodycam)
+assert(not live.blocked and live.bodycam and live.reticle and input.MouseIconEnabled==false and input.MouseBehavior==E.MouseBehavior.LockCenter and find(screen,"CenterDot"))
 Movement.toggleCamera()
-assert(not live.bodycam)
+assert(not live.bodycam and not live.reticle and input.MouseIconEnabled==true)
 assert(player.CameraMode==E.CameraMode.Classic and player.CameraMinZoomDistance==12)
 services.RunService.RenderStepped.fire(.05)
+assert(not find(screen,"CenterDot"))
 assert(player.CameraMinZoomDistance==.5 and env.workspace.CurrentCamera.FieldOfView==70)
 local tired=Movement.createState()
 tired.stamina=17

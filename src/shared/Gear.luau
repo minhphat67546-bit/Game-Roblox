@@ -4,8 +4,8 @@ local cfg = {
     colors={"D2DFE6","63E6A5","58B5FF","CE91FF","FFD064","FF515C"},
     chances={Outer={70,25,5,0,0},Inner={20,40,30,9,1},Core={0,0,0,80,20}},
     items={{{"Dây đồng",200,1,1,1},{"Ốc titan",200,1,1,2},{"Tấm hợp kim",270,2,1,3},{"Vải cách nhiệt",270,1,2,4}},
-        {{"Mạch nguồn",800,1,1,5},{"Cảm biến",1080,1,2,6},{"Bộ lọc khí",1640,2,2,7},{"Mô-tơ nhỏ",1080,2,1,7}},
-        {{"Pin plasma",4320,1,2,8},{"Máy quét",4320,1,2,9},{"Kính quang học",3200,1,1,6},{"Chip giải mã",3200,1,1,5}},
+        {{"Mạch nguồn",800,1,1,5},{"Cảm biến",1080,1,2,6},{"Bộ lọc khí",1640,2,2,7},{"Mô-tơ nhỏ",1080,2,1,7},{"Ống tăng lực",950,1,1,26}},
+        {{"Pin plasma",4320,1,2,8},{"Máy quét",4320,1,2,9},{"Kính quang học",3200,1,1,6},{"Chip giải mã",3200,1,1,5},{"Lõi giáp tạm",1850,1,2,27}},
         {{"Bộ ổn áp",26240,2,2,7},{"Mắt bão",12800,1,1,10},{"Pin phản vật chất",17280,1,2,8},{"Bản đồ vệ tinh",17280,2,1,3}},
         {{"Tinh thể nhật thực",69120,1,2,10},{"Hạt sao băng",51200,1,1,10},{"Di vật Mặt Trời",104960,2,2,10},{"Trái tim cực quang",104960,2,2,10}}},
     spec={{"Túi cứu thương",1640,2,2,11},{"Bộ tời cáp",1640,2,2,1},{"Hộp hạt giống",1080,2,1,12},{"Ắc quy công nghiệp",2200,3,2,8},{"Can nhiên liệu",2200,2,3,13},{"Vali chống sốc",2200,3,2,3},{"Máy bộ đàm",1360,1,3,9},{"Quạt tản nhiệt",1640,2,2,7},{"Bộ điều áp",6560,2,2,6},{"Ổn định lõi",26240,2,2,8}},
@@ -25,23 +25,79 @@ local cfg = {
         "......WW/.....WCB/....WCB./...WCB../G.WCB.../.GCB..../.OG...../Y..G....",
         "...CC.../..CWGC../..GWCG../...GC.../..YBBY../...CS.../...CS.../...C....",
         "...YY.../..YWWY../.YY..YY./.O.CC.O./..YCCY../...OO.../..Y..Y../.Y....Y.",
-        "......WW/.....WSB/....WCSB/...WCSB./.Y.CSB../..YYB.../.BYY.Y../BB......"},
+        "......WW/.....WSB/....WCSB/...WCSB./.Y.CSB../..YYB.../.BYY.Y../BB......",
+        [26]="..SSSS../..SCCS../..SGGS../..SGGS../..SWGS../..SGGS../..SCCS../..BBBB..",
+        [27]="..CCCC../.CWYYWC./.CWWWWC./.CWCWWC./.CWWWWC./..CYYC../...CC.../........"},
     palette={O="D46B31",Y="FFD064",B="374759",W="F2F7F4",S="99B5BC",G="4DB590",C="8CEDE9",R="D34745"},
     lead=0.55,
     scan={0.65,1.15,1.95,3.1,4.6,6.5},
-    packFee={2000,8000,24500},
+    outerRate=.27,remoteRate=.55,
+    packFee={6500,20000,55000},
     baseFee={1800,7000,23000},
     weapons={
-        {"Kiếm sao",1400,14,30,400,2,1},
-        {"Trượng băng",8100,15,35,1200,2,2},
-        {"Cung nhật thực",32000,16,40,3000,3,3},
+        {"Kiếm sao",4500,14,30,400,2,1},
+        {"Trượng băng",18000,15,35,1200,2,2},
+        {"Cung nhật thực",60000,16,40,3000,3,3},
         {"Dao găm",0,17,20,100,1,0},
     },
     repairMaterials={
         ["Dây đồng"]=true,["Ốc titan"]=true,["Tấm hợp kim"]=true,["Vải cách nhiệt"]=true,
         ["Mạch nguồn"]=true,["Cảm biến"]=true,["Bộ lọc khí"]=true,["Mô-tơ nhỏ"]=true,
+    },
+    consumableSlots={"Túi cứu thương","Ống tăng lực","Lõi giáp tạm"},
+    consumables={
+        ["Túi cứu thương"]={slot=1,kind="heal",amount=40,cooldown=2,icon=11,name="Túi cứu thương",short="Hồi HP",desc="Hồi +40 HP"},
+        ["Ống tăng lực"]={slot=2,kind="stamina",amount=100,duration=6,cooldown=2,icon=26,name="Ống tăng lực",short="Thể lực",desc="Đầy Stamina & bền 6s"},
+        ["Lõi giáp tạm"]={slot=3,kind="shield",amount=30,duration=20,cooldown=2,icon=27,name="Lõi giáp tạm",short="Giáp +30",desc="+30 Giáp trong 20s"},
     }
 }
+
+-- Chests 17–32 are paired by workshop. Keep ordinary salvage separate from
+-- LC48–79 so existing discovery counts and collector tiers do not change.
+cfg.isles={
+    {"Đài thiên văn","Tủ quang học","Hộp thị kính","Thấu kính sao",1640,2,2,"B4A6FF",
+        "..SSSS../.SWCCCS./SWCCCBCS/SCCBBCBS/SCCBCCBS/SBCCCCBS/.SBBBBS./..SSSS.."},
+    {"Xưởng tinh thể","Xe quặng","Hòm thợ mỏ","Thạch anh lam",1080,1,2,"55E7FF",
+        "....C.../...CWC../.C.CWC.C/CWCCWCCC/CCCCCSCS/.CSCSCS./..SSSS../...BB..."},
+    {"Xưởng tàu","Hộp động cơ","Tủ kỹ thuật","Cụm đẩy ion",2200,3,2,"FFAD61",
+        "..SSSS../.SOOOOS./.SYYOOS./SSSSSSSS/BSBBBBSS/.SCCCS../.CWCWC../..C.C..."},
+    {"Vườn san hô","Bể ươm","Hộp mẫu vật","Mẫu san hô",1080,2,1,"FF95BF",
+        "...R..R./.R.R.RR./.ROR.R../..RRRR.R/R..RR.RR/RRRROR../...RR.../..SSSS.."},
+    {"Đài dẫn tàu","Tủ hoa tiêu","Két tín hiệu","Đèn dẫn đường",1360,1,3,"FFDC62",
+        "...RR.../..RRRR../.SSSSSS./..SYYB../..SYWB../.SSSSSS./..WRRW../..RRRR.."},
+    {"Trạm băng","Thùng lạnh","Kho bảo ôn","Bình siêu lạnh",1640,2,2,"83DEFF",
+        "..SSSS../.BBBBBB./.SCCCCB./.SCWCWB./.SCCCCB./.SWCWCB./.BBBBBB./..SSSS.."},
+    {"Trạm khí","Hộp tua-bin","Tủ truyền động","Cánh quạt gió",1080,2,1,"80F7B3",
+        "....WW../....WG../....GG../.WWSS.../WWGGSS../.....GW./.....GGW/......W."},
+    {"Lò nhiệt","Hộp cách nhiệt","Thùng địa chất","Đá dung nham",1640,2,2,"FF835C",
+        "...SS.../..SRYS../.BBROBSS/SORYBBOB/BBROYRRB/.BBOYBB./..BRBB../...BB..."},
+}
+for i,isle in ipairs(cfg.isles) do
+    local area=8+i
+    local icon=17+i
+    local theta=(4*math.floor((i-1)/2)+(i-1)%2+.5)*math.pi/8
+    table.insert(cfg.areas,area,isle[1])
+    table.insert(cfg.spec,area,{isle[4],isle[5],isle[6],isle[7],icon})
+    table.insert(cfg.labels,isle[2])
+    table.insert(cfg.labels,isle[3])
+    cfg.pix[icon]=isle[9]
+    isle.accent=isle[8]
+    isle.area=area
+    isle.x,isle.z=math.sin(theta),-math.cos(theta)
+    isle.first=string.format("Outer_%02d",2*area-1)
+    isle.second=string.format("Outer_%02d",2*area)
+end
+-- Workshop chests can face any aisle. Only interact from inside and in front.
+function cfg.atWorkshop(index,pos,relative)
+    local shop=cfg.isles[math.ceil(index/2)-8]
+    if not shop then return false end
+    local along=pos.X*shop.x+pos.Z*shop.z
+    local across=pos.Z*shop.x-pos.X*shop.z
+    return along>449 and along<484.8 and math.abs(across)<30.7
+        and relative.Z>=-.05 and relative.Z<9.7 and math.abs(relative.X)<6.5
+end
+cfg.innerArea=#cfg.areas-1
+cfg.coreArea=#cfg.areas
 
 cfg.drops = {}
 cfg.collection = require(script.Parent:WaitForChild("Collection"))
@@ -51,7 +107,7 @@ local chapters = {}
 for _,entry in ipairs(cfg.collection) do
     local index=tonumber(entry.chest:sub(-2))
     local district=if entry.chest=="RedDrop" then "Tín hiệu đỏ"
-        elseif entry.chest=="Core_01" then cfg.areas[10] else cfg.areas[math.ceil(index/2)]
+        elseif entry.chest=="Core_01" then cfg.areas[cfg.coreArea] else cfg.areas[math.ceil(index/2)]
     entry.source=if entry.chest=="RedDrop" then "Rương đỏ • Mỗi 30 phút"
         elseif entry.chest=="Core_01" then "Rương lõi số 1" else cfg.labels[index]
     local chapter=chapters[district]
@@ -70,6 +126,19 @@ for _,entry in ipairs(cfg.collection) do
         table.insert(pool,entry)
         cfg.drops[entry.chest] = pool
     end
+end
+
+-- Only this tier is visible at a dock. Ignore codes outside the catalog.
+cfg.collectorMilestones={1,8,16,32}
+function cfg.collectorLevel(known)
+    local count=0
+    for _,entry in ipairs(cfg.collection) do
+        if known and known[entry.code]==true then count+=1 end
+    end
+    for i=#cfg.collectorMilestones,1,-1 do
+        if count>=cfg.collectorMilestones[i] then return i end
+    end
+    return 0
 end
 
 -- Preview and settlement use the same exclusive upper bound. Never sell
@@ -91,6 +160,10 @@ function cfg.salePlan(items,below)
 end
 
 cfg.starterWeapon = 4
+
+function cfg.consumableInfo(it)
+    return it and cfg.consumables[it.name] or nil
+end
 
 local conditionTiers={
     {15,100,"Nguyên vẹn","68F6DF"},

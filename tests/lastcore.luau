@@ -34,13 +34,66 @@ for _,obj in game:GetDescendants() do
         count+=1
     end
 end
-assert(count==24 and client.Movement and client.Swords and client.TradeUI and client.PackStyle and client.FlightHUD and client.Outposts and client.Orbit and client.PackMenu and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
+assert(count==26 and game.ServerScriptService.Training and client.Canopy and client.Movement and client.Swords and client.TradeUI and client.PackStyle and client.FlightHUD and client.Outposts and client.Orbit and client.PackMenu and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
     and game.ServerScriptService.Packing and client.LootHUD and client.ItemModels and client.FieldView and rs.Field and game.ServerScriptService.Encounter)
 local map=game.Workspace.LastCore
-assert(#map:GetDescendants()-#map.TradeStations:GetDescendants()-#map.DistrictArt:GetDescendants()-2==7482)
-assert(#map.TradeStations:GetChildren()==8)
+local docks=map["02_Outposts"]
+assert(#docks:GetChildren()==12 and #map["08_Workshops"]:GetChildren()==32)
+local original=0
+for i=1,7 do
+    for _,group in map:GetChildren() do
+        if group.Name:sub(1,2)==string.format("%02d",i) then original+=1+#group:GetDescendants() end
+    end
+end
+for _,dock in docks:GetChildren() do
+    if dock.Name:match("^Base_[I-L]$") then original-=1+#dock:GetDescendants() end
+end
+-- 228 old crown blocks were replaced by the shared tree builder.
+assert(original==6069-228)
+local trees,interiors,prompts=0,0,0
+local bays={}
+for _,o in map:GetDescendants() do
+    if o:IsA("BasePart") and (o.Name=="Rootstock" or o.Name=="Bough" or o.Name=="Ramp") then
+        local cf=o.CFrame
+        assert(math.abs(cf.XVector:Cross(cf.YVector):Dot(cf.ZVector)-1)<.0001)
+        if o.Name=="Rootstock" then assert(cf.XVector.Y>.98) end
+    end
+    if o.Name=="TreeAnchor" then
+        assert(o.Transparency==1 and not o.CanCollide)
+        trees+=1
+    elseif o.Name=="OpenChest" then
+        assert(o.ObjectText=="" and not o.Parent:FindFirstChild("LocationTag"))
+        prompts+=1
+    elseif o.Name:match("^Outer_%d%d$") and tonumber(o.Name:sub(-2))>16 then
+        local shop=o.Parent
+        local at=shop.Deck.CFrame:PointToObjectSpace(o.Lid.CFrame.Position)
+        assert(shop.Ceiling.CanCollide and shop.Rear.CanCollide and not shop:FindFirstChild("Partition"))
+        assert(at.Z<=-12 and at.Z>=-42 and math.abs(at.X)<=27)
+        local key=math.round(at.X).."/"..math.round(at.Z)
+        assert(not bays[key],"Repeated workshop hiding place "..key)
+        bays[key]=true
+        interiors+=1
+    elseif o:IsA("TextLabel") then
+        assert(not o.Text:match("RƯƠNG%s*%d+"))
+    end
+end
+assert(trees==88 and interiors==16 and prompts==37)
+local city=map["09_ArkCity"]
+assert(city.Saucer.CityDeck.CanCollide and city.Saucer.CityDeck.Size.Y==1004)
+assert(city.Helios.SolarHeart and city.EvacExpress)
+assert(not map["01_Habitat"]:FindFirstChild("Sea"))
+local stations=0
+for _,block in city:GetChildren() do
+    if block:FindFirstChild("Platform") then
+        assert(block.Ramp.CanCollide and block.Platform.CanCollide)
+        stations+=1
+    end
+end
+assert(stations==4)
+print("PASS: one continuous city deck, solar spire, train and four elevated stations")
+assert(#map.TradeStations:GetChildren()==12)
 for _,booth in map.TradeStations:GetChildren() do
-    local unit=booth.Name:match("^Market_([A-H])$")
+    local unit=booth.Name:match("^Market_([A-L])$")
     local base=map["02_Outposts"]["Base_"..unit]
     local store=base.Shelter.Store
     for side,z in {Sell=8.15,Upgrade=19.45} do
@@ -112,7 +165,8 @@ for key,entries in cfg.drops do
         assert(Loot.open(p,world,key,kind,start,draw))
         local first=p.search.items[1]
         assert(first.name==entry.row[1] and first.grade==entry.grade)
-        assert(first.icon==entry.row[5] and first.value==entry.row[2])
+        local rate=if kind~="Outer" then 1 elseif tonumber(key:sub(-2))>16 then .55 else .27
+        assert(first.icon==entry.row[5] and first.value==math.round(entry.row[2]*rate))
         assert(p.search.ends[1]==cfg.lead+cfg.scan[first.grade])
         local view=Loot.view(p,world,start)
         assert(#view.loot==0 and #view.shapes==view.total and view.shapes[1].name==nil)
@@ -186,4 +240,31 @@ assert(wornGold and wornGold.icon==76 and wornGold.cond==80 and wornGold.baseVal
 assert(cfg.displayId(wornGold)==76)
 local damaged=Loot.draw("Outer",function(lo,hi) return hi end)
 assert(damaged and damaged.cond==50 and damaged.value==math.round(damaged.baseValue*0.5))
-print("PASS: item condition percentage scales resale value while preserving 3D display eligibility")
+local pod=Loot.supplyDrop(2,function(lo,hi) return hi end)
+assert(pod and pod.drop.orbital and #pod.drop.items==3)
+for _,it in ipairs(pod.drop.items) do
+    assert(it.cond==100 and it.value==it.baseValue)
+end
+local dropLooter=profile()
+local openDropOk=Loot.openDrop(dropLooter,pod.drop,"Drop_1",10)
+assert(openDropOk and dropLooter.search and #dropLooter.search.items==3 and Loot.progress(dropLooter,10)==3)
+local takeDropOk=Loot.manage(dropLooter,"move",{src="loot",dst="bag",i=1,key="Drop_1",slot=dropLooter.search.slot,quick=true},false,dropLooter.seq,10)
+assert(takeDropOk and #dropLooter.bag==1 and #dropLooter.search.items==2 and dropLooter.bag[1].cond==100)
+local consumer=profile()
+consumer.bag={
+    {name="Túi cứu thương",value=1640,baseValue=1640,cond=100,w=2,h=2,x=1,y=1,icon=11,grade=2,locked=true},
+    {name="Ống tăng lực",value=950,baseValue=950,cond=100,w=1,h=1,x=3,y=1,icon=26,grade=2},
+}
+assert(not Loot.manage(consumer,"use",{slot=1},false,consumer.seq,10))
+local usedOk,_,_,usedInfo=Loot.manage(consumer,"use",{slot=2},false,consumer.seq,10)
+assert(usedOk and usedInfo.kind=="stamina" and #consumer.bag==1)
+-- Field contracts & extraction streak bonus
+local contractP=profile()
+contractP.contract={kind="open",title="Mở 3 rương đồ",goal=3,progress=0,reward=700}
+assert(not Loot.contractProgress(contractP,"open",2,function(lo) return lo end))
+local doneMsg,doneReward=Loot.contractProgress(contractP,"open",1,function(lo) return lo end)
+assert(doneMsg and doneReward==700 and contractP.cash==700 and contractP.contract and contractP.contract.kind~="open")
+contractP.bag={{name="Vàng thử",freshLoot=true,value=2000,baseValue=2000,cond=100,w=1,h=1,x=1,y=1,icon=1,grade=2}}
+local extOk,extMsg,extEv=Loot.manage(contractP,"all",nil,true,contractP.seq,10)
+assert(extOk and extEv=="extracted" and contractP.streak==1 and contractP.cash==800)
+print("PASS: item condition percentage, 100% pristine orbital supply drops, consumables, contracts and extraction streak")

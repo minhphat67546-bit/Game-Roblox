@@ -42,4 +42,16 @@ function Field.target(root, action, candidates, visible)
     return nearest
 end
 
+-- One whole second on the treadmill earns one XP.
+Field.session=30
+Field.thresholds={0,15,45,90,150,225,315,420,540,675,825}
+Field.maxFitness=Field.thresholds[#Field.thresholds]
+Field.walkSpeed=16
+Field.maxSpeed=Field.walkSpeed*2.5
+function Field.fitness(xp)
+    local level=0
+    while level<10 and xp>=Field.thresholds[level+2] do level+=1 end
+    return level,math.min(Field.maxSpeed,25+level*1.5),100+level*10,Field.thresholds[level+2]
+end
+
 return Field

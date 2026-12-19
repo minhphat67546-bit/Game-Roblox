@@ -253,6 +253,20 @@ now+=1 try(120,119)
 assert(health.Health==88)
 print("PASS: GP-04 locked tie, 3s attack, 10s shield, 119/120/121 stud boundary")
 
+-- An active temporary shield takes damage first. At the exact deadline it expires.
+health.Health=100
+b.shield,b.shieldUntil=30,now+20
+now+=2 try(120,119)
+assert(health.Health==100 and b.shield==18)
+now+=2 try(120,119)
+assert(health.Health==100 and b.shield==6)
+now+=2 try(120,119)
+assert(health.Health==94 and b.shield==0)
+b.shield,b.shieldUntil=30,now+20
+now+=20 try(120,119)
+assert(health.Health==82)
+print("PASS: shield absorbs 30 damage, remainder hits HP, expires at 20s")
+
 -- 100 HP, no regeneration. First hit at t=0, all later hits exactly on cooldown.
 for weapon=0,3 do
     a.weapon=weapon

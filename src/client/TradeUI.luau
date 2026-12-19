@@ -332,6 +332,7 @@ function TradeUI.new(parent,ui)
         cash.TextScaled=true
         Instance.new("UITextSizeConstraint",cash).MaxTextSize=19
         local close=rounded(ui.btn(bar,"×",794,5,56,54,hex("ED5369"),paper,ui.close),13)
+        close.Modal=true
         close.Name="CloseMarket"
         close.TextSize=34
         if source=="swords" then rack() return end
@@ -369,6 +370,10 @@ function TradeUI.new(parent,ui)
                 disabled=offer.disabled or (not haveMats and "Thiếu vật liệu") or (not positive and "Chưa đủ xu")
                 verb="Sửa vũ khí"
                 hint="Dùng xu và vật liệu chưa khóa trong Ba lô hoặc Kho."
+            elseif sell and offer.disabled and offer.op=="sell" then
+                row(187,"Giá món",money(amount).." xu",amber)
+                row(218,"Số dư hiện tại",money(state.cash).." xu",paper)
+                disabled=offer.disabled
             else
                 row(187,sell and "Nhận được" or "Chi phí",money(amount).." xu",amber)
                 if altRepair then

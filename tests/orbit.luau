@@ -21,7 +21,7 @@ local function waitFor(t)
 end
 local sea={Name="SeaSurface",IsA=function()return true end}
 local island={GetDescendants=function()return {sea} end,DescendantAdded={Connect=function()end}}
-env.workspace=waitFor({CurrentCamera={CFrame=rb.CFrame.new(10,15,32)},LastCore=waitFor({["01_Island"]=island})})
+env.workspace=waitFor({CurrentCamera={CFrame=rb.CFrame.new(10,15,32)},LastCore=waitFor({["01_Habitat"]=island})})
 env.workspace.GetServerTimeNow=function() return 100000+clock end
 env.os={clock=function()return clock end}
 env.task={wait=function()end,spawn=function(fn)fn()end}
@@ -67,7 +67,7 @@ local function run(expectFallback)
             table.insert(bursts,o)
         elseif o.Name=="IonTrail" then
             beams+=1
-            assert(o.Attachment1.Position.Z<0 and o.Attachment0.Parent.CFrame.Position.Z< -335)
+            assert(o.Attachment1.Position.Z<0 and o.Attachment0.Parent.CFrame.Position.Z< -500)
             assert(o.Width0>o.Width1 and o.FaceCamera)
         elseif o.ClassName=="ParticleEmitter" then emitters+=1
         elseif o.Name=="Saturn" then

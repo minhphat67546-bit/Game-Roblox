@@ -3,6 +3,10 @@ import argparse
 from base64 import b64encode
 from pack_orbit import item, pack
 from market import pack_market
+from city_blocks import pack_blocks
+from city import city
+from trees import street_trees
+from training import training
 from districts import pack_districts
 import re
 from pathlib import Path
@@ -46,7 +50,10 @@ def sync(xml, service, path):
 def build(check):
     original = PLACE.read_bytes()
     xml = pack_market(pack(original.decode("utf-8")))
-    xml = pack_districts(xml)
+    xml = re.sub(r"<!--ARK-->.*?<!--END_ARK-->", "", xml, flags=re.S)
+    xml,trees = street_trees(xml)
+    xml = pack_blocks(pack_districts(xml))
+    xml = xml.replace("<!--END_ISLANDS-->", "<!--END_ISLANDS--><!--ARK-->"+city()+trees+training()+"<!--END_ARK-->")
     atlas = b64encode((ROOT / "assets/ui/Pack.zst").read_bytes()).decode("ascii")
     if len(atlas) > 120000:
         raise ValueError("Split the UI atlas before it exceeds a StringValue chunk")

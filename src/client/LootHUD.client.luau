@@ -97,9 +97,78 @@ local flight=FlightHUD.new(ui,el,text,btn,{
     bag=function() show("safe") end,
     index=function() toggleJournal() end,
     test=function(op) net:FireServer(op) end,
+    use=function(slotNum)
+        if st and not active then net:FireServer("use",{slot=slotNum},st.seq) end
+    end,
     insignia=Journal.insignia,money=money,
 })
 local hud,index=flight.root,flight.index
+-- Local story fragments. Reading them has no inventory or persistence side effects.
+local function makeArchive()
+    local lines={
+        {"GA BẮC","Bố bảo mỗi người chỉ được mang một túi. Mẹ đổ hết quần áo ra để lấy chỗ cho một hộp đất."},
+        {"GA ĐÔNG","Khi cửa tàu khép lại, mẹ dúi vào tay mình ba hạt cà chua. Bà hái chúng trước lúc xe đến đón."},
+        {"GA NAM","Mình đặt hộp đất cạnh cửa sổ toa số 3. Tối nào bố cũng nhường lại hai nắp nước uống để tưới."},
+        {"GA TÂY","Sáng nay có một mầm xanh. Mình bế nó lên cho bà xem qua cửa kính. Trái Đất giờ bé xíu rồi."},
+    }
+    local seen,count,current={},0,nil
+    local card=el(ui,0,0,420,176,hex("10243D"))
+    card.Name="EvacuationLog"
+    card.AnchorPoint=Vector2.new(.5,.5)
+    card.Position=UDim2.fromScale(.5,.52)
+    card.Visible=false
+    card.ZIndex=30
+    Instance.new("UICorner",card).CornerRadius=UDim.new(0,16)
+    local title=text(card,"",20,8,332,32,15,hex("7CF0E2"))
+    local note=text(card,"",20,42,380,84,17,hex("F5F8FF"))
+    note.TextWrapped=true
+    note.TextTruncate=Enum.TextTruncate.None
+    local footer=text(card,"",20,134,380,32,14,hex("FFD587"))
+    local scale=Instance.new("UIScale",card)
+    local function hide()
+        card.Visible=false
+        current=nil
+    end
+    local close=btn(card,"×",365,6,46,39,hex("263E5F"),hex("FFFFFF"),hide)
+    close.Name="CloseLog"
+    close.TextSize=25
+    Instance.new("UICorner",close).CornerRadius=UDim.new(0,11)
+    local function sync(root)
+        if not current then return end
+        local size=ui.AbsoluteSize
+        scale.Scale=math.min(1,(size.X-14)/420,(size.Y-14)/176)
+        if not root or not current.Parent or (root.Position-current.Position).Magnitude>15
+            or not hud.Visible or active then hide() end
+    end
+    local function attach(prompt)
+        local unit=prompt.Parent
+        local id=tonumber(unit.Name:match("^Log_(%d)$"))
+        if not lines[id] then return end
+        prompt.Triggered:Connect(function(who)
+            if who~=plr or active or not hud.Visible then return end
+            if unit==current then hide() return end
+            if not seen[id] then
+                seen[id]=true
+                count+=1
+            end
+            current=unit
+            prompt.ActionText="Đọc lại"
+            title.Text=string.format("NHẬT KÝ CỦA AN   /   %02d   •   %s",id,lines[id][1])
+            note.Text=lines[id][2]
+            local nextStop
+            for i=1,#lines do
+                local key=(id+i-1)%#lines+1
+                if not seen[key] then nextStop=lines[key][1] break end
+            end
+            footer.Text=if nextStop then count.." / 4    •    Tìm trang tiếp ở "..nextStop
+                else "4 / 4    •    Hạt giống cuối cùng đã nảy mầm."
+            card.Visible=true
+            sync(plr.Character and plr.Character:FindFirstChild("HumanoidRootPart"))
+        end)
+    end
+    return {sync=sync,attach=attach,hide=hide}
+end
+local archive=makeArchive()
 index.Visible=false
 local ready,actionDelay=0,1
 local function act()
@@ -174,9 +243,11 @@ do
             restore()
         end
         curtain.Visible=open
+        if open then archive.hide() end
         hud.Visible=not open
         prompts.Enabled=not open
         Movement.setBlocked(open)
+        flight:updateMovement(Movement.getState(),0)
     end
 end
 local panel=el(curtain,0,0,0,0,nil)
@@ -193,6 +264,12 @@ local trade=require(script.Parent:WaitForChild("TradeUI")).new(panel,{
     close=function() close(true) end,
     send=function(op,cmd,seq) net:FireServer(op,cmd,seq) end,
 })
+local toast=text(ui,"",0,0,386,48,14,gold,true)
+toast.Name="FieldNotice"
+toast.TextWrapped=true
+Instance.new("UICorner",toast).CornerRadius=UDim.new(0,12)
+toast.AnchorPoint=Vector2.new(.5,.5) toast.Position=UDim2.fromScale(.5,.81)
+toast.BackgroundColor3=deep toast.BackgroundTransparency=.05 toast.Visible=false toast.ZIndex=41
 local layout,layoutMode
 local function resize()
     -- AbsoluteSize already excludes both insets. InputObject.Position and
@@ -200,11 +277,15 @@ local function resize()
     local available=ui.AbsoluteSize
     if available.X<=0 or available.Y<=0 then return end
     panel.Size=UDim2.fromScale(1,1)
+    -- The panel is scale-sized, so its offset stays zero even on wide displays.
+    toast.Size=UDim2.fromOffset(math.clamp(available.X-16,1,386),48)
+    toast.Position=if available.Y<450 then UDim2.new(.5,0,1,-56) else UDim2.fromScale(.5,.81)
     trade:resize(available)
     if layout then
         layoutMode=Layout.apply(layout,available,st and st.packLv or 1,tab)
     end
-    flight:resize(available,Vector2.zero,input.TouchEnabled)
+    local tlInset,brInset=guiService:GetGuiInset()
+    flight:resize(available,Vector2.zero,input.TouchEnabled,tlInset,brInset)
     actionScale.Scale=math.clamp(available.X/800,.87,1)
     action.Position=UDim2.new(1,-10,0,math.max(flight.minActionY,available.Y*.53))
 end
@@ -221,6 +302,7 @@ local title=text(main,"",16,0,354,32,16,white)
 title.Font=Enum.Font.GothamBold
 local balance=text(bar,"",502,0,157,48,16,gold,true)
 local closeButton=btn(bar,"ĐÓNG  ×",666,7,99,34,slot,white,function() close(true) end)
+closeButton.Modal=true
 Instance.new("UICorner",closeButton).CornerRadius=UDim.new(0,9)
 local tabs={}
 for i,k in ipairs({"loot","safe","vault"}) do
@@ -262,6 +344,11 @@ local take=command("Nhặt [E]",accent,deep,function()
         drain()
     end
 end)
+local useButton=command("Dùng",hex("1F6F5E"),white,function()
+    if sel and (sel.src=="bag" or sel.src=="safe") and cfg.consumableInfo(sel.it) then
+        net:FireServer("use",{src=sel.src,i=sel.i},st.seq)
+    end
+end)
 local suggestion
 local suggestedEdge=Instance.new("UIStroke")
 suggestedEdge.Color=gold
@@ -287,6 +374,7 @@ local flip=command("Kho 1/2",card,white,function()
 end)
 local perCell=false
 local soundEnabled,lightEnabled=true,true
+Movement.setAudio(function(kind) Feedback.sfx(kind,soundEnabled) end)
 local function toggleLock()
     if not sel or sel.src=="loot" or (sel.src=="vault" and not st.home) then
         info.Text="Chọn một món của bạn để khóa bán và bỏ."
@@ -321,6 +409,7 @@ local menu=Menu.new(panel,{
     end,
     camera=function()
         Movement.toggleCamera()
+        flight:updateMovement(Movement.getState(),0)
         render()
     end,
     lumi=function()
@@ -360,17 +449,11 @@ floatingEdge.Thickness=2
 cancelDrag=function()
     press=nil ghost.Visible=false floating.Visible=false
 end
-local toast=text(ui,"",0,0,386,48,14,gold,true)
-toast.TextWrapped=true
-Instance.new("UICorner",toast).CornerRadius=UDim.new(0,12)
-toast.AnchorPoint=Vector2.new(.5,.5) toast.Position=UDim2.fromScale(.5,.81)
-toast.BackgroundColor3=deep toast.BackgroundTransparency=.05 toast.Visible=false toast.ZIndex=41
 local serial=0
 local function say(s)
     if active then info.Text=s return end
     serial=serial+1
     local code=serial
-    toast.Size=UDim2.fromOffset(math.min(386,panel.Size.X.Offset-16),48)
     toast.Text=s toast.Visible=true
     task.delay(3,function() if serial==code then toast.Visible=false end end)
 end
@@ -461,7 +544,7 @@ end)
 
 layout={main=main,bar=bar,title=title,close=closeButton,balance=balance,tabs={tabs.loot,tabs.safe,tabs.vault},
     left=left,right=right,leftBottom=leftBottom,skin=skin,info=info,footer=footer,glints=glints,
-    controls={sort,rot,store,take,flip,inspectButton,options},menu=menu,
+    controls={sort,rot,store,take,useButton,flip,inspectButton,options},menu=menu,
     scale=scale,inspectScale=inspectScale,journal=journal}
 
 local function sizeOf(a)
@@ -547,6 +630,7 @@ local function commands(own,locked)
         add(flip)
     end
     if sel and sel.it.w~=sel.it.h and (own or sel.src=="loot") then add(rot) end
+    if personal and not locked and cfg.consumableInfo(sel.it) then add(useButton) end
     if personal and cfg.displayId(sel.it) then add(inspectButton) end
     options.Text=if sel then "Thêm" else "Tùy chọn"
     add(options)
@@ -607,7 +691,7 @@ displaySelection=function()
             elseif input.TouchEnabled then "Chạm để nhặt nhanh  •  Kéo để chọn ô"
             else "Kéo thả  •  Nhấp đúp / E nhặt  •  Chuột phải hủy"
         if tab=="loot" and st.key:match("^Outer_") and st.cells<2 then
-            if flight.visited[st.key] then help="Đã nhận 1 mảnh pin! Tìm rương khác nhé."
+            if flight.visited[st.key] then help="Đã có 1 mảnh. Đổi rương hoặc chờ đợt mới."
             elseif #st.loot==0 and st.scan then help="Chờ kính lúp soi xong món đầu tiên."
             elseif #st.loot>0 then
                 help=if input.TouchEnabled then "Chạm vào món vừa soi để lấy 1 mảnh pin." else "Kéo một món vào ba lô để lấy 1 mảnh pin."
@@ -730,7 +814,9 @@ selectTab=function(k)
     if k=="loot" and not st.key then say(input.TouchEnabled and "Đến gần rương và giữ nút mở." or "Hãy tới gần rương và giữ E.") return end
     if sel and sel.src~="bag" then sel=nil end
     glints:ClearAllChildren()
-    tab=k page=1 render()
+    tab=k page=1
+    Movement.setLooting(active and tab=="loot")
+    render()
 end
 rotate=function()
     if not sel then say("Chọn vật phẩm trước.") return end
@@ -777,6 +863,7 @@ show=function(k)
     action.Visible=false
     main.Visible=k~="market" index.Visible=false
     active=true tab=k page=1 sel=nil cancelDrag()
+    Movement.setLooting(tab=="loot")
     toast.Visible=false
     setInventoryVisible(true)
     if k=="market" then
@@ -796,6 +883,7 @@ close=function(tell)
     journal:hide()
     dismiss()
     active=false
+    Movement.setLooting(false)
     setInventoryVisible(false)
     index.Visible=st~=nil
     sel=nil cancelDrag() scanner=nil
@@ -854,6 +942,39 @@ local function quick(pos)
     table.insert(queue,it.order)
     drain()
 end
+local activePing
+local supplyMarkers={}
+local function dropPing()
+    local camObj=workspace.CurrentCamera
+    local ch=plr.Character
+    local root=ch and ch:FindFirstChild("HumanoidRootPart")
+    if not camObj or not root then return end
+    local rp=RaycastParams.new()
+    rp.FilterType=Enum.RaycastFilterType.Exclude
+    rp.FilterDescendantsInstances={ch}
+    local hit=workspace:Raycast(camObj.CFrame.Position,camObj.CFrame.LookVector*240,rp)
+    local pos=if hit then hit.Position else camObj.CFrame.Position+camObj.CFrame.LookVector*70
+    local label,tone="Đánh dấu",gold
+    if hit and hit.Instance then
+        local cur=hit.Instance
+        while cur and cur~=workspace do
+            if cur.Name=="LostPack" then
+                label=if cur:GetAttribute("Orbital") then "Kiện hàng rơi" else "Đồ rơi"
+                tone=accent break
+            elseif cur.Name:match("^Outer_%d%d$") or cur.Name:match("^Inner_%d%d$") or cur.Name:match("^Core_%d%d$") then
+                label="Rương đồ" tone=accent break
+            elseif cur.Name:match("^Base_[A-L]$") then
+                label="Căn cứ" tone=accent break
+            end
+            cur=cur.Parent
+        end
+    end
+    local dist=math.round((pos-root.Position).Magnitude)
+    FieldView.ping(pos,label.." • "..dist.." stud",tone)
+    activePing={pos=pos,untilTime=os.clock()+10}
+    Feedback.sfx("ping",soundEnabled)
+    say("Đã đánh dấu: "..label.." ("..dist.." stud)")
+end
 input.InputBegan:Connect(function(ev,used)
     if trade.body.Visible then
         if ev.KeyCode==Enum.KeyCode.B or ev.UserInputType==Enum.UserInputType.MouseButton2 then close(true) end
@@ -887,9 +1008,19 @@ input.InputBegan:Connect(function(ev,used)
         quick(mouse)
         return
     end
-    if not active and not used and (ev.KeyCode==Enum.KeyCode.F or ev.KeyCode==Enum.KeyCode.ButtonR2) then
-        act()
-        return
+    if not active and not used and not input:GetFocusedTextBox() then
+        if ev.KeyCode==Enum.KeyCode.F or ev.KeyCode==Enum.KeyCode.ButtonR2 then
+            act()
+            return
+        elseif ev.KeyCode==Enum.KeyCode.One and st then
+            net:FireServer("use",{slot=1},st.seq) return
+        elseif ev.KeyCode==Enum.KeyCode.Two and st then
+            net:FireServer("use",{slot=2},st.seq) return
+        elseif ev.KeyCode==Enum.KeyCode.Three and st then
+            net:FireServer("use",{slot=3},st.seq) return
+        elseif ev.KeyCode==Enum.KeyCode.G then
+            dropPing() return
+        end
     end
     if ev.KeyCode==Enum.KeyCode.B and not used then
         if active then close(true) else show("safe") end
@@ -966,6 +1097,42 @@ input.WindowFocusReleased:Connect(function()
     orbit:clear() stopSweep()
     cancelDrag()
 end)
+local machines,treads={},{}
+local function refreshMachines()
+    for prompt,unit in pairs(machines) do
+        if not prompt.Parent then machines[prompt]=nil continue end
+        prompt.Enabled=st.unit==unit
+        local data=st.fitness
+        if prompt.Enabled and data then
+            local f=cfg.field
+            local elapsed=if data.started then math.clamp(math.floor(workspace:GetServerTimeNow()-data.started),0,f.session) else 0
+            local xp=if data.started then math.min(data.limit,data.initial+elapsed) else data.xp
+            local level,speed,cap,nextXP=f.fitness(xp)
+            prompt.ActionText=if data.started then "Dừng tập  •  "..elapsed.."s" elseif xp>=data.limit then "Đã đạt tối đa" else "Bắt đầu tập"
+            prompt.ObjectText=string.format("Cấp %d • %.1f stud/s • %d thể lực",level,speed,cap)
+            local machine=prompt.Parent.Parent
+            local screen=machine:FindFirstChild("Readout")
+            local sign=screen and screen:FindFirstChild("Sign")
+            if sign and sign:FindFirstChild("Title") then
+                sign.Title.Text=if nextXP then xp.." / "..nextXP.." XP" else "CẤP 10"
+            end
+            if data.started and not next(treads) then
+                for _,strip in machine:GetChildren() do
+                    if strip.Name=="Tread" then treads[strip]=strip.CFrame end
+                end
+            end
+        end
+    end
+end
+local function moveBelt()
+    if not next(treads) then return end
+    local running=st and st.fitness and st.fitness.started
+    local offset=if running and not reduced then (workspace:GetServerTimeNow()*6)%1 else 0
+    for strip,cf in pairs(treads) do
+        if strip.Parent then strip.CFrame=cf*CFrame.new(0,0,offset) end
+        if not running or not strip.Parent then treads[strip]=nil end
+    end
+end
 local chests,lockers,signs,desks={},{},{},{}
 local function tag(part,txt,color,range,offset)
     local gui=Instance.new("BillboardGui")
@@ -980,10 +1147,11 @@ local function tag(part,txt,color,range,offset)
     gui.Parent=part
     return gui
 end
-local marker,markerKey
 local function update()
     if not st then return end
     local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+    archive.sync(root)
+    refreshMachines()
     for prompt,unit in pairs(desks) do
         if not prompt.Parent then desks[prompt]=nil else prompt.Enabled=unit==st.unit end
     end
@@ -999,38 +1167,36 @@ local function update()
     if root and not target and not st.core then
         nearest=FlightHUD.nearest(st,flight.visited,chests,root.Position)
     end
+    local waypoint
+    if target and target.isle and root then
+        local isle=target.isle
+        waypoint,target.route=FlightHUD.waypoint(isle,root.Position)
+        local function used(id) return st.claimed[id] or flight.visited[id] end
+        target.done=used(isle.first) and used(isle.second)
+        target.chest=if used(isle.first) and not target.done then isle.second else isle.first
+    end
+    -- Guidance stays in the HUD. Go through the door before aiming at the selected chest.
+    if nearest and nearest.kind=="Outer" and root then
+        local id=tonumber(nearest.key:sub(-2))
+        if id>16 then
+            waypoint=FlightHUD.entrance(cfg.isles[math.ceil(id/2)-8],root.Position)
+        end
+    end
     local key=target and target.chest or nearest and nearest.key
+    if waypoint or (target and target.done) then key=nil end
     local canOpen=false
     local destination=st.core and lockers[st.unit] and lockers[st.unit].tag.Adornee or nil
-    if marker and (active or key~=markerKey or not marker.Parent) then
-        marker:Destroy()
-        marker=nil
-    end
     for _,v in ipairs(chests) do
         if not v.lid.Parent or not v.prompt.Parent then continue end
         if v.key==key then destination=v.lid end
-        if not active and v.key==key and not marker then
-            marker=tag(v.lid,"ĐÃ GHIM",gold,820,5.5)
-            markerKey=key
-            marker.Size=UDim2.fromOffset(212,30)
-            marker:FindFirstChildOfClass("TextLabel").Size=UDim2.fromScale(1,1)
-        end
-        if v.key==key and marker then
-            local distance=root and math.floor((v.lid.Position-root.Position).Magnitude+.5)
-            local status
-            if target then
-                status=if st.claimed[key] then "Đã lấy" elseif v.kind=="Core" and not st.active then "Lõi đóng" else target.source
-            else
-                status=if v.kind=="Outer" then "▼  RƯƠNG" elseif v.kind=="Core" then "▼  LÕI" else "▼  PHÒNG MÁY"
-            end
-            marker:FindFirstChildOfClass("TextLabel").Text=status..(distance and "  •  "..distance.." stud" or "")
-        end
         local ok=not st.claimed[v.key]
         local off=v.kind=="Core" and not st.active
         local good=true
         if root then
-            local pt=v.lid.CFrame:PointToObjectSpace(root.Position)
-            if v.kind=="Outer" then
+            local pt=v.baseCF:PointToObjectSpace(root.Position)
+            if v.workshop then
+                good=cfg.atWorkshop(v.workshop,root.Position,pt)
+            elseif v.kind=="Outer" then
                 good=math.abs(pt.X+16.5*v.side)<22.5 and pt.Z> -5 and pt.Z<9.7
             elseif v.kind=="Inner" then good=math.abs(pt.X+5)<14 and pt.Z> -4.9 and pt.Z<7.3 end
         end
@@ -1039,15 +1205,49 @@ local function update()
         v.prompt.ActionText=off and "Chưa đến giờ" or v.kind~="Outer" and st.cells<2 and "Cần 2 mảnh pin" or "Lục tìm"
         v.lid.Color=(not ok or off) and slot or v.base
         for _,part in ipairs(v.neon) do part.LocalTransparencyModifier=(not ok or off) and .95 or 0 end
+        local shouldOpen=(st.key==v.key) or (not ok)
+        if shouldOpen~=v.isOpen then
+            v.isOpen=shouldOpen
+            local hinge=v.baseCF*CFrame.new(0,-v.lid.Size.Y*.5,-v.lid.Size.Z*.5)
+            local goal=if shouldOpen then hinge*CFrame.Angles(math.rad(-68),0,0)*CFrame.new(0,v.lid.Size.Y*.5,v.lid.Size.Z*.5) else v.baseCF
+            local tw=game:GetService("TweenService")
+            local infoT=TweenInfo.new(reduced and 0 or (shouldOpen and .32 or .26),shouldOpen and Enum.EasingStyle.Back or Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+            tw:Create(v.lid,infoT,{CFrame=goal}):Play()
+            for _,extra in ipairs(v.lidExtras) do
+                tw:Create(extra.part,infoT,{CFrame=goal*extra.rel}):Play()
+            end
+            if st.key==v.key or (not shouldOpen and v.wasMine) then
+                Feedback.sfx(shouldOpen and "chestOpen" or "chestClose",soundEnabled)
+            end
+            v.wasMine=st.key==v.key
+        end
     end
+    if waypoint then destination={Position=waypoint} end
     flight:render(st,cfg,workspace:GetServerTimeNow(),root and cfg.field.inCore(root.Position),
         destination,root,input.TouchEnabled,target,canOpen,lumi)
 end
 net.OnClientEvent:Connect(function(data)
     if data.effect then
+        if data.effect=="boost" then
+            if data.kind=="stamina" then Movement.applyBoost(data.duration) end
+            Feedback.sfx(data.kind,soundEnabled)
+            say(data.msg)
+            return
+        end
+        if data.effect=="reward" then
+            Feedback.sfx("reward",soundEnabled)
+            say(data.msg)
+            return
+        end
         if data.effect=="strike" then
             FieldView.strike(data)
             Art.swing(data.actor,data.weapon)
+            Movement.triggerSwing(data.actor,data.weapon)
+            if data.actor==plr.UserId then
+                Feedback.sfx("swing",soundEnabled)
+                Feedback.sfx(data.weapon==-1 and "jostle" or "hit",soundEnabled)
+                flight:hitmarker(data.weapon~=-1)
+            end
         end
         if not data.actor or data.actor==plr.UserId then
             ready=data.ready
@@ -1079,11 +1279,13 @@ net.OnClientEvent:Connect(function(data)
         end
     end
     FlightHUD.record(flight.visited,st,data)
+    if data.fitness then
+        if data.fitness.started and active then close(false) end
+        Movement.setFitness(data.fitness)
+    end
     st=data
     if not active then index.Visible=true end
     FieldView.weather(data.disaster,data.coreNext)
-    local rank,titleName=Journal.award(Journal.progress(cfg,data.discovered))
-    FieldView.award(data.unit,rank,titleName)
     if data.event=="market" and data.stall then show("market")
     elseif data.event=="search" then show("loot")
     elseif data.event=="sample" then show("safe")
@@ -1121,10 +1323,30 @@ end)
 net:FireServer("sync")
 game:GetService("RunService").RenderStepped:Connect(function(dt)
     local mov=if Movement.bound then Movement.getState() else Movement.step(dt)
+    moveBelt()
     flight:updateMovement(mov,dt)
     trade:step(dt)
     updateAction()
     flight:turn(workspace.CurrentCamera)
+    local ch=plr.Character
+    local rp=ch and ch:FindFirstChild("HumanoidRootPart")
+    if rp and st then
+        local homeLocker=st.unit and lockers[st.unit]
+        local homePos=homeLocker and homeLocker.prompt and homeLocker.prompt.Parent and homeLocker.prompt.Parent.Position
+        local dropPos,bestD
+        for d in pairs(supplyMarkers) do
+            if not d.Parent then supplyMarkers[d]=nil continue end
+            local dist=(d.Position-rp.Position).Magnitude
+            if not bestD or dist<bestD then bestD,dropPos=dist,d.Position end
+        end
+        local pingPos=if activePing and os.clock()<activePing.untilTime then activePing.pos else nil
+        flight:updateCompass(workspace.CurrentCamera,rp,{
+            home=homePos,
+            drop=dropPos,
+            core=st.active and Vector3.new(0,4,0) or nil,
+            ping=pingPos,
+        })
+    end
     if model then
         cam.CFrame=CFrame.new(0,0,orbit:step(dt))
         model:PivotTo(CFrame.Angles(orbit.pitch,orbit.yaw,0))
@@ -1145,24 +1367,37 @@ local function watch(o)
     if not o:IsA("ProximityPrompt") then return end
     local lid=o.Parent
     local model=lid.Parent
-    if o.Name=="TradeSell" or o.Name=="TradeUpgrade" then
-        local unit=model.Name:match("^Market_([A-H])$")
+    if o.Name=="Train" then
+        local unit=model.Name:match("^Treadmill_([A-L])$")
+        machines[o]=unit
+        o.Enabled=st~=nil and st.unit==unit
+    elseif o.Name=="ReadLog" then
+        archive.attach(o)
+    elseif o.Name=="TradeSell" or o.Name=="TradeUpgrade" then
+        local unit=model.Name:match("^Market_([A-L])$")
         if unit then
             desks[o]=unit
             o.Enabled=st~=nil and st.unit==unit
         end
     elseif o.Name=="Locker" then
         local k=model.Parent.Name:sub(-1)
-        lockers[k]={tag=tag(lid,"CĂN CỨ  •  "..k,accent,720,5.5),prompt=o}
+        lockers[k]={tag=tag(lid,"CĂN CỨ  •  "..k,accent,880,5.5),prompt=o}
     elseif o.Name=="OpenChest" then
         local key=model.Name
         local kind=key:match("^(%a+)")
         local i=tonumber(key:sub(-2))
-        local neon={}
+        local neon,lidExtras={},{}
+        local lidTop=lid.Position.Y+lid.Size.Y*.5
         for _,u in ipairs(model:GetChildren()) do
-            if u:IsA("BasePart") and u.Material==Enum.Material.Neon then table.insert(neon,u) end
+            if u:IsA("BasePart") then
+                if u.Material==Enum.Material.Neon then table.insert(neon,u) end
+                if u~=lid and math.abs(u.Position.Y-lidTop)<.45 and (u.Position-lid.Position).Magnitude<lid.Size.X then
+                    table.insert(lidExtras,{part=u,rel=lid.CFrame:ToObjectSpace(u.CFrame)})
+                end
+            end
         end
-        table.insert(chests,{key=key,kind=kind,side=i%2==1 and -1 or 1,lid=lid,base=lid.Color,prompt=o,neon=neon})
+        table.insert(chests,{key=key,kind=kind,workshop=kind=="Outer" and i>16 and i,
+            side=i%2==1 and -1 or 1,lid=lid,baseCF=lid.CFrame,lidExtras=lidExtras,isOpen=false,wasMine=false,base=lid.Color,prompt=o,neon=neon})
         local cover=model.Parent:FindFirstChild("Cover")
         local header=cover and cover:FindFirstChild("Header")
         if header and not signs[header] then
@@ -1176,12 +1411,19 @@ map.DescendantAdded:Connect(watch)
 local function dropped(o)
     if o.Name~="LostPack" then return end
     local kind=o:GetAttribute("Weather")
+    if kind or o:GetAttribute("Orbital") then supplyMarkers[o]=true end
     if kind then
         local event=cfg.field.events[kind]
         local marker=tag(o,"TIẾP TẾ • "..o:GetAttribute("District"),hex(event.color),750,6)
         marker.Size=UDim2.fromOffset(212,26)
         marker:FindFirstChildOfClass("TextLabel").Size=UDim2.fromScale(1,1)
         FieldView.beacon(o,kind)
+    elseif o:GetAttribute("Orbital") then
+        local marker=tag(o,"KIỆN QUỸ ĐẠO • "..(o:GetAttribute("District") or "").." (100%)",accent,780,6)
+        marker.Size=UDim2.fromOffset(248,26)
+        marker:FindFirstChildOfClass("TextLabel").Size=UDim2.fromScale(1,1)
+        FieldView.orbitalDrop(o)
+        Feedback.sfx("drop",soundEnabled)
     else
         tag(o,"ĐỒ RƠI",gold,330,5)
     end

@@ -7,8 +7,8 @@ local View = {}
 local Orbit = require(script.Parent:WaitForChild("Orbit"))
 task.defer(Orbit.start)
 local Outposts = require(script.Parent:WaitForChild("Outposts"))
-View.award = Outposts.award
-task.defer(Outposts.start)
+local Journal = require(script.Parent:WaitForChild("Journal"))
+task.defer(Outposts.start,Journal.titles)
 local v = Vector3.new
 local amber = Color3.fromHex("FF9960")
 local blue = Color3.fromHex("80D7FF")
@@ -136,6 +136,8 @@ end
 
 -- Decorative motion is local, time-synchronised and limited to nearby rooms.
 local moving,doors={},{}
+local bladeOffset=CFrame.new(3.5,0,0)*CFrame.Angles(0,0,.4)
+local toHub=bladeOffset:Inverse()
 local function slide(part,base,amount)
     local side=if part.Name=="DoorLeft" then -1 else 1
     part.CFrame=base*CFrame.new(5.25*side*amount,0,0)
@@ -148,7 +150,8 @@ local function track(part)
         local offset=if tag=="DoorLeft" then 2.59 else -2.59
         doors[part]={base=base,center=base:PointToWorldSpace(Vector3.new(offset,-3,0)),open=1}
         slide(part,base,1)
-    elseif tag=="Rotor" or tag=="ScanLine" or tag=="Planet" or tag=="Beacon" or tag=="Claw" then
+    elseif tag=="Rotor" or tag=="ScanLine" or tag=="Planet" or tag=="Beacon" or tag=="Claw"
+        or tag=="FanBlade" or tag=="Bubble" then
         moving[part]=part.CFrame
     end
 end
@@ -163,10 +166,13 @@ function View.reduceMotion(on)
     end
 end
 task.defer(function()
-    local art=workspace:WaitForChild("LastCore"):WaitForChild("DistrictArt")
-    for _,part in art:GetDescendants() do track(part) end
-    art.DescendantAdded:Connect(track)
-    art.DescendantRemoving:Connect(function(p) moving[p]=nil doors[p]=nil end)
+    local map=workspace:WaitForChild("LastCore")
+    local art=map:WaitForChild("DistrictArt")
+    for _,group in {art,map:WaitForChild("08_Workshops")} do
+        for _,part in group:GetDescendants() do track(part) end
+        group.DescendantAdded:Connect(track)
+        group.DescendantRemoving:Connect(function(p) moving[p]=nil doors[p]=nil end)
+    end
     while art.Parent do
         task.wait(.066)
         local camera=workspace.CurrentCamera
@@ -187,7 +193,13 @@ task.defer(function()
         local time=workspace:GetServerTimeNow()
         for part,base in moving do
             if (base.Position-camera.CFrame.Position).Magnitude>95 then continue end
-            if part.Name=="Rotor" then
+            if part.Name=="FanBlade" then
+                -- Rotate around the hub, retaining the original blade pitch.
+                part.CFrame=base*toHub*CFrame.Angles(0,0,(time*.8)%(2*math.pi))*bladeOffset
+            elseif part.Name=="Bubble" then
+                local rise=(time*.8+base.Y*1.33)%6
+                part.CFrame=base+Vector3.new(0,5.25+rise-base.Y,0)
+            elseif part.Name=="Rotor" then
                 part.CFrame=base*CFrame.Angles(0,0,time%math.pi)
             elseif part.Name=="ScanLine" then
                 part.CFrame=base*CFrame.new(0,0,2.7*math.sin(time*1.6))
@@ -201,5 +213,75 @@ task.defer(function()
         end
     end
 end)
+
+function View.orbitalDrop(pack)
+    local teal = Color3.fromHex("5EF0E0")
+    local gold = Color3.fromHex("FFD064")
+    local beam = neon(pack.CFrame * CFrame.new(0, 22, 0), v(0.42, 44, 0.42), teal)
+    beam.Transparency = 0.34
+    beam.Parent = pack
+    if View.reduced then
+        pulse(pack.Position, teal, 7)
+        return
+    end
+    local targetPos = pack.Position
+    local startPos = targetPos + v(0, 96, 0)
+    local pod = neon(CFrame.new(startPos), v(3.2, 2.4, 2.4), teal)
+    local canopy = neon(CFrame.new(startPos + v(0, 5.5, 0)), v(6.8, 0.35, 6.8), gold)
+    canopy.Transparency = 0.25
+    TweenService:Create(pod, TweenInfo.new(1.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = targetPos}):Play()
+    TweenService:Create(canopy, TweenInfo.new(1.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = targetPos + v(0, 4.2, 0), Transparency = 1}):Play()
+    Debris:AddItem(pod, 1.45)
+    Debris:AddItem(canopy, 1.45)
+    task.delay(1.35, function()
+        pulse(targetPos, teal, 9.5)
+        pulse(targetPos + v(0, 1.2, 0), gold, 5.5)
+    end)
+end
+
+local activePingFolder
+function View.ping(pos, label, color)
+    if activePingFolder and activePingFolder.Parent then activePingFolder:Destroy() end
+    local folder = Instance.new("Folder")
+    folder.Name = "LastCorePing"
+    folder.Parent = workspace
+    activePingFolder = folder
+    local tone = color or Color3.fromHex("FFDB63")
+    local beam = neon(CFrame.new(pos + v(0, 11, 0)), v(0.22, 22, 0.22), tone)
+    beam.Transparency = 0.28
+    beam.Parent = folder
+    local anchor = neon(CFrame.new(pos + v(0, 0.25, 0)), v(2.4, 0.16, 2.4), tone)
+    anchor.Shape = Enum.PartType.Cylinder
+    anchor.CFrame = CFrame.new(pos + v(0, 0.25, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+    anchor.Transparency = 0.35
+    anchor.Parent = folder
+    local bb = Instance.new("BillboardGui")
+    bb.Size = UDim2.fromOffset(146, 36)
+    bb.StudsOffset = v(0, 4.2, 0)
+    bb.AlwaysOnTop = true
+    bb.MaxDistance = 320
+    bb.Parent = anchor
+    local bg = Instance.new("Frame")
+    bg.Size = UDim2.fromScale(1, 1)
+    bg.BackgroundColor3 = Color3.fromHex("081328")
+    bg.BackgroundTransparency = 0.16
+    bg.BorderSizePixel = 0
+    bg.Parent = bb
+    Instance.new("UICorner", bg).CornerRadius = UDim.new(0, 8)
+    local stroke = Instance.new("UIStroke", bg)
+    stroke.Color = tone
+    stroke.Thickness = 1.5
+    local txt = Instance.new("TextLabel")
+    txt.Size = UDim2.fromScale(1, 1)
+    txt.BackgroundTransparency = 1
+    txt.Font = Enum.Font.GothamBold
+    txt.TextSize = 13
+    txt.TextColor3 = Color3.fromHex("F6FCFF")
+    txt.Text = label or "Đánh dấu"
+    txt.Parent = bg
+    pulse(pos, tone, 5.5)
+    Debris:AddItem(folder, 10)
+    return folder, txt
+end
 
 return View

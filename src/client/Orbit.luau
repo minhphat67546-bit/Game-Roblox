@@ -42,8 +42,12 @@ end
 local function drives(hull)
     local neon=Enum.Material.Neon
     for _,x in {-112,-61,61,112} do
-        local z=-math.sqrt(355^2-x^2)
-        local mount=CFrame.new(x,-3,z)
+        -- The saucer now has a radius of 502. Run a spar below the
+        -- deck and start the plume beyond the observatory, clear of both bays.
+        local z=-510
+        local mount=CFrame.new(x,-5,z)
+        part(hull,"Spar",CFrame.new(x,-17,-412),V(10,9,196),"293D5B")
+        part(hull,"Brace",CFrame.new(x,-11,-502),V(15,13,20),"4B5F79")
         local function ring(offset,length,width,color,material)
             local p=part(hull,"Drive",mount*CFrame.new(0,0,offset)*CFrame.Angles(0,pi/2,0),
                 V(length,width,width),color,material)
@@ -97,7 +101,7 @@ local function drives(hull)
 end
 
 local function deck()
-    local island=workspace:WaitForChild("LastCore"):WaitForChild("01_Island")
+    local island=workspace:WaitForChild("LastCore"):WaitForChild("01_Habitat")
     local hide={SeaSurface=true,Current=true,Foam=true}
     local steel={Reef="202939",Crag="2F394A",Bedrock="202939",OuterGround="414D60",InnerVerge="354353",RingRoad="313744"}
     local function finish(p)
@@ -113,25 +117,6 @@ local function deck()
     for _,p in island:GetDescendants() do finish(p) end
     local hull=Instance.new("Model")
     hull.Name="LastCoreHull"
-    local function disc(radius,y,h,color,material)
-        local p=part(hull,"Hull",CFrame.new(0,y,0)*CFrame.Angles(0,0,pi/2),V(h,2*radius,2*radius),color,material)
-        p.Shape=Enum.PartType.Cylinder
-    end
-    disc(277,-38,23,"161E30")
-    disc(320,-27,11,"2D4058")
-    disc(353,-20,6,"192538")
-    disc(355,-16,1.7,"54CDEB",Enum.Material.Neon)
-    disc(355,-13,4.5,"354357")
-    disc(345,-10,2,"1F2B40")
-    for i=0,95 do
-        local cf=CFrame.Angles(0,i*2*pi/96,0)
-        local stripe=i%12==0
-        part(hull,"Panel",cf*CFrame.new(0,-8.9,-302),V(16,.35,84),i%2==0 and "384860" or "2C3950")
-        part(hull,"Pulse",cf*CFrame.new(0,-10.64,-349),V(19,.4,1.4),stripe and "FFB55F" or "59DAFF",Enum.Material.Neon)
-        if i%3==0 then
-            part(hull,"Conduit",cf*CFrame.new(0,-8.55,-302),V(.7,.25,80),"518AA9",Enum.Material.Neon)
-        end
-    end
     drives(hull)
     hull.Parent=workspace
 end
@@ -326,11 +311,25 @@ function Orbit.start()
     body("Neptune",-2.95,.48,850,69,"6387FC")
     for _,face in faces do plane(face[1],face[2],face[3],1010,2021) end
     local updateBlasts
+    -- An empty evacuation train orbits the four stations. Keep it decorative.
+    -- One model transform per frame, with the same timetable on every client.
+    local city=workspace:WaitForChild("LastCore")["09_ArkCity"]
+    if city then
+        task.defer(require(script.Parent:WaitForChild("Canopy")).start,city.Parent)
+    end
+    local train=city and city:FindFirstChild("EvacExpress")
+    local depot=train and train:GetPivot()
     local start=os.clock()
     local function follow()
         local camera=workspace.CurrentCamera
         if not camera then return end
         if updateBlasts then updateBlasts(workspace:GetServerTimeNow(),Orbit.nextCore) end
+        if train and train.Parent then
+            local beat=workspace:GetServerTimeNow()%96/24
+            local fraction=math.clamp((beat%1-.167)/.833,0,1)
+            local turn=math.floor(beat)+fraction*fraction*(3-2*fraction)
+            train:PivotTo(CFrame.Angles(0,-(turn+.75)*pi/2,0)*depot)
+        end
         local pos=camera.CFrame.Position
         sky:PivotTo(CFrame.new(pos))
         local t=os.clock()-start

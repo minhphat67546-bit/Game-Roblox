@@ -1,4 +1,4 @@
--- Eight inventories share one server timeline through two red windows and
+-- Twelve inventories share one server timeline through two red windows and
 -- one disaster. Use --realtime to run on a live clock instead of fast steps.
 local fs=require("@lune/fs")
 local task=require("@lune/task")
@@ -23,7 +23,7 @@ local Loot=load(place.ServerScriptService.Loot)
 local gear=load(place.ReplicatedStorage.Gear)
 local shared,players={},{}
 math.randomseed(8311)
-for i=1,8 do
+for i=1,12 do
     local p=Loot.new()
     p.uid=i
     p.packLv=(i-1)%4+1
@@ -88,8 +88,8 @@ local function visit(t)
         end
     end
     if phase>2 then return end
-    for k=1,8 do
-        local p=players[(k+slot+phase)%8+1]
+    for k=1,#players do
+        local p=players[(k+slot+phase)%#players+1]
         local b=Loot.current(p,t)
         if not b then continue end
         local n,glass=Loot.progress(p,t)
@@ -134,4 +134,4 @@ assert(redCount==2 and coreCount==2 and waves==1)
 local delivered=0
 for _,p in pairs(players) do delivered+=p.delivered end
 assert(delivered==2)
-print("PASS: 8 players, 2 exclusive red drops, 2 core deliveries and 1 disaster over 9 cycles")
+print("PASS: 12 players, 2 exclusive red drops, 2 core deliveries and 1 disaster over 9 cycles")
