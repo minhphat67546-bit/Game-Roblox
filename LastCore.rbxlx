@@ -14,7 +14,7 @@ local function number(ps)
     return n
 end
 
-return function(profiles,homes,alive,near,send)
+return function(profiles,homes,alive,near,send,net,activeWeapon)
     local self={}
     local areas,ports={},{}
     local boss={phase="idle",nodes={},hp=0,shielded={}}
@@ -23,11 +23,13 @@ return function(profiles,homes,alive,near,send)
     local function broadcast(msg)
         for user,p in pairs(profiles) do if p.world==1 then send(user,msg) end end
     end
-    local function clearMark(p)
-        if p.mark then p.mark:Destroy() p.mark=nil end
+    local function clearRings()
+        for _,ring in ipairs(boss.rings or {}) do ring:Destroy() end
+        boss.rings,boss.marks=nil,nil
+        for _,p in pairs(profiles) do p.mark=nil end
     end
     function self:leave(p)
-        clearMark(p)
+        p.mark=nil
         if p.force then p.force:Destroy() p.anchor:Destroy() end
         p.force,p.anchor,p.world,p.progress,p.heat,p.deadline=nil,nil,nil,nil,nil,nil
         p.hit,p.helped,p.contributed=nil,nil,nil
@@ -80,12 +82,17 @@ return function(profiles,homes,alive,near,send)
         local function target(part,verb) s.position=part.Position s.verb=verb end
         if id==1 then
             s.phase=boss.phase
+            s.spent=p.hit==true
+            s.cooled=boss.cooled
+            s.shield=p.bot.level>=3 and not boss.shielded[p.uid]
+            s.marks=boss.marks
+            s.weak=area.Weak.Position
             s.untilTime=boss.untilTime
             s.hp=boss.hp
             s.total=boss.total
             s.count=number(boss.nodes)
             if boss.phase=="warn" then
-                s.danger=p.mark and p.mark.Position
+                s.danger=p.mark
                 target(area.Support,"Làm mát")
             elseif boss.phase=="open" then
                 target(area.Weak,if p.hit then "Chờ đợt sau" else "Đánh lõi xanh")
@@ -118,9 +125,12 @@ return function(profiles,homes,alive,near,send)
         local area=areas[1]
         area.Weak.Color=Color3.fromHex(code)
         area.Eye.Color=area.Weak.Color
+        area.Weak.Strike.Enabled=boss.phase=="open"
+        area.Weak.Strike.ObjectText="Vệ binh • Lõi xanh"
     end
     local function warnWave()
-        boss.phase,boss.untilTime,boss.cooled="warn",now()+3.5,false
+        boss.phase,boss.untilTime,boss.cooled="warn",now()+Field.windup,false
+        boss.rings,boss.marks={},{}
         color("FF654F")
         for user,p in pairs(profiles) do
             local root=alive(user)
@@ -130,22 +140,24 @@ return function(profiles,homes,alive,near,send)
             ring.Name="Impact"
             ring.Anchored,ring.CanCollide,ring.CanQuery,ring.CanTouch=true,false,false,false
             ring.Shape=Enum.PartType.Cylinder
-            ring.Size=V(.12,32,32)
+            ring.Size=V(.12,Field.impactRadius*2,Field.impactRadius*2)
             ring.Material=Enum.Material.Neon
             ring.Color=Color3.fromHex("FF5436")
             ring.Transparency=.48
             ring.CFrame=CFrame.new(root.Position.X,.54,root.Position.Z)*CFrame.Angles(0,0,math.pi/2)
             ring.Parent=areas[1]
-            p.mark=ring
+            p.mark=ring.Position
+            table.insert(boss.rings,ring)
+            table.insert(boss.marks,p.mark)
         end
         broadcast("Tránh vùng đỏ! Trụ hai bên giảm sát thương.")
     end
     local function reset()
+        clearRings()
         boss={phase="idle",nodes={},hp=0,shielded={}}
         color("FF7658")
         for _,p in pairs(profiles) do
             if p.world==1 then
-                clearMark(p)
                 p.contributed,p.hit,p.helped=nil,nil,nil
             end
         end
@@ -180,27 +192,29 @@ return function(profiles,homes,alive,near,send)
         if not boss.untilTime or t<boss.untilTime then return end
         if boss.phase=="open" then warnWave()
         elseif boss.phase=="warn" then
-            boss.phase,boss.untilTime="open",t+8
+            boss.phase,boss.untilTime="open",t+Field.exposure
             color("55FFD1")
             for user,p in pairs(profiles) do
                 local root=alive(user)
                 if not root or p.world~=1 then continue end
-                local struck=false
-                for _,ring in ipairs(areas[1]:GetChildren()) do
-                    if ring.Name=="Impact" and distance(root.Position,ring.Position)<=16 then struck=true break end
-                end
+                local struck=Field.inImpact(root.Position,boss.marks)
+                local result={effect="impact",to=root.Position,origin=areas[1].Eye.Position}
                 -- Dodge credit requires clearing every marked impact, including team-mates' circles.
                 if p.mark and not struck then p.contributed=true end
                 if struck then
                     if p.bot.level>=3 and not boss.shielded[p.uid] then
                         boss.shielded[p.uid]=true
-                        send(user,"Khiên Lumi đã đỡ đòn.")
+                        result.shield=true
                     else
-                        p.character:FindFirstChildOfClass("Humanoid"):TakeDamage(boss.cooled and 10 or 30)
+                        local hum=p.character:FindFirstChildOfClass("Humanoid")
+                        local hp=hum.Health
+                        hum:TakeDamage(boss.cooled and 10 or 30)
+                        result.damage=math.max(0,math.ceil(hp-hum.Health))
                     end
                 end
+                if struck or p.mark then net:FireClient(user,result) end
             end
-            for _,p in pairs(profiles) do clearMark(p) end
+            clearRings()
             broadcast("Lõi xanh mở 8 giây • Tiến vào giữa để đánh!")
         elseif boss.phase=="rest" then
             reset()
@@ -236,6 +250,52 @@ return function(profiles,homes,alive,near,send)
         else send(user,"Tiến độ "..number(p.progress).."/3") end
     end
 
+    -- Prompt and primary action share a single, server-owned hit per opening.
+    -- Never treat an arena shot as a PvP attack or a durability purchase.
+    function self:attack(user,prompt)
+        local p=profiles[user]
+        if not p or p.world~=1 or p.dead or p.exiting or p.redeeming or p.aboard or p.training or p.search or p.stall then return end
+        self:step()
+        local root=alive(user)
+        if not root or root.Parent~=p.character or root.Anchored or p.world~=1 or boss.phase~="open" or p.hit then return end
+        local weak=areas[1].Weak
+        local weapon=activeWeapon(p)
+        if prompt then
+            if not near(user,weak,8) then return end
+        else
+            local ok,reason=Field.lunarAim(root.CFrame,weak.Position,weapon)
+            if not ok then send(user,reason) return end
+        end
+        local params=RaycastParams.new()
+        params.FilterType=Enum.RaycastFilterType.Exclude
+        params.RespectCanCollide=true
+        local ignore={}
+        for _,member in pairs(profiles) do
+            if member.world==1 and member.character then table.insert(ignore,member.character) end
+        end
+        params.FilterDescendantsInstances=ignore
+        if workspace:Raycast(root.Position,weak.Position-root.Position,params) then
+            send(user,"Lõi bị chắn • Vòng ra trước Vệ binh")
+            return
+        end
+        p.hit,p.contributed=true,true
+        boss.hp-=1
+        local down=boss.hp<=0
+        local hit={effect="strike",actor=user.UserId,weapon=weapon,from=root.Position,to=weak.Position,
+            damage=1,lunar=true,down=down,prompt=prompt}
+        for other,q in pairs(profiles) do
+            if q.world==1 then net:FireClient(other,hit) end
+        end
+        if down then
+            boss.phase,boss.untilTime="rest",now()+30
+            boss.nodes={}
+            color("6BA7FF")
+            for _,member in pairs(profiles) do
+                if member.world==1 and member.contributed then earn(member,1) end
+            end
+            broadcast("Đã thắng! Tinh thể Trăng mở màu Bạc Trăng cho Lumi.")
+        else broadcast() end
+    end
     function self:mount(model)
         local unit=model.Name:match("^Launch_([A-H])$")
         local id=tonumber(model.Name:sub(-1))
@@ -244,6 +304,7 @@ return function(profiles,homes,alive,near,send)
             model.Preview:Destroy()
         end
         if unit then ports[unit]=model.Lift else areas[id]=model end
+        if id==1 then color("FF7658") end
         for _,obj in ipairs(model:GetDescendants()) do
             if not obj:IsA("ProximityPrompt") then continue end
             local part=obj.Parent
@@ -273,19 +334,8 @@ return function(profiles,homes,alive,near,send)
                 elseif obj.Name=="Explore" then explore(user,p,id,tonumber(part.Name:sub(-1)))
                 elseif obj.Name=="Assist" and boss.phase=="warn" and not p.helped then
                     boss.cooled,p.helped,p.contributed=true,true,true
-                    send(user,"Đã làm mát • Cả đội giảm sát thương đợt này.")
-                elseif obj.Name=="Strike" and boss.phase=="open" and not p.hit then
-                    p.hit,p.contributed=true,true
-                    boss.hp-=1
-                    if boss.hp<=0 then
-                        boss.phase,boss.untilTime="rest",now()+30
-                        boss.nodes={}
-                        color("6BA7FF")
-                        for _,member in pairs(profiles) do
-                            if member.world==1 and member.contributed then earn(member,1) end
-                        end
-                        broadcast("Đã thắng! Tinh thể Trăng mở màu Bạc Trăng cho Lumi.")
-                    else broadcast("Vệ binh còn "..boss.hp.." năng lượng.") end
+                    broadcast("Đã làm mát • Cả đội giảm sát thương đợt này.")
+                elseif obj.Name=="Strike" then self:attack(user,true)
                 else send(user,"Tránh vòng đỏ, làm mát khi cảnh báo hoặc đánh lõi khi xanh.") end
             end)
         end
@@ -933,11 +983,12 @@ return function(profiles,alive,net,send,makeDrop)
     return function(player)
         local p = profiles[player]
         local now = workspace:GetServerTimeNow()
-        if not p or p.dead or p.exiting or p.search or now < (p.nextAction or 0) then return end
+        if not p or p.dead or p.exiting or p.search or p.stall or p.world or p.aboard or p.training or p.redeeming or now < (p.nextAction or 0) then return end
         local root = alive(player)
         if not root or root.Parent ~= p.character then return end
         local activeWeapon = Loot.activeWeapon(p)
         local action = Field.action(root.Position,activeWeapon)
+        if Field.safeMargin(root.Position)>=0 then return end
         local candidates = {}
         for other,profile in pairs(profiles) do
             if other~=player and not profile.aboard and not profile.world and not profile.redeeming and not profile.training and not profile.dead and not profile.exiting then
@@ -952,16 +1003,16 @@ return function(profiles,alive,net,send,makeDrop)
         end)
         local function miss(msg)
             p.nextAction = now + 0.45
-            net:FireClient(player,{effect="miss",ready=p.nextAction,msg=msg})
+            net:FireClient(player,{effect="miss",actor=player.UserId,ready=p.nextAction,delay=.45,msg=msg})
         end
         if not selected then
-            miss("Hướng về đối thủ cùng vùng, trong "..action.range.." stud.")
+            miss("Hụt • Hướng về đối thủ trong "..action.range.." stud")
             return
         end
 
         local target = selected.player
         local position = selected.root.Position
-        local feedback
+        local feedback,damage,down
         p.nextAction = now + action.cooldown
         if action == Field.outside then
             local drop,err = Loot.jostle(selected.profile,now)
@@ -979,7 +1030,9 @@ return function(profiles,alive,net,send,makeDrop)
             local hum = selected.root.Parent:FindFirstChildOfClass("Humanoid")
             local before = hum.Health
             hum:TakeDamage(action.damage)
-            feedback = target.DisplayName.."  −"..math.ceil(before-hum.Health).." HP"
+            damage=math.max(0,math.ceil(before-hum.Health))
+            down=before>0 and hum.Health<=0
+            feedback = target.DisplayName.."  −"..damage.." HP"
             if activeWeapon > 0 then
                 local cur,_,broke = Loot.wearWeapon(p)
                 if broke then
@@ -991,7 +1044,7 @@ return function(profiles,alive,net,send,makeDrop)
             end
         end
         net:FireAllClients({effect="strike",from=root.Position,to=position,actor=player.UserId,
-            target=target.UserId,ready=p.nextAction,weapon=action==Field.outside and -1 or activeWeapon,msg=feedback})
+            target=target.UserId,damage=damage,down=down,delay=action.cooldown,ready=p.nextAction,weapon=action==Field.outside and -1 or activeWeapon,msg=feedback})
     end
 end
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBXA000000000000000000000000000001F"><Properties><string name="Name">Loot</string><ProtectedString name="Source"><![CDATA[-- Lõi cuối cùng • toạ độ lưới bắt đầu từ 1, góc trên bên trái.
@@ -1870,7 +1923,7 @@ local function all(except,msg)
     for plr in pairs(profiles) do if plr~=except then send(plr,msg) end end
 end
 shuttle=Shuttle(profiles,homes,alive,near,all,function(_,p,event) observe(p,event) end)
-voyages=Voyages(profiles,homes,alive,near,send)
+voyages=Voyages(profiles,homes,alive,near,send,net,Loot.activeWeapon)
 local function makeDrop(drop,position,owner)
     local event=drop.kind and Field.events[drop.kind]
     local color=event and Color3.fromHex(event.color) or Color3.fromRGB(255,175,76)
@@ -2184,6 +2237,7 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     p.request=t
     if not alive(plr) then send(plr,"Hãy đợi hồi sinh.") return end
     if p.training or p.dead then return end
+    if op=="lunarStrike" then voyages:attack(plr,false) return end
     if p.world and op~="robot" and op~="move" and op~="sort" and op~="auto" and op~="lock" then return end
     if op=="act" then act(plr) return end
     if op=="sample" or op=="skip" or op=="hour" then observe(p,"Assisted") end
@@ -2326,6 +2380,27 @@ function Field.action(position, weapon, broken)
     if not Field.inCore(position) then return Field.outside end
     if broken then return Field.combat[0] end
     return Field.combat[weapon] or Field.combat[0]
+end
+
+-- Both the warning overlay and the simulation use the same horizontal footprint.
+Field.impactRadius=16
+Field.windup=3.5
+Field.exposure=8
+function Field.inImpact(point,marks)
+    for _,v in ipairs(marks or {}) do
+        if (point.X-v.X)^2+(point.Z-v.Z)^2<=Field.impactRadius^2 then return true end
+    end
+    return false
+end
+
+-- In the arena every loadout retains the original close-range interaction.
+function Field.lunarAim(cf,point,weapon)
+    local delta=point-cf.Position
+    local style=Field.combat[weapon] or Field.combat[0]
+    local range=math.max(8,style.range)
+    if delta.Magnitude>range then return false,"Tiến gần • "..range.." stud" end
+    if delta.Magnitude>1 and cf.LookVector:Dot(delta.Unit)<style.aim then return false,"Quay về lõi xanh" end
+    return true,"Đánh lõi"
 end
 
 -- Pick the nearest visible player in front, never across the boundary.
@@ -2711,7 +2786,195 @@ end
 
 
 return cfg
-]]></ProtectedString></Properties></Item></Item><Item class="StarterGui" referent="RBX09D41FDCEBC055D3848EDBC83A8C3D67"><Properties><string name="Name">StarterGui</string><token name="ScreenOrientation">2</token></Properties></Item><Item class="StarterPlayer" referent="RBXA0000000000000000000000000000025"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBXA0000000000000000000000000000026"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="ModuleScript" referent="RBXD974BC1BA64C5986A2F2763B79A1C7FF"><Properties><string name="Name">RobotPanel</string><ProtectedString name="Source"><![CDATA[-- The menu is usable before awakening Lumi, including the bandage action.
+]]></ProtectedString></Properties></Item></Item><Item class="StarterGui" referent="RBX09D41FDCEBC055D3848EDBC83A8C3D67"><Properties><string name="Name">StarterGui</string><token name="ScreenOrientation">2</token></Properties></Item><Item class="StarterPlayer" referent="RBXA0000000000000000000000000000025"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBXA0000000000000000000000000000026"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="ModuleScript" referent="RBXDB306C1D704353339E899AB6956F25A3"><Properties><string name="Name">CombatFeel</string><ProtectedString name="Source"><![CDATA[-- One local input can wait at the end of recovery. No victim, damage, origin
+-- or cooldown is ever sent by this controller.
+local Combat={}
+local buffer=.16
+local hex=Color3.fromHex
+local function now() return workspace:GetServerTimeNow() end
+
+function Combat.timing()
+    local t={ready=0,delay=1}
+    function t:clear()
+        self.queued,self.pending=nil,nil
+    end
+    function t:confirm(event)
+        self:clear()
+        if event.ready then
+            self.ready=event.ready
+            self.delay=event.delay or .45
+        end
+    end
+    function t:step(time,kind,press)
+        if not kind then self:clear() return false end
+        if self.pending and (self.pending.kind~=kind or time>self.pending.untilTime) then self.pending=nil end
+        if self.queued and (self.queued~=kind or time>self.ready+.12) then self.queued=nil end
+        if time<self.ready then
+            if press and self.ready-time<=buffer then self.queued=kind end
+            return false
+        end
+        if self.pending or not (press or self.queued) then return false end
+        self.queued=nil
+        self.pending={kind=kind,untilTime=time+.65}
+        return true
+    end
+    return t
+end
+
+function Combat.new(hud,el,text,player,field,art,movement,feedback,view,remote)
+    local self={time=Combat.timing(),sound=true,reduced=false}
+    local yellow,red,mint=hex("FFDC75"),hex("FF8069"),hex("70FFDB")
+    local players=game:GetService("Players")
+    local result=text(hud,"",0,0,218,26,15,yellow,true)
+    result.Name="CombatResult"
+    result.Visible=false
+    result.AnchorPoint=Vector2.new(.5,0)
+    result.Font=Enum.Font.GothamBold
+    result.TextStrokeColor3=hex("091429")
+    result.TextStrokeTransparency=.2
+    local edges={}
+    for i=1,4 do
+        local edge=el(hud,0,0,9,3,mint)
+        edge.Visible=false
+        edge.AnchorPoint=Vector2.new(.5,.5)
+        edge.Rotation=45+(i-1)*90
+        edges[i]=edge
+    end
+    local hurt=el(hud,0,0,0,0,nil)
+    hurt.Name="DamageTaken"
+    hurt.Visible=false
+    hurt.Size=UDim2.fromScale(1,1)
+    local border=Instance.new("UIStroke",hurt)
+    border.Color=red
+    border.Thickness=6
+    border.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+    local cursor,scanAt=nil,0
+    hud.Destroying:Connect(function() if cursor then cursor:Destroy() end end)
+    local function unmark()
+        if cursor then cursor.Adornee=nil cursor.Enabled=false end
+    end
+    function self:cancel()
+        self.time:clear()
+        unmark()
+    end
+    -- A small, occluded sight under a viable target. A hint only, evaluated at 12 Hz.
+    function self:sight(root,weapon)
+        if not players.GetPlayers or not root or weapon<0 then unmark() return end
+        if now()<scanAt then return end
+        scanAt=now()+1/12
+        local candidates={}
+        for _,other in ipairs(players:GetPlayers()) do
+            local ch=other.Character
+            if other==player or not ch then continue end
+            local part=ch:FindFirstChild("HumanoidRootPart")
+            local hum=ch:FindFirstChildOfClass("Humanoid")
+            if part and hum and hum.Health>0 and not ch:FindFirstChildOfClass("ForceField") then
+                table.insert(candidates,{root=part})
+            end
+        end
+        local selected=field.target(root,field.combat[weapon],candidates,function(part)
+            local params=RaycastParams.new()
+            params.FilterType=Enum.RaycastFilterType.Exclude
+            params.FilterDescendantsInstances={root.Parent}
+            params.RespectCanCollide=true
+            local ray=workspace:Raycast(root.Position,part.Position-root.Position,params)
+            return not ray or ray.Instance:IsDescendantOf(part.Parent)
+        end)
+        if not selected then unmark() return end
+        if not cursor then
+            cursor=Instance.new("BillboardGui")
+            cursor.Size=UDim2.fromOffset(64,24)
+            cursor.StudsOffsetWorldSpace=Vector3.new(0,-1.55,0)
+            cursor.Name="InReach"
+            cursor.AlwaysOnTop=false
+            cursor.Parent=player:FindFirstChildOfClass("PlayerGui")
+            for _,x in {18,34} do
+                local dash=el(cursor,x,9,12,3,yellow)
+                dash.Rotation=if x==18 then 32 else -32
+            end
+        end
+        cursor.Adornee=selected.root
+        cursor.Enabled=true
+    end
+    local function pose(char,uid,weapon)
+        if not char or self.reduced then return end
+        movement.attack(char,weapon)
+        art.swing(uid,weapon)
+    end
+    function self:tone(kind,weapon)
+        if self.sound then feedback.combat(kind,weapon) end
+    end
+    function self:input(kind,weapon,press)
+        if not self.time:step(now(),kind,press) then return end
+        remote:FireServer(if kind=="moon" then "lunarStrike" else "act")
+        pose(player.Character,player.UserId,weapon)
+        self:tone("swing",weapon)
+    end
+    local function flash(msg,tint,hit,taken)
+        result.Text,result.TextColor3=msg,tint
+        self.last=now()
+        self.mark=hit
+        if taken then self.hurtAt=self.last end
+        for _,e in ipairs(edges) do e.BackgroundColor3=tint end
+    end
+    function self:event(d)
+        if d.effect=="impact" then
+            local hit=(d.damage or 0)>0
+            flash(if hit then "−"..d.damage.." HP" elseif d.shield then "Khiên Lumi" else "Né thành công",
+                hit and red or mint,false,hit)
+            self:tone(hit and "hurt" or "dodge")
+            return
+        end
+        if d.effect=="miss" then
+            self.time:confirm(d)
+            flash("Hụt",hex("CDD9EC"),false,false)
+            return
+        end
+        if d.effect~="strike" then return end
+        local mine=d.actor==player.UserId
+        local victim=d.target==player.UserId
+        local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        if not mine and not victim and (not root or (root.Position-d.to).Magnitude>110) then return end
+        view.strike(d)
+        if not mine or (d.prompt and not self.time.pending) then
+            local who=if mine then player else players:GetPlayerByUserId(d.actor)
+            if who then pose(who.Character,d.actor,d.weapon) end
+        end
+        if mine then
+            self.time:confirm(d)
+            local msg=if d.weapon<0 then "Va chạm" elseif d.down then (d.lunar and "Hạ Vệ binh" or "Hạ gục")
+                elseif d.lunar then "Lõi −1" else "−"..d.damage.." HP"
+            flash(msg,if d.down then yellow else mint,true,false)
+            self:tone(d.down and "down" or "hit",d.weapon)
+        elseif victim then
+            flash(d.weapon<0 and "Rơi đồ" or "−"..d.damage.." HP",red,false,true)
+            self:tone("hurt")
+        end
+    end
+    function self:draw()
+        local dt=now()-(self.last or -10)
+        result.Visible=dt<.52
+        if result.Visible then
+            result.Position=UDim2.new(.5,0,.5,if self.reduced then 24 else 28+math.min(dt*22,8))
+            result.TextTransparency=math.clamp((dt-.34)/.18,0,1)
+            result.TextStrokeTransparency=.2+.8*result.TextTransparency
+        end
+        hurt.Visible=not self.reduced and self.hurtAt~=nil and now()-self.hurtAt<.26
+        if hurt.Visible then border.Transparency=.35+.65*(now()-self.hurtAt)/.26 end
+        local mark=self.mark and dt<.19 and not self.reduced
+        for i,e in ipairs(edges) do
+            e.Visible=mark==true
+            if mark then
+                local off=9+dt*25
+                e.Position=UDim2.new(.5,if i==1 or i==4 then off else -off,.5,if i<=2 then off else -off)
+                e.BackgroundTransparency=math.clamp((dt-.08)/.11,0,1)
+            end
+        end
+    end
+    return self
+end
+return Combat
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBXD974BC1BA64C5986A2F2763B79A1C7FF"><Properties><string name="Name">RobotPanel</string><ProtectedString name="Source"><![CDATA[-- The menu is usable before awakening Lumi, including the bandage action.
 return function(parent,el,text,btn,T,cfg,send,close,radar)
     local function round(o)
         Instance.new("UICorner",o).CornerRadius=UDim.new(0,11)
@@ -3393,6 +3656,21 @@ local function poseJoint(rig, key, delta, alpha)
     joint.C0 = joint.C0:Lerp(goal, alpha)
 end
 
+-- Blend a short weapon-specific upper-body motion over walking or running.
+-- No movement impulse, camera kick, or hit calculation occurs here.
+local attacks=setmetatable({},{__mode="k"})
+local poses={
+    [-1]={.09,.14,82,0,-8,70}, -- shove
+    [0]={.065,.15,88,-8,-6,20},
+    [1]={.14,.21,72,43,-32,22},
+    [2]={.12,.23,101,-5,16,32},
+    [3]={.095,.24,80,16,-21,85},
+    [4]={.075,.14,68,24,-17,12},
+}
+function M.attack(char,weapon)
+    if poses[weapon] then attacks[char]={pose=poses[weapon],start=os.clock()} end
+end
+
 local function animateCharacter(char, mode, speed, dt)
     local rig = inspectRig(char)
     if not rig then return end
@@ -3440,6 +3718,19 @@ local function animateCharacter(char, mode, speed, dt)
             poseJoint(rig, key, CFrame.identity, alpha)
         end
     end
+    local strike=attacks[char]
+    if not strike then return end
+    local t=os.clock()-strike.start
+    local p=strike.pose
+    if t>=p[1]+p[2] then attacks[char]=nil return end
+    if mode=="slide" or mode=="dash" then return end
+    local k=if t<p[1] then math.sin(t/p[1]*math.pi/2) else math.cos((t-p[1])/p[2]*math.pi/2)
+    local weight=k*(1-math.exp(-50*dt))
+    local rad=math.rad
+    poseJoint(rig,"waist",ang(rad(-6),rad(p[4]*.35),0),weight)
+    poseJoint(rig,"rShoulder",ang(rad(p[3]),rad(p[4]),rad(p[5])),weight)
+    poseJoint(rig,"rElbow",ang(rad(14),0,0),weight)
+    poseJoint(rig,"lShoulder",ang(rad(p[6]),0,rad(-10)),weight)
 end
 
 local function tint(part, value)
@@ -5099,6 +5390,32 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         at(zoomButton,right-172,y)
     end
 
+    -- Keep the time-to-impact and danger readout in sync with the player's
+    -- current position, including overlapping marks in a multiplayer wave.
+    local phaseBar=box(goal,52,47,245,3,T.slot,2)
+    phaseBar.Name="GuardianTimer"
+    local phaseFill=box(phaseBar,0,0,245,3,T.gold,2)
+    phaseBar.Visible=false
+    function self:guardian(x,pos,t,field)
+        if x.phase~="warn" and x.phase~="open" then return end
+        local warning=x.phase=="warn"
+        local danger=warning and field.inImpact(pos,x.marks)
+        local left=math.max(0,x.untilTime-t)
+        local fraction=math.clamp(left/(if warning then field.windup else field.exposure),0,1)
+        phaseFill.Size=UDim2.fromOffset(math.round(245*fraction),3)
+        phaseFill.BackgroundColor3=if danger then T.red elseif warning then T.gold else T.accent
+        local ticks=string.format("%.1fs",left)
+        if warning then
+            objective.Text=(if danger then "Né ngay!  " else "Đã ra ngoài  ")..ticks
+            risk.Text=if danger then "Vùng đỏ • "..(if x.shield then "Có khiên" elseif x.cooled then "10 HP" else "30 HP") else "Ngoài vùng đỏ"
+            risk.TextColor3=if danger then T.red else T.accent
+        else
+            objective.Text=if x.spent then "Đã đánh • "..ticks else "Lõi xanh • "..ticks
+            risk.Text="Mặt Trăng • PvE"
+            risk.TextColor3=cyan
+        end
+    end
+
     function self:render(s,cfg,now,inside,target,rootPart,touch,pin,canOpen,lumi)
         local used=0
         for _,it in ipairs(s.bag) do used+=it.w*it.h end
@@ -5152,6 +5469,8 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local dist=d and (" · "..math.ceil(d).." stud") or ""
         local open=if not canOpen then "Đi tới mặt trước rương" elseif touch then "Giữ nút Lục tìm" else "Giữ E để mở rương"
         track.Visible=mode=="gym"
+        fill.BackgroundColor3=T.accent
+        phaseBar.Visible=false
         for _,bar in ipairs(bars) do bar.Visible=not track.Visible and mode~="planet" and mode~="ship" end
         local detail
         if mode=="planet" then
@@ -5165,16 +5484,18 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             detail="Cổng về căn cứ luôn mở."
             if x.id==1 then
                 if x.phase=="warn" or x.phase=="open" then
-                    progress.Text=x.hp.." HP"
-                    hint.Text=x.verb..dist.." • "..left
+                    progress.Text=x.hp.."/"..x.total
+                    track.Visible=true
+                    phaseBar.Visible=true
+                    fill.Size=UDim2.fromOffset(math.round(245*x.hp/x.total),10)
+                    fill.BackgroundColor3=if x.phase=="warn" then T.red else cyan
+                    hint.Text=if x.spent and x.phase=="open" then "Chuẩn bị né đợt tiếp theo" else x.verb..dist
                     if x.phase=="warn" then
-                        objective.Text="Né vùng đỏ!"
-                        detail="Chạy ra ngoài vòng • Trụ giảm sát thương"
-                        risk.TextColor3=T.red
+                        detail=if x.cooled then "Đã làm mát • Giảm 30 → 10 HP" else "Tránh mọi vòng đỏ • Trụ giảm sát thương"
                     else
-                        objective.Text="Vệ binh • "..left
-                        detail="Mỗi người đánh một lần mỗi đợt."
+                        detail=if x.spent then "Mỗi người một đòn mỗi đợt" else "Hướng về lõi rồi đánh hoặc giữ E gần lõi"
                     end
+                    if rootPart then self:guardian(x,rootPart.Position,now,cfg.field) end
                 elseif x.phase=="rest" and not x.awards["1"] then
                     objective.Text="Vệ binh • "..left
                     hint.Text="Chờ khởi động lại"
@@ -6645,6 +6966,22 @@ function Feedback.silence()
     generation+=1
 end
 
+-- Local one-shots use the same packaged sound pair as the loot interface.
+-- No delayed repeats or shared volume state between sound instances in flight.
+local tones={
+    swing={click,1.16,.13}, hit={click,.76,.38}, hurt={click,.56,.46},
+    down={ping,1.42,.26}, dodge={ping,1.23,.13}, warning={ping,.7,.16},
+}
+function Feedback.combat(kind,weapon)
+    local cue=tones[kind]
+    if not cue then return end
+    local sound=cue[1]
+    local speed=if kind=="swing" and weapon==4 then 1.5 elseif kind=="swing" and weapon==1 then .88 else cue[2]
+    sound.PlaybackSpeed=speed
+    sound.Volume=cue[3]
+    sounds:PlayLocalSound(sound)
+end
+
 function Feedback.play(grade)
     local motif=motifs[grade]
     if not motif then return end
@@ -6805,6 +7142,7 @@ local function fade(part,seconds,goal)
 end
 
 local function line(a,b,width,color,seconds)
+    if (a-b).Magnitude<.01 then return end
     local p = neon(CFrame.lookAt((a+b)/2,b),v(width,width,(b-a).Magnitude),color)
     fade(p,seconds,{Size=v(.02,.02,p.Size.Z)})
 end
@@ -6820,6 +7158,7 @@ function View.strike(data)
     local action = Field.combat[data.weapon] or Field.outside
     local color = Color3.fromHex(action.color)
     local origin,target = data.from,data.to
+    if View.reduced then return end
     if data.weapon==1 or data.weapon==4 then
         local base = CFrame.lookAt(origin,target)
         local span = data.weapon==4 and 3 or 5
@@ -6829,13 +7168,77 @@ function View.strike(data)
             if last then line(last,point,data.weapon==4 and .14 or .18,color,.23) end
             last = point
         end
-    elseif data.weapon>=2 then
-        line(origin,target,.23,color,.3)
-        line(origin,target,.085,white,.15)
+    elseif data.weapon==2 then
+        line(origin,target,.22,color,.19)
+        local frame=CFrame.lookAt(target,origin)
+        for i=0,4 do
+            local tip=frame*CFrame.Angles(0,0,i*math.pi*.4)*v(0,1.5,-.65)
+            line(target,tip,.17,white,.27)
+        end
+    elseif data.weapon==3 then
+        line(origin,target,.11,color,.22)
+        line(target,target+(origin-target).Unit*math.min(3,(origin-target).Magnitude),.21,white,.1)
     else
         line(origin,target,.28,color,.14)
     end
-    pulse(target,color,4.5)
+    pulse(target,color,if data.down then 5.5 elseif data.weapon==4 then 2.1 else 3.2)
+    if data.down or data.lunar then
+        for i=0,7 do
+            local d=CFrame.Angles(0,i*math.pi/4,0)*v(0,if i%2==1 then 1.4 else .45,-2.8)
+            line(target+d*.3,target+d,.12,if data.down then amber else color,.26)
+        end
+    end
+end
+
+-- Only cosmetic parts move. The collidable feet, reactor, prompts and hit
+-- locations never follow the animation. Rebuild the cache after streaming.
+local machine,limbs,lastPhase
+function View.guardian(x,t)
+    if not x or x.id~=1 or View.reduced then
+        if limbs then
+            for p,cf in pairs(limbs) do if p.Parent then p.CFrame=cf end end
+            machine,limbs,lastPhase=nil,nil,nil
+        end
+        return
+    end
+    if not machine or not machine.Parent then
+        local map=workspace:FindFirstChild("LastCore")
+        local frontier=map and map:FindFirstChild("Frontier")
+        local model=frontier and frontier:FindFirstChild("Planet_1")
+        if not model or not model:FindFirstChild("Land") then return end
+        machine,limbs=model,{}
+        for _,p in ipairs(machine:GetChildren()) do
+            if p.Name=="Gauntlet" or p.Name=="Vent" or p.Name=="Elbow" then limbs[p]=p.CFrame end
+        end
+    end
+    if x.phase=="idle" and lastPhase=="idle" then return end
+    lastPhase=x.phase
+    local core=machine:FindFirstChild("Weak")
+    local prompt=core and core:FindFirstChild("Strike")
+    if prompt then prompt.Enabled=x.phase=="open" and not x.spent end
+    local left=(x.untilTime or t)-t
+    local lift,slam=0,0
+    if x.phase=="warn" then
+        lift=math.clamp((Field.windup-left)/.65,0,1)*math.clamp((left-.06)/.25,0,1)
+        slam=math.clamp((.22-left)/.22,0,1)^2
+    elseif x.phase=="open" then
+        slam=math.clamp(1-(Field.exposure-left)/.72,0,1)^2
+    elseif x.phase=="rest" then slam=.75 end
+    for part,base in pairs(limbs) do
+        if not part.Parent then limbs[part]=nil continue end
+        local elbow=part.Name=="Elbow"
+        local h=(if elbow then .45 else 1)
+        local pivot=CFrame.new(base.Position.X,23,base.Position.Z-3)
+        local swing=pivot*CFrame.Angles(-lift*h*1.08,0,0)*pivot:Inverse()
+        part.CFrame=swing*base+v(0,-6.6*h*slam,2.5*h*slam)
+    end
+end
+function View.impact(x)
+    if View.reduced or not x or not x.marks then return end
+    for _,spot in ipairs(x.marks) do
+        line(x.weak+v(0,23,0),spot,.34,amber,.16)
+        pulse(spot,amber,7)
+    end
 end
 
 -- The eight existing airlocks all cross the same circular PvP boundary.
@@ -7195,7 +7598,7 @@ function Art.reduceMotion(on)
 end
 
 -- Preserve the world pose when switching attachments. Only the cosmetic weld
--- moves. The authoritative attack, cooldown and durability have already resolved.
+-- moves. Local input may start the pose before the server confirms contact.
 local function carry(model,drawn,animate)
     local joint=model:FindFirstChild("Swing")
     local char=model.Parent
@@ -7431,53 +7834,94 @@ local flight=FlightHUD.new(ui,el,text,btn,{
 })
 local hud,index=flight.root,flight.index
 index.Visible=false
-local ready,actionDelay=0,1
-local function act()
-    if not st or active or input:GetFocusedTextBox() or workspace:GetServerTimeNow()<ready then return end
-    local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-    if root and cfg.field.safeMargin(root.Position)>=0 then return end
-    net:FireServer("act")
+local combat=require(script.Parent:WaitForChild("CombatFeel")).new(hud,el,text,plr,cfg.field,Art,Movement,Feedback,FieldView,net)
+local function combatContext(root)
+    if not st or active or guiService.MenuIsOpen or not root or st.key or st.stall or root.Anchored or (st.evac and st.evac.aboard)
+        or (st.circuit and st.circuit.started) or input:GetFocusedTextBox() then return end
+    local hum=plr.Character:FindFirstChildOfClass("Humanoid")
+    if hum and hum.Health<=0 then return end
+    local id=st.weapon or 0
+    local spec=cfg.weapons[id]
+    local left=spec and (st.durability and st.durability[tostring(id)] or spec[4]) or 0
+    local weapon=if spec and type(left)=="number" and left>0 then id else 0
+    local x=st.expedition
+    if x and x.id then
+        if x.id==1 and x.phase=="open" and not x.spent and x.untilTime>workspace:GetServerTimeNow() then
+            return "moon",weapon
+        end
+        return
+    end
+    if cfg.field.safeMargin(root.Position)>=0 then return "safe" end
+    if cfg.field.inCore(root.Position) then return "core"..weapon,weapon end
+    return "push",-1
 end
-local action=btn(hud,shortcut("Va chạm  [F]"),0,0,145,51,card,accent,act)
+local function act()
+    local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+    local kind,weapon=combatContext(root)
+    if not kind or kind=="safe" then return end
+    if kind=="moon" and not cfg.field.lunarAim(root.CFrame,st.expedition.weak,weapon) then return end
+    combat:input(kind,weapon,true)
+end
+local action=btn(hud,"Va chạm",0,0,145,51,card,accent,act)
 action.Name="FieldAction"
 action.Visible=false
 action.AnchorPoint=Vector2.new(1,.5)
 action.Position=UDim2.new(1,-22,.53,0)
 local actionScale=Instance.new("UIScale",action)
 Instance.new("UICorner",action).CornerRadius=UDim.new(0,14)
+local binding=text(action,"Chuột trái",0,26,145,15,11,dim,true)
+binding.Name="CombatBinding"
 local refill=el(action,10,43,125,4,accent)
 Instance.new("UICorner",refill).CornerRadius=UDim.new(0,2)
 local function updateAction()
     local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-    action.Visible=st~=nil and not active and root~=nil and not (st.evac and st.evac.aboard)
-        and not (st.expedition and st.expedition.id) and not (st.circuit and st.circuit.started)
-    if not action.Visible then return end
-    if cfg.field.safeMargin(root.Position)>=0 then
+    combat:draw()
+    if st and st.expedition and st.expedition.id==1 and root then flight:guardian(st.expedition,root.Position,workspace:GetServerTimeNow(),cfg.field) end
+    local kind,weapon=combatContext(root)
+    action.Visible=kind~=nil
+    if not kind then combat:cancel() return end
+    combat:sight(if kind~="moon" and kind~="safe" then root else nil,weapon)
+    binding.Visible=kind~="safe" and (input.MouseEnabled or not input.TouchEnabled)
+    binding.Text=if input.GamepadEnabled and not input.KeyboardEnabled and not input.MouseEnabled then "R2" else "Chuột trái"
+    local suffix=if binding.Visible then "\n" else ""
+    if kind=="safe" then
+        combat:cancel()
         action.Text="An toàn"
         action.TextColor3=accent
         action.BackgroundColor3=card
         refill.Size=UDim2.fromOffset(0,4)
         return
     end
+    local timing=combat.time
+    local t=workspace:GetServerTimeNow()
+    if kind=="moon" then
+        local x=st.expedition
+        local aimed,reason=cfg.field.lunarAim(root.CFrame,x.weak,weapon)
+        action.Text=reason..suffix
+        action.TextColor3=if aimed then accent else gold
+        action.BackgroundColor3=card
+        refill.BackgroundColor3=accent
+        refill.Size=UDim2.fromOffset(125*math.clamp((x.untilTime-t)/cfg.field.exposure,0,1),4)
+        return
+    end
+    combat:input(kind,weapon,false)
     local weaponId=st.weapon or 0
     local spec=cfg.weapons[weaponId]
-    local curDur=if spec and st.durability and type(st.durability[tostring(weaponId)])=="number"
-        then math.clamp(math.floor(st.durability[tostring(weaponId)]),0,spec[4])
-        elseif spec then spec[4] else 0
-    local broken=spec~=nil and curDur<=0
-    local inCore=cfg.field.inCore(root.Position)
-    local style=cfg.field.action(root.Position,weaponId,broken)
-    local remaining=math.max(0,ready-workspace:GetServerTimeNow())
-    local color=if broken and inCore then red else hex(style.color)
-    local suffix=input.TouchEnabled and "" or "   [F]"
-    local labelText=if broken and inCore then "Hỏng • Đấm"
-        elseif spec and inCore then style.label.." ("..curDur..")"
-        else style.label
-    action.Text=remaining>0 and string.format("%.1f s",remaining) or labelText..suffix
-    action.TextColor3=remaining>0 and dim or color
-    action.BackgroundColor3=style.damage>0 and hex("542431") or card
-    refill.BackgroundColor3=color
-    refill.Size=UDim2.fromOffset(125*math.clamp(1-remaining/actionDelay,0,1),4)
+    local broken=weapon==0 and spec~=nil
+    local style=cfg.field.combat[weapon] or cfg.field.outside
+    local remaining=math.max(0,timing.ready-t)
+    local color=if broken then red else hex(style.color)
+    local labelText=style.label
+    if broken then labelText="Hỏng • Đấm"
+    elseif weapon>0 then
+        local durability=st.durability and st.durability[tostring(weaponId)] or spec[4]
+        labelText=style.label.." ("..durability..")"
+    end
+    action.Text=(if timing.queued then "Chờ đòn kế" elseif remaining>0 then string.format("%.1f s",remaining) else labelText)..suffix
+    action.TextColor3=if timing.queued then gold elseif remaining>0 then dim else color
+    action.BackgroundColor3=if timing.pending then hex("39496C") elseif style.damage>0 then hex("542431") else card
+    refill.BackgroundColor3=if timing.queued then gold else color
+    refill.Size=UDim2.fromOffset(125*math.clamp(1-remaining/timing.delay,0,1),4)
 end
 local curtain=el(ui,0,0,0,0,hex("030C12"))
 curtain.Size=UDim2.fromScale(1,1)
@@ -7654,11 +8098,13 @@ local menu=Menu.new(panel,{
     price=function() perCell=not perCell render() end,
     sound=function()
         soundEnabled=not soundEnabled
+        combat.sound=soundEnabled
         if not soundEnabled then Feedback.silence() end
         render()
     end,
     motion=function()
         reduced=not reduced
+        combat.reduced=reduced
         Art.reduceMotion(reduced)
         FieldView.reduceMotion(reduced)
         Movement.reduceMotion(reduced)
@@ -8151,6 +8597,7 @@ stopSweep=function()
     table.clear(queue)
 end
 show=function(k)
+    combat:cancel()
     if st and st.evac and st.evac.aboard then return end
     board:hide()
     robot:hide()
@@ -8282,7 +8729,14 @@ input.InputBegan:Connect(function(ev,used)
         quick(mouse)
         return
     end
-    if not active and not used and (ev.KeyCode==Enum.KeyCode.F or ev.KeyCode==Enum.KeyCode.ButtonR2) then
+    if not active and not used and (ev.UserInputType==Enum.UserInputType.MouseButton1 or ev.KeyCode==Enum.KeyCode.ButtonR2) then
+        -- Mouse clicks consumed by a GUI never trigger a second field action.
+        -- Touch only attacks via the dedicated button, leaving camera gestures alone.
+        if ev.UserInputType==Enum.UserInputType.MouseButton1 and ev.Position then
+            for _,gui in ipairs(playerGui:GetGuiObjectsAtPosition(ev.Position.X,ev.Position.Y)) do
+                if gui:IsA("GuiButton") or gui:IsA("TextBox") or gui:IsA("ScrollingFrame") or gui.Active then return end
+            end
+        end
         act()
         return
     end
@@ -8358,6 +8812,7 @@ input.InputEnded:Connect(function(ev)
     cancelDrag()
 end)
 input.WindowFocusReleased:Connect(function()
+    combat:cancel()
     orbit:clear() stopSweep()
     cancelDrag()
 end)
@@ -8493,15 +8948,9 @@ local function update()
 end
 net.OnClientEvent:Connect(function(data)
     if data.effect then
-        if data.effect=="strike" then
-            FieldView.strike(data)
-            Art.swing(data.actor,data.weapon)
-        end
-        if not data.actor or data.actor==plr.UserId then
-            ready=data.ready
-            actionDelay=math.max(.01,ready-workspace:GetServerTimeNow())
-            say(data.msg)
-        end
+        if data.effect=="impact" then FieldView.impact(st and st.expedition) end
+        combat:event(data)
+        if data.msg and (not data.actor or data.actor==plr.UserId) then say(data.msg) end
         return
     end
     local reveal=active and tab=="loot" and not journal.overlay.Visible and not menu.overlay.Visible and not modal.Visible and Feedback.discovery(st,data)
@@ -8536,6 +8985,10 @@ net.OnClientEvent:Connect(function(data)
         if c.started and active then close(false) end
         Movement.setFitness(c)
     end
+    if data.event=="death" or data.event=="end" then combat:cancel() end
+    if data.expedition and data.expedition.id==1 and data.expedition.phase~="open" then combat:cancel() end
+    if data.expedition and data.expedition.phase=="warn" and (not st or not st.expedition
+        or st.expedition.untilTime~=data.expedition.untilTime) then combat:tone("warning") end
     local firstLight=st and not st.baseLit and data.baseLit and data.bot
     if st and st.expedition and data.expedition and st.expedition.id~=data.expedition.id then
         flight.choice=nil
@@ -8603,6 +9056,7 @@ local companion
 game:GetService("RunService").RenderStepped:Connect(function(dt)
     local mov=if Movement.bound then Movement.getState() else Movement.step(dt)
     moveBelt()
+    FieldView.guardian(st and st.expedition,workspace:GetServerTimeNow())
     if st and st.bot and st.bot.level>0 then
         if not companion then companion=require(script.Parent:WaitForChild("Companion")).new(plr) end
         companion:step(st,cfg,dt,reduced,active)

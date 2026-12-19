@@ -1,5 +1,6 @@
 -- Playable route through the actual place prompts and server, with simulated players.
 local server=require("./server")
+local rb=require("@lune/roblox")
 local function use(p,part)
     p.root.Position=part.Position
     part.prompt.Triggered.dispatch(p)
@@ -40,6 +41,9 @@ for _,n in {1,2,4,8} do
     for i=1,3 do use(a,moon["Node"..i]) end
     local health=3+2*(n-1)
     assert(a.state.expedition.hp==health and a.state.expedition.phase=="warn")
+    assert(#a.state.expedition.marks==n and not moon.Weak.Strike.Enabled)
+    s:request(a,"lunarStrike",{damage=1e6})
+    assert(a.state.expedition.hp==health)
     while health>0 do
         if n>1 then use(team[2],moon.Support) end
         for i=1,3 do
@@ -54,11 +58,28 @@ for _,n in {1,2,4,8} do
             end
         end
         s:step(s.time+3.6)
-        assert(a.state.expedition.phase=="open")
+        assert(a.state.expedition.phase=="open" and moon.Weak.Strike.Enabled)
+        assert(a.fx.effect=="impact" and not a.fx.damage)
+        assert(not a.state.expedition.marks)
         for i=1,math.max(1,n-1) do
             if health==0 then break end
-            use(team[i],moon.Weak)
-            use(team[i],moon.Weak)
+            local player=team[i]
+            if i==1 then
+                local target=moon.Weak.Position
+                local function aim(z,back)
+                    local pos=target+rb.Vector3.new(0,0,z)
+                    player.root.Position=pos
+                    player.root.CFrame=rb.CFrame.lookAt(pos,if back then pos*2-target else target)
+                    s:step(s.time+.08)
+                    s:request(player,"lunarStrike",{damage=999,weapon=3})
+                end
+                aim(50,false)
+                aim(6,true)
+                assert(a.state.expedition.hp==health)
+                aim(6,false)
+                assert(a.state.expedition.hp==health-1 and player.fx.lunar and player.fx.damage==1)
+            else use(player,moon.Weak) end
+            use(player,moon.Weak)
             health-=1
             assert(a.state.expedition.hp==health)
         end
@@ -96,4 +117,23 @@ for _,n in {1,2,4,8} do
     end
     assert(not a.state.expedition.id and a.state.cash==s.gear.jobs[2].reward)
     print("PASS: expedition, party",n)
+end
+
+do
+    local s=server(false)
+    local p=s:join(111)
+    local moon=s.ports.Planet_1
+    depart(s,p)
+    for i=1,3 do use(p,moon["Node"..i]) end
+    local mark=p.state.expedition.marks[1]
+    assert(s.field.inImpact(mark+rb.Vector3.new(16,50,0),{mark}))
+    assert(not s.field.inImpact(mark+rb.Vector3.new(16.1,0,0),{mark}))
+    s:step(s.time+3.51)
+    assert(p.Character.Humanoid.Health==70 and p.fx.damage==30)
+    s:step(s.time+8.01)
+    use(p,moon.Support)
+    p.root.Position=p.state.expedition.danger
+    s:step(s.time+3.51)
+    assert(p.Character.Humanoid.Health==60 and p.fx.damage==10)
+    print("PASS: impact radius, full and cooled damage")
 end

@@ -44,6 +44,27 @@ function Field.action(position, weapon, broken)
     return Field.combat[weapon] or Field.combat[0]
 end
 
+-- Both the warning overlay and the simulation use the same horizontal footprint.
+Field.impactRadius=16
+Field.windup=3.5
+Field.exposure=8
+function Field.inImpact(point,marks)
+    for _,v in ipairs(marks or {}) do
+        if (point.X-v.X)^2+(point.Z-v.Z)^2<=Field.impactRadius^2 then return true end
+    end
+    return false
+end
+
+-- In the arena every loadout retains the original close-range interaction.
+function Field.lunarAim(cf,point,weapon)
+    local delta=point-cf.Position
+    local style=Field.combat[weapon] or Field.combat[0]
+    local range=math.max(8,style.range)
+    if delta.Magnitude>range then return false,"Tiến gần • "..range.." stud" end
+    if delta.Magnitude>1 and cf.LookVector:Dot(delta.Unit)<style.aim then return false,"Quay về lõi xanh" end
+    return true,"Đánh lõi"
+end
+
 -- Pick the nearest visible player in front, never across the boundary.
 function Field.target(root, action, candidates, visible)
     if Field.safeMargin(root.Position)>=0 then return nil end

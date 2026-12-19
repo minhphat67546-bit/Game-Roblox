@@ -391,6 +391,32 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         at(zoomButton,right-172,y)
     end
 
+    -- Keep the time-to-impact and danger readout in sync with the player's
+    -- current position, including overlapping marks in a multiplayer wave.
+    local phaseBar=box(goal,52,47,245,3,T.slot,2)
+    phaseBar.Name="GuardianTimer"
+    local phaseFill=box(phaseBar,0,0,245,3,T.gold,2)
+    phaseBar.Visible=false
+    function self:guardian(x,pos,t,field)
+        if x.phase~="warn" and x.phase~="open" then return end
+        local warning=x.phase=="warn"
+        local danger=warning and field.inImpact(pos,x.marks)
+        local left=math.max(0,x.untilTime-t)
+        local fraction=math.clamp(left/(if warning then field.windup else field.exposure),0,1)
+        phaseFill.Size=UDim2.fromOffset(math.round(245*fraction),3)
+        phaseFill.BackgroundColor3=if danger then T.red elseif warning then T.gold else T.accent
+        local ticks=string.format("%.1fs",left)
+        if warning then
+            objective.Text=(if danger then "Né ngay!  " else "Đã ra ngoài  ")..ticks
+            risk.Text=if danger then "Vùng đỏ • "..(if x.shield then "Có khiên" elseif x.cooled then "10 HP" else "30 HP") else "Ngoài vùng đỏ"
+            risk.TextColor3=if danger then T.red else T.accent
+        else
+            objective.Text=if x.spent then "Đã đánh • "..ticks else "Lõi xanh • "..ticks
+            risk.Text="Mặt Trăng • PvE"
+            risk.TextColor3=cyan
+        end
+    end
+
     function self:render(s,cfg,now,inside,target,rootPart,touch,pin,canOpen,lumi)
         local used=0
         for _,it in ipairs(s.bag) do used+=it.w*it.h end
@@ -444,6 +470,8 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local dist=d and (" · "..math.ceil(d).." stud") or ""
         local open=if not canOpen then "Đi tới mặt trước rương" elseif touch then "Giữ nút Lục tìm" else "Giữ E để mở rương"
         track.Visible=mode=="gym"
+        fill.BackgroundColor3=T.accent
+        phaseBar.Visible=false
         for _,bar in ipairs(bars) do bar.Visible=not track.Visible and mode~="planet" and mode~="ship" end
         local detail
         if mode=="planet" then
@@ -457,16 +485,18 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             detail="Cổng về căn cứ luôn mở."
             if x.id==1 then
                 if x.phase=="warn" or x.phase=="open" then
-                    progress.Text=x.hp.." HP"
-                    hint.Text=x.verb..dist.." • "..left
+                    progress.Text=x.hp.."/"..x.total
+                    track.Visible=true
+                    phaseBar.Visible=true
+                    fill.Size=UDim2.fromOffset(math.round(245*x.hp/x.total),10)
+                    fill.BackgroundColor3=if x.phase=="warn" then T.red else cyan
+                    hint.Text=if x.spent and x.phase=="open" then "Chuẩn bị né đợt tiếp theo" else x.verb..dist
                     if x.phase=="warn" then
-                        objective.Text="Né vùng đỏ!"
-                        detail="Chạy ra ngoài vòng • Trụ giảm sát thương"
-                        risk.TextColor3=T.red
+                        detail=if x.cooled then "Đã làm mát • Giảm 30 → 10 HP" else "Tránh mọi vòng đỏ • Trụ giảm sát thương"
                     else
-                        objective.Text="Vệ binh • "..left
-                        detail="Mỗi người đánh một lần mỗi đợt."
+                        detail=if x.spent then "Mỗi người một đòn mỗi đợt" else "Hướng về lõi rồi đánh hoặc giữ E gần lõi"
                     end
+                    if rootPart then self:guardian(x,rootPart.Position,now,cfg.field) end
                 elseif x.phase=="rest" and not x.awards["1"] then
                     objective.Text="Vệ binh • "..left
                     hint.Text="Chờ khởi động lại"

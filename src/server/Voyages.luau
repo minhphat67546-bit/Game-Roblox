@@ -14,7 +14,7 @@ local function number(ps)
     return n
 end
 
-return function(profiles,homes,alive,near,send)
+return function(profiles,homes,alive,near,send,net,activeWeapon)
     local self={}
     local areas,ports={},{}
     local boss={phase="idle",nodes={},hp=0,shielded={}}
@@ -23,11 +23,13 @@ return function(profiles,homes,alive,near,send)
     local function broadcast(msg)
         for user,p in pairs(profiles) do if p.world==1 then send(user,msg) end end
     end
-    local function clearMark(p)
-        if p.mark then p.mark:Destroy() p.mark=nil end
+    local function clearRings()
+        for _,ring in ipairs(boss.rings or {}) do ring:Destroy() end
+        boss.rings,boss.marks=nil,nil
+        for _,p in pairs(profiles) do p.mark=nil end
     end
     function self:leave(p)
-        clearMark(p)
+        p.mark=nil
         if p.force then p.force:Destroy() p.anchor:Destroy() end
         p.force,p.anchor,p.world,p.progress,p.heat,p.deadline=nil,nil,nil,nil,nil,nil
         p.hit,p.helped,p.contributed=nil,nil,nil
@@ -80,12 +82,17 @@ return function(profiles,homes,alive,near,send)
         local function target(part,verb) s.position=part.Position s.verb=verb end
         if id==1 then
             s.phase=boss.phase
+            s.spent=p.hit==true
+            s.cooled=boss.cooled
+            s.shield=p.bot.level>=3 and not boss.shielded[p.uid]
+            s.marks=boss.marks
+            s.weak=area.Weak.Position
             s.untilTime=boss.untilTime
             s.hp=boss.hp
             s.total=boss.total
             s.count=number(boss.nodes)
             if boss.phase=="warn" then
-                s.danger=p.mark and p.mark.Position
+                s.danger=p.mark
                 target(area.Support,"Làm mát")
             elseif boss.phase=="open" then
                 target(area.Weak,if p.hit then "Chờ đợt sau" else "Đánh lõi xanh")
@@ -118,9 +125,12 @@ return function(profiles,homes,alive,near,send)
         local area=areas[1]
         area.Weak.Color=Color3.fromHex(code)
         area.Eye.Color=area.Weak.Color
+        area.Weak.Strike.Enabled=boss.phase=="open"
+        area.Weak.Strike.ObjectText="Vệ binh • Lõi xanh"
     end
     local function warnWave()
-        boss.phase,boss.untilTime,boss.cooled="warn",now()+3.5,false
+        boss.phase,boss.untilTime,boss.cooled="warn",now()+Field.windup,false
+        boss.rings,boss.marks={},{}
         color("FF654F")
         for user,p in pairs(profiles) do
             local root=alive(user)
@@ -130,22 +140,24 @@ return function(profiles,homes,alive,near,send)
             ring.Name="Impact"
             ring.Anchored,ring.CanCollide,ring.CanQuery,ring.CanTouch=true,false,false,false
             ring.Shape=Enum.PartType.Cylinder
-            ring.Size=V(.12,32,32)
+            ring.Size=V(.12,Field.impactRadius*2,Field.impactRadius*2)
             ring.Material=Enum.Material.Neon
             ring.Color=Color3.fromHex("FF5436")
             ring.Transparency=.48
             ring.CFrame=CFrame.new(root.Position.X,.54,root.Position.Z)*CFrame.Angles(0,0,math.pi/2)
             ring.Parent=areas[1]
-            p.mark=ring
+            p.mark=ring.Position
+            table.insert(boss.rings,ring)
+            table.insert(boss.marks,p.mark)
         end
         broadcast("Tránh vùng đỏ! Trụ hai bên giảm sát thương.")
     end
     local function reset()
+        clearRings()
         boss={phase="idle",nodes={},hp=0,shielded={}}
         color("FF7658")
         for _,p in pairs(profiles) do
             if p.world==1 then
-                clearMark(p)
                 p.contributed,p.hit,p.helped=nil,nil,nil
             end
         end
@@ -180,27 +192,29 @@ return function(profiles,homes,alive,near,send)
         if not boss.untilTime or t<boss.untilTime then return end
         if boss.phase=="open" then warnWave()
         elseif boss.phase=="warn" then
-            boss.phase,boss.untilTime="open",t+8
+            boss.phase,boss.untilTime="open",t+Field.exposure
             color("55FFD1")
             for user,p in pairs(profiles) do
                 local root=alive(user)
                 if not root or p.world~=1 then continue end
-                local struck=false
-                for _,ring in ipairs(areas[1]:GetChildren()) do
-                    if ring.Name=="Impact" and distance(root.Position,ring.Position)<=16 then struck=true break end
-                end
+                local struck=Field.inImpact(root.Position,boss.marks)
+                local result={effect="impact",to=root.Position,origin=areas[1].Eye.Position}
                 -- Dodge credit requires clearing every marked impact, including team-mates' circles.
                 if p.mark and not struck then p.contributed=true end
                 if struck then
                     if p.bot.level>=3 and not boss.shielded[p.uid] then
                         boss.shielded[p.uid]=true
-                        send(user,"Khiên Lumi đã đỡ đòn.")
+                        result.shield=true
                     else
-                        p.character:FindFirstChildOfClass("Humanoid"):TakeDamage(boss.cooled and 10 or 30)
+                        local hum=p.character:FindFirstChildOfClass("Humanoid")
+                        local hp=hum.Health
+                        hum:TakeDamage(boss.cooled and 10 or 30)
+                        result.damage=math.max(0,math.ceil(hp-hum.Health))
                     end
                 end
+                if struck or p.mark then net:FireClient(user,result) end
             end
-            for _,p in pairs(profiles) do clearMark(p) end
+            clearRings()
             broadcast("Lõi xanh mở 8 giây • Tiến vào giữa để đánh!")
         elseif boss.phase=="rest" then
             reset()
@@ -236,6 +250,52 @@ return function(profiles,homes,alive,near,send)
         else send(user,"Tiến độ "..number(p.progress).."/3") end
     end
 
+    -- Prompt and primary action share a single, server-owned hit per opening.
+    -- Never treat an arena shot as a PvP attack or a durability purchase.
+    function self:attack(user,prompt)
+        local p=profiles[user]
+        if not p or p.world~=1 or p.dead or p.exiting or p.redeeming or p.aboard or p.training or p.search or p.stall then return end
+        self:step()
+        local root=alive(user)
+        if not root or root.Parent~=p.character or root.Anchored or p.world~=1 or boss.phase~="open" or p.hit then return end
+        local weak=areas[1].Weak
+        local weapon=activeWeapon(p)
+        if prompt then
+            if not near(user,weak,8) then return end
+        else
+            local ok,reason=Field.lunarAim(root.CFrame,weak.Position,weapon)
+            if not ok then send(user,reason) return end
+        end
+        local params=RaycastParams.new()
+        params.FilterType=Enum.RaycastFilterType.Exclude
+        params.RespectCanCollide=true
+        local ignore={}
+        for _,member in pairs(profiles) do
+            if member.world==1 and member.character then table.insert(ignore,member.character) end
+        end
+        params.FilterDescendantsInstances=ignore
+        if workspace:Raycast(root.Position,weak.Position-root.Position,params) then
+            send(user,"Lõi bị chắn • Vòng ra trước Vệ binh")
+            return
+        end
+        p.hit,p.contributed=true,true
+        boss.hp-=1
+        local down=boss.hp<=0
+        local hit={effect="strike",actor=user.UserId,weapon=weapon,from=root.Position,to=weak.Position,
+            damage=1,lunar=true,down=down,prompt=prompt}
+        for other,q in pairs(profiles) do
+            if q.world==1 then net:FireClient(other,hit) end
+        end
+        if down then
+            boss.phase,boss.untilTime="rest",now()+30
+            boss.nodes={}
+            color("6BA7FF")
+            for _,member in pairs(profiles) do
+                if member.world==1 and member.contributed then earn(member,1) end
+            end
+            broadcast("Đã thắng! Tinh thể Trăng mở màu Bạc Trăng cho Lumi.")
+        else broadcast() end
+    end
     function self:mount(model)
         local unit=model.Name:match("^Launch_([A-H])$")
         local id=tonumber(model.Name:sub(-1))
@@ -244,6 +304,7 @@ return function(profiles,homes,alive,near,send)
             model.Preview:Destroy()
         end
         if unit then ports[unit]=model.Lift else areas[id]=model end
+        if id==1 then color("FF7658") end
         for _,obj in ipairs(model:GetDescendants()) do
             if not obj:IsA("ProximityPrompt") then continue end
             local part=obj.Parent
@@ -273,19 +334,8 @@ return function(profiles,homes,alive,near,send)
                 elseif obj.Name=="Explore" then explore(user,p,id,tonumber(part.Name:sub(-1)))
                 elseif obj.Name=="Assist" and boss.phase=="warn" and not p.helped then
                     boss.cooled,p.helped,p.contributed=true,true,true
-                    send(user,"Đã làm mát • Cả đội giảm sát thương đợt này.")
-                elseif obj.Name=="Strike" and boss.phase=="open" and not p.hit then
-                    p.hit,p.contributed=true,true
-                    boss.hp-=1
-                    if boss.hp<=0 then
-                        boss.phase,boss.untilTime="rest",now()+30
-                        boss.nodes={}
-                        color("6BA7FF")
-                        for _,member in pairs(profiles) do
-                            if member.world==1 and member.contributed then earn(member,1) end
-                        end
-                        broadcast("Đã thắng! Tinh thể Trăng mở màu Bạc Trăng cho Lumi.")
-                    else broadcast("Vệ binh còn "..boss.hp.." năng lượng.") end
+                    broadcast("Đã làm mát • Cả đội giảm sát thương đợt này.")
+                elseif obj.Name=="Strike" then self:attack(user,true)
                 else send(user,"Tránh vòng đỏ, làm mát khi cảnh báo hoặc đánh lõi khi xanh.") end
             end)
         end

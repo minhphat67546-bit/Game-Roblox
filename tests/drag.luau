@@ -20,7 +20,7 @@ local function new(class,parent)
         ClearAllChildren=function() end,Destroy=function() end}
     return setmetatable(obj,{__newindex=function(self,k,v)
         rawset(self,k,v)
-        if k=="Text" and v=="Va chạm  [F]" then actionButton=self end
+        if k=="Name" and v=="FieldAction" then actionButton=self end
         if k=="ZIndex" and v==40 then ghost=self end
         if k=="ZIndex" and v==42 then floating=self end
         if k=="Parent" and class=="Frame" and self.Size and self.Size.X.Offset==354 then
@@ -42,7 +42,8 @@ end}
 local rs=mock({Gear={conditionInfo=function(cond) assert(cond==100) return {label="Nguyên vẹn"} end,weapons={[2]={"Trượng băng",8100,15,35}},byIcon={},chapters={},collection={},field=require("../src/shared/Field"),colors={"ffffff"},grades={"Thường"},displayId=function() end},
     SlotGrid=require("../src/shared/SlotGrid"),LastCoreEvents=net})
 local input={GetFocusedTextBox=function()return nil end,InputBegan=signal(), InputChanged=signal(),InputEnded=signal(),WindowFocusReleased=signal()}
-local world=mock({GetServerTimeNow=function() return 101 end,LastCore={GetDescendants=function()return {}end,DescendantAdded=signal()},
+local clock=101
+local world=mock({GetServerTimeNow=function() return clock end,LastCore={GetDescendants=function()return {}end,DescendantAdded=signal()},
     LastCoreDrops={GetChildren=function()return {}end,ChildAdded=signal()}})
 local services={Players={LocalPlayer=mock({PlayerGui=new("PlayerGui")})},ReplicatedStorage=rs,UserInputService=input,
     ProximityPromptService={},GuiService={GetGuiInset=function()return r.Vector2.new(0,36),r.Vector2.zero end},RunService={RenderStepped=signal()}}
@@ -51,7 +52,7 @@ env.Instance={new=new}
 env.game={GetService=function(_,k) return services[k] end}
 env.require=function(m) return m end
 env.workspace=world
-env.script={Parent=mock({JobBoard=luau.load(fs.readFile("src/client/JobBoard.luau"),{environment=env})(),RobotPanel=luau.load(fs.readFile("src/client/RobotPanel.luau"),{environment=env})(),Movement=luau.load(fs.readFile("src/client/Movement.luau"),{environment=env})(),TradeUI=luau.load(fs.readFile("src/client/TradeUI.luau"),{environment=env})(),PackStyle=luau.load(fs.readFile("src/client/PackStyle.luau"),{environment=env})(),FlightHUD=luau.load(fs.readFile("src/client/FlightHUD.luau"),{environment=env})(),PackMenu=luau.load(fs.readFile("src/client/PackMenu.luau"),{environment=env})(),PackLayout=luau.load(fs.readFile("src/client/PackLayout.luau"),{environment=env})(),Journal=luau.load(fs.readFile("src/client/Journal.luau"),{environment=env})(),Inspection=require("../src/client/Inspection"),LootFeedback={pickup=function()end,discovery=function()end,silence=function()end},FieldView={reduceMotion=function()end,weather=function()end,award=function()end},ItemModels={reduceMotion=function()end,thumbnail=function()return true end}})}
+env.script={Parent=mock({CombatFeel=luau.load(fs.readFile("src/client/CombatFeel.luau"),{environment=env})(),JobBoard=luau.load(fs.readFile("src/client/JobBoard.luau"),{environment=env})(),RobotPanel=luau.load(fs.readFile("src/client/RobotPanel.luau"),{environment=env})(),Movement=luau.load(fs.readFile("src/client/Movement.luau"),{environment=env})(),TradeUI=luau.load(fs.readFile("src/client/TradeUI.luau"),{environment=env})(),PackStyle=luau.load(fs.readFile("src/client/PackStyle.luau"),{environment=env})(),FlightHUD=luau.load(fs.readFile("src/client/FlightHUD.luau"),{environment=env})(),PackMenu=luau.load(fs.readFile("src/client/PackMenu.luau"),{environment=env})(),PackLayout=luau.load(fs.readFile("src/client/PackLayout.luau"),{environment=env})(),Journal=luau.load(fs.readFile("src/client/Journal.luau"),{environment=env})(),Inspection=require("../src/client/Inspection"),LootFeedback={combat=function()end,pickup=function()end,discovery=function()end,silence=function()end},FieldView={reduceMotion=function()end,weather=function()end,guardian=function()end,award=function()end},ItemModels={swing=function()end,reduceMotion=function()end,thumbnail=function()return true end}})}
 env.task={spawn=function()end}
 local source=fs.readFile("src/client/LootHUD.client.luau")
 luau.load(source,{environment=env,debugName="LootHUD"})()
@@ -128,14 +129,21 @@ assert(net.cmd.quick and net.cmd.i==1 and net.seq==2)
 print("PASS: rapid E sweep waits for server and resolves shifted indices")
 
 
--- Pressing F while looting must not attack another player. Combat packets
+-- Clicking while looting must not attack another player. Combat packets
 -- must neither replace the inventory state nor interrupt pending transfers.
-local key={KeyCode=E.KeyCode.F,UserInputType=E.UserInputType.Keyboard}
+local key={UserInputType=E.UserInputType.MouseButton1,Position=r.Vector3.new(-100,-100,0)}
 input.InputBegan.fire(key,false)
 assert(net.op=="move")
 input.InputBegan.fire({KeyCode=E.KeyCode.B},false)
 assert(net.op=="close")
+state.key=nil
+state.event="end"
+net.OnClientEvent.fire(state)
 local localPlayer=services.Players.LocalPlayer
+local overGui=false
+function localPlayer.PlayerGui:GetGuiObjectsAtPosition()
+    return if overGui then {{IsA=function(_,kind)return kind=="GuiButton" end}} else {}
+end
 localPlayer.UserId=7
 local root={Position=r.Vector3.new(0,2,121)}
 localPlayer.Character=mock({HumanoidRootPart=root})
@@ -143,20 +151,60 @@ localPlayer.Character.FindFirstChild=localPlayer.Character.WaitForChild
 localPlayer.Character.FindFirstChildOfClass=function() return nil end
 local draw=services.RunService.RenderStepped.fire
 draw(.016)
-assert(actionButton.Visible and actionButton.Text=="Va chạm   [F]")
+assert(actionButton.Visible and actionButton.Text=="Va chạm\n")
+net.op=nil
+input.InputBegan.fire({KeyCode=E.KeyCode.F,UserInputType=E.UserInputType.Keyboard},false)
+input.InputBegan.fire(key,true)
+overGui=true
+input.InputBegan.fire(key,false)
+overGui=false
+input.InputBegan.fire({UserInputType=E.UserInputType.Touch},false)
+input.GetFocusedTextBox=function()return {} end
+input.InputBegan.fire(key,false)
+input.GetFocusedTextBox=function()return nil end
+assert(net.op==nil)
 input.InputBegan.fire(key,false)
 assert(net.op=="act")
 net.op=nil
 state.weapon=2
 root.Position=r.Vector3.new(0,2,119)
 draw(.016)
-assert(actionButton.Text=="Trượng băng (35)   [F]")
+assert(actionButton.Text=="Trượng băng (35)\n")
 actionButton.Activated.fire()
 assert(net.op=="act")
 net.op=nil
 net.OnClientEvent.fire({effect="miss",ready=101.4,msg="Miss"})
 draw(.016)
-assert(actionButton.Text=="0.4 s")
+assert(actionButton.Text=="0.4 s\n")
 input.InputBegan.fire(key,false)
 assert(net.op==nil)
-print("PASS: inventory input isolation, zone-based button, F, tap and cooldown")
+clock=101.31
+input.InputBegan.fire(key,false)
+input.InputBegan.fire(key,false)
+assert(not net.op)
+clock=101.41
+draw(.016)
+assert(net.op=="act")
+net.op=nil
+draw(.016)
+assert(not net.op)
+clock=103
+draw(.016)
+input.InputBegan.fire({KeyCode=E.KeyCode.ButtonR2},false)
+assert(net.op=="act")
+print("PASS: mouse, R2, touch button, inventory, processed UI, focus, removed F, recovery buffer")
+
+-- A buffered attack must not cross a boundary or wait through an inventory.
+local timing=env.script.Parent.CombatFeel.timing()
+timing:confirm({ready=8,delay=.85})
+assert(not timing:step(7.75,"core1",true) and not timing.queued)
+assert(not timing:step(7.95,"core1",true) and timing.queued)
+assert(not timing:step(8.01,"push",false) and not timing.queued)
+timing:confirm({ready=10})
+timing:step(9.9,"core1",true)
+timing:clear()
+assert(not timing:step(10,"core1",false))
+timing:confirm({ready=12})
+timing:step(11.95,"core1",true)
+assert(not timing:step(12.5,"core1",false))
+print("PASS: buffer cancels after zone change, menu open or stale frame")

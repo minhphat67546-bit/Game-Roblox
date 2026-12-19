@@ -132,7 +132,7 @@ local function all(except,msg)
     for plr in pairs(profiles) do if plr~=except then send(plr,msg) end end
 end
 shuttle=Shuttle(profiles,homes,alive,near,all,function(_,p,event) observe(p,event) end)
-voyages=Voyages(profiles,homes,alive,near,send)
+voyages=Voyages(profiles,homes,alive,near,send,net,Loot.activeWeapon)
 local function makeDrop(drop,position,owner)
     local event=drop.kind and Field.events[drop.kind]
     local color=event and Color3.fromHex(event.color) or Color3.fromRGB(255,175,76)
@@ -446,6 +446,7 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     p.request=t
     if not alive(plr) then send(plr,"Hãy đợi hồi sinh.") return end
     if p.training or p.dead then return end
+    if op=="lunarStrike" then voyages:attack(plr,false) return end
     if p.world and op~="robot" and op~="move" and op~="sort" and op~="auto" and op~="lock" then return end
     if op=="act" then act(plr) return end
     if op=="sample" or op=="skip" or op=="hour" then observe(p,"Assisted") end

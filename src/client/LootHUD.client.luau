@@ -101,53 +101,94 @@ local flight=FlightHUD.new(ui,el,text,btn,{
 })
 local hud,index=flight.root,flight.index
 index.Visible=false
-local ready,actionDelay=0,1
-local function act()
-    if not st or active or input:GetFocusedTextBox() or workspace:GetServerTimeNow()<ready then return end
-    local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-    if root and cfg.field.safeMargin(root.Position)>=0 then return end
-    net:FireServer("act")
+local combat=require(script.Parent:WaitForChild("CombatFeel")).new(hud,el,text,plr,cfg.field,Art,Movement,Feedback,FieldView,net)
+local function combatContext(root)
+    if not st or active or guiService.MenuIsOpen or not root or st.key or st.stall or root.Anchored or (st.evac and st.evac.aboard)
+        or (st.circuit and st.circuit.started) or input:GetFocusedTextBox() then return end
+    local hum=plr.Character:FindFirstChildOfClass("Humanoid")
+    if hum and hum.Health<=0 then return end
+    local id=st.weapon or 0
+    local spec=cfg.weapons[id]
+    local left=spec and (st.durability and st.durability[tostring(id)] or spec[4]) or 0
+    local weapon=if spec and type(left)=="number" and left>0 then id else 0
+    local x=st.expedition
+    if x and x.id then
+        if x.id==1 and x.phase=="open" and not x.spent and x.untilTime>workspace:GetServerTimeNow() then
+            return "moon",weapon
+        end
+        return
+    end
+    if cfg.field.safeMargin(root.Position)>=0 then return "safe" end
+    if cfg.field.inCore(root.Position) then return "core"..weapon,weapon end
+    return "push",-1
 end
-local action=btn(hud,shortcut("Va chạm  [F]"),0,0,145,51,card,accent,act)
+local function act()
+    local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+    local kind,weapon=combatContext(root)
+    if not kind or kind=="safe" then return end
+    if kind=="moon" and not cfg.field.lunarAim(root.CFrame,st.expedition.weak,weapon) then return end
+    combat:input(kind,weapon,true)
+end
+local action=btn(hud,"Va chạm",0,0,145,51,card,accent,act)
 action.Name="FieldAction"
 action.Visible=false
 action.AnchorPoint=Vector2.new(1,.5)
 action.Position=UDim2.new(1,-22,.53,0)
 local actionScale=Instance.new("UIScale",action)
 Instance.new("UICorner",action).CornerRadius=UDim.new(0,14)
+local binding=text(action,"Chuột trái",0,26,145,15,11,dim,true)
+binding.Name="CombatBinding"
 local refill=el(action,10,43,125,4,accent)
 Instance.new("UICorner",refill).CornerRadius=UDim.new(0,2)
 local function updateAction()
     local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-    action.Visible=st~=nil and not active and root~=nil and not (st.evac and st.evac.aboard)
-        and not (st.expedition and st.expedition.id) and not (st.circuit and st.circuit.started)
-    if not action.Visible then return end
-    if cfg.field.safeMargin(root.Position)>=0 then
+    combat:draw()
+    if st and st.expedition and st.expedition.id==1 and root then flight:guardian(st.expedition,root.Position,workspace:GetServerTimeNow(),cfg.field) end
+    local kind,weapon=combatContext(root)
+    action.Visible=kind~=nil
+    if not kind then combat:cancel() return end
+    combat:sight(if kind~="moon" and kind~="safe" then root else nil,weapon)
+    binding.Visible=kind~="safe" and (input.MouseEnabled or not input.TouchEnabled)
+    binding.Text=if input.GamepadEnabled and not input.KeyboardEnabled and not input.MouseEnabled then "R2" else "Chuột trái"
+    local suffix=if binding.Visible then "\n" else ""
+    if kind=="safe" then
+        combat:cancel()
         action.Text="An toàn"
         action.TextColor3=accent
         action.BackgroundColor3=card
         refill.Size=UDim2.fromOffset(0,4)
         return
     end
+    local timing=combat.time
+    local t=workspace:GetServerTimeNow()
+    if kind=="moon" then
+        local x=st.expedition
+        local aimed,reason=cfg.field.lunarAim(root.CFrame,x.weak,weapon)
+        action.Text=reason..suffix
+        action.TextColor3=if aimed then accent else gold
+        action.BackgroundColor3=card
+        refill.BackgroundColor3=accent
+        refill.Size=UDim2.fromOffset(125*math.clamp((x.untilTime-t)/cfg.field.exposure,0,1),4)
+        return
+    end
+    combat:input(kind,weapon,false)
     local weaponId=st.weapon or 0
     local spec=cfg.weapons[weaponId]
-    local curDur=if spec and st.durability and type(st.durability[tostring(weaponId)])=="number"
-        then math.clamp(math.floor(st.durability[tostring(weaponId)]),0,spec[4])
-        elseif spec then spec[4] else 0
-    local broken=spec~=nil and curDur<=0
-    local inCore=cfg.field.inCore(root.Position)
-    local style=cfg.field.action(root.Position,weaponId,broken)
-    local remaining=math.max(0,ready-workspace:GetServerTimeNow())
-    local color=if broken and inCore then red else hex(style.color)
-    local suffix=input.TouchEnabled and "" or "   [F]"
-    local labelText=if broken and inCore then "Hỏng • Đấm"
-        elseif spec and inCore then style.label.." ("..curDur..")"
-        else style.label
-    action.Text=remaining>0 and string.format("%.1f s",remaining) or labelText..suffix
-    action.TextColor3=remaining>0 and dim or color
-    action.BackgroundColor3=style.damage>0 and hex("542431") or card
-    refill.BackgroundColor3=color
-    refill.Size=UDim2.fromOffset(125*math.clamp(1-remaining/actionDelay,0,1),4)
+    local broken=weapon==0 and spec~=nil
+    local style=cfg.field.combat[weapon] or cfg.field.outside
+    local remaining=math.max(0,timing.ready-t)
+    local color=if broken then red else hex(style.color)
+    local labelText=style.label
+    if broken then labelText="Hỏng • Đấm"
+    elseif weapon>0 then
+        local durability=st.durability and st.durability[tostring(weaponId)] or spec[4]
+        labelText=style.label.." ("..durability..")"
+    end
+    action.Text=(if timing.queued then "Chờ đòn kế" elseif remaining>0 then string.format("%.1f s",remaining) else labelText)..suffix
+    action.TextColor3=if timing.queued then gold elseif remaining>0 then dim else color
+    action.BackgroundColor3=if timing.pending then hex("39496C") elseif style.damage>0 then hex("542431") else card
+    refill.BackgroundColor3=if timing.queued then gold else color
+    refill.Size=UDim2.fromOffset(125*math.clamp(1-remaining/timing.delay,0,1),4)
 end
 local curtain=el(ui,0,0,0,0,hex("030C12"))
 curtain.Size=UDim2.fromScale(1,1)
@@ -324,11 +365,13 @@ local menu=Menu.new(panel,{
     price=function() perCell=not perCell render() end,
     sound=function()
         soundEnabled=not soundEnabled
+        combat.sound=soundEnabled
         if not soundEnabled then Feedback.silence() end
         render()
     end,
     motion=function()
         reduced=not reduced
+        combat.reduced=reduced
         Art.reduceMotion(reduced)
         FieldView.reduceMotion(reduced)
         Movement.reduceMotion(reduced)
@@ -821,6 +864,7 @@ stopSweep=function()
     table.clear(queue)
 end
 show=function(k)
+    combat:cancel()
     if st and st.evac and st.evac.aboard then return end
     board:hide()
     robot:hide()
@@ -952,7 +996,14 @@ input.InputBegan:Connect(function(ev,used)
         quick(mouse)
         return
     end
-    if not active and not used and (ev.KeyCode==Enum.KeyCode.F or ev.KeyCode==Enum.KeyCode.ButtonR2) then
+    if not active and not used and (ev.UserInputType==Enum.UserInputType.MouseButton1 or ev.KeyCode==Enum.KeyCode.ButtonR2) then
+        -- Mouse clicks consumed by a GUI never trigger a second field action.
+        -- Touch only attacks via the dedicated button, leaving camera gestures alone.
+        if ev.UserInputType==Enum.UserInputType.MouseButton1 and ev.Position then
+            for _,gui in ipairs(playerGui:GetGuiObjectsAtPosition(ev.Position.X,ev.Position.Y)) do
+                if gui:IsA("GuiButton") or gui:IsA("TextBox") or gui:IsA("ScrollingFrame") or gui.Active then return end
+            end
+        end
         act()
         return
     end
@@ -1028,6 +1079,7 @@ input.InputEnded:Connect(function(ev)
     cancelDrag()
 end)
 input.WindowFocusReleased:Connect(function()
+    combat:cancel()
     orbit:clear() stopSweep()
     cancelDrag()
 end)
@@ -1163,15 +1215,9 @@ local function update()
 end
 net.OnClientEvent:Connect(function(data)
     if data.effect then
-        if data.effect=="strike" then
-            FieldView.strike(data)
-            Art.swing(data.actor,data.weapon)
-        end
-        if not data.actor or data.actor==plr.UserId then
-            ready=data.ready
-            actionDelay=math.max(.01,ready-workspace:GetServerTimeNow())
-            say(data.msg)
-        end
+        if data.effect=="impact" then FieldView.impact(st and st.expedition) end
+        combat:event(data)
+        if data.msg and (not data.actor or data.actor==plr.UserId) then say(data.msg) end
         return
     end
     local reveal=active and tab=="loot" and not journal.overlay.Visible and not menu.overlay.Visible and not modal.Visible and Feedback.discovery(st,data)
@@ -1206,6 +1252,10 @@ net.OnClientEvent:Connect(function(data)
         if c.started and active then close(false) end
         Movement.setFitness(c)
     end
+    if data.event=="death" or data.event=="end" then combat:cancel() end
+    if data.expedition and data.expedition.id==1 and data.expedition.phase~="open" then combat:cancel() end
+    if data.expedition and data.expedition.phase=="warn" and (not st or not st.expedition
+        or st.expedition.untilTime~=data.expedition.untilTime) then combat:tone("warning") end
     local firstLight=st and not st.baseLit and data.baseLit and data.bot
     if st and st.expedition and data.expedition and st.expedition.id~=data.expedition.id then
         flight.choice=nil
@@ -1273,6 +1323,7 @@ local companion
 game:GetService("RunService").RenderStepped:Connect(function(dt)
     local mov=if Movement.bound then Movement.getState() else Movement.step(dt)
     moveBelt()
+    FieldView.guardian(st and st.expedition,workspace:GetServerTimeNow())
     if st and st.bot and st.bot.level>0 then
         if not companion then companion=require(script.Parent:WaitForChild("Companion")).new(plr) end
         companion:step(st,cfg,dt,reduced,active)
