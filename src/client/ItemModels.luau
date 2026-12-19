@@ -219,7 +219,7 @@ function Art.reduceMotion(on)
 end
 
 -- Preserve the world pose when switching attachments. Only the cosmetic weld
--- moves. The authoritative attack, cooldown and durability have already resolved.
+-- moves. Local input may start the pose before the server confirms contact.
 local function carry(model,drawn,animate)
     local joint=model:FindFirstChild("Swing")
     local char=model.Parent

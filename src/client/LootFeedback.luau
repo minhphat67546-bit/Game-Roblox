@@ -28,6 +28,22 @@ function Feedback.silence()
     generation+=1
 end
 
+-- Local one-shots use the same packaged sound pair as the loot interface.
+-- No delayed repeats or shared volume state between sound instances in flight.
+local tones={
+    swing={click,1.16,.13}, hit={click,.76,.38}, hurt={click,.56,.46},
+    down={ping,1.42,.26}, dodge={ping,1.23,.13}, warning={ping,.7,.16},
+}
+function Feedback.combat(kind,weapon)
+    local cue=tones[kind]
+    if not cue then return end
+    local sound=cue[1]
+    local speed=if kind=="swing" and weapon==4 then 1.5 elseif kind=="swing" and weapon==1 then .88 else cue[2]
+    sound.PlaybackSpeed=speed
+    sound.Volume=cue[3]
+    sounds:PlayLocalSound(sound)
+end
+
 function Feedback.play(grade)
     local motif=motifs[grade]
     if not motif then return end

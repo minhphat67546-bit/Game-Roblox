@@ -99,7 +99,7 @@ env.game={GetService=function(_,name) return services[name] end}
 env.task={spawn=function()end,delay=function()end}
 env.os={clock=function()return now end}
 local cache={
-    [client.FieldView]={reduceMotion=function()end,weather=function()end,award=function()end},
+    [client.FieldView]={reduceMotion=function()end,weather=function()end,guardian=function()end,award=function()end},
     [client.ItemModels]={reduceMotion=function() end,previewSword=function(_,id)
         assert(id>=1 and id<=6)
         return function(orbit,dt) assert(orbit:step(dt)>0) end
@@ -516,7 +516,7 @@ for _,size in ipairs(sizes) do
     for _,testing in {false,true} do
         for _,weather in {false,true} do
             local idle=sample()
-            idle.event=nil
+            idle.event,idle.key,idle.loot=nil,nil,nil
             idle.test=testing
             if weather then idle.disaster=1 end
             notify(idle)

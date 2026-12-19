@@ -15,11 +15,12 @@ return function(profiles,alive,net,send,makeDrop)
     return function(player)
         local p = profiles[player]
         local now = workspace:GetServerTimeNow()
-        if not p or p.dead or p.exiting or p.search or now < (p.nextAction or 0) then return end
+        if not p or p.dead or p.exiting or p.search or p.stall or p.world or p.aboard or p.training or p.redeeming or now < (p.nextAction or 0) then return end
         local root = alive(player)
         if not root or root.Parent ~= p.character then return end
         local activeWeapon = Loot.activeWeapon(p)
         local action = Field.action(root.Position,activeWeapon)
+        if Field.safeMargin(root.Position)>=0 then return end
         local candidates = {}
         for other,profile in pairs(profiles) do
             if other~=player and not profile.aboard and not profile.world and not profile.redeeming and not profile.training and not profile.dead and not profile.exiting then
@@ -34,16 +35,16 @@ return function(profiles,alive,net,send,makeDrop)
         end)
         local function miss(msg)
             p.nextAction = now + 0.45
-            net:FireClient(player,{effect="miss",ready=p.nextAction,msg=msg})
+            net:FireClient(player,{effect="miss",actor=player.UserId,ready=p.nextAction,delay=.45,msg=msg})
         end
         if not selected then
-            miss("Hướng về đối thủ cùng vùng, trong "..action.range.." stud.")
+            miss("Hụt • Hướng về đối thủ trong "..action.range.." stud")
             return
         end
 
         local target = selected.player
         local position = selected.root.Position
-        local feedback
+        local feedback,damage,down
         p.nextAction = now + action.cooldown
         if action == Field.outside then
             local drop,err = Loot.jostle(selected.profile,now)
@@ -61,7 +62,9 @@ return function(profiles,alive,net,send,makeDrop)
             local hum = selected.root.Parent:FindFirstChildOfClass("Humanoid")
             local before = hum.Health
             hum:TakeDamage(action.damage)
-            feedback = target.DisplayName.."  −"..math.ceil(before-hum.Health).." HP"
+            damage=math.max(0,math.ceil(before-hum.Health))
+            down=before>0 and hum.Health<=0
+            feedback = target.DisplayName.."  −"..damage.." HP"
             if activeWeapon > 0 then
                 local cur,_,broke = Loot.wearWeapon(p)
                 if broke then
@@ -73,6 +76,6 @@ return function(profiles,alive,net,send,makeDrop)
             end
         end
         net:FireAllClients({effect="strike",from=root.Position,to=position,actor=player.UserId,
-            target=target.UserId,ready=p.nextAction,weapon=action==Field.outside and -1 or activeWeapon,msg=feedback})
+            target=target.UserId,damage=damage,down=down,delay=action.cooldown,ready=p.nextAction,weapon=action==Field.outside and -1 or activeWeapon,msg=feedback})
     end
 end

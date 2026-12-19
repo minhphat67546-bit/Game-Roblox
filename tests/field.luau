@@ -265,6 +265,9 @@ for weapon=0,3 do
             local before=health.Health
             try(80,80-range)
             assert(health.Health==math.max(0,before-stats.damage))
+            local fx=events[#events]
+            assert(fx.damage==before-health.Health and fx.down==(health.Health==0))
+            assert(fx.delay==stats.cooldown and fx.ready==a.nextAction)
             hits+=1
             if health.Health>0 then now=a.nextAction end
         until health.Health==0

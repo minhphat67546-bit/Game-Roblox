@@ -8,7 +8,7 @@ Bản này nối tiếp [#15](https://github.com/minhphat67546-bit/Game-Roblox/p
 2. Mở **Kho → Nhiệm vụ**. Chọn **Kéo hàng lên bờ** ở khu 2. Lấy món được ghi trên bảng tại rương có dấu chỉ đường. Món này được đặt sẵn trong rương khi có đợt đồ mới.
 3. Quay về kho, mở lại bảng, nhấn **Nộp** rồi **Xác nhận**. Nếu đã gửi món vào kho hoặc túi an toàn thì có thể nộp thẳng. Mở khóa món trước khi nộp.
 4. Đi đến **cổng Mặt Trăng cạnh máy chạy của nhà mình**. Giữ E hoặc dùng nút tương tác. Nếu đang mang pin lõi thì giao pin trước. Một chuyến tàu sơ tán hoàn tất cũng mở cổng.
-5. Trên Mặt Trăng, khởi động ba trụ. Khi vòng đỏ xuất hiện hãy chạy ra khỏi tất cả các vòng. Lúc lõi đổi sang màu xanh, đến gần và dùng nút tương tác. Có thể chơi một mình.
+5. Trên Mặt Trăng, khởi động ba trụ. Khi vòng đỏ xuất hiện hãy chạy ra khỏi tất cả các vòng. Lúc lõi đổi sang màu xanh, hướng nhân vật về lõi và bấm chuột trái, R2 hoặc nút đánh trên điện thoại. Giữ E trước lõi cũng đánh được ở cự ly gần. Có thể chơi một mình.
 6. Về nhà và mở **Ba lô → An toàn → Lumi** để đổi sang màu Bạc Trăng. Trong Studio, người đã thắng có thể đi tiếp qua cổng phía đối diện.
 
 ## Các mốc trong danh sách công việc

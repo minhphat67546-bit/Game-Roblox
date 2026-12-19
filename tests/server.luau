@@ -41,6 +41,7 @@ local function map()
                     if not prompt:IsA("ProximityPrompt") then continue end
                     local op={Name=prompt.Name,Parent=obj,Triggered=signal(),IsA=function(_,k) return k=="ProximityPrompt" end}
                     obj.prompt=op
+                    obj[prompt.Name]=op
                     table.insert(prompts,op)
                 end
             end
@@ -96,7 +97,7 @@ return function(studio)
     end
     local players={PlayerAdded=signal(),PlayerRemoving=signal(),list={}}
     function players:GetPlayers() return self.list end
-    local remote={OnServerEvent=signal(),FireClient=function(_,p,s) p.state=copy(s) end}
+    local remote={OnServerEvent=signal(),FireClient=function(_,p,s) if s.effect then p.fx=copy(s) else p.state=copy(s) end end}
     function remote:FireAllClients(s) sim.effect=copy(s) end
     local db={}
     function db:UpdateAsync(key,update)

@@ -269,6 +269,21 @@ local function poseJoint(rig, key, delta, alpha)
     joint.C0 = joint.C0:Lerp(goal, alpha)
 end
 
+-- Blend a short weapon-specific upper-body motion over walking or running.
+-- No movement impulse, camera kick, or hit calculation occurs here.
+local attacks=setmetatable({},{__mode="k"})
+local poses={
+    [-1]={.09,.14,82,0,-8,70}, -- shove
+    [0]={.065,.15,88,-8,-6,20},
+    [1]={.14,.21,72,43,-32,22},
+    [2]={.12,.23,101,-5,16,32},
+    [3]={.095,.24,80,16,-21,85},
+    [4]={.075,.14,68,24,-17,12},
+}
+function M.attack(char,weapon)
+    if poses[weapon] then attacks[char]={pose=poses[weapon],start=os.clock()} end
+end
+
 local function animateCharacter(char, mode, speed, dt)
     local rig = inspectRig(char)
     if not rig then return end
@@ -316,6 +331,19 @@ local function animateCharacter(char, mode, speed, dt)
             poseJoint(rig, key, CFrame.identity, alpha)
         end
     end
+    local strike=attacks[char]
+    if not strike then return end
+    local t=os.clock()-strike.start
+    local p=strike.pose
+    if t>=p[1]+p[2] then attacks[char]=nil return end
+    if mode=="slide" or mode=="dash" then return end
+    local k=if t<p[1] then math.sin(t/p[1]*math.pi/2) else math.cos((t-p[1])/p[2]*math.pi/2)
+    local weight=k*(1-math.exp(-50*dt))
+    local rad=math.rad
+    poseJoint(rig,"waist",ang(rad(-6),rad(p[4]*.35),0),weight)
+    poseJoint(rig,"rShoulder",ang(rad(p[3]),rad(p[4]),rad(p[5])),weight)
+    poseJoint(rig,"rElbow",ang(rad(14),0,0),weight)
+    poseJoint(rig,"lShoulder",ang(rad(p[6]),0,rad(-10)),weight)
 end
 
 local function tint(part, value)

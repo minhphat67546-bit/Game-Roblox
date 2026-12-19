@@ -46,6 +46,7 @@ local function fade(part,seconds,goal)
 end
 
 local function line(a,b,width,color,seconds)
+    if (a-b).Magnitude<.01 then return end
     local p = neon(CFrame.lookAt((a+b)/2,b),v(width,width,(b-a).Magnitude),color)
     fade(p,seconds,{Size=v(.02,.02,p.Size.Z)})
 end
@@ -61,6 +62,7 @@ function View.strike(data)
     local action = Field.combat[data.weapon] or Field.outside
     local color = Color3.fromHex(action.color)
     local origin,target = data.from,data.to
+    if View.reduced then return end
     if data.weapon==1 or data.weapon==4 then
         local base = CFrame.lookAt(origin,target)
         local span = data.weapon==4 and 3 or 5
@@ -70,13 +72,77 @@ function View.strike(data)
             if last then line(last,point,data.weapon==4 and .14 or .18,color,.23) end
             last = point
         end
-    elseif data.weapon>=2 then
-        line(origin,target,.23,color,.3)
-        line(origin,target,.085,white,.15)
+    elseif data.weapon==2 then
+        line(origin,target,.22,color,.19)
+        local frame=CFrame.lookAt(target,origin)
+        for i=0,4 do
+            local tip=frame*CFrame.Angles(0,0,i*math.pi*.4)*v(0,1.5,-.65)
+            line(target,tip,.17,white,.27)
+        end
+    elseif data.weapon==3 then
+        line(origin,target,.11,color,.22)
+        line(target,target+(origin-target).Unit*math.min(3,(origin-target).Magnitude),.21,white,.1)
     else
         line(origin,target,.28,color,.14)
     end
-    pulse(target,color,4.5)
+    pulse(target,color,if data.down then 5.5 elseif data.weapon==4 then 2.1 else 3.2)
+    if data.down or data.lunar then
+        for i=0,7 do
+            local d=CFrame.Angles(0,i*math.pi/4,0)*v(0,if i%2==1 then 1.4 else .45,-2.8)
+            line(target+d*.3,target+d,.12,if data.down then amber else color,.26)
+        end
+    end
+end
+
+-- Only cosmetic parts move. The collidable feet, reactor, prompts and hit
+-- locations never follow the animation. Rebuild the cache after streaming.
+local machine,limbs,lastPhase
+function View.guardian(x,t)
+    if not x or x.id~=1 or View.reduced then
+        if limbs then
+            for p,cf in pairs(limbs) do if p.Parent then p.CFrame=cf end end
+            machine,limbs,lastPhase=nil,nil,nil
+        end
+        return
+    end
+    if not machine or not machine.Parent then
+        local map=workspace:FindFirstChild("LastCore")
+        local frontier=map and map:FindFirstChild("Frontier")
+        local model=frontier and frontier:FindFirstChild("Planet_1")
+        if not model or not model:FindFirstChild("Land") then return end
+        machine,limbs=model,{}
+        for _,p in ipairs(machine:GetChildren()) do
+            if p.Name=="Gauntlet" or p.Name=="Vent" or p.Name=="Elbow" then limbs[p]=p.CFrame end
+        end
+    end
+    if x.phase=="idle" and lastPhase=="idle" then return end
+    lastPhase=x.phase
+    local core=machine:FindFirstChild("Weak")
+    local prompt=core and core:FindFirstChild("Strike")
+    if prompt then prompt.Enabled=x.phase=="open" and not x.spent end
+    local left=(x.untilTime or t)-t
+    local lift,slam=0,0
+    if x.phase=="warn" then
+        lift=math.clamp((Field.windup-left)/.65,0,1)*math.clamp((left-.06)/.25,0,1)
+        slam=math.clamp((.22-left)/.22,0,1)^2
+    elseif x.phase=="open" then
+        slam=math.clamp(1-(Field.exposure-left)/.72,0,1)^2
+    elseif x.phase=="rest" then slam=.75 end
+    for part,base in pairs(limbs) do
+        if not part.Parent then limbs[part]=nil continue end
+        local elbow=part.Name=="Elbow"
+        local h=(if elbow then .45 else 1)
+        local pivot=CFrame.new(base.Position.X,23,base.Position.Z-3)
+        local swing=pivot*CFrame.Angles(-lift*h*1.08,0,0)*pivot:Inverse()
+        part.CFrame=swing*base+v(0,-6.6*h*slam,2.5*h*slam)
+    end
+end
+function View.impact(x)
+    if View.reduced or not x or not x.marks then return end
+    for _,spot in ipairs(x.marks) do
+        line(x.weak+v(0,23,0),spot,.34,amber,.16)
+        pulse(spot,amber,7)
+    end
 end
 
 -- The eight existing airlocks all cross the same circular PvP boundary.

@@ -188,7 +188,13 @@ Trong **Tùy chọn**, bạn có thể bật hoặc tắt tự xếp, giá mỗi
 
 ## Tranh tài nguyên và PvP
 
-Quay nhân vật về phía người chơi gần nhất rồi nhấn **F**, **R2** trên tay cầm hoặc nút hành động bên phải màn hình. Máy chủ kiểm tra khoảng cách, hướng nhìn, vật cản và vị trí của cả hai người. Đóng ba lô trước khi hành động.
+**Điều khiển trên máy tính** · Một lần bấm chuột trái ra một đòn theo hướng nhân vật đang nhìn. Đã bỏ phím F. Không cần bấm trực tiếp vào người chơi khác. Chỉ báo vàng dưới mục tiêu cho biết đã vào tầm ngắm trong lõi. Đóng giao diện và quay về phía mục tiêu trước khi đánh.
+
+- Nhân vật vung tay ngay khi bấm. Dấu trúng, số HP mất và thông báo hạ gục chỉ hiện theo xác nhận từ máy chủ. Bấm trong 0,16 giây cuối thời gian hồi sẽ giữ tối đa một đòn tiếp theo. Đổi vùng hoặc mở ba lô sẽ hủy đòn đang chờ.
+- **Vệ binh Mặt Trăng** · Quan sát thanh máu và thời gian báo chiêu. Tránh tất cả các vòng đỏ trong 3,5 giây. Khi lõi xanh mở 8 giây, quay về phía lõi và bấm chuột trái, R2 hoặc nút đánh. Có thể giữ E trước lõi ở cự ly gần. Một người chỉ đánh được một lần mỗi đợt, trừ 1 điểm của Vệ binh và không tốn độ bền.
+- Trong **Tùy chọn**, tắt âm thanh để tắt cả tiếng ra đòn. Giảm chuyển động giữ lại thông báo bằng chữ, chỉ báo tầm và đồng hồ báo chiêu.
+
+Với tay cầm, nhấn **R2**. Trên điện thoại, dùng nút hành động bên phải màn hình. Máy chủ kiểm tra khoảng cách, hướng nhìn, vật cản và vị trí của cả hai người. Đóng ba lô trước khi hành động.
 
 **Vòng ngoài.** Ngoài sân đáp và quầy an toàn, va chạm trong 7 stud làm rơi một món từ ba lô đối thủ mà không trừ máu. Game chọn giá gần trung bình cộng nhất. Nếu hai mức giá cách đều, món rẻ hơn sẽ rơi. Vị trí các món khác, túi an toàn, kho và pin lõi giữ nguyên. Người ra đòn cần đợi 3 giây. Người bị rơi đồ được bảo vệ trong 10 giây trước mọi va chạm ngoài vòng. Ai cũng có thể nhặt món đó trong 120 giây nếu còn chỗ.
 
@@ -200,12 +206,13 @@ Quay nhân vật về phía người chơi gần nhất rồi nhấn **F**, **R2
 | Kiếm sao | 10 | 24 HP | 0,85 giây | 1 |
 | Trượng băng | 22 | 27 HP | 1,1 giây | 2 |
 | Cung nhật thực | 40 | 32 HP | 1,45 giây | 3 |
+| Dao găm | 8 | 17 HP | 0,75 giây | 1 |
 
 **Sự kiện theo giờ.** Cứ mỗi giờ kể từ khi máy chủ khởi động sẽ có **Mưa thiên thạch** hoặc **Bão điện từ** trong 5 phút. Ba khu vòng ngoài khác nhau có cột sáng tiếp tế. Mỗi kiện có một món đặc trưng của khu vực và một món ngẫu nhiên từ lam đến vàng. Món nào chưa vừa ba lô sẽ ở lại kiện đến hết đợt. Hai hiệu ứng thời tiết không gây sát thương. Sự kiện diễn ra cùng đợt rương đỏ và mở lõi.
 
 ## Thử trong Studio
 
-- Để thử giao tranh, chọn **Server & Clients** với hai người chơi. Cho một người lấy đồ từ rương, cất một món vào túi an toàn rồi đóng ba lô. Đứng đối mặt ở vòng ngoài và thử **F**. Đưa hai nhân vật qua vạch đỏ để thử sát thương. Có thể mua vũ khí tại quầy **Nâng cấp**.
+- Để thử giao tranh, chọn **Server & Clients** với hai người chơi. Cho một người lấy đồ từ rương, cất một món vào túi an toàn rồi đóng ba lô. Đứng đối mặt ở vòng ngoài và thử **chuột trái**. Đưa hai nhân vật qua vạch đỏ để thử sát thương. Có thể mua vũ khí tại quầy **Nâng cấp**.
 - Để thử sự kiện một mình, chọn **Thử sự kiện 1 giờ** rồi tìm cột sáng. Bấm **Tua 1 đợt** để kiểm tra việc thu hồi kiện khi sự kiện kết thúc.
 
 ### Kiểm tra vật phẩm
