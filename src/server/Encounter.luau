@@ -59,9 +59,26 @@ return function(profiles,alive,net,send,makeDrop)
                 send(player)
             end
             local hum = selected.root.Parent:FindFirstChildOfClass("Humanoid")
+            local dmg = action.damage
+            local absorbed = 0
+            local tp = selected.profile
+            if tp.shield and tp.shield > 0 and (tp.shieldUntil or 0) > now then
+                absorbed = math.min(tp.shield, dmg)
+                tp.shield -= absorbed
+                dmg -= absorbed
+                if tp.shield <= 0 then tp.shield, tp.shieldUntil = 0, 0 end
+                send(target)
+            end
             local before = hum.Health
-            hum:TakeDamage(action.damage)
-            feedback = target.DisplayName.."  −"..math.ceil(before-hum.Health).." HP"
+            if dmg > 0 then hum:TakeDamage(dmg) end
+            local lostHp = math.ceil(before - hum.Health)
+            if absorbed > 0 and lostHp > 0 then
+                feedback = target.DisplayName.."  −"..absorbed.." Giáp  −"..lostHp.." HP"
+            elseif absorbed > 0 then
+                feedback = target.DisplayName.."  −"..absorbed.." Giáp"
+            else
+                feedback = target.DisplayName.."  −"..lostHp.." HP"
+            end
             if activeWeapon > 0 then
                 local cur,_,broke = Loot.wearWeapon(p)
                 if broke then

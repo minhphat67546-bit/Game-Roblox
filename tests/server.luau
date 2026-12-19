@@ -66,10 +66,10 @@ return function(studio)
     end
     sim.lids,sim.stores=lids,stores
     local function instance(class)
-        local obj={ClassName=class}
+        local obj={ClassName=class,Destroying=signal()}
         function obj:Clone() return instance(class) end
         function obj:IsDescendantOf() return self.Parent~=nil end
-        function obj:Destroy() self.Parent=nil end
+        function obj:Destroy() if self.Destroying.dispatch then self.Destroying.dispatch() end  self.Parent=nil end
         function obj:SetAttribute(k,v) self[k]=v end
         if class=="ProximityPrompt" then obj.Triggered=signal() end
         return setmetatable(obj,{__newindex=function(self,k,v)
@@ -81,7 +81,7 @@ return function(studio)
     end
     local players={PlayerAdded=signal(),PlayerRemoving=signal(),list={}}
     function players:GetPlayers() return self.list end
-    local remote={OnServerEvent=signal(),FireClient=function(_,p,s) p.state=copy(s) end}
+    local remote={OnServerEvent=signal(),FireClient=function(_,p,s) if s.effect then p.effect=copy(s) else p.state=copy(s) end end}
     function remote:FireAllClients(s) sim.effect=copy(s) end
     local db={}
     function db:UpdateAsync(key,update)
@@ -142,7 +142,7 @@ return function(studio)
     luau.load(place.ServerScriptService.LootServer.Source,{environment=env,debugName="LootServer"})()
     sim.field,sim.loot,sim.gear=mods.Field,mods.Loot,mods.Gear
     function sim:spawn(p)
-        local ch=mock({Humanoid={Health=100,Died=signal(),HipHeight=2,RigType=rb.Enum.HumanoidRigType.R15},HumanoidRootPart=mock({})})
+        local ch=mock({Humanoid={Health=100,MaxHealth=100,Died=signal(),HipHeight=2,RigType=rb.Enum.HumanoidRigType.R15},HumanoidRootPart=mock({})})
         ch.HumanoidRootPart.Parent=ch
         ch.HumanoidRootPart.CFrame=rb.CFrame.identity
         function ch:FindFirstChildOfClass(name) return self[name] end

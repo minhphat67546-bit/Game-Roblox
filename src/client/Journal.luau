@@ -60,6 +60,7 @@ function Journal.new(parent,ui)
     local hex=Color3.fromHex
     local deep,card,slot,accent,white,dim=ui.deep,ui.card,ui.slot,ui.accent,ui.white,ui.dim
     local overlay=el(parent,0,0,0,0,deep,"TextButton")
+    overlay.Modal=true
     overlay.Name="CollectionJournal"
     overlay.Size=UDim2.fromScale(1,1)
     overlay.ZIndex=48

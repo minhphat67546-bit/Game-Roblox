@@ -15,10 +15,10 @@ local request
 local queue={}
 local items={}
 local function instance(class)
-    local obj={ClassName=class}
+    local obj={ClassName=class,Destroying=signal()}
     function obj:Clone()return instance(class) end
     function obj:IsDescendantOf()return self.Parent~=nil end
-    function obj:Destroy()self.Parent=nil end
+    function obj:Destroy() if self.Destroying.dispatch then self.Destroying.dispatch() end self.Parent=nil end
     function obj:SetAttribute(k,v)self[k]=v end
     if class=="ProximityPrompt" then obj.Triggered=signal() end
     return setmetatable(obj,{__newindex=function(self,k,v)
@@ -51,7 +51,7 @@ local function market(unit)
 end
 local own,other=market("A"),market("E")
 local world=mock({LastCore={SetAttribute=function()end,GetDescendants=function()return {base,own,other} end},GetServerTimeNow=function()return clock end})
-local remote={OnServerEvent=signal(),FireClient=function(_,p,s)assert(p==player)request=s end}
+local remote={OnServerEvent=signal(),FireClient=function(_,p,s)assert(p==player) if not s.effect then request=s end end}
 local services={
     ReplicatedStorage=mock({LastCoreEvents=remote,Field="Field",Gear="Gear",Collection="Collection"}),
     Players=players,RunService={IsStudio=function()return true end},
@@ -92,6 +92,11 @@ assert(request.disaster==1 and request.active and #items==3)
 assert(items[1].Weather==1 and items[1].District=="Bệnh viện")
 torso.Position=items[1].Position
 items[1].prompt.Triggered.dispatch(player)
+assert(request.event=="search" and #request.loot==2 and request.found==2)
+for _=1,2 do
+    clock+=.12
+    remote.OnServerEvent.dispatch(player,"move",{src="loot",dst="bag",i=1,quick=true,key=request.key,slot=request.slot},request.seq)
+end
 assert(#request.bag==2 and not items[1].Parent)
 items[1].prompt.Triggered.dispatch(player)
 assert(#request.bag==2)
@@ -212,7 +217,8 @@ live:request(late,"close")
 print("PASS: GP-05 exact 30/35 minute prompts, one LC79, announcement and late join after claim")
 
 live:step(3599.99)
-assert(not a.state.active and #live.drops==0)
+assert(not a.state.active and #live.drops==1 and live.drops[1].Orbital and not live.drops[1].Parent)
+table.clear(live.drops)
 live.time=3600
 local hour=live:join(4)
 assert(hour.state.disaster==1 and hour.state.active and hour.state.redArea=="Bệnh viện")
@@ -233,10 +239,18 @@ live:step(3700)
 local partial=live:join(5)
 assert(partial.state.disaster==1 and partial.state.active and not partial.state.redArea)
 local pack=live.drops[1]
-assert(#live:pickup(partial,pack).bag==3 and pack.Parent)
-assert(#live:pickup(partial,pack).bag==3 and pack.Parent)
+local open=live:pickup(partial,pack)
+assert(#open.loot==2 and open.found==2 and #open.bag==2)
+assert(live:take(partial).event=="notice" and #partial.state.bag==2)
+live:step(3700.2)
+local second=live:request(partial,"move",{src="loot",dst="bag",i=2,quick=true,key=open.key,slot=open.slot})
+assert(#second.bag==3 and #second.loot==1 and pack.Parent)
+assert(#live:pickup(partial,pack).loot==1)
+live:step(3899.7)
+assert(#live:pickup(b,live.drops[2]).loot==2)
+assert(#live:take(b).bag==1)
 live:step(3899.99)
-assert(#live:pickup(b,live.drops[2]).bag==2)
+assert(#live:take(b).bag==2)
 live.time=3900
 assert(#live:pickup(b,pack).bag==2)
 live:step(3901)

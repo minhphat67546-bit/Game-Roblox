@@ -172,8 +172,8 @@ for _,order in {"death","character","exit"} do
         p.CharacterRemoving.dispatch(ch)
         die(ch)
     end
-    assert(#s.drops==1 and s.drops[1].Parent)
-    local pack=s.drops[1]
+    assert(#s.drops==2 and s.drops[1].Orbital and s.drops[2].Parent)
+    local pack=s.drops[2]
     -- Only the 1x1 fits. The core and one item go to the first player,
     -- the other item to the second, even with both callbacks in one tick.
     s.data["p.20"]={version=1,bag={item("Top",6,4,1,1),item("Bottom",5,1,1,5)}}
@@ -185,7 +185,7 @@ for _,order in {"death","character","exit"} do
     assert(#s:pickup(first,pack).bag==3 and #s:pickup(second,pack).bag==1)
     local restored=s:join(10).state
     assert(not restored.core and restored.cells==0 and restored.delivered==7 and #restored.bag==4)
-    assert(restored.weapon==1 and restored.owned["1"] and restored.cash==3210)
+    assert(restored.weapon==1 and restored.owned["1"] and restored.cash==3210+700)
     assert(restored.discovered.LC73 and restored.discovered.LC79 and restored.discovered.LC48 and restored.discovered.LC52)
     assert(#restored.safe==1 and restored.safe[1].name=="Safe" and #restored.vault==2)
     assert(restored.vault[1].name=="A" and restored.vault[2].name=="B" and not restored.autoPack)
@@ -201,9 +201,9 @@ for _,elapsed in {119.999,120,120.001} do
     local s,p=start()
     p.root.Position=s.stores.A.Position
     die(p.Character)
-    assert(#p.state.bag==6 and not p.state.core and #s.drops==1)
+    assert(#p.state.bag==6 and not p.state.core and #s.drops==2)
     local visitor=s:join(11)
-    local pack=s.drops[1]
+    local pack=s.drops[2]
     s.time+=elapsed -- trigger before the cleanup coroutine gets its next tick
     assert(s:pickup(visitor,pack).core==(elapsed<120))
     s:step(s.time)
@@ -224,8 +224,8 @@ race:step(3601)
 race:open(carrier,"Core_01")
 race:open(rival,"Core_01")
 die(donor.Character)
-assert(#race.drops==4) -- three supplies and one player drop
-local received=race:pickup(carrier,race.drops[4])
+assert(#race.drops==5) -- one orbital, three supplies and one player drop
+local received=race:pickup(carrier,race.drops[5])
 assert(received.core and received.key=="Core_01" and #received.bag==3)
 race:leave(donor)
 local rejoined=race:join(41)
@@ -249,7 +249,7 @@ close(duo,former)
 duo:step(3600)
 assert(duo:open(searcher,"Core_01").found==0)
 die(former.Character)
-local loose=duo.drops[4]
+local loose=duo.drops[5]
 assert(duo:pickup(searcher,loose).core and not loose.Parent)
 duo:spawn(former)
 assert(duo:open(former,"Core_01").event=="search")

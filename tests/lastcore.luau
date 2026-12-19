@@ -240,4 +240,31 @@ assert(wornGold and wornGold.icon==76 and wornGold.cond==80 and wornGold.baseVal
 assert(cfg.displayId(wornGold)==76)
 local damaged=Loot.draw("Outer",function(lo,hi) return hi end)
 assert(damaged and damaged.cond==50 and damaged.value==math.round(damaged.baseValue*0.5))
-print("PASS: item condition percentage scales resale value while preserving 3D display eligibility")
+local pod=Loot.supplyDrop(2,function(lo,hi) return hi end)
+assert(pod and pod.drop.orbital and #pod.drop.items==3)
+for _,it in ipairs(pod.drop.items) do
+    assert(it.cond==100 and it.value==it.baseValue)
+end
+local dropLooter=profile()
+local openDropOk=Loot.openDrop(dropLooter,pod.drop,"Drop_1",10)
+assert(openDropOk and dropLooter.search and #dropLooter.search.items==3 and Loot.progress(dropLooter,10)==3)
+local takeDropOk=Loot.manage(dropLooter,"move",{src="loot",dst="bag",i=1,key="Drop_1",slot=dropLooter.search.slot,quick=true},false,dropLooter.seq,10)
+assert(takeDropOk and #dropLooter.bag==1 and #dropLooter.search.items==2 and dropLooter.bag[1].cond==100)
+local consumer=profile()
+consumer.bag={
+    {name="Túi cứu thương",value=1640,baseValue=1640,cond=100,w=2,h=2,x=1,y=1,icon=11,grade=2,locked=true},
+    {name="Ống tăng lực",value=950,baseValue=950,cond=100,w=1,h=1,x=3,y=1,icon=26,grade=2},
+}
+assert(not Loot.manage(consumer,"use",{slot=1},false,consumer.seq,10))
+local usedOk,_,_,usedInfo=Loot.manage(consumer,"use",{slot=2},false,consumer.seq,10)
+assert(usedOk and usedInfo.kind=="stamina" and #consumer.bag==1)
+-- Field contracts & extraction streak bonus
+local contractP=profile()
+contractP.contract={kind="open",title="Mở 3 rương đồ",goal=3,progress=0,reward=700}
+assert(not Loot.contractProgress(contractP,"open",2,function(lo) return lo end))
+local doneMsg,doneReward=Loot.contractProgress(contractP,"open",1,function(lo) return lo end)
+assert(doneMsg and doneReward==700 and contractP.cash==700 and contractP.contract and contractP.contract.kind~="open")
+contractP.bag={{name="Vàng thử",freshLoot=true,value=2000,baseValue=2000,cond=100,w=1,h=1,x=1,y=1,icon=1,grade=2}}
+local extOk,extMsg,extEv=Loot.manage(contractP,"all",nil,true,contractP.seq,10)
+assert(extOk and extEv=="extracted" and contractP.streak==1 and contractP.cash==800)
+print("PASS: item condition percentage, 100% pristine orbital supply drops, consumables, contracts and extraction streak")

@@ -12,7 +12,7 @@ local function signal()
     return {Connect=function(self,f)self.fire=f end}
 end
 local function wrap(p)
-    return {WaitForChild=function(_,name)return assert(p[name],name) end}
+    return {FindFirstChild=function(_,name)return p[name] end,WaitForChild=function(_,name)return assert(p[name],name) end}
 end
 local screen,resize,now=nil,signal(),0
 local function new(class,parent)
@@ -240,6 +240,7 @@ services.Players.LocalPlayer.Character={FindFirstChild=function() return root en
 local function chest(key,x,z)
     local model={Name=key,GetChildren=function()return {} end,Parent={FindFirstChild=function()end}}
     local lid=new("Part")
+    lid.Size=r.Vector3.new(6.93,.88,4.18)
     model.children={}
     lid.Parent=model
     lid.Position=r.Vector3.new(x,4,z)
@@ -1051,6 +1052,15 @@ for _,pair in {{0,5,25},{825,10,40}} do
     Movement.stepState(runner,.1,true)
     assert(runner.stamina==0 and runner.exhausted)
 end
+local upgraded=Movement.getState()
+upgraded.stamina=1
+Movement.applyBoost(6)
+assert(upgraded.stamina==200 and upgraded.boostTimer==6)
+local boosted=table.clone(upgraded)
+boosted.sprintHeld=true
+boosted.blocked=false
+assert(Movement.stepState(boosted,.1,true)==40 and math.abs(boosted.stamina-199.1)<.001)
+upgraded.boostTimer=0
 Movement.setFitness({xp=0})
 print("PASS: continuous sprint lasts 5s at 25 and 10s at 40 stud/s")
 local sim=Movement.createState()
@@ -1073,30 +1083,34 @@ player.CameraMaxZoomDistance=400
 env.workspace.CurrentCamera.Focus=r.CFrame.new(0,0,-12)
 env.workspace.CurrentCamera.FieldOfView=70
 input.MouseDeltaSensitivity=.85
-assert(not live.bodycam and not find(screen,"BodycamBadge"))
+input.MouseIconEnabled=true
+assert(not live.bodycam and not find(screen,"BodycamBadge") and not find(screen,"CenterDot"))
 input.TouchEnabled=false
 screen.AbsoluteSize=r.Vector2.new(1200,680)
 resize.fire()
 Movement.toggleCamera()
-assert(live.bodycam)
+assert(live.bodycam and live.reticle and input.MouseIconEnabled==false and input.MouseBehavior==E.MouseBehavior.LockCenter)
 local fill=assert(find(screen,"StaminaFill"))
 assert(fill.Position.X.Offset==0 and fill.Size.X.Offset==164 and line("StaminaText")=="100%")
 live.stamina=50
 live.zoomRatio=2.2
 live.spotted=2
 services.RunService.RenderStepped.fire(0.05)
+assert(find(screen,"CenterDot") and input.MouseIconEnabled==false)
 assert(fill.Position.X.Offset==0 and fill.Size.X.Offset==82 and line("StaminaText")=="50%")
 assert(line("BodycamText"):match("^ZOOM 2%.2×"))
 key("B")
-assert(live.blocked and live.zoomRatio==1 and not live.sprintHeld)
+assert(live.blocked and not live.reticle and live.zoomRatio==1 and not live.sprintHeld)
+assert(input.MouseIconEnabled==true and input.MouseBehavior==E.MouseBehavior.Default and not find(screen,"CenterDot"))
 services.RunService.RenderStepped.fire(.05)
-assert(player.CameraMode==E.CameraMode.Classic and input.MouseBehavior==E.MouseBehavior.Default)
+assert(player.CameraMode==E.CameraMode.Classic and input.MouseBehavior==E.MouseBehavior.Default and input.MouseIconEnabled==true)
 key("B")
-assert(not live.blocked and live.bodycam)
+assert(not live.blocked and live.bodycam and live.reticle and input.MouseIconEnabled==false and input.MouseBehavior==E.MouseBehavior.LockCenter and find(screen,"CenterDot"))
 Movement.toggleCamera()
-assert(not live.bodycam)
+assert(not live.bodycam and not live.reticle and input.MouseIconEnabled==true)
 assert(player.CameraMode==E.CameraMode.Classic and player.CameraMinZoomDistance==12)
 services.RunService.RenderStepped.fire(.05)
+assert(not find(screen,"CenterDot"))
 assert(player.CameraMinZoomDistance==.5 and env.workspace.CurrentCamera.FieldOfView==70)
 local tired=Movement.createState()
 tired.stamina=17

@@ -47,6 +47,25 @@ Bản này lấy riêng máy chạy và giá từ [PR #15](https://github.com/mi
 
 Chạy `lune run tests/economy.luau 8311 250` với tự xếp. Xem dòng Outer, trang bị mới và thu nhập ròng. Mốc trước PR #17 là 2.534 xu cho 2.000 lượt nhóm 8 người và 2.504 xu cho 3.000 lượt nhóm 12 người. Tỷ lệ đủ mua cả hai món sau một chuyến đều bằng 0%.
 
+## Gameplay của Hoàng Lê
+
+Đã tích hợp [PR #17](https://github.com/minhphat67546-bit/Game-Roblox/pull/17) tại `789ab51` trên nền Ark City 12 căn cứ.
+
+| Thao tác | Kết quả |
+|---|---|
+| 1 hoặc Túi cứu thương | Hồi 40 máu. Khi đầy máu sẽ giữ lại vật phẩm. |
+| 2 hoặc Ống tăng lực | Hồi đầy thể lực theo cấp tập và giảm hao trong 6 giây. |
+| 3 hoặc Lõi giáp tạm | Chặn tối đa 30 sát thương PvP trong 20 giây. |
+| G khi đi đường | Đánh dấu cá nhân trong 10 giây. G trong ba lô vẫn dùng để sắp xếp. |
+| V | Chuyển góc nhìn thứ nhất. Khi mở bảng, con trỏ xuất hiện lại. |
+| Giữ E cạnh kiện quỹ đạo | Xem ngay cả ba món nguyên trạng. Mỗi món chỉ được nhặt một lần giữa tất cả người chơi. |
+
+Có thể chọn **Dùng** trong túi hoặc dùng thanh phím tắt khi đang có vật phẩm. Ba loại dùng chung thời gian chờ 2 giây. La bàn hiện khi màn hình đủ chỗ. Trên màn hình hẹp, hợp đồng dùng chung dòng nhắc nhiệm vụ. Các hợp đồng tự đổi sau khi hoàn thành. Khi gửi tất cả về kho, mỗi món vừa nhặt được tính thưởng một lần. Chuỗi tăng tối đa 5 bậc và mất khi chết. Giáp và chuỗi chỉ có trong phiên.
+
+Mỗi 10 phút có một kiện quỹ đạo, trừ đợt tiếp tế theo giờ. Kiện có thể rơi ở một trong 16 khu. Tiếp tế theo giờ xuất hiện ở ba khu khác nhau. Người chơi cùng xem một kiện nhận danh sách mới khi có người lấy đồ. Lệnh từ danh sách cũ không thể lấy nhầm món khác.
+
+Mô phỏng sau khi ghép #17 cho kết quả 2.526 xu ròng ở nhóm 8 và 2.505 xu ở nhóm 12. Cả hai có tỷ lệ 0% đủ mua ngay kiếm và nâng ba lô. Phép đo chỉ tính chuyến rương ngoài với trang bị mới và tự xếp, bán trực tiếp. Hợp đồng, thưởng gửi kho và kiện quỹ đạo có thể tăng thu nhập thực tế.
+
 ## Kiểm tra bản thử
 
 - [Đo đường đi trên Server trong Play](../scripts/studio_paths.luau) đạt 104/104 tuyến khi tắt nhảy. Có 72 tuyến từ 12 nhà, 16 tuyến tới rương, 8 tuyến vành đai và 8 lối lên ga. Cả 16 nắp rương đều khuất khi kiểm tra tia nhìn từ giữa đường trước cửa.
