@@ -34,7 +34,7 @@ for _,obj in game:GetDescendants() do
         count+=1
     end
 end
-assert(count==33 and client.CombatFeel and game.ServerScriptService.Voyages and client.JobBoard and client.RobotPanel and client.Companion and game.ServerScriptService.Circuit and client.Movement and client.Swords and client.TradeUI and client.PackStyle and client.FlightHUD and client.Outposts and client.Orbit and client.PackMenu and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
+assert(count==35 and client.WeaponMotion and client.WeaponFrames and client.CombatFeel and game.ServerScriptService.Voyages and client.JobBoard and client.RobotPanel and client.Companion and game.ServerScriptService.Circuit and client.Movement and client.Swords and client.TradeUI and client.PackStyle and client.FlightHUD and client.Outposts and client.Orbit and client.PackMenu and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
     and game.ServerScriptService.Packing and client.LootHUD and client.ItemModels and client.FieldView and rs.Field and game.ServerScriptService.Encounter)
 local map=game.Workspace.LastCore
 assert(#map:GetDescendants()-#map.TradeStations:GetDescendants()-#map.DistrictArt:GetDescendants()-#map.Circuit:GetDescendants()-#map.Frontier:GetDescendants()-4==7482)

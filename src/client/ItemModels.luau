@@ -93,6 +93,7 @@ local function nativeModel(id)
         p.Material = bright and Enum.Material.Neon or Enum.Material.Metal
         p.Anchored = true
         p.Parent = model
+        return p
     end
     local function disk(d,depth,frame,color)
         shape(v(depth,d,d),frame*rot(0,math.pi/2,0),color,Enum.PartType.Cylinder)
@@ -125,7 +126,7 @@ local function nativeModel(id)
             shape(v(.17,.84,.18),cf(0,s*.86,-.10)*rot(-s*.29,0,0),dark)
             shape(v(.16,.82,.15),cf(0,s*1.54,.02)*rot(s*.68,0,0),gold)
             shape(v(.12,.54,.12),cf(0,s*1.98,.44)*rot(s*.9,0,0),"CB97FF",nil,true)
-            shape(v(.035,2.15,.035),cf(0,s*1.07,.65),ivory,nil,true)
+            shape(v(.035,2.15,.035),cf(0,s*1.07,.65),ivory,nil,true).Name="BowString"
         end
         shape(v(.27,.27,.27),cf(0,0,-.15)*rot(.7,0,0),"D99BFF",nil,true)
     elseif id==17 then
@@ -292,6 +293,99 @@ function Art.swing(uid,weapon)
     task.delay(1.6,function()
         if current() then carry(model,false,true) end
     end)
+end
+
+-- The R15 track owns the wrist and grip together. Never run the old swing
+-- tween on this path. The last active track owns the sheath timer.
+local function nock(model,grip,left)
+    local objects,strings={},{}
+    for _,part in model:GetChildren() do
+        if part.Name=="BowString" then
+            table.insert(strings,part)
+            part.Transparency=1
+        end
+    end
+    local function attach(part,y,z)
+        local a=Instance.new("Attachment")
+        a.Position=Vector3.new(0,y,z)
+        a.Parent=part
+        table.insert(objects,a)
+        return a
+    end
+    local function beam(a,b,width,color)
+        local ray=Instance.new("Beam")
+        ray.Attachment0,ray.Attachment1=a,b
+        ray.FaceCamera=true
+        ray.Width0,ray.Width1=width,width
+        ray.Color=ColorSequence.new(Color3.fromHex(color))
+        ray.LightEmission=.8
+        ray.Transparency=NumberSequence.new(.05)
+        ray.Parent=grip
+        table.insert(objects,ray)
+    end
+    local draw=attach(left,0,0)
+    for _,s in {-1,1} do beam(attach(grip,s*2.14,.65),draw,.036,"FFEBA6") end
+    local rest=attach(grip,.24,0)
+    beam(draw,rest,.074,"D3F6FF")
+    beam(rest,attach(grip,.24,-.63),.083,"BBF4FF")
+    return function()
+        for _,o in objects do o:Destroy() end
+        for _,part in strings do if part.Parent then part.Transparency=0 end end
+    end
+end
+
+function Art.beginClip(char,weapon,offset)
+    local model=char:FindFirstChild("HeldRelic")
+    local hand=char:FindFirstChild("RightHand")
+    local joint=model and model:FindFirstChild("Swing")
+    if not hand or not joint or model:GetAttribute("WeaponId")~=weapon then return end
+    local serial=(model:GetAttribute("SwingId") or 0)+1
+    model:SetAttribute("SwingId",serial)
+    local rest=joint.C0
+    if weapon==1 then
+        -- Setting Part0 immediately is safe even during a second fast strike.
+        local _,drawn=carry(model,true,false)
+        rest=drawn
+    end
+    local grip=joint.Part1
+    local session={}
+    function session:valid()
+        return model.Parent==char and joint.Parent==model and joint.Part0==hand
+            and joint.Part1==grip and model:GetAttribute("SwingId")==serial
+    end
+    function session:step(frame,weight)
+        if offset then joint.C0=rest:Lerp(offset,weight) end
+        if weapon==1 and frame>=9 and frame<19 and not self.trail then
+            self.trail=true
+            slash(model,joint)
+        elseif weapon==3 then
+            if frame>=24 and frame<42 and not self.release then
+                local left=char:FindFirstChild("LeftHand")
+                if left then self.release=nock(model,grip,left) end
+            elseif frame>=42 and self.release then
+                self.release()
+                self.release=nil
+            end
+        end
+    end
+    function session:origin()
+        if not self:valid() then return end
+        if weapon==2 then return grip.CFrame*Vector3.new(0,2.86,0) end
+        if weapon==3 then return grip.CFrame*Vector3.new(0,.24,-.63) end
+    end
+    function session:finish()
+        if self.release then self.release() self.release=nil end
+        if not self:valid() then return end
+        joint.C0=rest
+        if weapon==1 then
+            local trail=grip:FindFirstChild("Slash")
+            if trail then trail.Enabled=false end
+            task.delay(1.05,function()
+                if self:valid() then carry(model,false,true) end
+            end)
+        end
+    end
+    return session
 end
 
 local function watch(player)

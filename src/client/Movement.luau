@@ -5,6 +5,8 @@ local RunService = game:GetService("RunService")
 local RS = game:GetService("ReplicatedStorage")
 local Field = require(RS:WaitForChild("Gear")).field
 
+local WeaponMotion=require(script.Parent:WaitForChild("WeaponMotion"))
+local motion=WeaponMotion.new(RunService,os.clock)
 local M = {
     maxStamina = 100,
     walkSpeed = Field.walkSpeed,
@@ -219,7 +221,8 @@ end
 
 local function inspectRig(char)
     local cached = rigs[char]
-    if cached then return cached end
+    if cached and cached.joints.root.Parent and
+        (not cached.r15 or (cached.joints.rWrist and cached.joints.rWrist.Parent)) then return cached end
     local r15 = char:FindFirstChild("LowerTorso") ~= nil
     local joints, originals = {}, {}
     local names = if r15 then {
@@ -234,6 +237,10 @@ local function inspectRig(char)
         lShoulder = {"LeftUpperArm", "LeftShoulder"},
         rElbow = {"RightLowerArm", "RightElbow"},
         lElbow = {"LeftLowerArm", "LeftElbow"},
+        rWrist = {"RightHand", "RightWrist"},
+        lWrist = {"LeftHand", "LeftWrist"},
+        rAnkle = {"RightFoot", "RightAnkle"},
+        lAnkle = {"LeftFoot", "LeftAnkle"},
     } else {
         root = {"HumanoidRootPart", "RootJoint"},
         rHip = {"Torso", "Right Hip"},
@@ -280,11 +287,23 @@ local poses={
     [3]={.095,.24,80,16,-21,85},
     [4]={.075,.14,68,24,-17,12},
 }
-function M.attack(char,weapon)
+M.confirmStrike=WeaponMotion.confirm
+function M.miss(track,remaining)
+    motion:miss(track,remaining)
+end
+function M.attack(char,weapon,art)
+    if state.reduced then return end
+    local rig=char:FindFirstChild("LowerTorso") and inspectRig(char)
+    local track=motion:play(char,rig,weapon,art)
+    if track then
+        attacks[char]=nil
+        return track
+    end
     if poses[weapon] then attacks[char]={pose=poses[weapon],start=os.clock()} end
 end
 
 local function animateCharacter(char, mode, speed, dt)
+    if mode=="slide" or mode=="dash" then motion:stop(char) end
     local rig = inspectRig(char)
     if not rig then return end
     local alpha = 1 - math.exp(-16 * dt)
@@ -529,11 +548,13 @@ end
 
 function M.reduceMotion(flag)
     state.reduced = flag == true
+    if state.reduced then motion:clear() table.clear(attacks) end
 end
 
 function M.setBlocked(flag)
     local nextBlocked = flag == true
     if nextBlocked and not state.blocked then
+        if plr.Character then motion:stop(plr.Character) end
         state.sprintHeld = false
         state.sprinting = false
         state.burstTimer, state.burstKind, state.mode = 0, nil, "walk"
@@ -559,6 +580,7 @@ function M.step(dt)
     local camera = workspace.CurrentCamera
 
     if char ~= lastChar then
+        if lastChar then motion:stop(lastChar) end
         lastChar = char
         if char then
             state.stamina = state.maxStamina
