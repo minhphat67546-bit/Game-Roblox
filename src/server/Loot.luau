@@ -236,9 +236,35 @@ function M.open(p,world,key,kind,t,rand)
     end
     return true
 end
+function M.openDrop(p,drop,key,t)
+    local slot=M.clock(t)
+    local b=drop.box
+    if not b then
+        local title=if drop.orbital then "Kiện quỹ đạo (100%)" else "Tiếp tế (100%)"
+        b={key=key,kind="Drop",isDrop=true,slot=slot,items={},total=0,ends={},
+            label=(drop.area or "Quỹ đạo").."  /  "..title}
+        for i,it in ipairs(drop.items) do
+            it.order=i
+            if put(b.items,"loot",it,true) then
+                b.ends[#b.items]=0
+            end
+        end
+        b.total=#b.items
+        drop.items=b.items
+        drop.box=b
+    end
+    if #b.items==0 then return false,"Kiện hàng đã hết vật phẩm." end
+    if p.search~=b then
+        M.progress(p,t)
+        p.scans[key]={slot=b.slot,spent=0,at=t}
+        p.search=b
+        p.seq=p.seq+1
+    end
+    return true,"Đã mở "..b.label
+end
 function M.current(p,t)
     local b=p.search
-    return b and b.slot==M.clock(t) and (not b.owner or b.owner==p.uid) and b or nil
+    return b and (b.isDrop or b.slot==M.clock(t)) and (not b.owner or b.owner==p.uid) and b or nil
 end
 local function transfer(p,cmd,home,t)
     local src,dst=cmd.src,cmd.dst
@@ -278,7 +304,7 @@ local function transfer(p,cmd,home,t)
         table.insert(p[dst],it)
     end
     table.remove(arr,cmd.i)
-    if first then
+    if first and not b.isDrop then
         b.owner=p.uid
         if b.kind=="Outer" then p.cells=p.cells+1
         elseif b.kind=="Core" then p.core=true end
@@ -290,7 +316,7 @@ local function transfer(p,cmd,home,t)
     end
     if first and b.kind=="Outer" then msg=msg.."  +  1 mảnh pin" end
     if first and b.kind=="Core" then msg=msg.."  +  Pin lõi" end
-    local event=first and (b.red and "red" or b.kind~="Outer" and b.kind) or nil
+    local event=first and (b.red and "red" or (b.kind~="Outer" and b.kind~="Drop") and b.kind) or nil
     return true,msg,event,b and cfg.displayId(it) and #p.bag or nil
 end
 function M.sortBag(p)

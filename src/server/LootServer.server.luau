@@ -49,10 +49,11 @@ local function atCounter(plr,p,side)
     local localPos=desk.CFrame:PointToObjectSpace(alive(plr).Position)
     return localPos.Z>=0 and math.abs(localPos.X)<=5.6
 end
-local lids={}
+local lids,dropBags={},{}
+local dropSeq=0
 local function reachable(plr,key)
     local lid=lids[key]
-    if not near(plr,lid,10) then return false end
+    if not near(plr,lid,key:sub(1,5)=="Drop_" and 12 or 10) then return false end
     local v=lid.CFrame:PointToObjectSpace(alive(plr).Position)
     if key:sub(1,5)=="Outer" then
         local side=tonumber(key:sub(-2))%2==1 and -1 or 1
@@ -145,11 +146,17 @@ local function makeDrop(drop,position,owner)
     end
     local prompt=Instance.new("ProximityPrompt")
     prompt.Name="Salvage"
-    prompt.HoldDuration=0.55
+    prompt.HoldDuration=if (orbital or event) then 0.15 else 0.35
     prompt.MaxActivationDistance=11
-    prompt.RequiresLineOfSight=true
-    prompt.ActionText=if event then "Nhận tiếp tế" elseif orbital then "Nhận kiện quỹ đạo" else "Nhặt đồ rơi"
+    prompt.RequiresLineOfSight=false
+    prompt.ActionText=if event then "Mở hòm tiếp tế" elseif orbital then "Mở kiện quỹ đạo" else "Nhặt đồ rơi"
     prompt.Parent=bag
+    dropSeq+=1
+    local dropKey="Drop_"..dropSeq
+    if orbital or event then
+        lids[dropKey]=bag
+        dropBags[dropKey]=bag
+    end
     -- Vòng đời đồ rơi dùng đồng hồ thực, độc lập với nút tua thử rương.
     local deadline=os.clock()+Loot.lifetime
     local function remaining()
@@ -177,10 +184,22 @@ local function makeDrop(drop,position,owner)
             send(plr,"Đang lưu đồ rơi. Hãy thử nhặt lại sau ít giây.")
             return
         end
+        if orbital or event then
+            p.stall=nil
+            local ok,msg=Loot.openDrop(p,drop,dropKey,clock())
+            if ok then
+                drop.contracted=drop.contracted or {}
+                if not drop.contracted[plr] then
+                    drop.contracted[plr]=true
+                    advanceContract(plr,p,"supply",1)
+                end
+            end
+            send(plr,msg,ok and "search" or "notice")
+            return
+        end
         local beforeBag=#p.bag
         local ok,msg=Loot.pickup(p,drop)
         if ok then
-            if orbital or event then advanceContract(plr,p,"supply",1) end
             local high=0
             for idx=beforeBag+1,#p.bag do
                 if (p.bag[idx].grade or 1)>=2 then high+=1 end
@@ -190,9 +209,13 @@ local function makeDrop(drop,position,owner)
         if ok and #drop.items==0 and not drop.core then bag:Destroy() else update() end
         send(plr,msg)
     end)
+    bag.Destroying:Connect(function()
+        lids[dropKey]=nil
+        dropBags[dropKey]=nil
+    end)
     bag.Parent=packs
     task.spawn(function()
-        while bag.Parent and remaining()>0 do update() task.wait(1) end
+        while bag.Parent and remaining()>0 and (#drop.items>0 or drop.core) do update() task.wait(1) end
         if bag.Parent then bag:Destroy() end
     end)
 end
@@ -462,6 +485,11 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
             advanceContract(plr,p,"sell",(p.cash or 0)-cashBefore)
         elseif lootItem and (lootItem.grade or 1)>=2 then
             advanceContract(plr,p,"grade2",1)
+        end
+        if p.search and p.search.isDrop and #p.search.items==0 then
+            local dk=p.search.key
+            Loot.close(p)
+            if dropBags[dk] and dropBags[dk].Parent then dropBags[dk]:Destroy() end
         end
     end
     send(plr,msg,ok and (op=="lock" and "locked" or "moved") or "notice",inspect)

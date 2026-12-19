@@ -191,6 +191,11 @@ assert(pod and pod.drop.orbital and #pod.drop.items==3)
 for _,it in ipairs(pod.drop.items) do
     assert(it.cond==100 and it.value==it.baseValue)
 end
+local dropLooter=profile()
+local openDropOk=Loot.openDrop(dropLooter,pod.drop,"Drop_1",10)
+assert(openDropOk and dropLooter.search and #dropLooter.search.items==3 and Loot.progress(dropLooter,10)==3)
+local takeDropOk=Loot.manage(dropLooter,"move",{src="loot",dst="bag",i=1,key="Drop_1",slot=dropLooter.search.slot,quick=true},false,dropLooter.seq,10)
+assert(takeDropOk and #dropLooter.bag==1 and #dropLooter.search.items==2 and dropLooter.bag[1].cond==100)
 local consumer=profile()
 consumer.bag={
     {name="Túi cứu thương",value=1640,baseValue=1640,cond=100,w=2,h=2,x=1,y=1,icon=11,grade=2,locked=true},
