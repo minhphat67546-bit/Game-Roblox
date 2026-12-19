@@ -208,6 +208,21 @@ Với tay cầm, nhấn **R2**. Trên điện thoại, dùng nút hành động 
 | Cung nhật thực | 40 | 32 HP | 1,45 giây | 3 |
 | Dao găm | 8 | 17 HP | 0,75 giây | 1 |
 
+### Động tác chiến đấu R15
+
+Bản này có sẵn bốn động tác trong tệp game. Chọn vũ khí, đóng ba lô rồi bấm chuột trái trong lõi. Có thể thử động tác khi đánh hụt. Ở vòng ngoài, nhân vật vẫn dùng va chạm. R6 giữ động tác dự phòng. Tùy chọn giảm chuyển động tắt động tác đánh và hiệu ứng.
+
+| Động tác | Thời lượng | Mốc hiệu ứng |
+|---|---:|---:|
+| SW01 · Kiếm sao chém chéo | 0,55 giây | 0,217 giây |
+| ST01 · Trượng băng phóng phép | 0,75 giây | 0,400 giây |
+| BW01 · Cung nhật thực rút tên, kéo dây và bắn | 1,00 giây | 0,700 giây |
+| DG01 · Dao găm đâm nhanh | 0,35 giây | 0,167 giây |
+
+Đây là nhịp khi đánh trúng. Khi đánh hụt, nhân vật có thể kết thúc đòn sớm để kịp lượt tiếp theo. Máy chủ xử lý sát thương và hồi đòn như trước. Người đánh thấy chuyển động ngay khi bấm. Người gần đó thấy đòn trúng khi nhận thông tin từ máy chủ. Lúc chạy, hai chân tiếp tục theo nhịp chạy.
+
+Dữ liệu khớp nằm trong `WeaponFrames.luau`. Chỉ chạy `python3 scripts/import_weapon_motion.py THU_MUC_NGUON` khi thay bốn clip và bảng góc cầm. Sau đó chạy `python3 scripts/build.py` và `bash scripts/check.sh`. Kiểm tra trong Studio với hai nhân vật R15 để xem hướng vũ khí từ hai góc nhìn, thử đổi vũ khí trong lúc giương cung và thử đánh tiếp sau khi hồi sinh.
+
 **Sự kiện theo giờ.** Cứ mỗi giờ kể từ khi máy chủ khởi động sẽ có **Mưa thiên thạch** hoặc **Bão điện từ** trong 5 phút. Ba khu vòng ngoài khác nhau có cột sáng tiếp tế. Mỗi kiện có một món đặc trưng của khu vực và một món ngẫu nhiên từ lam đến vàng. Món nào chưa vừa ba lô sẽ ở lại kiện đến hết đợt. Hai hiệu ứng thời tiết không gây sát thương. Sự kiện diễn ra cùng đợt rương đỏ và mở lõi.
 
 ## Thử trong Studio

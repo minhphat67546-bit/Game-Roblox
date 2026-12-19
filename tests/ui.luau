@@ -71,7 +71,7 @@ local services={
     StarterGui=starter,Players={LocalPlayer=wrap({PlayerGui=playerGui})},
     UserInputService=input,ProximityPromptService={},GuiService={GetGuiInset=function()return r.Vector2.new(0,top),r.Vector2.zero end},
     ReplicatedStorage=wrap({PackArt=place.ReplicatedStorage.PackArt,LastCoreEvents=net,Gear=place.ReplicatedStorage.Gear,SlotGrid=place.ReplicatedStorage.SlotGrid}),
-    RunService={RenderStepped=signal()},SoundService=new("SoundService"),
+    RunService={RenderStepped=signal(),PreAnimation=signal(),PreSimulation=signal()},SoundService=new("SoundService"),
     TweenService={Create=function() return {Play=function()end} end},
 }
 local atlases=0

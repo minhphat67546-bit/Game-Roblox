@@ -58,10 +58,11 @@ local function pulse(point,color,radius)
     fade(p,.31,{Size=v(radius,radius,radius)})
 end
 
-function View.strike(data)
+function View.strike(data,muzzle)
     local action = Field.combat[data.weapon] or Field.outside
     local color = Color3.fromHex(action.color)
-    local origin,target = data.from,data.to
+    local origin,target = muzzle or data.from,data.to
+    if (target-origin).Magnitude<.01 then return end
     if View.reduced then return end
     if data.weapon==1 or data.weapon==4 then
         local base = CFrame.lookAt(origin,target)

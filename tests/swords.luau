@@ -129,6 +129,166 @@ for _,r6 in {true,false} do
 end
 print("PASS: R6/R15 draw, slash, stow, held relic, tier replacement and respawn")
 
+-- Drive the shipped character/prop code with a controlled Animator clock.
+do
+    local run={PreAnimation=signal(),PreSimulation=signal()}
+    services.RunService=run
+    services.UserInputService={InputBegan=signal(),InputEnded=signal(),InputChanged=signal(),WindowFocusReleased=signal()}
+    services.ReplicatedStorage={WaitForChild=function()return {field={walkSpeed=16}} end}
+    players.LocalPlayer=player
+    player.UserId=1
+    local now=0
+    local scope=table.clone(env)
+    scope.os={clock=function() return now end}
+    scope.workspace={GetServerTimeNow=function()return now end}
+    scope.script={Parent={WaitForChild=function(_,name)return module.Parent[name] end}}
+    local loaded={}
+    scope.require=function(m)
+        if type(m)=="table" then return m end
+        if not loaded[m] then loaded[m]=luau.load(m.Source,{environment=scope,debugName=m.Name})() end
+        return loaded[m]
+    end
+    local motion=scope.require(module.Parent.Movement)
+    local frames=scope.require(module.Parent.WeaponFrames)
+    local char,hand,torso=rig(false)
+    char.Parent=rb.Instance.new("Folder")
+    local function part(name)
+        local p=rb.Instance.new("Part")
+        p.Name=name
+        p.Anchored=false
+        p.Parent=char
+        return p
+    end
+    local root=part("HumanoidRootPart")
+    root.Position=v.zero
+    local hum=rb.Instance.new("Humanoid")
+    hum.Health,hum.Sit,hum.Parent=100,false,char
+    root.AssemblyLinearVelocity=v.zero
+    hum.FloorMaterial=rb.Enum.Material.Grass
+    local joints={}
+    local function motor(name,parent)
+        local j=rb.Instance.new("Motor6D")
+        j.Name=name
+        j.C0=cf.identity
+        j.Transform=cf.identity
+        j.Parent=parent
+        joints[name]=j
+    end
+    motor("Root",part("LowerTorso"))
+    motor("Waist",torso)
+    motor("Neck",part("Head"))
+    for _,s in {"Left","Right"} do
+        motor(s.."Shoulder",part(s.."UpperArm"))
+        motor(s.."Elbow",part(s.."LowerArm"))
+        motor(s.."Wrist",s=="Right" and hand or part("LeftHand"))
+        motor(s.."Hip",part(s.."UpperLeg"))
+        motor(s.."Knee",part(s.."LowerLeg"))
+        motor(s.."Ankle",part(s.."Foot"))
+    end
+    local function tick(time)
+        now=time
+        run.PreAnimation.fire(1/60)
+        run.PreSimulation.fire(1/60)
+    end
+    local function close(a,b)
+        local delta=a:ToObjectSpace(b)
+        assert(delta.Position.Magnitude<.0005 and delta.XVector.X>.9999 and delta.YVector.Y>.9999)
+    end
+    local function beams()
+        local n=0
+        for _,o in char:GetDescendants() do if o:IsA("Beam") then n+=1 end end
+        return n
+    end
+    player.Character=char
+    player.CharacterAdded.fire(char)
+    local ui={Destroying=signal()}
+    local combat=scope.require(module.Parent.CombatFeel)
+    local hits,sends=0,0
+    local function element()return rb.Instance.new("TextLabel") end
+    local control=combat.new(ui,element,element,player,{},art,motion,{combat=function()end},
+        {strike=function(d,muzzle)
+            if d.weapon==2 or d.weapon==3 then assert(muzzle) end
+            hits+=1
+        end},{FireServer=function(_,op,...) assert(op=="act" and select("#",...)==0) sends+=1 end})
+    for id,clip in ipairs(frames) do
+        local start=id*3
+        tick(start)
+        set("LastCoreWeapon",id)
+        local model=char.HeldRelic
+        local rest=model.Swing.C0
+        control:input("core"..id,id,true)
+        local track=assert(control.predicted)
+        tick(start+.04)
+        control:event({effect="strike",actor=1,weapon=id,damage=4,to=v.zero,ready=start+1,delay=1})
+        assert(not track.done and not track.reached and hits==id-1 and sends==id)
+        if id==3 then tick(start+.6) assert(beams()==4) end
+        tick(start+(clip.contact+.01)/60)
+        assert(track.reached and hits==id and beams()==0)
+        local key=clip.frames[clip.contact+1]
+        close(joints.RightWrist.Transform,key[6])
+        close(joints.LeftElbow.Transform,key[11])
+        close(joints.Waist.Transform,key[2])
+        close(joints.Root.Transform,key[1])
+        if clip.grip then close(model.Swing.C0,clip.grip) end
+        if id==1 then assert(model.Swing.Part0==hand and model.WeaponPivot.Slash.Enabled) end
+        tick(start+1.1)
+        assert(track.done and hits==id)
+        flush()
+        close(model.Swing.C0,rest)
+        for _,j in joints do close(j.Transform,cf.identity) end
+    end
+    set("LastCoreWeapon",3)
+    tick(20)
+    control:input("core3",3,true)
+    local missed=assert(control.predicted)
+    tick(20.05)
+    control:event({effect="miss",ready=20.45,delay=.45})
+    tick(20.42)
+    assert(missed.reached and hits==4 and beams()==0,"bow needs to release before the next legal shot")
+    tick(21)
+    -- Received strikes play for nearby observers. Boss prompt attacks have
+    -- no predicted input and must also play once.
+    players.GetPlayerByUserId=function(_,uid) return uid==2 and player or nil end
+    control:event({effect="strike",actor=2,weapon=3,to=v.zero,damage=1})
+    tick(21.58)
+    assert(beams()==4 and hits==4)
+    tick(21.74)
+    assert(beams()==0 and hits==5)
+    tick(22.1)
+    control:event({effect="strike",actor=1,lunar=true,prompt=true,weapon=3,to=v.zero,damage=1})
+    tick(22.64)
+    assert(beams()==4 and hits==5)
+    tick(22.83)
+    assert(beams()==0 and hits==6)
+    tick(23.2)
+    root.AssemblyLinearVelocity=v.new(14,0,0)
+    local old=motion.attack(char,3,art)
+    tick(now+.58)
+    assert(beams()==4)
+    close(joints.LeftKnee.Transform,cf.identity)
+    local nextShot=motion.attack(char,3,art)
+    assert(old.done and beams()==0)
+    tick(now+.58)
+    assert(beams()==4)
+    motion.reduceMotion(true)
+    assert(nextShot.done and beams()==0)
+    motion.reduceMotion(false)
+    local die=motion.attack(char,3,art)
+    tick(now+.54)
+    hum.Health=0
+    tick(now+.02)
+    assert(die.done and beams()==0)
+    hum.Health=100
+    local switch=motion.attack(char,3,art)
+    tick(now+.52)
+    set("LastCoreWeapon",1)
+    tick(now+.02)
+    assert(switch.done and beams()==0)
+    player.CharacterRemoving.fire(char)
+    player.Character=nil
+    print("PASS: four R15 clips, confirmed markers, no double play, grips, movement, bow cleanup, interruption and death")
+end
+
 -- Project all part bounding corners at the narrowest supported preview aspect.
 local orbit=luau.load(module.Parent.Inspection.Source)().new()
 for level=1,6 do

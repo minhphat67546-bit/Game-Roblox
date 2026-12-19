@@ -110,8 +110,9 @@ function Combat.new(hud,el,text,player,field,art,movement,feedback,view,remote)
     end
     local function pose(char,uid,weapon)
         if not char or self.reduced then return end
-        movement.attack(char,weapon)
-        art.swing(uid,weapon)
+        local track=movement.attack(char,weapon,art)
+        if not track then art.swing(uid,weapon) end
+        return track
     end
     function self:tone(kind,weapon)
         if self.sound then feedback.combat(kind,weapon) end
@@ -119,7 +120,7 @@ function Combat.new(hud,el,text,player,field,art,movement,feedback,view,remote)
     function self:input(kind,weapon,press)
         if not self.time:step(now(),kind,press) then return end
         remote:FireServer(if kind=="moon" then "lunarStrike" else "act")
-        pose(player.Character,player.UserId,weapon)
+        self.predicted=pose(player.Character,player.UserId,weapon)
         self:tone("swing",weapon)
     end
     local function flash(msg,tint,hit,taken)
@@ -138,6 +139,8 @@ function Combat.new(hud,el,text,player,field,art,movement,feedback,view,remote)
             return
         end
         if d.effect=="miss" then
+            if self.predicted then movement.miss(self.predicted,(d.ready or now())-now()) end
+            self.predicted=nil
             self.time:confirm(d)
             flash("Hụt",hex("CDD9EC"),false,false)
             return
@@ -147,17 +150,24 @@ function Combat.new(hud,el,text,player,field,art,movement,feedback,view,remote)
         local victim=d.target==player.UserId
         local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
         if not mine and not victim and (not root or (root.Position-d.to).Magnitude>110) then return end
-        view.strike(d)
+        local who=if mine then player else players:GetPlayerByUserId(d.actor)
+        local track=if mine then self.predicted else nil
+        if mine then self.predicted=nil end
         if not mine or (d.prompt and not self.time.pending) then
-            local who=if mine then player else players:GetPlayerByUserId(d.actor)
-            if who then pose(who.Character,d.actor,d.weapon) end
+            if who then track=pose(who.Character,d.actor,d.weapon) end
         end
+        if track and track.weapon~=d.weapon then track=nil end
+        -- The server already resolved this action. Only its visuals wait for contact.
+        movement.confirmStrike(track,function()
+            local muzzle=track and track.prop and track.prop:origin()
+            view.strike(d,muzzle)
+            if mine then self:tone(d.down and "down" or "hit",d.weapon) end
+        end)
         if mine then
             self.time:confirm(d)
             local msg=if d.weapon<0 then "Va chạm" elseif d.down then (d.lunar and "Hạ Vệ binh" or "Hạ gục")
                 elseif d.lunar then "Lõi −1" else "−"..d.damage.." HP"
             flash(msg,if d.down then yellow else mint,true,false)
-            self:tone(d.down and "down" or "hit",d.weapon)
         elseif victim then
             flash(d.weapon<0 and "Rơi đồ" or "−"..d.damage.." HP",red,false,true)
             self:tone("hurt")
