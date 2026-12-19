@@ -1,13 +1,13 @@
 -- Run from the Server Command Bar during a Studio playtest.
--- Read-only. Measure all 84 routes without jumping or moving the player.
+-- Read-only. Measure all 92 routes without jumping or moving the player.
 local map=workspace.LastCore
-local sea=map["08_Archipelago"]
+local streets=map["08_Workshops"]
 local bases=map["02_Outposts"]
 local districts={"Observatory","Geode","Shipyard","ReefLab","Beacon","Cryo","WindFarm","Caldera"}
 local path=game:GetService("PathfindingService"):CreatePath({
     AgentRadius=2, AgentHeight=5, AgentCanJump=false, WaypointSpacing=5,
 })
-local result={failed={},passed=0,longest=0,lowest=100}
+local result={failed={},passed=0,longest=0,lowest=100,longestRamp=0}
 
 local function check(a,b,key)
     path:ComputeAsync(a,b)
@@ -22,8 +22,16 @@ local function check(a,b,key)
         if i>1 then length+=(p.Position-points[i-1].Position).Magnitude end
     end
     if low< -2 then
-        table.insert(result.failed,key.." (sea)")
+        table.insert(result.failed,key.." (below deck)")
         return
+    end
+    if key:find(" ramp ") then
+        -- Catch a false positive when the route uses a different station's ramp.
+        result.longestRamp=math.max(result.longestRamp,math.round(length))
+        if length>110 then
+            table.insert(result.failed,key.." (detour)")
+            return
+        end
     end
     result.passed+=1
     result.longest=math.max(result.longest,math.round(length))
@@ -34,16 +42,16 @@ local function pos(o,x,y,z)
     return o.CFrame:PointToWorldSpace(Vector3.new(x,y,z))
 end
 local function entrance(i)
-    return pos(sea[("Causeway_%02d"):format(i)].Span,0,4,76)
+    return pos(streets[("Avenue_%02d"):format(i)].Span,0,4,76)
 end
 
 for i,name in districts do
-    local area=sea[name]
+    local area=streets[name]
     for j=1,2 do
         local key=("Outer_%02d"):format(14+2*i+j)
         check(entrance(i),pos(area[key].Lid,0,0,6),key)
     end
-    local neighbor=sea[districts[i%8+1]]
+    local neighbor=streets[districts[i%8+1]]
     check(pos(area.Deck,0,5,7),pos(neighbor.Deck,0,5,7),"ring "..name)
 end
 for _,base in bases:GetChildren() do
@@ -62,7 +70,7 @@ for _,base in bases:GetChildren() do
             boxDistance=(o.Position-start).Magnitude
         end
     end
-    check(start,gate,"to bridge "..unit)
+    check(start,gate,"to avenue "..unit)
     check(start,pos(box,0,0,6),"first loot "..unit)
     check(start,pos(base.Shelter.Store,0,2,6),"vault "..unit)
     local market=map.TradeStations["Market_"..unit]
@@ -70,6 +78,14 @@ for _,base in bases:GetChildren() do
         check(start,pos(market["Counter"..side],0,2,4),side.." "..unit)
     end
 end
+for _,block in map["09_ArkCity"]:GetChildren() do
+    local platform=block:FindFirstChild("Platform")
+    if platform then
+        for _,side in {-1,1} do
+            check(pos(platform,side*76,-16,1.5),pos(platform,side*8,4,-1),block.Name.." ramp "..side)
+        end
+    end
+end
 print(game:GetService("HttpService"):JSONEncode(result))
-assert(result.passed==84 and #result.failed==0,"Check route failures in Output")
+assert(result.passed==92 and #result.failed==0,"Check route failures in Output")
 return result

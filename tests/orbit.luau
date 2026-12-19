@@ -21,7 +21,7 @@ local function waitFor(t)
 end
 local sea={Name="SeaSurface",IsA=function()return true end}
 local island={GetDescendants=function()return {sea} end,DescendantAdded={Connect=function()end}}
-env.workspace=waitFor({CurrentCamera={CFrame=rb.CFrame.new(10,15,32)},LastCore=waitFor({["01_Island"]=island})})
+env.workspace=waitFor({CurrentCamera={CFrame=rb.CFrame.new(10,15,32)},LastCore=waitFor({["01_Habitat"]=island})})
 env.workspace.GetServerTimeNow=function() return 100000+clock end
 env.os={clock=function()return clock end}
 env.task={wait=function()end,spawn=function(fn)fn()end}

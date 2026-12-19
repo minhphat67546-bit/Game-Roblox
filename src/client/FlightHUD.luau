@@ -40,8 +40,8 @@ function FlightHUD.nearest(s,visited,chests,position)
     return best
 end
 
--- Lead the player to the correct bridge before targeting the loot bay.
--- A player on the ring follows its corners, never a straight line across the sea.
+-- Lead the player to the correct avenue before targeting the loot bay.
+-- A player on the ring follows its corners, never a straight line through buildings.
 function FlightHUD.waypoint(isle,position)
     local x,z=position.X,position.Z
     local radius=math.sqrt(x*x+z*z)
@@ -60,34 +60,34 @@ function FlightHUD.waypoint(isle,position)
         local index=(a/step-.5)
         local nextNode=if direction>0 then math.floor(index+.14)+1 else math.ceil(index-.14)-1
         local angle=(nextNode+.5)*step
-        return Vector3.new(440*math.sin(angle),position.Y,-440*math.cos(angle)),"Đi theo cầu vòng"
+        return Vector3.new(440*math.sin(angle),position.Y,-440*math.cos(angle)),"Theo đường vành đai"
     end
-    if along>=241 and sideways<=12 then return point(401),"Qua cầu tới đảo" end
+    if along>=241 and sideways<=12 then return point(401),"Theo đại lộ ra phố" end
     local theta=math.atan2(x,-z)
     if radius>266 then
-        -- Leave a spawn pier via its opening or finish crossing another bridge.
+        -- Reach the main street from housing, or follow the next avenue outward.
         local quarter=math.pi/2
         local offset=theta%quarter
         for _,gate in {math.pi/16,3*math.pi/16} do
             if math.abs(offset-gate)<.06 then
                 local a=theta-offset+gate
-                return Vector3.new(431*math.sin(a),position.Y,-431*math.cos(a)),"Đi tới cầu vòng"
+                return Vector3.new(431*math.sin(a),position.Y,-431*math.cos(a)),"Ra đường vành đai"
             end
         end
-        if radius<356 then
+        if radius<340 then
             local step=math.pi/8
             local a=math.round(theta/step)*step
-            return Vector3.new(246*math.sin(a),position.Y,-246*math.cos(a)),"Ra đầu cầu căn cứ"
+            return Vector3.new(246*math.sin(a),position.Y,-246*math.cos(a)),"Ra cổng khu ở"
         end
     end
-    -- Short chords keep the route on the shore instead of cutting through buildings.
+    -- Use short chords to follow the inner boulevard past shop fronts.
     local delta=math.atan2(isle.x,-isle.z)-theta
     delta=math.atan2(math.sin(delta),math.cos(delta))
     if radius>=235 and math.abs(delta)>.27 then
         local a=theta+math.sign(delta)*.2
-        return Vector3.new(246*math.sin(a),position.Y,-246*math.cos(a)),"Đi dọc bờ biển"
+        return Vector3.new(246*math.sin(a),position.Y,-246*math.cos(a)),"Đi dọc phố chính"
     end
-    return point(246),"Tới cầu "..string.format("%02d",isle.area-8)
+    return point(246),"Tới đại lộ "..string.format("%02d",isle.area-8)
 end
 
 function FlightHUD.new(ui,el,text,btn,callbacks)
@@ -374,7 +374,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         elseif pin and pin.isle then
             objective.Text=pin.source
             hint.Text=if pin.route then pin.route..dist elseif pin.done then "Đã lấy đồ ở cả 2 rương"
-                elseif near then open else "Đến rương trên đảo"..dist
+                elseif near then open else "Đến rương trong phố"..dist
         elseif pin then
             objective.Text="Đang ghim"
             hint.Text=if pin.chest=="RedDrop" then (s.redArea or (s.active and "Đã có người nhặt" or "Chờ tín hiệu đỏ"))
@@ -418,7 +418,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         elseif weaponDur==0 then tip="Vũ khí đã hỏng! Sửa tại quầy Nâng cấp."
         elseif weaponDur and weaponDur<=4 then tip="Vũ khí sắp hỏng ("..weaponDur.."/"..weaponSpec[4].."). Nhớ sửa ở căn cứ."
         elseif inside then tip="Trong lõi có thể bị tấn công."
-        elseif pin and pin.isle then tip="Index → Đảo xa để đổi hoặc bỏ ghim."
+        elseif pin and pin.isle then tip="Index → Khu phố để đổi hoặc bỏ ghim."
         elseif not pin and cells==0 then tip="Mỗi rương ngoài cho 1 mảnh mỗi đợt."
         elseif not pin and cells==1 then tip="Đổi rương hoặc chờ đợt mới."
         end

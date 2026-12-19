@@ -152,7 +152,7 @@ function Journal.new(parent,ui)
             local track=round(el(bar,162,36+extra/2,272,9,deep),5)
             round(el(track,0,0,0,0,blue),5).Size=UDim2.fromScale(total/#cfg.collection,1)
         end
-        local islands=round(btn(bar,self.showIsles and "Bộ sưu tập" or "Đảo xa",
+        local islands=round(btn(bar,self.showIsles and "Bộ sưu tập" or "Khu phố",
             narrow and 141 or 456,6,narrow and 117 or 167,42+extra,blue,deep,function()
                 seenPage()
                 self.showIsles=not self.showIsles
@@ -191,7 +191,7 @@ function Journal.new(parent,ui)
                 bold(tile,selected and "Bỏ ghim" or "Ghim đường đi",offset,narrow and 114 or 63,room,27,
                     narrow and 14 or 20,selected and deep or dim)
             end
-            local footer=bold(body,"Mỗi đảo có 2 rương. Đi theo cầu có số trùng với đảo.",14,self.h-(narrow and 68 or 39),width-28,narrow and 60 or 34,
+            local footer=bold(body,"Mỗi phố có 2 rương. Theo biển số trên đại lộ.",14,self.h-(narrow and 68 or 39),width-28,narrow and 60 or 34,
                 narrow and 14 or 18,accent)
             footer.TextWrapped=true
             return

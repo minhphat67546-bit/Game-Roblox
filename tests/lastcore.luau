@@ -38,7 +38,7 @@ assert(count==24 and client.Movement and client.Swords and client.TradeUI and cl
     and game.ServerScriptService.Packing and client.LootHUD and client.ItemModels and client.FieldView and rs.Field and game.ServerScriptService.Encounter)
 local map=game.Workspace.LastCore
 local docks=map["02_Outposts"]
-assert(#docks:GetChildren()==12 and #map["08_Archipelago"]:GetChildren()==32)
+assert(#docks:GetChildren()==12 and #map["08_Workshops"]:GetChildren()==32)
 local original=0
 for i=1,7 do
     for _,group in map:GetChildren() do
@@ -48,7 +48,21 @@ end
 for _,dock in docks:GetChildren() do
     if dock.Name:match("^Base_[I-L]$") then original-=1+#dock:GetDescendants() end
 end
-assert(original==7482)
+-- Retired the sea, breakwater and housing rails. The rest of the original place stays intact.
+assert(original==6069)
+local city=map["09_ArkCity"]
+assert(city.Saucer.CityDeck.CanCollide and city.Saucer.CityDeck.Size.Y==1004)
+assert(city.Helios.SolarHeart and city.EvacExpress)
+assert(not map["01_Habitat"]:FindFirstChild("Sea"))
+local stations=0
+for _,block in city:GetChildren() do
+    if block:FindFirstChild("Platform") then
+        assert(block.Ramp.CanCollide and block.Platform.CanCollide)
+        stations+=1
+    end
+end
+assert(stations==4)
+print("PASS: one continuous city deck, solar spire, train and four elevated stations")
 assert(#map.TradeStations:GetChildren()==12)
 for _,booth in map.TradeStations:GetChildren() do
     local unit=booth.Name:match("^Market_([A-L])$")

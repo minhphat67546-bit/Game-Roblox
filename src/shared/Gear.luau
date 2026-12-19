@@ -43,24 +43,24 @@ local cfg = {
     }
 }
 
--- Chests 17–32 are paired by island. Keep ordinary salvage separate from
+-- Chests 17–32 are paired by workshop. Keep ordinary salvage separate from
 -- LC48–79 so existing discovery counts and collector tiers do not change.
 cfg.isles={
     {"Đài thiên văn","Tủ quang học","Hộp thị kính","Thấu kính sao",1640,2,2,"B4A6FF",
         "..SSSS../.SWCCCS./SWCCCBCS/SCCBBCBS/SCCBCCBS/SBCCCCBS/.SBBBBS./..SSSS.."},
-    {"Mỏ pha lê","Xe quặng","Hòm thợ mỏ","Thạch anh lam",1080,1,2,"55E7FF",
+    {"Xưởng tinh thể","Xe quặng","Hòm thợ mỏ","Thạch anh lam",1080,1,2,"55E7FF",
         "....C.../...CWC../.C.CWC.C/CWCCWCCC/CCCCCSCS/.CSCSCS./..SSSS../...BB..."},
     {"Xưởng tàu","Hộp động cơ","Tủ kỹ thuật","Cụm đẩy ion",2200,3,2,"FFAD61",
         "..SSSS../.SOOOOS./.SYYOOS./SSSSSSSS/BSBBBBSS/.SCCCS../.CWCWC../..C.C..."},
     {"Vườn san hô","Bể ươm","Hộp mẫu vật","Mẫu san hô",1080,2,1,"FF95BF",
         "...R..R./.R.R.RR./.ROR.R../..RRRR.R/R..RR.RR/RRRROR../...RR.../..SSSS.."},
-    {"Hải đăng","Tủ hoa tiêu","Két tín hiệu","Đèn dẫn đường",1360,1,3,"FFDC62",
+    {"Đài dẫn tàu","Tủ hoa tiêu","Két tín hiệu","Đèn dẫn đường",1360,1,3,"FFDC62",
         "...RR.../..RRRR../.SSSSSS./..SYYB../..SYWB../.SSSSSS./..WRRW../..RRRR.."},
     {"Trạm băng","Thùng lạnh","Kho bảo ôn","Bình siêu lạnh",1640,2,2,"83DEFF",
         "..SSSS../.BBBBBB./.SCCCCB./.SCWCWB./.SCCCCB./.SWCWCB./.BBBBBB./..SSSS.."},
-    {"Đảo gió","Hộp tua-bin","Tủ truyền động","Cánh quạt gió",1080,2,1,"80F7B3",
+    {"Trạm khí","Hộp tua-bin","Tủ truyền động","Cánh quạt gió",1080,2,1,"80F7B3",
         "....WW../....WG../....GG../.WWSS.../WWGGSS../.....GW./.....GGW/......W."},
-    {"Lò địa nhiệt","Hộp cách nhiệt","Thùng địa chất","Đá dung nham",1640,2,2,"FF835C",
+    {"Lò nhiệt","Hộp cách nhiệt","Thùng địa chất","Đá dung nham",1640,2,2,"FF835C",
         "...SS.../..SRYS../.BBROBSS/SORYBBOB/BBROYRRB/.BBOYBB./..BRBB../...BB..."},
 }
 for i,isle in ipairs(cfg.isles) do

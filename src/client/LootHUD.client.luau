@@ -100,6 +100,72 @@ local flight=FlightHUD.new(ui,el,text,btn,{
     insignia=Journal.insignia,money=money,
 })
 local hud,index=flight.root,flight.index
+-- Local story fragments. Reading them has no inventory or persistence side effects.
+local function makeArchive()
+    local lines={
+        {"GA BẮC","Bố bảo mỗi người chỉ được mang một túi. Mẹ đổ hết quần áo ra để lấy chỗ cho một hộp đất."},
+        {"GA ĐÔNG","Khi cửa tàu khép lại, mẹ dúi vào tay mình ba hạt cà chua. Bà hái chúng trước lúc xe đến đón."},
+        {"GA NAM","Mình đặt hộp đất cạnh cửa sổ toa số 3. Tối nào bố cũng nhường lại hai nắp nước uống để tưới."},
+        {"GA TÂY","Sáng nay có một mầm xanh. Mình bế nó lên cho bà xem qua cửa kính. Trái Đất giờ bé xíu rồi."},
+    }
+    local seen,count,current={},0,nil
+    local card=el(ui,0,0,420,176,hex("10243D"))
+    card.Name="EvacuationLog"
+    card.AnchorPoint=Vector2.new(.5,.5)
+    card.Position=UDim2.fromScale(.5,.52)
+    card.Visible=false
+    card.ZIndex=30
+    Instance.new("UICorner",card).CornerRadius=UDim.new(0,16)
+    local title=text(card,"",20,8,332,32,15,hex("7CF0E2"))
+    local note=text(card,"",20,42,380,84,17,hex("F5F8FF"))
+    note.TextWrapped=true
+    note.TextTruncate=Enum.TextTruncate.None
+    local footer=text(card,"",20,134,380,32,14,hex("FFD587"))
+    local scale=Instance.new("UIScale",card)
+    local function hide()
+        card.Visible=false
+        current=nil
+    end
+    local close=btn(card,"×",365,6,46,39,hex("263E5F"),hex("FFFFFF"),hide)
+    close.Name="CloseLog"
+    close.TextSize=25
+    Instance.new("UICorner",close).CornerRadius=UDim.new(0,11)
+    local function sync(root)
+        if not current then return end
+        local size=ui.AbsoluteSize
+        scale.Scale=math.min(1,(size.X-14)/420,(size.Y-14)/176)
+        if not root or not current.Parent or (root.Position-current.Position).Magnitude>15
+            or not hud.Visible or active then hide() end
+    end
+    local function attach(prompt)
+        local unit=prompt.Parent
+        local id=tonumber(unit.Name:match("^Log_(%d)$"))
+        if not lines[id] then return end
+        prompt.Triggered:Connect(function(who)
+            if who~=plr or active or not hud.Visible then return end
+            if unit==current then hide() return end
+            if not seen[id] then
+                seen[id]=true
+                count+=1
+            end
+            current=unit
+            prompt.ActionText="Đọc lại"
+            title.Text=string.format("NHẬT KÝ CỦA AN   /   %02d   •   %s",id,lines[id][1])
+            note.Text=lines[id][2]
+            local nextStop
+            for i=1,#lines do
+                local key=(id+i-1)%#lines+1
+                if not seen[key] then nextStop=lines[key][1] break end
+            end
+            footer.Text=if nextStop then count.." / 4    •    Tìm trang tiếp ở "..nextStop
+                else "4 / 4    •    Hạt giống cuối cùng đã nảy mầm."
+            card.Visible=true
+            sync(plr.Character and plr.Character:FindFirstChild("HumanoidRootPart"))
+        end)
+    end
+    return {sync=sync,attach=attach,hide=hide}
+end
+local archive=makeArchive()
 index.Visible=false
 local ready,actionDelay=0,1
 local function act()
@@ -174,6 +240,7 @@ do
             restore()
         end
         curtain.Visible=open
+        if open then archive.hide() end
         hud.Visible=not open
         prompts.Enabled=not open
         Movement.setBlocked(open)
@@ -987,6 +1054,7 @@ local marker,markerKey
 local function update()
     if not st then return end
     local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+    archive.sync(root)
     for prompt,unit in pairs(desks) do
         if not prompt.Parent then desks[prompt]=nil else prompt.Enabled=unit==st.unit end
     end
@@ -1156,7 +1224,9 @@ local function watch(o)
     if not o:IsA("ProximityPrompt") then return end
     local lid=o.Parent
     local model=lid.Parent
-    if o.Name=="TradeSell" or o.Name=="TradeUpgrade" then
+    if o.Name=="ReadLog" then
+        archive.attach(o)
+    elseif o.Name=="TradeSell" or o.Name=="TradeUpgrade" then
         local unit=model.Name:match("^Market_([A-L])$")
         if unit then
             desks[o]=unit

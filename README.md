@@ -6,28 +6,32 @@
 
 Mở [LastCore.rbxlx](LastCore.rbxlx) bằng Roblox Studio và nhấn **Play** (F5). Tệp này chứa bản đồ, mã, ảnh thu nhỏ và dữ liệu dựng vật phẩm. Không cần nhập GLB hay chạy Rojo để chơi thử.
 
-## Quần đảo • 12 người
+## Ark City • Thành phố sơ tán cho 12 người
 
-Mỗi máy chủ có 12 căn cứ A–L. Mỗi người giữ một điểm hồi sinh, một kho và hai quầy riêng. Đi theo cầu từ căn cứ xuống đảo chính, tìm cổng có số ở dọc bờ hoặc mở **Index → Đảo xa** và chọn một thẻ. Đóng Index để xem hướng đi. Chọn lại thẻ để bỏ ghim. Khi mang pin lõi, hướng giao pin về nhà được ưu tiên.
+[![Toàn cảnh Ark City trong Roblox Studio](docs/ArkCity.jpg)](docs/ArkCity.jpg)
 
-[![Tổng thể 12 căn cứ và 8 đảo ngoài](docs/Archipelago.jpg)](docs/Archipelago.jpg)
+Một UFO mang theo khu dân cư cuối cùng của Trái Đất. Lần đầu bước ra khỏi căn cứ, hãy tìm mặt trời nhân tạo màu vàng. Bên dưới nó là lõi năng lượng và vùng PvP. Quay lưng về phía lõi để tìm các ga sơ tán và phố công nghiệp.
 
-| Cầu | Khu vực | Rương | Vật phẩm đặc trưng |
+- **Tìm đồ** bằng cách mở **Index → Khu phố**, chọn một thẻ rồi đóng Index. Theo biển số trên đại lộ. Chọn lại thẻ để bỏ ghim. Khi mang pin lõi, hướng dẫn về căn cứ được ưu tiên.
+- **Tìm Nhật ký của An** ở bốn sân ga trên cao. Đi theo bảng ↑ Nhật ký lên dốc, đến máy đọc và nhấn E hoặc chạm vào nút tương tác. Có thể đọc theo bất kỳ thứ tự nào. Tiến độ 4 trang được giữ trong phiên hiện tại.
+- **Về nhà** tại một trong 12 căn cứ A–L. Mỗi căn cứ có điểm hồi sinh, kho và hai quầy riêng.
+
+[Nhìn về Trái Đất](docs/ArkSun.jpg) · [Quảng trường ga Nam](docs/ArkSquare.jpg) · [Cổng vào lõi](docs/ArkGate.jpg) · [Hướng thiết kế tiếp theo và kiểm thử](docs/ArkCity.md)
+
+| Đại lộ | Khu vực | Rương | Vật phẩm đặc trưng |
 |---|---|---|---|
 | 01 | Đài thiên văn | 17–18 | Thấu kính sao |
-| 02 | Mỏ pha lê | 19–20 | Thạch anh lam |
+| 02 | Xưởng tinh thể | 19–20 | Thạch anh lam |
 | 03 | Xưởng tàu | 21–22 | Cụm đẩy ion |
 | 04 | Vườn san hô | 23–24 | Mẫu san hô |
-| 05 | Hải đăng | 25–26 | Đèn dẫn đường |
+| 05 | Đài dẫn tàu | 25–26 | Đèn dẫn đường |
 | 06 | Trạm băng | 27–28 | Bình siêu lạnh |
-| 07 | Đảo gió | 29–30 | Cánh quạt gió |
-| 08 | Lò địa nhiệt | 31–32 | Đá dung nham |
+| 07 | Trạm khí | 29–30 | Cánh quạt gió |
+| 08 | Lò nhiệt | 31–32 | Đá dung nham |
 
-Tám cầu hướng ra các đảo ở bán kính 440 stud. Tuyến vòng ngoài nối cả tám đảo, có biển chỉ đảo kế tiếp. Tổng cộng có 32 rương ngoài, 4 rương phòng máy và 1 rương lõi. Mỗi rương ngoài thông thường có đồ riêng cho từng người, cộng một mảnh pin ở lần nhặt đầu trong đợt 5 phút. Rương đỏ là ngoại lệ dùng chung. Tiếp tế có thể xuất hiện tại cả 16 khu ngoài.
+Tổng cộng có 32 rương ngoài, 4 rương phòng máy và 1 rương lõi. Mỗi rương ngoài thông thường có đồ riêng cho từng người, cộng một mảnh pin ở lần nhặt đầu trong đợt 5 phút. Rương đỏ là ngoại lệ dùng chung. Tiếp tế có thể xuất hiện tại cả 16 khu ngoài.
 
 Vật phẩm đặc trưng dùng quy tắc tình trạng và giá bán hiện có. Tám món mới nằm ngoài bộ 32 mã LC48–79. Người chơi cũ giữ nguyên mốc sưu tập và dữ liệu đã lưu. Khu PvP vẫn có bán kính 120 stud.
-
-[Chọn đảo](docs/IslandGuide.jpg) · [Xưởng tàu](docs/Harbour12.jpg) · [Hải đăng](docs/Tower12.jpg) · [Kiểm chứng bản dựng](docs/Archipelago-QA.md)
 
 ## Di chuyển và tình trạng vật phẩm
 
@@ -121,7 +125,7 @@ Trong lượt thử một người, bấm **Studio** phía dưới màn hình đ
 - **Căn cứ A–L** có hai tháp với cánh quay, biển chữ phát sáng theo màu riêng, vòng đáp, đèn dẫn đường và màn hình quỹ đạo ở quầy kho. Nhãn chỉ đường tự ẩn trong phạm vi 65 stud quanh quầy. Đồ trang trí không tham gia va chạm. Vị trí kho và điểm hồi sinh giữ nguyên.
 - **Sao Thổ** nằm cùng lớp với nền sao phía đông. Nhìn từ tâm tàu về khoảng giữa căn cứ C và D, chếch lên khoảng 26°. Khi tạo ảnh, bộ dựng kiểm tra toàn bộ vành nằm gọn trong một mặt nền.
 - **Trái Đất** có một đợt nổ khi máy chủ bắt đầu và mỗi 15 phút sau đó. Bốn điểm cháy bùng lên cách nhau ba giây, có sóng xung kích và tắt dần sau tổng cộng 21 giây. Người vào muộn nhìn thấy đúng giai đoạn đang diễn ra trên máy chủ. Hiệu ứng không gây sát thương và không thay đổi lịch vật phẩm.
-- **Bốn động cơ** nằm phía sau vành đảo, bên ngoài khu rương của Đài thiên văn. Nhìn ra phía sau từ lan can đảo để thấy các luồng sáng xanh tím.
+- **Bốn động cơ** nằm ở phía sau thân tàu, ngoài mép khu dân cư.
 
 ### Xem nhanh trong Studio
 
@@ -131,7 +135,7 @@ Mã trang trí căn cứ nằm trong `src/client/Outposts.luau`. Hiệu ứng đ
 
 ## 0.9 • Rời quỹ đạo Trái Đất
 
-Nhấn **Play** trong Studio để khởi động nền không gian. Bầu trời và thân tàu được dựng trên từng máy người chơi. Trong chế độ chỉnh sửa, bản đồ gốc vẫn có mặt biển. Khi vào game, biển và bọt sóng được ẩn, phần đá được phủ vật liệu kim loại và vành đĩa bay sáng xanh bao quanh 12 căn cứ.
+Nhấn **Play** trong Studio để thấy bầu trời, các hành tinh và đoàn tàu chạy vòng quanh thành phố.
 
 [Toàn cảnh Hệ Mặt Trời](docs/LastCore-Solar.png) · [Hướng nhìn về Trái Đất](docs/LastCore-Departure.png). Hai ảnh là bản dựng minh họa nền từ dữ liệu đồ họa, chưa gồm boong tàu và giao diện Roblox.
 
@@ -143,7 +147,7 @@ Nhấn **Play** trong Studio để khởi động nền không gian. Bầu trờ
 
 ## Ba lô và Index trong bản 0.8
 
-Bấm **Index** màu xanh bên trái màn hình hoặc nhấn **J** để xem 32 món LC48–LC79 và ghim nơi tìm trên đảo. Đóng Index sẽ đưa bạn về đúng màn hình vừa mở sổ.
+Bấm **Index** màu xanh bên trái màn hình hoặc nhấn **J** để xem 32 món LC48–LC79 và ghim nơi tìm trong thành phố. Đóng Index sẽ đưa bạn về đúng màn hình vừa mở sổ.
 
 **B** mở ba lô. Khi chưa chọn đồ và đang ở ngoài căn cứ, thanh dưới chỉ có **Xếp gọn** và **Tùy chọn**. Chọn một món để hiện các nút phù hợp. **Thêm** chứa thao tác khóa hoặc bỏ và nút **Bỏ chọn**. Khi ở quầy, bạn có thể gửi cả ba lô nếu chưa chọn món.
 
@@ -213,7 +217,7 @@ python3 scripts/build.py
 bash scripts/check.sh
 ```
 
-- `scripts/build.py` đồng bộ mã vào tệp LastCore hiện có. `scripts/isles.py` dựng lại căn cứ I–L, các cầu và tám đảo xa khi chạy build. Các bài kiểm tra dùng Lune 0.11.2 để đọc tệp, chạy logic máy chủ và mô phỏng sự kiện của giao diện.
+- `scripts/build.py` đồng bộ mã vào tệp LastCore hiện có. `scripts/city_blocks.py` dựng lại căn cứ I–L, đại lộ và xưởng. `scripts/city.py` tạo thân đĩa bay, khu ở, ga tàu và tháp năng lượng. Các bài kiểm tra dùng Lune 0.11.2 để đọc tệp, chạy logic máy chủ và mô phỏng sự kiện của giao diện.
 - Đặt `lune`, `luau-compile` và `luau-analyze` trong `PATH` trước khi chạy kiểm tra. Chạy `lune run tests/timeline.luau --realtime` để theo dõi 12 hồ sơ mô phỏng theo đồng hồ thực trong 37 phút 50 giây.
 - Khi đổi dữ liệu vật phẩm, chạy `python3 scripts/assets.py` trước lệnh build. Cần ImageMagick 7. Bộ đóng gói dùng ảnh PNG nền trong và cấu trúc GLB một mesh với bảng màu của bộ LC76–79. Nó tạo lại `Collection.luau` và các bộ đệm trong `ReplicatedStorage/ItemArt`.
 - Bản mẫu Đảo Mây trước đây nằm ở `examples/race/`, tách khỏi LastCore.

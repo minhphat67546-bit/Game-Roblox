@@ -1,8 +1,4 @@
-"""Build the sea lanes, satellite islands and four additional player docks.
-
-Bearings increase clockwise from north. All geometry is anchored and built
-offline. No runtime terrain changes, extra asset requests or teleport pads.
-"""
+"""Build city avenues, district workshops and four additional homes."""
 import math
 import re
 from copy import deepcopy
@@ -14,16 +10,16 @@ from market import item, label, METAL, NEON, dock_angle
 DARK, DECK, RIM, WHITE = "13243F", "385675", "6D8CA8", "DFEDFA"
 STEP = math.pi / 8
 RADIUS = 440
-# The intermediate vertices turn the outer route around the original docks.
+# The outer boulevard follows the perimeter of the habitat.
 ISLES = [
     ("Observatory", "ĐÀI THIÊN VĂN", "9C96FF", "5549B2"),
-    ("Geode", "MỎ PHA LÊ", "48F8FB", "207A9F"),
+    ("Geode", "XƯỞNG TINH THỂ", "48F8FB", "207A9F"),
     ("Shipyard", "XƯỞNG TÀU", "FFAC4D", "D55830"),
     ("ReefLab", "VƯỜN SAN HÔ", "FF93BE", "C34376"),
-    ("Beacon", "HẢI ĐĂNG", "FFE856", "E75143"),
+    ("Beacon", "ĐÀI DẪN TÀU", "FFE856", "E75143"),
     ("Cryo", "TRẠM BĂNG", "82D9FF", "4387E0"),
-    ("WindFarm", "ĐẢO GIÓ", "87FFC0", "15977E"),
-    ("Caldera", "LÒ ĐỊA NHIỆT", "FF7050", "A04346"),
+    ("WindFarm", "TRẠM KHÍ", "87FFC0", "15977E"),
+    ("Caldera", "LÒ NHIỆT", "FF7050", "A04346"),
 ]
 GLYPHS = {"I": ("111","010","010","010","111"), "J": ("111","001","001","101","010"),
           "K": ("101","110","100","110","101"), "L": ("100","100","100","100","111")}
@@ -85,19 +81,6 @@ def outpost(template, letter, color):
     return ET.tostring(clone_at(base,'Base_'+letter,-dock_angle(letter)),encoding='unicode')
 
 
-def free_crossings(match):
-    # Only lower original rim stones that intersect a new bridge mouth.
-    part=match.group()
-    x,y,z=[float(v) for v in re.search(r'<X>(.*?)</X><Y>(.*?)</Y><Z>(.*?)</Z>',part).groups()]
-    a=math.atan2(x,-z) % (math.pi/2)
-    if min(abs(a-n*STEP) for n in (.5,1,1.5)) > .101:
-        return part
-    target=-20 if '>Crag<' in part else -1.35
-    if y<=target:
-        return part
-    return re.sub(r'<Y>.*?</Y>', f'<Y>{target}</Y>', part, count=1)
-
-
 class Deck:
     """Small native-part builder in the radial frame used by the existing map."""
     def __init__(self,name,angle,radius,offset=0):
@@ -135,43 +118,42 @@ class Deck:
 
 
 def road(name,angle,radius,length,width,tone,cross=False,offset=0):
+    # No rails or retaining walls. All sidewalks open into the adjoining blocks.
     model=Deck(name,angle,radius,offset)
     def p(tag,x,y,z,w,h,d,color,mat=METAL,solid=False):
         if cross:
             x,z,w,d=z,x,d,w
         model.part(tag,x,y,z,w,h,d,color,mat,solid=solid)
-    p("Span",0,-1,0,width,2.4,length,DECK,solid=True)
+    p("Span",0,-1,0,width,2.4,length,"2B3D57",solid=True)
     for side in (-1,1):
-        x=side*(width/2-.45)
-        p("Rail",x,1.5,0,.9,2.8,length-10,DARK,solid=True)
-        p("Edge",x,2.95,0,.7,.16,length-10,tone,NEON)
-        p("Stripe",x*.77,.235,0,.23,.04,length-3,WHITE)
-    spans=max(2,round(length/26))
+        edge=side*(width*.5-.65)
+        p("Pavement",side*(width/2+3),.1,0,6,.5,length,"8197AD",solid=True)
+        p("Line",edge,.25,0,.32,.07,length-3,tone)
+        if not cross:
+            for z in (-42,22):
+                p("Light",side*13.5,6,z,.55,12,.55,DARK)
+                p("Arm",side*12,12,z,3.8,.55,.55,WHITE)
+                p("Lamp",side*11,11.5,z,2.2,.75,.7,"FFDB94",NEON)
+    spans=max(2,round(length/18))
     for k in range(spans):
         z=length*((k+.5)/spans-.5)
-        p("Dash",0,.25,z,.35,.05,7,WHITE)
-        if k%2==0:
-            p("Beam",0,-2.65,z,width+1,1.5,3,DARK)
-            for side in (-1,1):
-                x=side*(width/2-.55)
-                p("Pile",x,-10,z,2,26,2,RIM)
-                p("Cap",x,3.42,z,1.05,.84,1.05,tone,NEON)
+        p("Dash",0,.25,z,.42,.05,7,WHITE)
     return model
 
 
 def approach(i):
     _,title,tone,_=ISLES[i]
-    # 245..398. The inner rim and island both overlap the walkable span.
-    gate=road(f"Causeway_{i+1:02}",bearing(i),321.5,153,18,tone)
+    # 245..398. The inner rim and workshop both overlap the walkable span.
+    gate=road(f"Avenue_{i+1:02}",bearing(i),321.5,153,23,tone)
     for x in (-8,8):
         gate.part("Arch",x,7,58,1.1,14,1.5,WHITE,solid=True)
         gate.part("Guide",x,6,58.81,.38,10,.12,tone,NEON)
     gate.sign("out",0,12,58.5,22,f"{i+1:02}   {title}",tone)
-    gate.sign("in",0,12,57.5,22,"VỀ ĐẢO CHÍNH",WHITE,math.pi)
+    gate.sign("in",0,12,57.5,22,"VỀ TRUNG TÂM",WHITE,math.pi)
     for side in (-1,1):
         for j in range(3):
             gate.part("Arrow",side*1.6,.29,68-j*4,3.95,.06,.52,tone,NEON,turn=side*.54)
-    # Follow the shore from the mouth of the adjacent pier.
+    # Follow the inner boulevard from the nearest housing entrance.
     for j in range(1,10):
         delta=(1 if i%2 else -1)*j*STEP/20
         gate.part("Route",246*math.sin(delta),.48,321.5-246*math.cos(delta),3.7,.08,.7,tone,NEON,turn=delta)
@@ -186,12 +168,12 @@ def loop():
         left=45 if i in nodes else -2
         right=45 if (i+1)%16 in nodes else -2
         span=2*RADIUS*math.sin(STEP/2)-left-right
-        yield road(f"Link_{i+1:02}",angle,RADIUS*math.cos(STEP/2),span,14,"80D7FF",
+        yield road(f"Link_{i+1:02}",angle,RADIUS*math.cos(STEP/2),span,18,"80D7FF",
                    cross=True,offset=(left-right)/2).xml()
 
 
 def landmark(model, i, tone, paint):
-    # The rear skyline is visible from the mainland. Keep both front loot
+    # The rear skyline is visible from the inner city. Keep both front loot
     # lanes and the east-west path open even for the largest silhouettes.
     p=model.part
 
@@ -304,25 +286,19 @@ def landmark(model, i, tone, paint):
                 p("HotPipe",x+3*k,h*.5,-23,1,h*.8,1,tone,NEON)
 
 
-def island(i,template):
+def block(i,template):
     name,title,tone,paint=ISLES[i]
     angle=bearing(i)
     deck=Deck(name,angle,RADIUS)
     p=deck.part
-    p("Keel",0,-11,0,95,18,90,DARK,solid=True)
-    p("Deck",0,-1,0,100,2.7,96,DECK,solid=True)
+    # The market frontage and its sidewalk are part of the same city block.
+    p("Deck",0,-1,0,100,2.7,95,"657B98",solid=True)
     p("Avenue",0,.39,7,100,.07,16,DARK)
     p("Landing",0,.4,31,17,.09,34,DARK)
     for x in (-7,7):
         p("Line",x,.48,32,.32,.04,31,tone,NEON)
     for side in (-1,1):
-        p("Fender",side*49,-4,0,3,7,95,paint)
-        p("Railing",side*49,2,-27,1,4,39,RIM,solid=True)
-        p("RailLight",side*49,4,-27,1,.24,39,tone,NEON)
-        p("Bow",side*29,2,47,39,4,1,RIM,solid=True)
-        p("BowLight",side*29,4,47,39,.22,1,tone,NEON)
-        p("Flank",side*49,2,34,1,4,26,RIM,solid=True)
-        # Loot bays face the route arriving from the mainland.
+        # Each workshop opens onto the promenade. Both sides are accessible.
         x=side*27
         p("Bay",x,.47,27,24,.24,23,paint,solid=True)
         p("Panel",x,7,19,22,13,1,DARK,solid=True)
@@ -344,29 +320,39 @@ def island(i,template):
             elif prop(node,"Name").text in ("Lid","Trace"):
                 prop(node,"Color3uint8").text=str(0xff000000+int(tone,16))
         deck.parts.append(ET.tostring(chest,encoding="unicode"))
-        # Wayfinding for players travelling along the outer ring.
+        # Wayfinding for players travelling along the outer boulevard.
         neighbor=ISLES[(i+side)%8][1]
         p("Post",side*37,6,-6,1.2,12,1.2,WHITE,solid=True)
         deck.sign("direction"+str(side),side*37,11,-5.1,22,
                   ("←  " if side<0 else "")+neighbor+("  →" if side>0 else ""),WHITE)
-    p("Stern",0,2,-47,100,4,1,RIM,solid=True)
+
     for x in (-11,11):
         p("Upright",x,8,-9,1.4,16,1.5,paint,solid=True)
     deck.sign("name",0,14,-8,25,title,tone)
-    deck.sign("return",0,14,-10,25,"ĐẢO CHÍNH",WHITE,math.pi)
+    deck.sign("return",0,14,-10,25,"TRUNG TÂM",WHITE,math.pi)
     # The HUD uses one shared header for the two chests in this area.
     start=len(deck.parts)
     p("Header",0,16.35,-9,25,.6,1.4,tone,NEON)
     deck.parts[start]=item("Model","Cover",deck.key+"/cover",children=deck.parts[start])
+    # Different canopies on the science blocks, industrial halls and gardens.
+    if i in (0,2,5,7):
+        for side in (-1,1):
+            for k in range(3):
+                y=16+3*k
+                p("Clerestory",side*27,y,22,23,2.8,9,paint)
+                p("Ribbon",side*27,y,26.6,19,1.15,.3,tone if k==1 else DARK,NEON if k==1 else METAL)
+            p("Roof",side*27,24,22,24.5,1,10,WHITE)
+    else:
+        for side in (-1,1):
+            for k in range(4):
+                p("Louver",side*27,15.5,20+k*3,22,.65,1.5,paint)
     landmark(deck,i,tone,paint)
     return deck.xml()
 
 
-def pack_isles(xml):
+def pack_blocks(xml):
     for key in ("OUTER_DOCKS","ISLANDS"):
         xml=re.sub(f'<!--{key}-->.*?<!--END_{key}-->','',xml,flags=re.S)
-    xml=re.sub(r'<Item class="Part" [^>]+><Properties><string name="Name">(?:Edge|Crag)</string>'
-               r'<CoordinateFrame name="CFrame">.*?</Properties></Item>', free_crossings, xml, flags=re.S)
     root=ET.fromstring(xml)
     models={prop(n,"Name").text:n for n in root.iter("Item") if n.get("class")=="Model"}
     docks=''.join(outpost(models['Base_A'],unit,tone) for unit,tone in
@@ -381,8 +367,8 @@ def pack_isles(xml):
     lid=next(p for p in template.findall('Item') if prop(p,'Name').text=='Lid')
     cf=prop(lid,'CFrame')
     template=clone_at(template,'Template',0,-float(cf.findtext('X')),-float(cf.findtext('Z')))
-    areas=''.join(island(i,template) for i in range(len(ISLES)))
+    areas=''.join(block(i,template) for i in range(len(ISLES)))
     roads=''.join(approach(i) for i in range(len(ISLES)))+''.join(loop())
-    folder=item("Folder","08_Archipelago","Isles",children=areas+roads)
+    folder=item("Folder","08_Workshops","Isles",children=areas+roads)
     anchor='<string name="Name">LastCore</string></Properties>'
     return xml.replace(anchor,anchor+'<!--ISLANDS-->'+folder+'<!--END_ISLANDS-->')

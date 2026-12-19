@@ -321,6 +321,19 @@ assert(find(one,"LocationTag"))
 root.Position=r.Vector3.new(0,4,-305)
 print("PASS: first chest, cell earned, next chest, room, PvP, core return and reset")
 do
+    for i,id in {3,3,4,1,2} do
+        local unit={Name="Log_"..id,Position=root.Position,Parent={}}
+        local prompt={Name="ReadLog",Parent=unit,IsA=function(_,k)return k=="ProximityPrompt" end,Triggered=signal()}
+        mockMap.DescendantAdded.fire(prompt)
+        prompt.Triggered.fire(services.Players.LocalPlayer)
+        assert(find(screen,"EvacuationLog") and prompt.ActionText=="Đọc lại")
+        if i==5 then assert(find(screen,"4 / 4    •    Hạt giống cuối cùng đã nảy mầm.")) end
+        click("CloseLog")
+        assert(not find(screen,"EvacuationLog"))
+    end
+    print("PASS: four local evacuation logs, repeat visit, out-of-order reading, closure")
+end
+do
     local isle=cfg.isles[1]
     local a=chest("Outer_17",isle.x*416-27,isle.z*416)
     local b=chest("Outer_18",isle.x*416+27,isle.z*416)
@@ -330,13 +343,13 @@ do
     click("Isle1")
     click("CloseIndex")
     notify(first)
-    assert(line("Objective")=="Đài thiên văn" and line("NextStep"):find("đầu cầu"))
+    assert(line("Objective")=="Đài thiên văn" and line("NextStep"):find("cổng khu ở"))
     root.Position=r.Vector3.new(isle.x*300,4,isle.z*300)
     notify(first)
-    assert(line("NextStep"):find("Qua cầu"))
+    assert(line("NextStep"):find("Theo đại lộ"))
     root.Position=r.Vector3.new(cfg.isles[6].x*440,4,cfg.isles[6].z*440)
     notify(first)
-    assert(line("NextStep"):find("Đi theo cầu vòng"))
+    assert(line("NextStep"):find("Theo đường vành đai"))
     root.Position=r.Vector3.new(isle.x*410,4,isle.z*410)
     notify(first)
     assert(find(a,"LocationTag"))
