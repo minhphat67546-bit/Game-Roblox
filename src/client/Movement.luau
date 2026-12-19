@@ -35,8 +35,11 @@ function M.createState()
         sprintHeld = false,
         sprinting = false,
         blocked = false,
+        looting = false,
         bodycam = false,
+        reticle = false,
         reduced = false,
+        boostTimer = 0,
         mode = "walk",
         burstKind = nil,
         burstTimer = 0,
@@ -114,12 +117,16 @@ function M.stepState(s, dt, moving)
             s.burstSpeed = 0
         end
     end
+    if s.boostTimer > 0 then
+        s.boostTimer = math.max(0, s.boostTimer - dt)
+    end
+    local drainMult = if s.boostTimer > 0 then 0.45 else 1
     if s.burstTimer <= 0 then
         local canSprint = s.sprintHeld and moving and not s.blocked and not s.exhausted and s.stamina > 0
         s.sprinting = canSprint
         if canSprint then
             s.mode = "sprint"
-            s.stamina = math.max(0, s.stamina - M.sprintDrain * dt)
+            s.stamina = math.max(0, s.stamina - M.sprintDrain * drainMult * dt)
             s.regenDelay = M.regenWait
             if s.stamina <= 0 then
                 s.exhausted = true
@@ -162,9 +169,13 @@ local lastChar = nil
 local rigs = setmetatable({}, {__mode = "k"})
 local reconPool = {}
 local slideRemaining = setmetatable({}, {__mode="k"})
+local swings = {}
+local onAudio = nil
+local stepAcc = 0
 
 local plr = Players.LocalPlayer
-local cameraOwner, oldMode, oldFov, oldSensitivity, oldDistance
+local cameraOwner, oldMode, oldFov, oldSensitivity, oldDistance, oldMouseIcon
+local rawCamRotation = nil
 local restoreMin
 local function finishZoomRestore()
     if restoreMin then
@@ -186,7 +197,13 @@ local function applyCamera()
             plr.CameraMinZoomDistance = math.clamp(oldDistance, restoreMin, plr.CameraMaxZoomDistance)
         end
         UserInput.MouseDeltaSensitivity = oldSensitivity
+        UserInput.MouseIconEnabled = if state.blocked then true else (if oldMouseIcon == nil then true else oldMouseIcon)
+        if state.blocked then
+            UserInput.MouseBehavior = Enum.MouseBehavior.Default
+        end
         cameraOwner = nil
+        rawCamRotation = nil
+        state.reticle = false
         for part, value in pairs(bodyParts) do
             if part.Parent then part.LocalTransparencyModifier = value end
         end
@@ -198,8 +215,20 @@ local function applyCamera()
         oldDistance = cam.Focus and (cam.Focus.Position - cam.CFrame.Position).Magnitude
         oldMode, oldFov = plr.CameraMode, cam.FieldOfView
         oldSensitivity = UserInput.MouseDeltaSensitivity
+        oldMouseIcon = if UserInput.MouseIconEnabled == nil then true else UserInput.MouseIconEnabled
         cameraOwner = cam
+        rawCamRotation = nil
         plr.CameraMode = Enum.CameraMode.LockFirstPerson
+        UserInput.MouseIconEnabled = false
+        UserInput.MouseBehavior = Enum.MouseBehavior.LockCenter
+        state.reticle = true
+    end
+    if not active then
+        state.reticle = false
+        if state.blocked then
+            UserInput.MouseIconEnabled = true
+            UserInput.MouseBehavior = Enum.MouseBehavior.Default
+        end
     end
 end
 
@@ -207,7 +236,8 @@ local function inspectRig(char)
     local cached = rigs[char]
     if cached then return cached end
     local r15 = char:FindFirstChild("LowerTorso") ~= nil
-    local joints, originals = {}, {}
+    local joints, originals, offsets = {}, {}, {}
+    local constraintRig = false
     local names = if r15 then {
         root = {"LowerTorso", "Root"},
         waist = {"UpperTorso", "Waist"},
@@ -233,18 +263,36 @@ local function inspectRig(char)
         if joint and joint:IsA("Motor6D") then
             joints[key] = joint
             originals[key] = joint.C0
+        elseif joint and joint:IsA("AnimationConstraint") then
+            joints[key] = joint
+            offsets[key] = CFrame.identity
+            constraintRig = true
         end
     end
     if not joints.root then return nil end
-    cached = {r15 = r15, joints = joints, originals = originals, phase = 0}
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    local animator = hum and hum:FindFirstChildOfClass("Animator")
+    cached = {r15 = r15, constraint = constraintRig, animator = animator, joints = joints, originals = originals, offsets = offsets, phase = 0, mode = "walk", blend = 0}
     rigs[char] = cached
     return cached
 end
 
 local function poseJoint(rig, key, delta, alpha)
     local joint = rig.joints[key]
+    if not joint then return end
+    if rig.constraint then
+        local cur = (rig.offsets[key] or CFrame.identity):Lerp(delta, alpha)
+        rig.offsets[key] = cur
+        local baseTransform = joint.Transform
+        if rig.blend > 0.02 then
+            joint.Transform = (cur * baseTransform):Lerp(cur, rig.blend)
+        else
+            joint.Transform = cur * baseTransform
+        end
+        return
+    end
     local base = rig.originals[key]
-    if not joint or not base then return end
+    if not base then return end
     local goal
     if rig.r15 then
         goal = base * delta
@@ -255,10 +303,16 @@ local function poseJoint(rig, key, delta, alpha)
     joint.C0 = joint.C0:Lerp(goal, alpha)
 end
 
-local function animateCharacter(char, mode, speed, dt)
+local function animateCharacter(char, mode, speed, dt, actorId, looting)
     local rig = inspectRig(char)
     if not rig then return end
+    if rig.constraint and rig.animator and rig.animator.EvaluationThrottled then return end
     local alpha = 1 - math.exp(-16 * dt)
+    local sw = actorId and swings[actorId]
+    local swinging = sw and os.clock() < sw.ends
+    if sw and not swinging then swings[actorId] = nil end
+    local overrideGoal = if mode == "slide" then 0.92 elseif mode == "dash" then 0.80 elseif swinging or looting then 0.45 else 0
+    rig.blend += (overrideGoal - rig.blend) * alpha
     local cf, ang = CFrame.new, CFrame.Angles
     if mode == "slide" then
         poseJoint(rig, "root", cf(0, -1.32, 0.15) * ang(math.rad(38), math.rad(8), 0), alpha)
@@ -297,10 +351,26 @@ local function animateCharacter(char, mode, speed, dt)
         poseJoint(rig, "lShoulder", ang(math.rad(swing * 34 + 10), 0, math.rad(-8)), alpha)
         poseJoint(rig, "rElbow", ang(math.rad(52), 0, 0), alpha)
         poseJoint(rig, "lElbow", ang(math.rad(52), 0, 0), alpha)
+    elseif looting then
+        poseJoint(rig, "root", cf(0, -0.14, 0) * ang(math.rad(-12), 0, 0), alpha)
+        poseJoint(rig, "waist", ang(math.rad(-14), 0, 0), alpha)
+        poseJoint(rig, "neck", ang(math.rad(18), 0, 0), alpha)
+        poseJoint(rig, "rShoulder", ang(math.rad(42), math.rad(-14), math.rad(8)), alpha)
+        poseJoint(rig, "lShoulder", ang(math.rad(42), math.rad(14), math.rad(-8)), alpha)
+        poseJoint(rig, "rElbow", ang(math.rad(46), 0, 0), alpha)
+        poseJoint(rig, "lElbow", ang(math.rad(46), 0, 0), alpha)
     else
         for key in pairs(rig.joints) do
             poseJoint(rig, key, CFrame.identity, alpha)
         end
+    end
+    if swinging then
+        local p = math.clamp(1 - (sw.ends - os.clock()) / sw.dur, 0, 1)
+        local arc = math.sin(p * math.pi)
+        local fastAlpha = 1 - math.exp(-26 * dt)
+        poseJoint(rig, "waist", ang(math.rad(-8 * arc), math.rad(-26 * arc), 0), fastAlpha)
+        poseJoint(rig, "rShoulder", ang(math.rad(88 * arc), math.rad(-24 * arc), math.rad(18 * arc)), fastAlpha)
+        poseJoint(rig, "rElbow", ang(math.rad(34 * arc), 0, 0), fastAlpha)
     end
 end
 
@@ -477,7 +547,28 @@ function M.burst()
     local hum = char and char:FindFirstChildOfClass("Humanoid")
     local camera = workspace.CurrentCamera
     if not camera or not hum or hum.Health <= 0 or hum.Sit or hum.FloorMaterial == Enum.Material.Air then return end
-    return M.trySlide(state, hum.MoveDirection.Magnitude > 0.08, hum.MoveDirection, camera.CFrame.LookVector)
+    local ok, kind = M.trySlide(state, hum.MoveDirection.Magnitude > 0.08, hum.MoveDirection, camera.CFrame.LookVector)
+    if ok and onAudio then onAudio("slide") end
+    return ok, kind
+end
+
+function M.setAudio(fn)
+    onAudio = fn
+end
+
+function M.setLooting(flag)
+    state.looting = flag == true
+end
+
+function M.applyBoost(duration)
+    state.stamina = M.maxStamina
+    state.exhausted = false
+    state.boostTimer = math.max(state.boostTimer or 0, duration or 6)
+end
+
+function M.triggerSwing(actorId, weapon)
+    if not actorId then return end
+    swings[actorId] = {ends = os.clock() + 0.26, dur = 0.26, weapon = weapon or 0}
 end
 
 function M.toggleZoom()
@@ -526,7 +617,15 @@ function M.step(dt)
         end
     end
 
-    if state.blocked then UserInput.MouseBehavior = Enum.MouseBehavior.Default end
+    if state.blocked then
+        UserInput.MouseBehavior = Enum.MouseBehavior.Default
+        UserInput.MouseIconEnabled = true
+        state.reticle = false
+    elseif cameraOwner then
+        UserInput.MouseBehavior = Enum.MouseBehavior.LockCenter
+        UserInput.MouseIconEnabled = false
+        state.reticle = true
+    end
     if not char or not hum or not root or hum.Health <= 0 then
         state.burstTimer = 0
         state.sprintHeld = false
@@ -570,6 +669,16 @@ function M.step(dt)
     end
 
     local grounded = hum.FloorMaterial ~= nil and hum.FloorMaterial ~= Enum.Material.Air
+    if grounded and horizSpeed > 3.5 and state.mode ~= "slide" and state.mode ~= "dash" then
+        local cadence = if state.mode == "sprint" then 0.29 else 0.44
+        stepAcc += dt
+        if stepAcc >= cadence then
+            stepAcc = 0
+            if onAudio then onAudio(if state.mode == "sprint" then "sprintStep" else "step") end
+        end
+    else
+        stepAcc = 0
+    end
     if not grounded then
         state.wasAir = true
         state.airFall = math.min(state.airFall, vel.Y)
@@ -582,7 +691,9 @@ function M.step(dt)
     end
 
     if cameraOwner then updateFirstPersonBody(char) end
-    animateCharacter(char, state.mode, horizSpeed, dt)
+    if not RunService.PreSimulation then
+        animateCharacter(char, state.mode, horizSpeed, dt, plr and plr.UserId, state.looting)
+    end
 
     if Players.GetPlayers then
         for _, other in ipairs(Players:GetPlayers()) do
@@ -601,7 +712,9 @@ function M.step(dt)
                     local oMode = if slideRemaining[other.Character] > 0 then "slide"
                         elseif oSpd > 20.2 then "sprint"
                         else "walk"
-                    animateCharacter(other.Character, oMode, oSpd, dt)
+                    if not RunService.PreSimulation then
+                        animateCharacter(other.Character, oMode, oSpd, dt, other.UserId, false)
+                    end
                 end
             end
         end
@@ -614,6 +727,7 @@ function M.step(dt)
 
         local motionScale = (if state.reduced then 0 else 1) / math.sqrt(math.max(1, state.zoomRatio))
         local camCF = camera.CFrame
+        rawCamRotation = camCF.Rotation
         local look = camCF.LookVector
 
         local yawTurn = 0
@@ -661,8 +775,41 @@ function M.step(dt)
     return state
 end
 
+if RunService.PreSimulation then
+    RunService.PreSimulation:Connect(function(dt)
+        local char = plr and plr.Character
+        if char then
+            local root = char:FindFirstChild("HumanoidRootPart")
+            local vel = (root and root.AssemblyLinearVelocity) or Vector3.zero
+            animateCharacter(char, state.mode, Vector3.new(vel.X, 0, vel.Z).Magnitude, dt, plr and plr.UserId, state.looting)
+        end
+        if Players.GetPlayers then
+            for _, other in ipairs(Players:GetPlayers()) do
+                if other ~= plr and other.Character then
+                    local oRoot = other.Character:FindFirstChild("HumanoidRootPart")
+                    local oHum = other.Character:FindFirstChildOfClass("Humanoid")
+                    if oRoot and oHum and oHum.Health > 0 then
+                        local oVel = oRoot.AssemblyLinearVelocity
+                        local oSpd = Vector3.new(oVel.X, 0, oVel.Z).Magnitude
+                        local oMode = if (slideRemaining[other.Character] or 0) > 0 then "slide"
+                            elseif oSpd > 20.2 then "sprint"
+                            else "walk"
+                        animateCharacter(other.Character, oMode, oSpd, dt, other.UserId, false)
+                    end
+                end
+            end
+        end
+    end)
+end
+
 if RunService.BindToRenderStep then
     M.bound = true
+    RunService:BindToRenderStep("LastCoreBodycamPre", Enum.RenderPriority.Camera.Value - 1, function()
+        local camera = workspace.CurrentCamera
+        if cameraOwner and rawCamRotation and camera and camera.CameraType == Enum.CameraType.Custom then
+            camera.CFrame = CFrame.new(camera.CFrame.Position) * rawCamRotation
+        end
+    end)
     RunService:BindToRenderStep("LastCoreBodycam", Enum.RenderPriority.Camera.Value + 2, M.step)
 end
 
@@ -688,10 +835,12 @@ UserInput.InputEnded:Connect(function(ev)
 end)
 
 UserInput.InputChanged:Connect(function(ev, used)
-    if used or state.blocked or not state.bodycam then return end
+    if state.blocked or not state.bodycam then return end
     if ev.UserInputType == Enum.UserInputType.MouseWheel then
         M.zoom(state, ev.Position.Z)
+        return
     end
+    if used then return end
 end)
 
 UserInput.WindowFocusReleased:Connect(function()

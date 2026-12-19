@@ -8,9 +8,15 @@ ping.SoundId = "rbxasset://sounds/electronicpingshort.wav"
 local click = Instance.new("Sound")
 click.Name = "LastCoreClick"
 click.SoundId = "rbxasset://sounds/button.wav"
-ping.Parent,click.Parent = sounds,sounds
+local stepSound = Instance.new("Sound")
+stepSound.Name = "LastCoreStep"
+stepSound.SoundId = "rbxasset://sounds/action_footsteps_plastic.mp3"
+local whoosh = Instance.new("Sound")
+whoosh.Name = "LastCoreWhoosh"
+whoosh.SoundId = "rbxasset://sounds/swoosh.wav"
+ping.Parent,click.Parent,stepSound.Parent,whoosh.Parent = sounds,sounds,sounds,sounds
 task.spawn(function()
-    pcall(function() game:GetService("ContentProvider"):PreloadAsync({ping,click}) end)
+    pcall(function() game:GetService("ContentProvider"):PreloadAsync({ping,click,stepSound,whoosh}) end)
 end)
 
 -- Pitch in semitones, relative to the engine's local electronic ping.
@@ -42,6 +48,46 @@ function Feedback.play(grade)
             sounds:PlayLocalSound(sound)
         end)
     end
+end
+
+-- Family-friendly sci-fi / arcade sound effects built from local Roblox assets.
+local sfxDefs = {
+    step = {sound="step", pitch=1.08, vol=0.12},
+    sprintStep = {sound="step", pitch=1.28, vol=0.18},
+    slide = {sound="whoosh", pitch=0.82, vol=0.26},
+    swing = {sound="whoosh", pitch=1.22, vol=0.24},
+    hit = {notes={12,16}, step=0.045, gain=0.26},
+    jostle = {notes={7,11}, step=0.05, gain=0.22},
+    chestOpen = {notes={-2,5,10}, step=0.055, gain=0.20},
+    chestClose = {sound="click", pitch=0.85, vol=0.16},
+    heal = {notes={0,4,7,12}, step=0.06, gain=0.24},
+    stamina = {notes={2,7,14}, step=0.055, gain=0.24},
+    shield = {notes={-3,4,9}, step=0.06, gain=0.24},
+    drop = {notes={7,12,16}, step=0.08, gain=0.25},
+    ping = {notes={10,15}, step=0.055, gain=0.22},
+    reward = {notes={0,4,7,12,16}, step=0.065, gain=0.25},
+}
+
+function Feedback.sfx(kind, enabled)
+    if enabled == false then return end
+    local def = sfxDefs[kind]
+    if not def then return end
+    if def.notes then
+        for i, note in ipairs(def.notes) do
+            task.delay((i - 1) * def.step, function()
+                local s = if ping.IsLoaded or not click.IsLoaded then ping else click
+                s.PlaybackSpeed = 2 ^ (note / 12)
+                s.Volume = def.gain
+                pcall(function() sounds:PlayLocalSound(s) end)
+            end)
+        end
+        return
+    end
+    local s = if def.sound == "step" then stepSound elseif def.sound == "whoosh" then whoosh else click
+    if not s.IsLoaded and click.IsLoaded then s = click end
+    s.PlaybackSpeed = def.pitch
+    s.Volume = def.vol
+    pcall(function() sounds:PlayLocalSound(s) end)
 end
 
 function Feedback.discovery(previous,current)

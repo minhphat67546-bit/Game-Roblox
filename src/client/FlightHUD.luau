@@ -152,15 +152,15 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         if not avatar.Visible then advice.Position=UDim2.fromOffset(12,0) end
     end
 
-    local debugPanel=box(root,0,0,284,143,ink,12)
+    local debugPanel=box(root,0,0,284,174,ink,12)
     debugPanel.Visible=false
     debugPanel.ZIndex=5
     local debugButton=round(btn(root,"Studio",0,0,78,34,T.card,T.white,function()
         debugPanel.Visible=not debugPanel.Visible
     end),9)
     debugButton.Visible=false
-    for i,entry in ipairs({{"Tua 1 đợt","skip"},{"Thử LC76–79","sample"},{"Thử sự kiện 1 giờ","hour"}}) do
-        round(btn(debugPanel,entry[1],8,8+(i-1)*44,268,39,T.card,T.accent,function()
+    for i,entry in ipairs({{"Tua 1 đợt","skip"},{"Thử LC76–79","sample"},{"Thử sự kiện 1 giờ","hour"},{"Thử kiện hàng rơi","drop"}}) do
+        round(btn(debugPanel,entry[1],8,8+(i-1)*40,268,35,T.card,T.accent,function()
             debugPanel.Visible=false
             callbacks.test(entry[2])
         end),8)
@@ -193,6 +193,99 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         cV.BackgroundTransparency=.62
         corners[i]={cH,cV}
     end
+    local centerDot=round(el(root,0,0,6,6,Color3.new(1,1,1)),6)
+    centerDot.Name="CenterDot"
+    centerDot.AnchorPoint=Vector2.new(.5,.5)
+    centerDot.ZIndex=4
+    centerDot.Visible=false
+    local dotRim=Instance.new("UIStroke",centerDot)
+    dotRim.Color=ink
+    dotRim.Thickness=1.4
+    dotRim.Transparency=.25
+
+    local hitFrame=el(root,0,0,30,30,nil)
+    hitFrame.Name="Hitmarker"
+    hitFrame.AnchorPoint=Vector2.new(.5,.5)
+    hitFrame.ZIndex=5
+    hitFrame.Visible=false
+    local hitTicks={}
+    for _,cfgTick in ipairs({{6,6,45},{24,6,-45},{6,24,-45},{24,24,45}}) do
+        local tk=round(el(hitFrame,cfgTick[1],cfgTick[2],10,2.5,T.gold),2)
+        tk.AnchorPoint=Vector2.new(.5,.5)
+        tk.Rotation=cfgTick[3]
+        table.insert(hitTicks,tk)
+    end
+    local hitTimer=0
+
+    local hotbar,hotbarScale=panel("Hotbar",208,32)
+    hotbar.Visible=false
+    local hotSlots={}
+    local hotLabels={"HP","ST","GP"}
+    local hotColors={hex("FF889A"),T.accent,cyan}
+    for i=1,3 do
+        local idx=i
+        local b=round(btn(hotbar,"",4+(i-1)*68,4,64,24,T.card,T.white,function()
+            if callbacks.use then callbacks.use(idx) end
+        end),7)
+        b.Name="Hotbar"..i
+        local keyTag=label(b,"Key",tostring(i),4,0,14,24,11,T.dim)
+        local nameTag=label(b,"Tag",hotLabels[i],18,0,22,24,11,hotColors[i],true)
+        local cntTag=label(b,"Count","0",40,0,22,24,12,T.white,true)
+        hotSlots[i]={btn=b,key=keyTag,tag=nameTag,count=cntTag}
+    end
+    local shieldBadge=label(root,"ShieldTag","",0,0,104,22,12,cyan,true)
+    shieldBadge.BackgroundColor3=ink
+    shieldBadge.BackgroundTransparency=.08
+    round(shieldBadge,8)
+    shieldBadge.Visible=false
+
+    local streakBadge=label(root,"StreakBadge","",0,0,206,20,11,T.gold,true)
+    streakBadge.BackgroundColor3=ink
+    streakBadge.BackgroundTransparency=.12
+    round(streakBadge,7)
+    streakBadge.Visible=false
+
+    local contractCard,contractScale=panel("ContractCard",310,44)
+    contractCard.Visible=false
+    box(contractCard,8,8,4,28,T.gold,2)
+    local contractTitle=label(contractCard,"ContractTitle","Hợp đồng tuần tra",18,4,210,18,12,T.white)
+    local contractReward=label(contractCard,"ContractReward","+700 xu",228,4,74,18,11,T.gold,true)
+    local contractProg=label(contractCard,"ContractProgress","0/3",228,22,74,16,11,T.accent,true)
+    local contractTrack=box(contractCard,18,26,204,7,ink,4)
+    local contractFill=box(contractTrack,0,0,0,7,T.accent,4)
+
+    local compassW=232
+    local compassBar,compassScale=panel("CompassBar",compassW,22)
+    local compassClip=el(compassBar,6,2,compassW-12,18,nil)
+    compassClip.Name="CompassClip"
+    compassClip.ClipsDescendants=true
+    local compassCenter=box(compassBar,math.floor(compassW/2)-1,1,2,5,T.gold,1)
+    compassCenter.ZIndex=3
+    local cardinals={
+        {0,"B"},{45,"ĐB"},{90,"Đ"},{135,"ĐN"},
+        {180,"N"},{-135,"TN"},{-90,"T"},{-45,"TB"},
+    }
+    local compassMarks={}
+    for _,c in ipairs(cardinals) do
+        local lbl=label(compassClip,"Dir_"..c[2],c[2],0,1,26,16,10,if c[1]==0 then T.gold else T.dim,true)
+        table.insert(compassMarks,{deg=c[1],lbl=lbl})
+    end
+    local function makeBlip(name,tag,color)
+        local f=label(compassClip,name,tag,0,2,16,14,10,ink,true)
+        f.BackgroundColor3=color
+        f.BackgroundTransparency=0
+        f.ZIndex=2
+        f.Visible=false
+        round(f,4)
+        return f
+    end
+    local blips={
+        home=makeBlip("HomeBlip","H",T.accent),
+        drop=makeBlip("DropBlip","K",cyan),
+        core=makeBlip("CoreBlip","L",T.red),
+        ping=makeBlip("PingBlip","P",T.gold),
+    }
+
     local smallScreen,touchScreen=false,false
     local function moveButton(name,title,callback)
         local b=round(btn(root,title,0,0,54,44,T.card,T.white,callback),12)
@@ -204,8 +297,13 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     local burst=moveButton("BurstButton","Lướt",callbacks.movement.burst)
     local zoomButton=moveButton("ZoomButton","Zoom",callbacks.movement.toggleZoom)
 
-    function self:resize(sz,inset,touch)
+    function self:resize(sz,inset,touch,topInset,bottomInset)
         local w,h=sz.X,sz.Y
+        local tl=topInset or Vector2.zero
+        local br=bottomInset or Vector2.zero
+        centerDot.Position=UDim2.fromOffset(math.round((w-tl.X+br.X)/2),math.round((h-tl.Y+br.Y)/2))
+        hitFrame.Position=centerDot.Position
+        centerDot.Visible=callbacks.movement.getState().reticle==true
         root.Position=UDim2.fromOffset(inset.X,inset.Y)
         root.Size=UDim2.fromOffset(w,h)
         -- Keep the mission and its hint strip clear of Roblox's player list.
@@ -222,7 +320,9 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             g=math.min(g,(hudWidth-3*pad-206*f)/310)
         end
         goalScale.Scale=g
+        contractScale.Scale=g
         purseScale.Scale=f
+        compassScale.Scale=f
         local function at(o,x,y) o.Position=UDim2.fromOffset(math.round(x),math.round(y)) end
         at(purse,pad,pad)
         if small then
@@ -230,12 +330,17 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             risk.Size=UDim2.fromOffset(remaining,36)
             risk.TextWrapped=true
             at(risk,pad*2+206*f,pad)
+            at(streakBadge,pad,pad+42*f+4)
             at(goal,(hudWidth-310*g)/2,pad+42)
+            at(contractCard,(hudWidth-310*g)/2,pad+42+124*g)
         else
             risk.Size=UDim2.fromOffset(206*f,25)
             risk.TextWrapped=false
             at(risk,pad,pad+42*f+4)
+            streakBadge.Size=UDim2.fromOffset(206*f,20)
+            at(streakBadge,pad,pad+42*f+33)
             at(goal,hudWidth-pad-310*g,pad)
+            at(contractCard,hudWidth-pad-310*g,pad+124*g)
         end
         local compact=flat or small
         local scale=if compact then .78 else math.clamp(math.min(h/780,w/1320),.85,1.08)
@@ -252,19 +357,30 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         smallScreen=small
         staminaScale.Scale=f
         bodycamScale.Scale=f
+        hotbarScale.Scale=f
         local stamW,stamH=236*f,24*f
         local stamY=h-stamH-(if compact then 6 else 12)
         at(staminaBar,(w-stamW)/2,stamY)
-        at(debugButton,(w-78)/2,stamY-38)
-        at(debugPanel,(w-284)/2,stamY-189)
+        at(hotbar,(w-208*f)/2,stamY-32*f-4)
+        at(shieldBadge,(w-104)/2,stamY-26)
+        local dbgY=if hotbar.Visible then stamY-32*f-42 else stamY-38
+        at(debugButton,(w-78)/2,dbgY)
+        at(debugPanel,(w-284)/2,math.max(4,dbgY-178))
+        for i=1,3 do hotSlots[i].key.Visible=not touch end
         local leftEdge=pad+206*f
         local rightEdge=hudWidth-pad-310*g
         local badgeW=146*f
         local showBadge=not small and (rightEdge-leftEdge)>=(badgeW+12)
         smallScreen=not showBadge
         bodycamBadge.Visible=showBadge and callbacks.movement.getState().bodycam
+        local showCompass=not small and (rightEdge-leftEdge)>=(compassW*f+12)
+        compassBar.Visible=showCompass
         if showBadge then
             at(bodycamBadge,leftEdge+(rightEdge-leftEdge-badgeW)/2,pad)
+        end
+        if showCompass then
+            local cy=if bodycamBadge.Visible then pad+26*f else pad
+            at(compassBar,leftEdge+(rightEdge-leftEdge-compassW*f)/2,cy)
         end
         local m=if compact then 4 else 7
         at(corners[1][1],m,m) at(corners[1][2],m,m)
@@ -296,6 +412,38 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         home.Text="Nhà "..s.unit
         debugButton.Visible=s.test==true
         if not s.test then debugPanel.Visible=false end
+        local counts={0,0,0}
+        local hasAny=false
+        if cfg.consumables then
+            for _,arr in ipairs({s.bag,s.safe}) do
+                for _,it in ipairs(arr or {}) do
+                    local info=not it.locked and cfg.consumables[it.name]
+                    if info then counts[info.slot]+=1 hasAny=true end
+                end
+            end
+        end
+        hotbar.Visible=hasAny
+        for i=1,3 do
+            hotSlots[i].count.Text=tostring(counts[i])
+            hotSlots[i].btn.BackgroundColor3=if counts[i]>0 then T.card else ink
+            hotSlots[i].count.TextColor3=if counts[i]>0 then T.white else T.dim
+        end
+        local sh=s.shield or 0
+        shieldBadge.Visible=sh>0 and not hasAny
+        if sh>0 then shieldBadge.Text="Giáp +"..math.round(sh) end
+        local stk=s.streak or 0
+        streakBadge.Visible=stk>0
+        if stk>0 then streakBadge.Text="Chuỗi ×"..stk.."  •  +"..(stk*5).."% thưởng kho" end
+        local con=s.contract
+        contractCard.Visible=con~=nil
+        if con then
+            local cur=math.min(con.goal or 1,con.progress or 0)
+            local gl=math.max(1,con.goal or 1)
+            contractTitle.Text=con.title or "Hợp đồng tuần tra"
+            contractReward.Text="+"..callbacks.money(con.reward or 0).." xu"
+            contractProg.Text=cur.."/"..gl
+            contractFill.Size=UDim2.fromOffset(math.round(204*(cur/gl)),7)
+        end
         local shield=(s.protectedUntil or 0)-now
         if inside then
             risk.Text="PvP • Có thể mất máu"
@@ -376,7 +524,54 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local a=math.atan2(self.delta.X,-self.delta.Z)-math.atan2(look.X,-look.Z)
         pointer.Rotation=math.deg(a)
     end
+    function self:updateCompass(camera,rootPart,markers)
+        if not compassBar.Visible or not camera or not root.Visible then return end
+        local look=camera.CFrame.LookVector
+        local yaw=math.deg(math.atan2(look.X,-look.Z))
+        local clipW=compassW-12
+        local half=clipW/2
+        local pxPerDeg=clipW/140
+        local function wrapDeg(d)
+            d=(d+180)%360-180
+            return d
+        end
+        for _,m in ipairs(compassMarks) do
+            local diff=wrapDeg(m.deg-yaw)
+            local visible=math.abs(diff)<=76
+            m.lbl.Visible=visible
+            if visible then
+                m.lbl.Position=UDim2.fromOffset(math.round(half+diff*pxPerDeg-13),1)
+            end
+        end
+        for key,blip in pairs(blips) do
+            local targetPos=markers and markers[key]
+            if targetPos and rootPart then
+                local delta=targetPos-rootPart.Position
+                local targetDeg=math.deg(math.atan2(delta.X,-delta.Z))
+                local diff=math.clamp(wrapDeg(targetDeg-yaw),-66,66)
+                blip.Visible=true
+                blip.Position=UDim2.fromOffset(math.round(half+diff*pxPerDeg-8),2)
+            else
+                blip.Visible=false
+            end
+        end
+    end
+    function self:hitmarker(coreHit)
+        hitTimer=0.19
+        hitFrame.Visible=true
+        local color=if coreHit then T.gold else cyan
+        for _,tk in ipairs(hitTicks) do
+            tk.BackgroundColor3=color
+            tk.BackgroundTransparency=0
+        end
+    end
     function self:updateMovement(mov,dt)
+        if hitTimer>0 then
+            hitTimer=math.max(0,hitTimer-(dt or 0.016))
+            local fade=1-(hitTimer/0.19)
+            for _,tk in ipairs(hitTicks) do tk.BackgroundTransparency=fade end
+            if hitTimer<=0 then hitFrame.Visible=false end
+        end
         if not mov then return end
         local maxStam=math.max(1,mov.maxStamina or 100)
         local ratio=math.clamp((mov.stamina or maxStam)/maxStam,0,1)
@@ -414,6 +609,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             camLabel.TextColor3=T.dim
         end
         bodycamBadge.Visible=mov.bodycam and not smallScreen
+        centerDot.Visible=mov.reticle==true
         for _,corner in ipairs(corners) do
             corner[1].Visible=mov.bodycam
             corner[2].Visible=mov.bodycam

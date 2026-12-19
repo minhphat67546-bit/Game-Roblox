@@ -424,6 +424,29 @@ function M.manage(p,op,cmd,home,seq,t)
         p.seq=p.seq+1
         return true,"Đã sửa "..data[1].." ("..plan.max.."/"..plan.max..")  •  −"..plan.cash.." xu, −"..plan.mats.." vật liệu."
     end
+    if op=="use" and type(cmd)=="table" then
+        local src,idx,it
+        if integer(cmd.slot) and cfg.consumableSlots[cmd.slot] then
+            local want=cfg.consumableSlots[cmd.slot]
+            for _,k in ipairs({"bag","safe"}) do
+                for j,row in ipairs(p[k]) do
+                    if not row.locked and row.name==want then src,idx,it=k,j,row break end
+                end
+                if it then break end
+            end
+            if not it then return false,"Không có "..want.." chưa khóa trong túi." end
+        elseif (cmd.src=="bag" or cmd.src=="safe") and integer(cmd.i) and p[cmd.src][cmd.i] then
+            src,idx,it=cmd.src,cmd.i,p[cmd.src][cmd.i]
+            if it.locked then return false,"Mở khóa trước khi dùng." end
+        else
+            return false,"Chọn lại vật phẩm tiêu hao."
+        end
+        local info=cfg.consumableInfo(it)
+        if not info then return false,"Vật phẩm này không thể sử dụng trực tiếp." end
+        table.remove(p[src],idx)
+        p.seq+=1
+        return true,"Đã dùng "..it.name.."  •  "..info.desc,"used",info
+    end
     if op=="discard" and integer(cmd) and p.bag[cmd] then
         if p.bag[cmd].locked then return false,"Mở khóa trước khi bỏ." end
         local it=table.remove(p.bag,cmd)
@@ -431,16 +454,30 @@ function M.manage(p,op,cmd,home,seq,t)
         return true,"Đã bỏ "..it.name
     end
     if op=="all" and home then
-        local n=0
+        local n,valSum,pristine=0,0,0
         local keep={}
         for _,it in ipairs(p.bag) do
-            if put(p.vault,"vault",it,true,p) then n=n+1 else table.insert(keep,it) end
+            if put(p.vault,"vault",it,true,p) then
+                n=n+1
+                valSum=valSum+(it.value or 0)
+                if (it.cond or 100)>=100 then pristine=pristine+1 end
+            else table.insert(keep,it) end
         end
         p.bag=keep
         local pin=p.core
         if pin then p.core=false p.delivered=p.delivered+1 end
+        local bonus=0
+        if n>0 or pin then
+            p.streak=math.min(5,(p.streak or 0)+1)
+            bonus=math.floor(valSum*0.05*p.streak)+(pin and 500 or 0)
+            if bonus>0 then p.cash=(p.cash or 0)+bonus end
+        end
         p.seq=p.seq+1
-        return true,(pin and "Đã giao pin. " or "").."Gửi "..n.." món. Còn "..#keep.." món trong balo.",pin and "delivered" or nil
+        local summary=(pin and "Đã giao pin! " or "").."Gửi "..n.." món"
+            ..(pristine>0 and (" ("..pristine.." nguyên bản)") or "")
+            ..(bonus>0 and ("  •  Chuỗi ×"..(p.streak or 1).." +"..bonus.." xu") or "")
+            ..(#keep>0 and (". Còn "..#keep.." món trong balo.") or ".")
+        return true,summary,pin and "delivered" or (bonus>0 and "extracted" or nil)
     end
     return false,"Không thể thực hiện."
 end
@@ -467,6 +504,7 @@ function M.jostle(p,now)
 end
 
 -- Every twelfth five-minute cycle, three different districts receive supplies.
+-- Supply drop items always arrive at 100% pristine condition.
 function M.disaster(slot,rand)
     if slot<=0 or slot%12~=0 then return nil end
     local kind=rand(1,#cfg.field.events)
@@ -474,10 +512,10 @@ function M.disaster(slot,rand)
     local choices={1,2,3,4,5,6,7,8}
     for _=1,3 do
         local district=table.remove(choices,rand(1,#choices))
-        local items={item(cfg.spec[district],2,false,rand)}
+        local items={item(cfg.spec[district],2,false)}
         local grade=if rand(1,100)<=20 then 5 else rand(3,4)
         local pool=cfg.items[grade]
-        table.insert(items,item(pool[rand(1,#pool)],grade,false,rand))
+        table.insert(items,item(pool[rand(1,#pool)],grade,false))
         local angle=(2*district-1)*math.pi/8
         table.insert(wave.sites,{district=district, x=188*math.sin(angle), z=-188*math.cos(angle),
             drop={items=items,core=false,slot=slot,kind=kind,area=cfg.areas[district]}})
@@ -485,9 +523,31 @@ function M.disaster(slot,rand)
     return wave
 end
 
+-- Periodic orbital supply pod: every item inside is guaranteed 100% pristine.
+local orbitalConsumables={
+    {cfg.spec[1],2},
+    {cfg.items[2][5],2},
+    {cfg.items[3][5],3},
+}
+function M.supplyDrop(slot,rand)
+    local district=rand(1,8)
+    local grade=if rand(1,100)<=25 then 5 else rand(3,4)
+    local pool=cfg.items[grade]
+    local pick=orbitalConsumables[rand(1,#orbitalConsumables)]
+    local items={
+        item(pool[rand(1,#pool)],grade,false),
+        item(pick[1],pick[2],false),
+        item(cfg.spec[district],2,false),
+    }
+    local angle=(2*district-1)*math.pi/8
+    return {district=district,x=188*math.sin(angle),z=-188*math.cos(angle),
+        drop={items=items,core=false,slot=slot,orbital=true,area=cfg.areas[district]}}
+end
+
 function M.loss(p,inside)
     M.close(p)
     p.held=nil
+    p.streak=0
     local d={items={},core=p.core}
     local keep={}
     for _,it in ipairs(p.bag) do
@@ -526,10 +586,41 @@ function M.heldId(p)
     end
     return cfg.displayId(p.held)
 end
+local contractPool={
+    {kind="open",title="Mở 3 rương đồ",goal=3,reward=700},
+    {kind="grade2",title="Nhặt 2 món Hạng 2+",goal=2,reward=900},
+    {kind="supply",title="Mở 1 Kiện hàng rơi",goal=1,reward=1200},
+    {kind="use",title="Dùng 1 vật phẩm tiêu hao",goal=1,reward=650},
+    {kind="sell",title="Bán đồ kiếm 1.500 xu",goal=1500,reward=1000},
+}
+function M.contractEnsure(p,rand,avoidKind)
+    if p.contract then return p.contract end
+    local r=rand or math.random
+    local choices={}
+    for _,spec in ipairs(contractPool) do
+        if spec.kind~=avoidKind then table.insert(choices,spec) end
+    end
+    local pick=choices[r(1,#choices)]
+    p.contract={kind=pick.kind,title=pick.title,goal=pick.goal,progress=0,reward=pick.reward}
+    return p.contract
+end
+function M.contractProgress(p,kind,amount,rand)
+    local c=M.contractEnsure(p,rand)
+    if c.kind~=kind then return nil end
+    c.progress=math.min(c.goal,(c.progress or 0)+(amount or 1))
+    if c.progress<c.goal then return nil end
+    local doneTitle,reward=c.title,c.reward
+    p.cash=(p.cash or 0)+reward
+    p.contract=nil
+    M.contractEnsure(p,rand,kind)
+    return "Hoàn thành hợp đồng: "..doneTitle.."  •  +"..reward.." xu!",reward
+end
+
 function M.view(p,world,t)
     local slot,on,reset,coreNext=M.clock(t)
     if p.previousLayout and p.previousLayout.seq~=p.seq then p.previousLayout=nil end
-    local s={discovered=p.discovered,autoPack=p.autoPack,canUndo=p.previousLayout~=nil,cash=p.cash,packLv=p.packLv,baseLv=p.baseLv,weapon=p.weapon,owned=p.owned,durability=p.durability,bag=p.bag,safe=p.safe,vault=p.vault,seq=p.seq,core=p.core,cells=p.cells,delivered=p.delivered,
+    local shield=if p.shield and p.shield>0 and (p.shieldUntil or 0)>t then p.shield else 0
+    local s={discovered=p.discovered,autoPack=p.autoPack,canUndo=p.previousLayout~=nil,cash=p.cash,packLv=p.packLv,baseLv=p.baseLv,weapon=p.weapon,owned=p.owned,durability=p.durability,shield=shield,streak=p.streak or 0,contract=p.contract,bag=p.bag,safe=p.safe,vault=p.vault,seq=p.seq,core=p.core,cells=p.cells,delivered=p.delivered,
         active=on,reset=reset,coreNext=coreNext,claimed={}}
     for _,boxes in ipairs({world,p.opened}) do
         for key,b in pairs(boxes) do

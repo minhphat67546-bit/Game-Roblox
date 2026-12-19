@@ -4,8 +4,8 @@ local cfg = {
     colors={"D2DFE6","63E6A5","58B5FF","CE91FF","FFD064","FF515C"},
     chances={Outer={70,25,5,0,0},Inner={20,40,30,9,1},Core={0,0,0,80,20}},
     items={{{"Dây đồng",200,1,1,1},{"Ốc titan",200,1,1,2},{"Tấm hợp kim",270,2,1,3},{"Vải cách nhiệt",270,1,2,4}},
-        {{"Mạch nguồn",800,1,1,5},{"Cảm biến",1080,1,2,6},{"Bộ lọc khí",1640,2,2,7},{"Mô-tơ nhỏ",1080,2,1,7}},
-        {{"Pin plasma",4320,1,2,8},{"Máy quét",4320,1,2,9},{"Kính quang học",3200,1,1,6},{"Chip giải mã",3200,1,1,5}},
+        {{"Mạch nguồn",800,1,1,5},{"Cảm biến",1080,1,2,6},{"Bộ lọc khí",1640,2,2,7},{"Mô-tơ nhỏ",1080,2,1,7},{"Ống tăng lực",950,1,1,18}},
+        {{"Pin plasma",4320,1,2,8},{"Máy quét",4320,1,2,9},{"Kính quang học",3200,1,1,6},{"Chip giải mã",3200,1,1,5},{"Lõi giáp tạm",1850,1,2,19}},
         {{"Bộ ổn áp",26240,2,2,7},{"Mắt bão",12800,1,1,10},{"Pin phản vật chất",17280,1,2,8},{"Bản đồ vệ tinh",17280,2,1,3}},
         {{"Tinh thể nhật thực",69120,1,2,10},{"Hạt sao băng",51200,1,1,10},{"Di vật Mặt Trời",104960,2,2,10},{"Trái tim cực quang",104960,2,2,10}}},
     spec={{"Túi cứu thương",1640,2,2,11},{"Bộ tời cáp",1640,2,2,1},{"Hộp hạt giống",1080,2,1,12},{"Ắc quy công nghiệp",2200,3,2,8},{"Can nhiên liệu",2200,2,3,13},{"Vali chống sốc",2200,3,2,3},{"Máy bộ đàm",1360,1,3,9},{"Quạt tản nhiệt",1640,2,2,7},{"Bộ điều áp",6560,2,2,6},{"Ổn định lõi",26240,2,2,8}},
@@ -25,7 +25,9 @@ local cfg = {
         "......WW/.....WCB/....WCB./...WCB../G.WCB.../.GCB..../.OG...../Y..G....",
         "...CC.../..CWGC../..GWCG../...GC.../..YBBY../...CS.../...CS.../...C....",
         "...YY.../..YWWY../.YY..YY./.O.CC.O./..YCCY../...OO.../..Y..Y../.Y....Y.",
-        "......WW/.....WSB/....WCSB/...WCSB./.Y.CSB../..YYB.../.BYY.Y../BB......"},
+        "......WW/.....WSB/....WCSB/...WCSB./.Y.CSB../..YYB.../.BYY.Y../BB......",
+        "..SSSS../..SCCS../..SGGS../..SGGS../..SWGS../..SGGS../..SCCS../..BBBB..",
+        "..CCCC../.CWYYWC./.CWWWWC./.CWCWWC./.CWWWWC./..CYYC../...CC.../........"},
     palette={O="D46B31",Y="FFD064",B="374759",W="F2F7F4",S="99B5BC",G="4DB590",C="8CEDE9",R="D34745"},
     lead=0.55,
     scan={0.65,1.15,1.95,3.1,4.6,6.5},
@@ -40,6 +42,12 @@ local cfg = {
     repairMaterials={
         ["Dây đồng"]=true,["Ốc titan"]=true,["Tấm hợp kim"]=true,["Vải cách nhiệt"]=true,
         ["Mạch nguồn"]=true,["Cảm biến"]=true,["Bộ lọc khí"]=true,["Mô-tơ nhỏ"]=true,
+    },
+    consumableSlots={"Túi cứu thương","Ống tăng lực","Lõi giáp tạm"},
+    consumables={
+        ["Túi cứu thương"]={slot=1,kind="heal",amount=40,cooldown=2,icon=11,name="Túi cứu thương",short="Hồi HP",desc="Hồi +40 HP"},
+        ["Ống tăng lực"]={slot=2,kind="stamina",amount=100,duration=6,cooldown=2,icon=18,name="Ống tăng lực",short="Thể lực",desc="Đầy Stamina & bền 6s"},
+        ["Lõi giáp tạm"]={slot=3,kind="shield",amount=30,duration=20,cooldown=2,icon=19,name="Lõi giáp tạm",short="Giáp +30",desc="+30 Giáp trong 20s"},
     }
 }
 
@@ -91,6 +99,10 @@ function cfg.salePlan(items,below)
 end
 
 cfg.starterWeapon = 4
+
+function cfg.consumableInfo(it)
+    return it and cfg.consumables[it.name] or nil
+end
 
 local conditionTiers={
     {15,100,"Nguyên vẹn","68F6DF"},

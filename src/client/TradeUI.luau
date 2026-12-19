@@ -332,6 +332,7 @@ function TradeUI.new(parent,ui)
         cash.TextScaled=true
         Instance.new("UITextSizeConstraint",cash).MaxTextSize=19
         local close=rounded(ui.btn(bar,"×",794,5,56,54,hex("ED5369"),paper,ui.close),13)
+        close.Modal=true
         close.Name="CloseMarket"
         close.TextSize=34
         if source=="swords" then rack() return end
