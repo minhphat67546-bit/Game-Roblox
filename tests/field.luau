@@ -347,7 +347,11 @@ do
     swing(hit.ready)
     check(96, 0, 18, 1)
     assert(damage[1] == 4)
-    swing(sim.effect.ready)
+    local partialHit = sim.effect
+    swing(hit.ready + 0.1)
+    assert(sim.effect == partialHit and attacker.effect == miss)
+    check(96, 0, 18, 1)
+    swing(partialHit.ready)
     check(79, 0, 17, 2)
     assert(damage[2] == 17)
     hum.Health = 1
