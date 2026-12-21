@@ -14,7 +14,7 @@ for district=1,16 do
     assert(pod.drop.area==cfg.areas[district])
     local radius=math.sqrt(pod.x^2+pod.z^2)
     assert(math.abs(radius-(district>8 and 433 or 188))<.01)
-    for _,it in pod.drop.items do assert(it.cond==100 and it.value==it.baseValue) end
+    for _,it in pod.drop.items do assert(it.grade>=3 and it.grade<=5 and it.cond==100 and it.value==it.baseValue) end
 end
 assert(cfg.consumables["Ống tăng lực"].icon==26 and cfg.consumables["Lõi giáp tạm"].icon==27)
 for i=18,27 do
@@ -27,18 +27,30 @@ local pack=sim.drops[1]
 local stale={}
 for i,actor in players do
     local view=sim:pickup(actor,pack)
-    assert(view.event=="search" and view.found==3 and #view.loot==3)
+    assert(view.event=="search" and view.found==0 and #view.loot==0 and #view.shapes==3)
     stale[i]=view.seq
 end
+local actor=players[1]
+assert(#sim:take(actor).bag==0 and actor.state.event=="notice")
+local part=players[12]
+sim:request(part,"close")
+sim:step(605.16) -- deterministic low-roll first item is gold: 0.55 + 4.6 s
+assert(#actor.state.loot==1 and #actor.state.shapes==2)
+for _,rect in actor.state.shapes do
+    for key in rect do assert(key=="x" or key=="y" or key=="w" or key=="h" or key=="order") end
+end
+local reopened=sim:pickup(part,pack)
+assert(#reopened.loot==0 and #reopened.shapes==3)
+stale[12]=reopened.seq
 assert(#sim:take(players[1]).bag==1)
 for i=2,12 do
     local user=players[i]
     local s=user.state
-    assert(#s.loot==2 and s.seq~=stale[i])
+    assert(#s.loot==0 and #s.shapes==2 and s.seq~=stale[i])
     local moved=sim:request(user,"move",{src="loot",dst="bag",i=1,quick=true,key=s.key,slot=s.slot},stale[i])
     assert(moved.event=="notice" and #moved.bag==0)
 end
-sim:step(600.2)
+sim:step(616)
 assert(#sim:take(players[12]).bag==1)
 assert(#sim:take(players[7]).bag==1 and not pack.Parent)
 local total=0

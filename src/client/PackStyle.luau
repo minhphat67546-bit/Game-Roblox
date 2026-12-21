@@ -162,12 +162,16 @@ function Style.new(main,bar,tabs,balance,close,el,text)
         place(rightWell,bx-10,by-10,374,bh+20)
         local tabH=if compact then 54 else 60
         local top=if wide then 10 elseif portrait then 68 else 84
+        local tabW=if tabs[1].Visible==false then 174 else 114
+        local nextX=x
         for i,b in ipairs(tabs) do
-            place(b,x+(i-1)*120,top,114,tabH)
+            if b.Visible==false then continue end
+            place(b,nextX,top,tabW,tabH)
+            nextX+=tabW+6
             local t=labels[i]
             local size=if compact then 32 else 37
-            place(t.picture,(114-size)/2,1,size,size)
-            place(t.label,0,if atlas then tabH-23 else 0,114,if atlas then 23 else tabH)
+            place(t.picture,(tabW-size)/2,1,size,size)
+            place(t.label,0,if atlas then tabH-23 else 0,tabW,if atlas then 23 else tabH)
         end
         local hh=if portrait then 46 else tabH
         place(head,bx,if portrait then by-hh-12 else top,354,hh)
@@ -182,6 +186,7 @@ function Style.new(main,bar,tabs,balance,close,el,text)
         place(v.info,tx+43,ty,tw-51,th)
         self.compact=compact
         self.portrait=portrait
+        self.titleHeight=v.title.Size.Y.Offset
         self.height=bh
     end
 
@@ -205,20 +210,24 @@ function Style.new(main,bar,tabs,balance,close,el,text)
         end
     end
 
-    function self:safe(left,lumi)
-        local msg=text(left,"Đồ trong 4 ô này vẫn còn khi bị hạ. Không cất được pin lõi.",135,38,214,78,15,hex("D3E2FF"))
+    function self:safe(left,contract,money)
+        -- The safe title shares the left panel's origin. In portrait the
+        -- save status starts at y=122, leaving room for one contract line.
+        local descriptionY=self.titleHeight+2
+        local descriptionH=if self.portrait then 38 else 48
+        local msg=text(left,"4 ô được bảo vệ khi bị hạ. Không chứa pin lõi.",135,descriptionY,214,descriptionH,14,hex("D3E2FF"))
         msg.TextWrapped=true
-        if self.portrait then return end
-        local h=self.height-181
-        local help=box(left,0,138,354,h,hex("30296B"),13)
-        gradient(help,white,hex("A6C8FF"),15)
-        sprite(help,8,0,6,346,46)
-        local size=math.min(112,h-10)
-        if lumi then sprite(help,2,5,(h-size)/2,size) end
-        local start=if atlas and lumi then size+13 else 14
-        badge(text,help,"GuideTitle","Mẹo cất đồ",start,h/2-54,338-start,32,19,gold)
-        local hint=text(help,"Chọn món quý trong ba lô rồi bấm Cất, hoặc kéo vào ô trống ở trên.",start,h/2-21,338-start,85,15,white)
-        hint.TextWrapped=true
+        if not contract then return end
+        local goal=math.max(1,contract.goal or 1)
+        local progress=math.min(goal,contract.progress or 0)
+        local titleY=descriptionY+descriptionH+2
+        local titleH=if self.portrait then 20 else 32
+        local rowY=titleY+titleH+2
+        local rowH=if self.portrait then 20 else 24
+        local title=badge(text,left,"ContractTitle",contract.title or "Hợp đồng",135,titleY,214,titleH,13,white)
+        title.TextWrapped=true
+        badge(text,left,"ContractProgress",progress.."/"..goal,135,rowY,101,rowH,13,mint)
+        badge(text,left,"ContractReward","+"..money(contract.reward or 0).." xu",236,rowY,113,rowH,13,gold,true)
     end
     return self
 end

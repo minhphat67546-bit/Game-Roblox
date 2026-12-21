@@ -66,6 +66,11 @@ for _,p in created do
             assert((p.CFrame.Position-base.Shelter.Store.CFrame.Position).Magnitude<7)
         elseif p.Name=="RotorBlade" then
             rotors[p]=p.CFrame
+        elseif p.Name=="Runway" then
+            local spawn=base.Landing:FindFirstChildOfClass("SpawnLocation")
+            local v=spawn.CFrame:PointToObjectSpace(p.CFrame.Position)
+            assert(math.abs(math.abs(v.X)-9.1)<.01 and v.Z<=-8.99 and v.Z>=-32.41)
+            assert(spawn.CFrame.LookVector:Dot(p.CFrame.ZVector)>.9999)
         elseif p.Name=="LandingRing" then
             local spawn=base.Landing:FindFirstChildOfClass("SpawnLocation")
             assert(math.abs((p.CFrame.Position-spawn.CFrame.Position).Magnitude-9.16)<.05)

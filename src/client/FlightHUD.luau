@@ -106,6 +106,162 @@ function FlightHUD.waypoint(isle,position)
     return point(246),"Tới đại lộ "..string.format("%02d",isle.area-8)
 end
 
+function FlightHUD.distance(studs)
+    return string.format("%.1f m",studs*.28)
+end
+
+function FlightHUD.metric(message)
+    return (message:gsub("(%d+%.?%d*) stud%f[%A]",function(n)
+        return FlightHUD.distance(tonumber(n))
+    end))
+end
+
+function FlightHUD.tutorialActive(current,s)
+    if current==false or s.cells>0 or s.core or (s.event=="moved" and #s.bag>0) then return false end
+    if current then return true end
+    return (s.delivered or 0)==0 and not next(s.discovered or {}) and #s.bag==0
+        and #(s.safe or {})==0 and #(s.vault or {})==0 and (s.packLv or 1)==1
+        and (s.baseLv or 1)==1 and (s.cash or 0)==0
+end
+
+-- North is -Z. Tap to switch between the whole island and a local view.
+-- Markers use world geometry and public state only, never the scan contents.
+local function minimap(self,root,box,label,btn)
+    local zoom=false
+    local redraw
+    local map=round(btn(root,"",0,0,160,160,ink,T.white,function()
+        zoom=not zoom
+        if redraw then redraw() end
+    end),14)
+    map.Name="Minimap"
+    local scale=Instance.new("UIScale",map)
+    local field=box(map,4,4,152,132,T.deep,11)
+    for _,size in {62,110} do
+        local ring=box(field,76-size/2,66-size/2,size,size,nil,size)
+        local edge=Instance.new("UIStroke",ring)
+        edge.Color=T.slot
+        edge.Thickness=1
+    end
+    box(field,8,66,136,1,T.slot)
+    box(field,76,4,1,124,T.slot)
+    label(field,"North","B",2,0,16,18,14,T.dim,true)
+    local readout=label(map,"MapDistance","",1,136,158,23,17,T.gold,true)
+    local function point(name,size,color)
+        local f=box(field,0,0,size,size,color,2)
+        f.AnchorPoint=Vector2.new(.5,.5)
+        f.Name=name
+        return f
+    end
+    local markers={}
+    local focus=point("MapPin",13,nil)
+    local edge=Instance.new("UIStroke",focus)
+    edge.Color=T.gold
+    edge.Thickness=2
+    focus.Rotation=45
+    focus.ZIndex=3
+    local player=point("MapPlayer",16,nil)
+    player.ZIndex=4
+    box(player,1,3,5,13,T.white,3).Rotation=35
+    box(player,10,3,5,13,T.white,3).Rotation=-35
+    box(player,5,7,6,6,cyan,3)
+    focus.Visible=false
+    player.Visible=false
+    local origin,ping,goal,title
+    local function place(f,pos,clamp)
+        if not pos or not origin then f.Visible=false return end
+        local delta=if zoom then pos-origin else pos
+        local factor=if zoom then .64 else .119
+        local x,z=delta.X*factor,delta.Z*factor
+        local div=math.max(1,math.abs(x)/68,math.abs(z)/58)
+        f.Visible=clamp or div==1
+        if f.Visible then f.Position=UDim2.fromOffset(76+x/div,66+z/div) end
+    end
+    local function updateFocus()
+        local dest=ping or goal
+        place(focus,dest,true)
+        local name=if ping then "Ghim" else title
+        readout.Text=if dest and origin then name.." · "..FlightHUD.distance((dest-origin).Magnitude)
+            else name or "Toàn đảo"
+    end
+    redraw=function()
+        for _,entry in pairs(markers) do place(entry.dot,entry.pos,false) end
+        place(player,origin,true)
+        updateFocus()
+    end
+    function self:mapPlayer(rp,camera,manual)
+        if not root.Visible then return end
+        local look=rp.CFrame or (camera and camera.CFrame)
+        if look then player.Rotation=math.deg(math.atan2(look.LookVector.X,-look.LookVector.Z)) end
+        if origin==rp.Position and ping==manual then return end
+        local first=not origin
+        origin,ping=rp.Position,manual
+        if zoom or first then redraw() else
+            place(player,origin,true)
+            updateFocus()
+        end
+    end
+    function self:mapState(s,cfg,chests,lockers,target,nearest,waypoint)
+        local seen={}
+        local key=target and target.chest or nearest and nearest.key
+        goal,title=nil,if target then "Đã ghim" else "Toàn đảo"
+        local function mark(id,pos,color,size,rotation,status)
+            local entry=markers[id]
+            if not entry then
+                entry={dot=point(id,size,color)}
+                markers[id]=entry
+            end
+            seen[id]=true
+            entry.pos=pos
+            local dot=entry.dot
+            dot.BackgroundColor3=color
+            dot.Size=UDim2.fromOffset(size,size)
+            dot.Rotation=rotation
+            dot:SetAttribute("Status",status)
+            return dot
+        end
+        for k,locker in pairs(lockers) do
+            local part=locker.prompt.Parent
+            if not part then continue end
+            local own=k==s.unit
+            mark("Base_"..k,part.Position,if own then T.accent else T.dim,if own then 10 else 5,45,"base")
+            if own and s.core then goal=part.Position end
+        end
+        if s.core then title="Nhà "..s.unit end
+        for _,v in ipairs(chests) do
+            if not v.lid.Parent or not v.prompt.Parent then continue end
+            local id=v.key
+            local pos=v.baseCF.Position
+            local tier=v.kind
+            if type(cfg.chestTier)=="function" then
+                local ok,value=pcall(cfg.chestTier,id)
+                if ok and (type(value)=="number" or type(value)=="string") then tier=value end
+            end
+            local color=if v.kind=="Core" then T.red elseif v.kind=="Inner" then hex("CB9BFF") else cyan
+            if type(tier)=="number" and cfg.colors[tier] then color=hex(cfg.colors[tier]) end
+            local status="ready"
+            if s.claimed[id] then status,color="empty",T.slot
+            elseif v.kind~="Outer" and (s.cells<2 or (v.kind=="Core" and not s.active)) then status,color="locked",hex("8B809F")
+            elseif self.visited[id] then status,color="visited",hex("E99550") end
+            local dot=mark("Map_"..id,pos,color,if status=="ready" then 6 else 4,0,status)
+            dot:SetAttribute("Tier",tier)
+            if key==id and not (target and target.done) then
+                goal=pos
+                title=if target then "Ghim" elseif v.kind=="Core" then "Lõi" elseif v.kind=="Inner" then "Máy" else "Rương"
+            elseif key=="RedDrop" and s.redArea and v.kind=="Outer" and cfg.areas[math.ceil(tonumber(id:sub(-2))/2)]==s.redArea then
+                goal=if goal then (goal+pos)/2 else pos
+                title="Khu đỏ"
+            end
+        end
+        if waypoint and target and not target.done then goal,title=waypoint,"Ghim" end
+        if target and target.done then title="Đã lấy đủ" end
+        for id,entry in pairs(markers) do
+            if not seen[id] then entry.dot:Destroy() markers[id]=nil end
+        end
+        redraw()
+    end
+    return map,scale
+end
+
 function FlightHUD.new(ui,el,text,btn,callbacks)
     local self={visited={}}
     local root=el(ui,0,0,0,0,nil)
@@ -123,8 +279,8 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     local function panel(name,w,h)
         local p=box(root,0,0,w,h,ink,15)
         p.Name=name
-        box(p,2,2,w-4,h-5,T.deep,13)
-        return p,Instance.new("UIScale",p)
+        local face=box(p,2,2,w-4,h-5,T.deep,13)
+        return p,Instance.new("UIScale",p),face
     end
 
     local purse,purseScale=panel("Wallet",206,42)
@@ -179,43 +335,29 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     end
     edge(bagText)
 
-    local goal,goalScale=panel("Mission",310,89)
-    local battery=el(goal,12,11,34,38,nil)
-    battery.Rotation=12
-    box(battery,11,0,12,5,cyan,2)
-    box(battery,3,4,28,33,T.white,6)
-    box(battery,6,7,22,27,ink,4)
-    local charge={}
-    for i=1,2 do
-        charge[i]=box(battery,9,34-i*12,16,10,T.slot,2)
-    end
-    local objective=label(goal,"Objective","Đang kết nối…",52,6,191,27,17,T.white)
-    local progress=label(goal,"Cells","",244,6,54,27,17,T.gold,true)
-    local bars={}
-    for i=1,2 do
-        bars[i]=box(goal,52+(i-1)*125,36,120,10,T.slot,5)
-    end
-    local arrow=box(goal,12,54,32,26,hex("29446A"),8)
-    arrow.Visible=false
-    local pointer=el(arrow,6,3,20,20,nil)
-    pointer.Name="Direction"
-    box(pointer,8,3,4,16,T.gold,2)
-    box(pointer,4,1,4,12,T.gold,2).Rotation=45
-    box(pointer,12,1,4,12,T.gold,2).Rotation=-45
-    local hint=label(goal,"NextStep","",52,51,245,31,14,T.gold)
-    local alert=label(goal,"Event","",0,94,310,28,14,cyan,true)
+    local map,mapScale=minimap(self,root,box,label,btn)
+    local progress=label(purse,"Cells","",150,23,50,17,12,T.gold,true)
+    home.Size=UDim2.fromOffset(50,19)
+    home.Position=UDim2.fromOffset(150,3)
+    local alert=label(root,"Event","",0,0,264,44,13,cyan,true)
     alert.BackgroundColor3=ink
     alert.BackgroundTransparency=.05
+    alert.TextWrapped=true
     round(alert,10)
     alert.Visible=false
-
-    local guide=box(goal,0,94,310,30,hex("31295E"),10)
+    local guide=box(root,0,0,264,44,hex("31295E"),10)
     guide.Name="Lumi"
     guide.Visible=false
-    local advice=label(guide,"Advice","",38,0,269,30,13,T.white)
+    local advice=label(guide,"Advice","Mở rương, lấy món đầu tiên để nhận mảnh pin.",36,0,158,44,12,T.white)
+    advice.TextWrapped=true
+    local skip=round(btn(guide,"Bỏ qua",198,0,66,44,T.card,cyan,function()
+        self.tutorial=false
+        guide.Visible=false
+    end),10)
+    skip.Name="SkipTutorial"
     function self:attachGuide(sprite)
-        local avatar=sprite(guide,2,3,-2,33)
-        if not avatar.Visible then advice.Position=UDim2.fromOffset(12,0) end
+        local avatar=sprite(guide,2,2,6,32)
+        if not avatar.Visible then advice.Position=UDim2.fromOffset(8,0) end
     end
 
     local debugPanel=box(root,0,0,284,174,ink,12)
@@ -311,17 +453,9 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     round(streakBadge,7)
     streakBadge.Visible=false
 
-    local contractCard,contractScale=panel("ContractCard",310,44)
-    contractCard.Visible=false
-    box(contractCard,8,8,4,28,T.gold,2)
-    local contractTitle=label(contractCard,"ContractTitle","Hợp đồng tuần tra",18,4,210,18,12,T.white)
-    local contractReward=label(contractCard,"ContractReward","+700 xu",228,4,74,18,11,T.gold,true)
-    local contractProg=label(contractCard,"ContractProgress","0/3",228,22,74,16,11,T.accent,true)
-    local contractTrack=box(contractCard,18,26,204,7,ink,4)
-    local contractFill=box(contractTrack,0,0,0,7,T.accent,4)
-
     local compassW=232
-    local compassBar,compassScale=panel("CompassBar",compassW,22)
+    local compassBar,compassScale,compassFace=panel("CompassBar",compassW,22)
+    compassScale.Scale=1
     local compassClip=el(compassBar,6,2,compassW-12,18,nil)
     compassClip.Name="CompassClip"
     compassClip.ClipsDescendants=true
@@ -347,12 +481,9 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     end
     local blips={
         home=makeBlip("HomeBlip","H",T.accent),
-        drop=makeBlip("DropBlip","K",cyan),
-        core=makeBlip("CoreBlip","L",T.red),
-        ping=makeBlip("PingBlip","P",T.gold),
     }
-
-    local smallScreen,touchScreen,compactHUD=false,false,false
+    local badgeFits,touchScreen,compactHUD=false,false,false
+    local hasStreak=false
     local function moveButton(name,title,callback)
         local b=round(btn(root,title,0,0,54,44,T.card,T.white,callback),12)
         b.Name=name
@@ -372,103 +503,122 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         centerDot.Visible=callbacks.movement.getState().reticle==true
         root.Position=UDim2.fromOffset(inset.X,inset.Y)
         root.Size=UDim2.fromOffset(w,h)
-        -- Keep the mission and its hint strip clear of Roblox's player list.
-        -- Tab can collapse it without changing the safe insets. Keep the HUD stable.
-        local listWidth=if w>=760 or (not touch and w>=480) then 200 else 0
-        local hudWidth=w-listWidth
-        local flat=h<450 or (listWidth>0 and w<760)
-        local small=w<480 or (w<550 and not flat) or (listWidth>0 and w<640)
-        local pad=if small or flat then 8 else 16
-        local g=if small then math.min(1,(hudWidth-2*pad)/310)
-            elseif flat then math.clamp((w-262)/310,.68,.85) else 1
-        local f=if flat or small then .82 else 1
-        if not small then
-            g=math.min(g,(hudWidth-3*pad-206*f)/310)
-        end
-        goalScale.Scale=g
-        contractScale.Scale=g
-        purseScale.Scale=f
-        compassScale.Scale=f
+        -- Reserve a stable right column even when the CoreGui list collapses.
+        local flat=h<450 and w>=416
+        local hudWidth=if w>=480 then w-200 elseif flat then 280 else w
+        local compact=flat or hudWidth<564
+        local pad=if compact then 8 else 16
+        local f=if compact then .82 else 1
+        local walletW=206*f
+        local stacked=compact
+        local sideBySide=flat
         local function at(o,x,y) o.Position=UDim2.fromOffset(math.round(x),math.round(y)) end
-        at(purse,pad,pad)
-        if small then
-            local remaining=math.max(1,hudWidth-3*pad-206*f)
-            risk.Size=UDim2.fromOffset(remaining,36)
-            risk.TextWrapped=true
-            at(risk,pad*2+206*f,pad)
-            at(streakBadge,pad,pad+42*f+4)
-            at(goal,(hudWidth-310*g)/2,pad+42)
-            at(contractCard,(hudWidth-310*g)/2,pad+42+124*g)
-        else
-            risk.Size=UDim2.fromOffset(206*f,25)
-            risk.TextWrapped=false
-            at(risk,pad,pad+42*f+4)
-            streakBadge.Size=UDim2.fromOffset(206*f,20)
-            at(streakBadge,pad,pad+42*f+33)
-            at(goal,hudWidth-pad-310*g,pad)
-            at(contractCard,hudWidth-pad-310*g,pad+124*g)
-        end
-        local compact=flat or small
+        purseScale.Scale=f
         compactHUD=compact
-        local scale=if compact then .78 else math.clamp(math.min(h/780,w/1320),.85,1.08)
+        streakBadge.Visible=hasStreak and not compact
+        at(purse,pad,28)
+        risk.TextWrapped=true
+        risk.Size=UDim2.fromOffset(math.min(206,hudWidth-3*pad-walletW),36)
+        at(risk,2*pad+walletW,28)
+        at(streakBadge,pad,74)
+        local scale=if flat then .75 elseif compact then .78 else math.clamp(math.min(h/780,w/1320),.85,1.08)
         packScale.Scale=scale
         bookScale.Scale=scale
-        local row=if small then pad+42+126*g
-            elseif flat and listWidth>0 then pad+126*g
-            elseif flat then pad+70 else math.max(100,h*.37)
-        at(pack,pad,row)
-        local sideBySide=flat and not small
-        at(book,if sideBySide then pad+148*scale+6 else pad,if sideBySide then row else row+60*scale+8)
+        local size=if flat then math.clamp(h-174,86,120) elseif touch then math.clamp(h*.23,96,152) else math.clamp(h*.23,108,174)
+        mapScale.Scale=size/160
+        local row=if flat then 68 elseif compact then 118 else math.clamp(h*.32,150,260)
+        local mapY=if flat then (if touch then 68 else h-size-60) elseif touch then math.max(row+60*scale+6,h-size-174) elseif w<750 then h-size-140 else h-size-12
+        if flat then
+            -- Keep the lower left clear for the thumbstick, also after rotation.
+            at(map,pad,mapY)
+            local buttonY=if touch then row else 114
+            at(pack,pad+size+6,buttonY)
+            at(book,pad+size+6,buttonY+47)
+        else
+            at(map,pad,mapY)
+            at(pack,pad,row)
+            local horizontal=compact or mapY<row+130*scale
+            at(book,if horizontal then pad+148*scale+6 else pad,if horizontal then row else row+60*scale+8)
+        end
+        local stripY=if flat then (if touch then math.max(162,math.min(70+size,h-98)) else 68) elseif compact then 68 else 98
+        at(guide,pad,stripY)
+        at(alert,pad,stripY)
         bagText.Text=if touch then "Ba lô" else "Ba lô [B]"
         bagText.TextSize=if touch then 20 else 17
-        smallScreen=small
         staminaScale.Scale=f
         bodycamScale.Scale=f
         hotbarScale.Scale=f
         local stamW,stamH=236*f,24*f
         local stamY=h-stamH-(if compact then 6 else 12)
-        at(staminaBar,(w-stamW)/2,stamY)
-        at(hotbar,(w-208*f)/2,stamY-32*f-4)
-        at(shieldBadge,(w-104)/2,stamY-26)
-        local dbgY=stamY-32*f-42
-        at(debugButton,(w-78)/2,dbgY)
+        -- A short viewport has no free row between the action buttons
+        -- and the hotbar. Leave space beside the meters for field notices.
+        local besideMeters=sideBySide or h<380
+        local metersX=w/2
+        if besideMeters then
+            local rightMargin=if sideBySide then 118 else pad
+            metersX=math.min(w-rightMargin-stamW/2,math.max(w/2,270))
+        end
+        local hotbarY=stamY-32*f-4
+        at(staminaBar,metersX-stamW/2,stamY)
+        at(hotbar,metersX-104*f,hotbarY)
+        at(shieldBadge,metersX-52,stamY-26)
+        local noticeWidth=math.clamp(if besideMeters then metersX-stamW/2-2*pad else w-16,1,386)
+        local noticeY=if besideMeters then h-30 else math.min(math.max(h*.81,if touch then mapY+size+25 else 0),hotbarY-30)
+        self.noticeSize=UDim2.fromOffset(noticeWidth,48)
+        self.noticePosition=UDim2.fromOffset(if besideMeters then pad+noticeWidth/2 else w/2,noticeY)
+
+        local dbgY=hotbarY-38
+        if noticeY+24<=dbgY-4 then
+            debugButton.Size=UDim2.fromOffset(78,34)
+            at(debugButton,(w-78)/2,dbgY)
+        else
+            debugButton.Size=UDim2.fromOffset(54,30)
+            if besideMeters and not sideBySide then at(debugButton,pad+148*scale+6,row)
+            else at(debugButton,if besideMeters or not touch then w-62 else pad,h-36) end
+        end
         at(debugPanel,(w-284)/2,math.max(4,dbgY-178))
         for i=1,3 do hotSlots[i].key.Visible=not touch end
-        local leftEdge=pad+206*f
-        local rightEdge=hudWidth-pad-310*g
-        local badgeW=146*f
-        local showBadge=not small and (rightEdge-leftEdge)>=(badgeW+12)
-        smallScreen=not showBadge
-        bodycamBadge.Visible=showBadge and callbacks.movement.getState().bodycam
-        local showCompass=not small and (rightEdge-leftEdge)>=(compassW*f+12)
-        compassBar.Visible=showCompass
-        if showBadge then
-            at(bodycamBadge,leftEdge+(rightEdge-leftEdge-badgeW)/2,pad)
-        end
-        if showCompass then
-            local cy=pad+30*f
-            at(compassBar,leftEdge+(rightEdge-leftEdge-compassW*f)/2,cy)
-        end
+        badgeFits=hudWidth>=620
+        bodycamBadge.Visible=badgeFits and callbacks.movement.getState().bodycam
+        if badgeFits then at(bodycamBadge,468,28) end
+        compassW=math.min(232,hudWidth-2*pad)
+        compassBar.Size=UDim2.fromOffset(compassW,22)
+        compassFace.Size=UDim2.fromOffset(compassW-4,17)
+        compassClip.Size=UDim2.fromOffset(compassW-12,18)
+        at(compassCenter,compassW/2-1,1)
+        at(compassBar,math.min((w-compassW)/2,hudWidth-pad-compassW),2)
         local m=if compact then 4 else 7
         at(corners[1][1],m,m) at(corners[1][2],m,m)
         at(corners[2][1],w-m-18,m) at(corners[2][2],w-m-2,m)
         at(corners[3][1],m,h-m-2) at(corners[3][2],m,h-m-18)
         at(corners[4][1],w-m-18,h-m-2) at(corners[4][2],w-m-2,h-m-18)
-        self.minActionY=if small then row+35 elseif touch then 152 else 142
         touchScreen=touch
         sprint.Visible=touch
         burst.Visible=touch
         zoomButton.Visible=touch and callbacks.movement.getState().bodycam
+        -- Budget 12 rows plus a header, up to half the safe height.
+        -- This is a layout allowance, not a measurement of CoreGui.
+        local listBottom=math.min(h*.5,36+12*32)
         local actionWidth=145*math.clamp(w/800,.87,1)
-        local actionY=math.max(self.minActionY,h*.53)
-        local right=if small then w-pad else w-16-actionWidth
-        local y=if small then math.max(row+110,actionY+33) else actionY-22
+        local split=stacked and not sideBySide
+        local tight=sideBySide and w<594
+        local actionY=math.max(h*.53,listBottom+(if tight then 24 else 30))
+        if stacked and not tight then actionY=math.max(actionY,row+24) end
+        if split then
+            local limit=if besideMeters then hotbarY else noticeY-24
+            actionY=math.min(actionY,limit-78)
+        end
+        self.actionY=actionY
+        local right=if split or tight then w-pad else w-16-actionWidth
+        local y=if split then actionY+30 elseif tight then actionY+25 else actionY-22
         at(burst,right-54,y)
         at(sprint,right-113,y)
-        at(zoomButton,right-172,y)
+        if tight and w<480 then at(zoomButton,w-pad-54,68)
+        elseif tight then at(zoomButton,w-16-actionWidth-54,actionY-22)
+        else at(zoomButton,right-172,y) end
     end
 
-    function self:render(s,cfg,now,inside,target,rootPart,touch,pin,canOpen,lumi)
+    function self:render(s,cfg,now,inside,pin,lumi)
         local used=0
         for _,it in ipairs(s.bag) do used+=it.w*it.h end
         local total=6*(s.packLv+4)
@@ -499,18 +649,9 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         shieldBadge.Visible=sh>0 and not hasAny
         if sh>0 then shieldBadge.Text="Giáp +"..math.round(sh) end
         local stk=s.streak or 0
-        streakBadge.Visible=stk>0 and not compactHUD
+        hasStreak=stk>0
         if stk>0 then streakBadge.Text="Chuỗi ×"..stk.."  •  +"..(stk*5).."% thưởng kho" end
-        local con=s.contract
-        contractCard.Visible=con~=nil and not compactHUD
-        if con then
-            local cur=math.min(con.goal or 1,con.progress or 0)
-            local gl=math.max(1,con.goal or 1)
-            contractTitle.Text=con.title or "Hợp đồng tuần tra"
-            contractReward.Text="+"..callbacks.money(con.reward or 0).." xu"
-            contractProg.Text=cur.."/"..gl
-            contractFill.Size=UDim2.fromOffset(math.round(204*(cur/gl)),7)
-        end
+        streakBadge.Visible=hasStreak and not compactHUD
         local shield=(s.protectedUntil or 0)-now
         if sh>0 and hasAny then
             risk.Text=(inside and "PvP  •  " or "").."Giáp +"..math.round(sh)
@@ -525,40 +666,8 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             risk.Text="Ngoài • Có thể rơi đồ"
             risk.TextColor3=T.gold
         end
-        local cells=math.min(2,s.cells)
-        for i=1,2 do
-            local color=if cells>=i or s.core then T.accent else T.slot
-            bars[i].BackgroundColor3=color
-            charge[i].BackgroundColor3=color
-        end
-        progress.Text=if s.core then "PIN" else cells.."/2"
-        local d=target and rootPart and (target.Position-rootPart.Position).Magnitude
-        local near=d and d<=9
-        local dist=d and (" · "..math.ceil(d).." stud") or ""
-        local open=if not canOpen then "Đi tới mặt trước rương" elseif touch then "Giữ nút Lục tìm" else "Giữ E để mở rương"
-        if s.core then
-            objective.Text="Giao pin về nhà "..s.unit
-            hint.Text=if s.home then "Mở kho và gửi pin" else "Đến quầy kho"..dist
-        elseif pin and pin.isle then
-            objective.Text=pin.source
-            hint.Text=if pin.route then pin.route..dist elseif pin.done then "Đã lấy đồ ở cả 2 rương"
-                elseif near then open else "Đến rương trong phố"..dist
-        elseif pin then
-            objective.Text="Đang ghim"
-            hint.Text=if pin.chest=="RedDrop" then (s.redArea or (s.active and "Đã có người nhặt" or "Chờ tín hiệu đỏ"))
-                else pin.row[1]..dist
-        elseif cells<2 then
-            objective.Text=if cells==0 then "Tìm mảnh pin" else "Còn 1 mảnh pin"
-            hint.Text=if near then open elseif d then (if cells==0 then "Đến rương đầu tiên" else "Đến rương có mảnh")..dist
-                else "Tìm rương ở vòng ngoài"
-        else
-            objective.Text=if s.active then "Tìm pin lõi" else "Đã đủ mảnh pin"
-            hint.Text=if near then open elseif d then (if s.active then "Đến rương lõi" else "Đến phòng máy")..dist
-                else "Khám phá phòng máy"
-        end
-        self.delta=if d and d>1 then target.Position-rootPart.Position else nil
-        arrow.Visible=self.delta~=nil
-        hint.TextSize=if #hint.Text>36 then 12 else 14
+        progress.Text=if s.core then "PIN" else math.min(2,s.cells).."/2"
+        self.tutorial=FlightHUD.tutorialActive(self.tutorial,s)
         local event=s.disaster and cfg.field.events[s.disaster]
         local untilReset=(s.reset or now)-now
         local untilCore=(s.coreNext or now+1800)-now
@@ -575,33 +684,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             alert.Text="Rương có đồ mới sau  "..clock(untilReset)
             alert.Visible=true
         end
-        -- The strip is reserved for a single message. Events take priority.
-        local weaponSpec=s.weapon and s.weapon>0 and cfg.weapons[s.weapon]
-        local weaponDur=if weaponSpec and s.durability and type(s.durability[tostring(s.weapon)])=="number"
-            then math.clamp(math.floor(s.durability[tostring(s.weapon)]),0,weaponSpec[4])
-            elseif weaponSpec then weaponSpec[4] else nil
-        local tip
-        if used>=total then tip="Túi đầy! Về kho hoặc cất đồ."
-        elseif s.core then tip="Về quầy kho để giao pin nhé!"
-        elseif weaponDur==0 then tip="Vũ khí đã hỏng! Sửa tại quầy Nâng cấp."
-        elseif weaponDur and weaponDur<=4 then tip="Vũ khí sắp hỏng ("..weaponDur.."/"..weaponSpec[4].."). Nhớ sửa ở căn cứ."
-        elseif inside then tip="Trong lõi có thể bị tấn công."
-        elseif pin and pin.isle then tip="Index → Khu phố để đổi hoặc bỏ ghim."
-        elseif not pin and cells==0 then tip="Mỗi rương ngoài cho 1 mảnh mỗi đợt."
-        elseif not pin and cells==1 then tip="Đổi rương hoặc chờ đợt mới."
-        end
-        -- On short screens share the existing strip with optional guidance.
-        if compactHUD and con and not s.core and used<total and (not tip or now%8>=4) then
-            tip=con.title.."  •  "..con.progress.."/"..con.goal
-        end
-        guide.Visible=lumi and not alert.Visible and tip~=nil
-        if guide.Visible then advice.Text=tip end
-    end
-    function self:turn(camera)
-        if not self.delta or not camera or not root.Visible then return end
-        local look=camera.CFrame.LookVector
-        local a=math.atan2(self.delta.X,-self.delta.Z)-math.atan2(look.X,-look.Z)
-        pointer.Rotation=math.deg(a)
+        guide.Visible=self.tutorial and lumi and not alert.Visible
     end
     function self:updateCompass(camera,rootPart,markers)
         if not compassBar.Visible or not camera or not root.Visible then return end
@@ -616,7 +699,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         end
         for _,m in ipairs(compassMarks) do
             local diff=wrapDeg(m.deg-yaw)
-            local visible=math.abs(diff)<=76
+            local visible=math.abs(diff)*pxPerDeg<=half-13
             m.lbl.Visible=visible
             if visible then
                 m.lbl.Position=UDim2.fromOffset(math.round(half+diff*pxPerDeg-13),1)
@@ -627,9 +710,9 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             if targetPos and rootPart then
                 local delta=targetPos-rootPart.Position
                 local targetDeg=math.deg(math.atan2(delta.X,-delta.Z))
-                local diff=math.clamp(wrapDeg(targetDeg-yaw),-66,66)
+                local offset=math.clamp(wrapDeg(targetDeg-yaw)*pxPerDeg,8-half,half-8)
                 blip.Visible=true
-                blip.Position=UDim2.fromOffset(math.round(half+diff*pxPerDeg-8),2)
+                blip.Position=UDim2.fromOffset(math.round(half+offset-8),2)
             else
                 blip.Visible=false
             end
@@ -687,7 +770,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             camLabel.Text="REC • 1.0×"
             camLabel.TextColor3=T.dim
         end
-        bodycamBadge.Visible=mov.bodycam and not smallScreen
+        bodycamBadge.Visible=mov.bodycam and badgeFits
         centerDot.Visible=mov.reticle==true
         for _,corner in ipairs(corners) do
             corner[1].Visible=mov.bodycam

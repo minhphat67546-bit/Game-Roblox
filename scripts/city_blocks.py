@@ -53,9 +53,39 @@ def clone_at(template, key, angle, x=0, z=0):
     return model
 
 
+RING = 253
+BEND = STEP/4
+# I-L join the boulevard one sector to their left, then follow three chords
+# to Way_A/C/E/G. Local +Z points from the front door towards the city.
+EXIT_TURN = math.atan2(RING*math.sin(BEND), 305-RING*math.cos(BEND))
+
+
+def aim_exit(base):
+    c,s = math.cos(EXIT_TURN),math.sin(EXIT_TURN)
+    for group in base.findall("Item"):
+        landing = prop(group,"Name").text == "Landing"
+        for part in group.findall("Item"):
+            name = prop(part,"Name").text
+            if not landing and name not in ("Bridge","Path","Piling","Stripe"):
+                continue
+            if name == "Stripe":
+                group.remove(part)  # replaced with chevrons leading into the turn
+                continue
+            cf = prop(part,"CFrame")
+            x,_,z,*r = [float(v.text) for v in cf]
+            if name == "Piling" and z < -270:
+                continue
+            cf.find("X").text = f"{c*x-s*(z+305):.9f}"
+            cf.find("Z").text = f"{s*x+c*(z+305)-305:.9f}"
+            for j in range(3):
+                cf.find(f"R0{j}").text = f"{c*r[j]-s*r[j+6]:.10g}"
+                cf.find(f"R2{j}").text = f"{s*r[j]+c*r[j+6]:.10g}"
+
+
 def outpost(template, letter, color):
     # Retain both sides of the physical base identifier even in Edit mode.
     base = deepcopy(template)
+    aim_exit(base)
     shelter = next(v for v in base.findall('Item') if prop(v,'Name').text=='Shelter')
     pixels = [v for v in shelter.findall('Item') if prop(v,'Name').text=='Trace'
               and float(prop(v,'CFrame').findtext('Y'))>16]
@@ -116,7 +146,7 @@ class Deck:
         self.parts.append(item("Part",name,f"{self.key}/{len(self.parts)}",props,child))
 
     def sign(self,key,x,y,z,width,caption,tone,turn=0):
-        self.part("Sign",x,y,z,width,4,.45,DARK,child=label(self.key+'/'+key,caption,tone,distance=185),turn=turn)
+        self.part("Sign",x,y,z,width,4,.45,DARK,child=label(self.key+'/'+key,caption,tone,distance=185,aspect=width/4),turn=turn)
 
     def xml(self):
         return item("Model",self.name,self.key,children="".join(self.parts))
@@ -153,13 +183,13 @@ def approach(i):
     for x in (-8,8):
         gate.part("Arch",x,7,58,1.1,14,1.5,WHITE,solid=True)
         gate.part("Guide",x,6,58.81,.38,10,.12,tone,NEON)
-    gate.sign("out",0,12,58.5,22,f"{i+1:02}   {title}",tone)
-    gate.sign("in",0,12,57.5,22,"VỀ TRUNG TÂM",WHITE,math.pi)
+    gate.sign("out",0,12,59.08,22,title,tone)
+    gate.sign("in",0,12,56.92,22,"VỀ TRUNG TÂM",WHITE,math.pi)
     for side in (-1,1):
         for j in range(3):
-            gate.part("Arrow",side*1.6,.29,68-j*4,3.95,.06,.52,tone,NEON,turn=side*.54)
+            gate.part("Arrow",side*1.6,.29,(68 if i%2 else 53)-j*4,3.95,.06,.52,tone,NEON,turn=side*.54)
     # Follow the inner boulevard from the nearest housing entrance.
-    for j in range(1,10):
+    for j in (range(1,10) if i%2 else ()):  # paired approaches share the new exit lane
         delta=(1 if i%2 else -1)*j*STEP/20
         gate.part("Route",246*math.sin(delta),.48,321.5-246*math.cos(delta),3.7,.08,.7,tone,NEON,turn=delta)
     return gate.xml()
@@ -211,7 +241,7 @@ def block(i,template):
     p("Lintel",0,14.49,-8.6,63.8,4.7,1.4,trim,solid=True)
     p("Eave",0,17.45,-7.88,66,.94,5.8,"233447")
     p("Fascia",0,17.35,-4.83,65,.34,.33,tone,NEON)
-    p("Transom",0,14.7,-7.47,25.5,4.34,.6,DARK,child=label(deck.key+"/front",title,tone,distance=132))
+    p("Transom",0,14.7,-7.47,25.5,4.34,.6,DARK,child=label(deck.key+"/front",title,tone,distance=132,aspect=25.5/4.34))
     for side in (-1,1):
         x=side*20.5
         p("SideWall",side*31.35,8.7,-27,1.35,17,37,trim,solid=True)
@@ -260,6 +290,28 @@ def block(i,template):
     return deck.xml()
 
 
+def clear_bends(xml, models):
+    # Move only the loose stones on the inside shoulders of the four bends.
+    # The radius guard makes this a no-op on a previously built place.
+    for unit in "ACEG":
+        angle = -dock_angle(unit)
+        for part in models["Way_"+unit].findall("Item"):
+            if prop(part,"Name").text!="Stone":
+                continue
+            cf = prop(part,"CFrame")
+            x,z = (float(cf.findtext(k)) for k in "XZ")
+            radius = math.hypot(x,z)
+            if not 240<radius<250 or x*math.cos(angle)+z*math.sin(angle)<0:
+                continue
+            start = xml.index('referent="'+part.get("referent")+'"')
+            a = xml.index('<CoordinateFrame name="CFrame">',start)
+            b = xml.index('</CoordinateFrame>',a)+len('</CoordinateFrame>')
+            for key,n in (("X",x),("Z",z)):
+                cf.find(key).text = f"{n*min(radius-7,239)/radius:.9f}"
+            xml = xml[:a]+ET.tostring(cf,encoding="unicode")+xml[b:]
+    return xml
+
+
 def pack_blocks(xml):
     for key in ("OUTER_DOCKS","ISLANDS"):
         xml=re.sub(f'<!--{key}-->.*?<!--END_{key}-->','',xml,flags=re.S)
@@ -268,6 +320,7 @@ def pack_blocks(xml):
                '<string name="ObjectText"></string>',xml)
     root=ET.fromstring(xml)
     models={prop(n,"Name").text:n for n in root.iter("Item") if n.get("class")=="Model"}
+    xml=clear_bends(xml,models)
     docks=''.join(outpost(models['Base_A'],unit,tone) for unit,tone in
                   zip("IJKL",["B99AFF","FF88A7","7EDFFF","84F9B2"]))
     anchor='<string name="Name">02_Outposts</string></Properties>'

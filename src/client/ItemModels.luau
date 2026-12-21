@@ -26,28 +26,107 @@ local function decoded(entry)
     return game:GetService("EncodingService"):Base64Decode(buffer.fromstring(entry.Value))
 end
 
-function Art.thumbnail(parent, id, width, height, rotated, silhouette)
-    if id < 48 or id > 79 or images[id] == false then return false end
-    local ok = pcall(function()
-        if not images[id] then
-            local size = Vector2.new(80,80)
-            local image = assert(assets:CreateEditableImage({Size=size}))
-            image:WritePixelsBuffer(Vector2.zero,size,decoded(data["LC"..id]))
-            images[id] = image
+-- The supplied PNGs have transparent margins, especially the tall LC48/77.
+-- Fit their visible bounds, not the square packing canvas, into the slot.
+local SIDE = 80
+local function bounds(bytes)
+    local l,t,r,b = SIDE,SIDE,-1,-1
+    for y=0,SIDE-1 do
+        for x=0,SIDE-1 do
+            if buffer.readu8(bytes,(y*SIDE+x)*4+3)>16 then
+                l,t,r,b = math.min(l,x),math.min(t,y),math.max(r,x),math.max(b,y)
+            end
         end
-        local label = Instance.new("ImageLabel")
-        label.ImageContent = Content.fromObject(images[id])
-        if silhouette then label.ImageColor3=Color3.fromHex("091128") end
-        label.BackgroundTransparency = 1
-        label.AnchorPoint = Vector2.new(.5,.5)
-        label.Position = UDim2.fromOffset(width/2,(height-15)/2)
-        local side = math.min(width-4,height-14)
-        label.Size = UDim2.fromOffset(side,side)
-        label.Rotation = rotated and 90 or 0
-        label.Parent = parent
+    end
+    assert(r>=l)
+    l,t,r,b = math.max(0,l-1),math.max(0,t-1),math.min(SIDE-1,r+1),math.min(SIDE-1,b+1)
+    return l,t,r-l+1,b-t+1
+end
+
+-- Fallback for clients without editable images. Average the same RGBA data
+-- once per item, using at most 16 gradient strips instead of a frame per pixel.
+local function strips(bytes,x,y,w,h)
+    local root = Instance.new("Frame")
+    local rows,cols = math.ceil(h/5),math.max(2,math.ceil(w/5))
+    for row=0,rows-1 do
+        local colors,alpha = {},{}
+        for col=0,cols-1 do
+            local red,green,blue,a,count = 0,0,0,0,0
+            for py=y+math.floor(row*h/rows),y+math.floor((row+1)*h/rows)-1 do
+                for px=x+math.floor(col*w/cols),x+math.floor((col+1)*w/cols)-1 do
+                    local i=(py*SIDE+px)*4
+                    local weight=buffer.readu8(bytes,i+3)
+                    red+=weight*buffer.readu8(bytes,i)
+                    green+=weight*buffer.readu8(bytes,i+1)
+                    blue+=weight*buffer.readu8(bytes,i+2)
+                    a+=weight
+                    count+=1
+                end
+            end
+            local u=col/(cols-1)
+            local d=math.max(a,1)*255
+            colors[col+1]=ColorSequenceKeypoint.new(u,Color3.new(red/d,green/d,blue/d))
+            alpha[col+1]=NumberSequenceKeypoint.new(u,1-a/(255*count))
+        end
+        local band=Instance.new("Frame")
+        band.BorderSizePixel=0
+        band.BackgroundColor3=Color3.new(1,1,1)
+        band.Position=UDim2.fromScale(0,row/rows)
+        band.Size=UDim2.fromScale(1,1/rows)
+        local gradient=Instance.new("UIGradient")
+        gradient.Color=ColorSequence.new(colors)
+        gradient.Transparency=NumberSequence.new(alpha)
+        gradient.Parent=band
+        band.Parent=root
+    end
+    return root
+end
+
+local function loadThumbnail(id)
+    local bytes=decoded(data["LC"..id])
+    local x,y,w,h=bounds(bytes)
+    local image
+    local ok,label=pcall(function()
+        local size=Vector2.new(SIDE,SIDE)
+        image=assert(assets:CreateEditableImage({Size=size}))
+        image:WritePixelsBuffer(Vector2.zero,size,bytes)
+        local sprite=Instance.new("ImageLabel")
+        sprite.ImageContent=Content.fromObject(image)
+        sprite.ImageRectOffset=Vector2.new(x,y)
+        sprite.ImageRectSize=Vector2.new(w,h)
+        return sprite
     end)
-    if not ok then images[id] = false end
-    return ok
+    if not ok then
+        if image then image:Destroy() end
+        label=strips(bytes,x,y,w,h)
+    end
+    label.Name="Art_LC"..id
+    label.BackgroundTransparency=1
+    label.AnchorPoint=Vector2.new(.5,.5)
+    return {template=label,w=w,h=h}
+end
+
+function Art.thumbnail(parent,id,width,height,rotated,silhouette)
+    if id<48 or id>79 or images[id]==false then return false end
+    if not images[id] then
+        local ok,entry=pcall(loadThumbnail,id)
+        images[id]=ok and entry or false
+        if not ok then return false end
+    end
+    local entry=images[id]
+    -- Keep the journal's undiscovered icons hidden even on the fallback path.
+    if silhouette and not entry.template:IsA("ImageLabel") then return false end
+    local label=entry.template:Clone()
+    if silhouette then label.ImageColor3=Color3.fromHex("091128") end
+    local areaHeight=height-15 -- caller reserves this much for the price
+    local bw,bh=width-4,areaHeight-4
+    if rotated then bw,bh=bh,bw end
+    local scale=math.min(bw/entry.w,bh/entry.h)
+    label.Size=UDim2.fromOffset(math.round(entry.w*scale),math.round(entry.h*scale))
+    label.Position=UDim2.fromOffset(width/2,areaHeight/2)
+    label.Rotation=rotated and 90 or 0
+    label.Parent=parent
+    return true
 end
 
 -- Coordinates, triangle indices and per-face sRGB from the supplied GLBs.
@@ -93,6 +172,7 @@ local function nativeModel(id)
         p.Material = bright and Enum.Material.Neon or Enum.Material.Metal
         p.Anchored = true
         p.Parent = model
+        return p
     end
     local function disk(d,depth,frame,color)
         shape(v(depth,d,d),frame*rot(0,math.pi/2,0),color,Enum.PartType.Cylinder)
@@ -104,6 +184,13 @@ local function nativeModel(id)
         end
     end
     -- Shop icons 14..16 also identify the hand models. Their origin is the grip.
+    -- Custom 3D WeaponModels override
+    local customFolder = game:GetService("ReplicatedStorage"):FindFirstChild("WeaponModels")
+    local customWeapon = customFolder and customFolder:FindFirstChild("Weapon_"..id)
+    if customWeapon then
+        model:Destroy()
+        return customWeapon:Clone()
+    end
     if id==14 then
         model:Destroy()
         return Swords.build(1)
@@ -125,7 +212,7 @@ local function nativeModel(id)
             shape(v(.17,.84,.18),cf(0,s*.86,-.10)*rot(-s*.29,0,0),dark)
             shape(v(.16,.82,.15),cf(0,s*1.54,.02)*rot(s*.68,0,0),gold)
             shape(v(.12,.54,.12),cf(0,s*1.98,.44)*rot(s*.9,0,0),"CB97FF",nil,true)
-            shape(v(.035,2.15,.035),cf(0,s*1.07,.65),ivory,nil,true)
+            shape(v(.035,2.15,.035),cf(0,s*1.07,.65),ivory,nil,true).Name="BowString"
         end
         shape(v(.27,.27,.27),cf(0,0,-.15)*rot(.7,0,0),"D99BFF",nil,true)
     elseif id==17 then
@@ -197,7 +284,18 @@ local function equipWeapon(model,hand,weapon)
     grip.Size=Vector3.new(.1,.1,.1)
     grip.Transparency=1
     grip.CanCollide,grip.CanQuery,grip.CanTouch,grip.Massless=false,false,false,true
-    local offset=CFrame.new(0,-hand.Size.Y*.34,-.36)*CFrame.Angles((weapon==1 or weapon==4) and -.92 or -.28,0,0)
+    -- Models point along +Y. Aim the blade from its handle, not along the
+    -- palm's local Y (which rotates down when the elbow or wrist flexes).
+    if weapon==1 then model:ScaleTo(model:GetScale()*1.42) end
+    local aim=({CFrame.Angles(-.66,0,.44), CFrame.Angles(-.19,0,-.20),
+        CFrame.Angles(-.10,0,-.14), CFrame.Angles(-1.07,0,-.12)})[weapon]
+    local socket=hand:FindFirstChild("RightGripAttachment")
+    local point=if socket then socket.Position else Vector3.new(0,-hand.Size.Y*.40,-.06)
+    local torso=hand.Parent:FindFirstChild("UpperTorso") or hand.Parent:FindFirstChild("Torso")
+    local offset=CFrame.new(point)*(if torso then hand.CFrame.Rotation:Inverse()*torso.CFrame.Rotation*aim else aim)
+    model:SetAttribute("ReadySocket",point)
+    model:SetAttribute("ReadyAim",aim)
+    model:SetAttribute("EquippedWeapon",weapon)
     grip.CFrame=hand.CFrame*offset
     model:PivotTo(grip.CFrame)
     for _,part in model:GetChildren() do
@@ -217,22 +315,9 @@ function Art.reduceMotion(on)
     reduced=on
 end
 
--- The same grip follows the torso at rest and the right hand during a swing.
-local function carry(model,drawn)
-    local joint=model:FindFirstChild("Swing")
-    local char=model.Parent
-    local hand=char and (char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm"))
-    if not joint or not hand then return end
-    local torso=char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
-    local grip=joint.Part1
-    if torso and not drawn then
-        joint.C0=CFrame.new(.92,.67,torso.Size.Z/2+.26)*CFrame.Angles(0,0,math.rad(143))
-        joint.Part0=torso
-    else
-        joint.C0=CFrame.new(0,-hand.Size.Y*.34,-.36)*CFrame.Angles(-.92,0,0)
-        joint.Part0=hand
-    end
-    if drawn and not reduced then
+-- Combat feedback animates the hand weld and never reparents it to the torso.
+local function slashTrail(model,grip)
+    if not reduced then
         local trail=grip:FindFirstChild("Slash")
         if not trail then
             local base,tip=Instance.new("Attachment",grip),Instance.new("Attachment",grip)
@@ -258,18 +343,84 @@ function Art.swing(uid,weapon)
     local char=owner and owner.Character
     local model=char and char:FindFirstChild("HeldRelic")
     local joint=model and model:FindFirstChild("Swing")
-    if not joint then return end
-    if weapon==1 and model:FindFirstChild("Point") then
-        carry(model,true)
-        local serial=(model:GetAttribute("SwingId") or 0)+1
-        model:SetAttribute("SwingId",serial)
-        task.delay(1.6,function()
-            if model.Parent and model:GetAttribute("SwingId")==serial then carry(model,false) end
-        end)
-    end
+    if not joint or model:GetAttribute("EquippedWeapon")~=weapon then return end
+    if weapon==1 and model:FindFirstChild("Point") then slashTrail(model,joint.Part1) end
     local turn=if weapon==4 then CFrame.Angles(-.5,.85,0) elseif weapon==1 then CFrame.Angles(-.65,.9,0) else CFrame.Angles(-.32,0,0)
     local info=TweenInfo.new(.14,Enum.EasingStyle.Quad,Enum.EasingDirection.Out,0,true)
     game:GetService("TweenService"):Create(joint,info,{C0=joint.C0*turn}):Play()
+end
+
+local function nock(model,grip,left)
+    local objects,strings={},{}
+    for _,part in model:GetChildren() do
+        if part.Name=="BowString" then
+            table.insert(strings,part)
+            part.Transparency=1
+        end
+    end
+    local function attach(part,y,z)
+        local a=Instance.new("Attachment")
+        a.Position=Vector3.new(0,y,z)
+        a.Parent=part
+        table.insert(objects,a)
+        return a
+    end
+    local function beam(a,b,width,color)
+        local ray=Instance.new("Beam")
+        ray.Attachment0,ray.Attachment1=a,b
+        ray.FaceCamera=true
+        ray.Width0,ray.Width1=width,width
+        ray.Color=ColorSequence.new(Color3.fromHex(color))
+        ray.LightEmission=.8
+        ray.Transparency=NumberSequence.new(.05)
+        ray.Parent=grip
+        table.insert(objects,ray)
+    end
+    local draw=attach(left,0,0)
+    for _,s in {-1,1} do beam(attach(grip,s*2.14,.65),draw,.036,"FFEBA6") end
+    local rest=attach(grip,.24,0)
+    beam(draw,rest,.074,"D3F6FF")
+    beam(rest,attach(grip,.24,-.63),.083,"BBF4FF")
+    return function()
+        for _,o in objects do o:Destroy() end
+        for _,part in strings do if part.Parent then part.Transparency=0 end end
+    end
+end
+
+-- One grip writer per attack, including R6. Restore the exact idle weld.
+function Art.beginClip(char,weapon,offset)
+    local model=char:FindFirstChild("HeldRelic")
+    local joint=model and model:FindFirstChild("Swing")
+    if not joint or model:GetAttribute("EquippedWeapon")~=weapon then return end
+    local hand,grip,rest=joint.Part0,joint.Part1,joint.C0
+    -- BW01 has no grip key. Align the model's vertical limb and +Z string
+    -- with the reference right-hand bow mount during the draw.
+    local target=CFrame.new(rest.Position)*(if offset then offset.Rotation else CFrame.Angles(-.28,0,0))
+    local session={}
+    model:SetAttribute("ClipActive",true)
+    function session:valid()
+        return model.Parent==char and joint.Parent==model and hand.Parent==char and joint.Part1==grip
+    end
+    function session:step(frame,w)
+        joint.C0=rest:Lerp(target,w)
+        if weapon==1 and frame>=9 and not self.trail then
+            self.trail=true
+            slashTrail(model,grip)
+        elseif weapon==3 and not reduced then
+            if frame>=24 and frame<42 and not self.release then
+                local left=char:FindFirstChild("LeftHand") or char:FindFirstChild("Left Arm")
+                if left then self.release=nock(model,grip,left) end
+            elseif frame>=42 and self.release then
+                self.release()
+                self.release=nil
+            end
+        end
+    end
+    function session:finish()
+        if self.release then self.release(); self.release=nil end
+        if self:valid() then joint.C0=rest; model:SetAttribute("ClipActive",nil) end
+    end
+    return session
 end
 
 local function watch(player)
@@ -294,7 +445,6 @@ local function watch(player)
         if not id then
             equipWeapon(model,hand,weapon)
             model.Parent=char
-            if weapon==1 then carry(model,false) end
             return
         end
         model:PivotTo(hand.CFrame*CFrame.new(0,-hand.Size.Y*.42,-.86)*CFrame.Angles(0,math.pi,0))
@@ -306,8 +456,10 @@ local function watch(player)
         end
         model.Parent = char
     end
+    local childListener
     local function attach(char)
-        char.ChildAdded:Connect(function(c)
+        if childListener then childListener:Disconnect() end
+        childListener=char.ChildAdded:Connect(function(c)
             if c.Name=="RightHand" or c.Name=="Right Arm" or c.Name=="UpperTorso" or c.Name=="Torso" then refresh() end
         end)
         refresh()
@@ -315,6 +467,10 @@ local function watch(player)
     player:GetAttributeChangedSignal("LastCoreHeld"):Connect(refresh)
     player:GetAttributeChangedSignal("LastCoreWeapon"):Connect(refresh)
     player:GetAttributeChangedSignal("LastCoreSwordLevel"):Connect(refresh)
+    player.CharacterRemoving:Connect(function()
+        revision+=1
+        if childListener then childListener:Disconnect(); childListener=nil end
+    end)
     player.CharacterAdded:Connect(attach)
     if player.Character then attach(player.Character) end
 end

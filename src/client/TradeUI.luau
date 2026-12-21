@@ -52,7 +52,115 @@ function TradeUI.new(parent,ui)
         b.TextSize=17
         return b
     end
+    -- Draw at the final button size. Rounded strokes retain their silhouette
+    -- on small screens without an atlas, remote texture or pixel fallback.
+    local function weaponIcon(p,id,x,y,side)
+        local tile=ui.el(p,x,y,side,side,nil)
+        tile.Name="WeaponIcon"..id
+        local function stroke(ax,ay,bx,by,width,color)
+            local dx,dy=bx-ax,by-ay
+            local length=math.sqrt(dx*dx+dy*dy)
+            local f=rounded(ui.el(tile,(ax+bx-length)/2,(ay+by-width)/2,length,width,color),width/2)
+            f.Rotation=math.deg(math.atan2(dy,dx))
+        end
+        local function gem(cx,cy,d,color)
+            rounded(ui.el(tile,cx-d/2,cy-d/2,d,d,color),2).Rotation=45
+        end
+        local ice=hex("65E7FF")
+        if id==3 then
+            local violet=hex("DAB2FF")
+            stroke(9,2,9,40,1.6,paper)
+            for _,sign in {-1,1} do
+                stroke(9,21+19*sign,23,21+14*sign,4,violet)
+                stroke(22,21+14*sign,29,21+5*sign,4,amber)
+            end
+            stroke(29,14,29,28,4,violet)
+            stroke(4,21,39,21,2,paper)
+            stroke(32,15,40,22,3,amber)
+            stroke(32,27,40,20,3,amber)
+        elseif id==2 then
+            stroke(6,38,27,15,5,amber)
+            stroke(7,36,26,15,2,paper)
+            stroke(19,8,22,20,4,ice)
+            stroke(21,20,35,22,4,ice)
+            gem(30,11,12,ice)
+            gem(30,11,6,paper)
+        else
+            local short=id==4
+            local cx=if short then 18 else 13
+            local tip=if short then 32 else 36
+            local shade=if short then mint else ice
+            stroke(5,37,cx,42-cx,6,hex("B5795D"))
+            stroke(cx,42-cx,tip,42-tip,if short then 11 else 7,shade)
+            gem(tip,42-tip,if short then 9 else 6,paper)
+            stroke(cx,40-cx,tip,40-tip,3,paper)
+            stroke(cx-7,35-cx,cx+7,49-cx,4,amber)
+            gem(cx,42-cx,6,shade)
+            gem(5,37,6,amber)
+        end
+    end
+    local function illuminate(view)
+        view.Ambient=hex("B7CBE5")
+        view.LightColor=hex("FFF2D6")
+        view.LightDirection=Vector3.new(-.45,-.65,-1)
+    end
+    local function weaponPreview(hero,obj)
+        local view=Instance.new("ViewportFrame")
+        view.Name="WeaponPreview"
+        view.Position=UDim2.fromOffset(4,3)
+        view.Size=UDim2.fromOffset(318,105)
+        view.BackgroundTransparency=1
+        illuminate(view)
+        view.Parent=hero
+        local model=ui.art.model(obj.icon)
+        local bounds,size=model:GetBoundingBox()
+        -- The bow curves in YZ. Turn it broadside before leaning the grip.
+        local yaw=if obj.weapon==3 then 78 else -18
+        local tilt=if obj.weapon==3 then -28 else -54
+        local pose=CFrame.Angles(0,0,math.rad(tilt))*CFrame.Angles(.1,math.rad(yaw),0)
+        model:PivotTo(pose*bounds:ToObjectSpace(model:GetPivot()))
+        model.Parent=view
+        local camera=Instance.new("Camera",view)
+        camera.FieldOfView=28
+        local half=size/2
+        local tan=math.tan(math.rad(camera.FieldOfView/2))
+        local distance=0
+        for x=-1,1,2 do for y=-1,1,2 do for z=-1,1,2 do
+            local point=pose*Vector3.new(x*half.X,y*half.Y,z*half.Z)
+            distance=math.max(distance,point.Z+math.max(math.abs(point.Y),math.abs(point.X)*105/318)/tan)
+        end end end
+        camera.CFrame=CFrame.new(0,0,distance*1.1)
+        view.CurrentCamera=camera
+    end
+    local function weaponThumb(p,obj,x,y,side)
+        local view=Instance.new("ViewportFrame")
+        view.Name="WeaponIcon"..obj.weapon
+        view.Position=UDim2.fromOffset(x,y)
+        view.Size=UDim2.fromOffset(side,side)
+        view.BackgroundTransparency=1
+        illuminate(view)
+        view.Parent=p
+        local model=ui.art.model(obj.icon)
+        local bounds,size=model:GetBoundingBox()
+        local yaw=if obj.weapon==3 then 78 else -18
+        local tilt=if obj.weapon==3 then -18 else -38
+        local pose=CFrame.Angles(0,0,math.rad(tilt))*CFrame.Angles(.1,math.rad(yaw),0)
+        model:PivotTo(pose*bounds:ToObjectSpace(model:GetPivot()))
+        model.Parent=view
+        local camera=Instance.new("Camera",view)
+        camera.FieldOfView=28
+        local half=size/2
+        local tan=math.tan(math.rad(camera.FieldOfView/2))
+        local distance=0
+        for sx=-1,1,2 do for sy=-1,1,2 do for sz=-1,1,2 do
+            local point=pose*Vector3.new(sx*half.X,sy*half.Y,sz*half.Z)
+            distance=math.max(distance,point.Z+math.max(math.abs(point.Y),math.abs(point.X))/tan)
+        end end end
+        camera.CFrame=CFrame.new(0,0,distance*1.12)
+        view.CurrentCamera=camera
+    end
     local function image(p,obj,x,y,side)
+        if obj.weapon then weaponThumb(p,obj,x,y,side) return end
         if obj.sprite then
             local art=sprite(p,obj.sprite,x,y,side)
             if art.Visible then return end
@@ -190,10 +298,10 @@ function TradeUI.new(parent,ui)
                     elseif owned then (broken and "Hỏng!" or "Đã có")
                     else money(row[2]).." xu"
                 if equipped and plan and plan.needed then
-                    table.insert(offers,{name=row[1],art={icon=row[3]},tone=broken and red or mint,desc=desc,
+                    table.insert(offers,{name=row[1],art={icon=row[3],weapon=i},tone=broken and red or mint,desc=desc,
                         badge=badge,broken=broken,amount=plan.cash,repair=plan,op="repair",cmd=i})
                 else
-                    table.insert(offers,{name=row[1],art={icon=row[3]},tone=broken and owned and red or mint,desc=desc,
+                    table.insert(offers,{name=row[1],art={icon=row[3],weapon=i},tone=broken and owned and red or mint,desc=desc,
                         badge=badge,broken=broken,amount=owned and 0 or row[2],repair=plan,
                         disabled=equipped and "Đang dùng" or nil,op="weapon",cmd=i})
                 end
@@ -258,6 +366,7 @@ function TradeUI.new(parent,ui)
         orbit:reset()
         orbit.auto=not ui.reduced()
         preview={view=view,step=ui.art.previewSword(view,level)}
+        illuminate(view)
         view.InputBegan:Connect(function(ev)
             local mouse=ev.UserInputType==Enum.UserInputType.MouseButton1
             if mouse or ev.UserInputType==Enum.UserInputType.Touch then
@@ -347,7 +456,7 @@ function TradeUI.new(parent,ui)
                 local hero=box(pane,9,9,326,111,Color3.new(1,1,1),13)
                 gradient(hero,navy:Lerp(offer.tone,.47),navy,25)
                 sprite(hero,8,0,21,326,58)
-                image(hero,offer.art,114,6,98)
+                if offer.art.weapon then weaponPreview(hero,offer.art) else image(hero,offer.art,114,6,98) end
                 label(pane,offer.name,6,123,332,33,21,paper,true).Name="TradeItem"
                 label(pane,offer.desc,4,155,336,25,15,offer.tone,true)
             end

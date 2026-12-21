@@ -1,7 +1,8 @@
 -- Lõi cuối cùng • toạ độ lưới bắt đầu từ 1, góc trên bên trái.
 local cfg=require(game:GetService("ReplicatedStorage"):WaitForChild("Gear"))
 local Packing=require(script.Parent:WaitForChild("Packing"))
-local M={period=300,interval=1800,lifetime=120,chances=cfg.chances}
+local M={period=300,interval=1800,lifetime=120,outerRespawn=150,chances=cfg.chances}
+local outerGeneration=0
 local sizes={bag={6,5},safe={2,2},vault={6,10},loot={6,4}}
 local function integer(v) return type(v)=="number" and v>=1 and v<=1000 and v%1==0 end
 function M.rows(p,k)
@@ -130,9 +131,11 @@ function M.sample(p)
     p.seq=p.seq+1
     return #p.bag,"Thử trong Studio  •  "..it.name
 end
-function M.draw(kind,rand)
-    local r=rand(1,100)
-    for g,p in ipairs(M.chances[kind]) do
+function M.draw(kind,rand,key)
+    local tier=key and cfg.chestTier(key)
+    local weights=tier and cfg.tierWeights[tier] or M.chances[kind]
+    local r=rand(1,tier and 10000 or 100)
+    for g,p in ipairs(weights) do
         r=r-p
         if r<=0 then
             local options=cfg.items[g]
@@ -154,12 +157,31 @@ function M.redDrop(world,slot,rand)
     if slot<=0 or slot%6~=0 then return end
     local index=rand(1,#cfg.labels)
     local key=string.format("Outer_%02d",index)
+    if world[key] then world[key].retired=true end
     local it=item(cfg.red,6,false,rand)
     it.order,it.x,it.y=1,1,1
     local area=cfg.areas[math.ceil(index/2)]
     world[key]={key=key,kind="Outer",slot=slot,items={it},total=1,red=true,
         label=area.."  /  "..cfg.labels[index],ends={cfg.lead+cfg.scan[6]}}
     return area
+end
+local function liveBox(b,t)
+    if not b or b.retired then return false end
+    if b.kind=="Outer" and not b.red then
+        -- A depleted chest gets the full cooldown, even across a world tick.
+        return t<(b.resetAt or ((b.cycle+1)*M.period))
+    end
+    return b.isDrop or b.slot==M.clock(t)
+end
+
+-- Public availability contains no item identities or scan results.
+function M.chestState(world,key,t)
+    local b=world[key]
+    local available=liveBox(b,t)
+    local depleted=available and #b.items==0 or false
+    local resetAt=depleted and (b.resetAt or (b.slot+1)*M.period) or nil
+    return {depleted=depleted,remaining=depleted and 0 or (available and #b.items or nil),
+        resetAt=resetAt,remainingSeconds=resetAt and math.max(0,math.ceil(resetAt-t)) or 0}
 end
 local function create(key,kind,slot,rand)
     local index=tonumber(key:sub(-2))
@@ -168,13 +190,17 @@ local function create(key,kind,slot,rand)
     local features=kind=="Core" and 4 or kind=="Inner" and 3 or 2
     local box={key=key,kind=kind,slot=slot,items={},total=n,
         label=cfg.areas[district].."  /  "..(kind=="Outer" and cfg.labels[index] or "Rương "..index)}
+    if kind=="Outer" then
+        outerGeneration+=1
+        box.cycle,box.slot=slot,-outerGeneration
+    end
     local extra=M.collection(key,kind,rand)
     local special=extra and 2 or rand(1,2)
     for i=1,n do
         local it
         if i==1 and extra then it=extra
         elseif i==special then it=item(cfg.spec[district],features,kind~="Outer",rand)
-        else it=M.draw(kind,rand) end
+        else it=M.draw(kind,rand,key) end
         it.order=i
         if not put(box.items,"loot",it,true) then
             local short=item(cfg.items[it.grade][2],it.grade,it.risk,rand)
@@ -200,18 +226,26 @@ end
 function M.progress(p,t)
     local b=p.search
     if not b then return end
-    if b.isDrop then return b.total,false,0,0 end
-    local a=p.scans[b.key]
+    local a=if b.isDrop then p.dropScan else p.scans[b.key]
     if not a or a.slot~=b.slot then return end
     if t then a.spent=math.min(b.ends[b.total],a.spent+math.max(0,t-a.at)) a.at=t end
     local k=0
-    while k<b.total and a.spent>=b.ends[k+1] do k=k+1 end
+    for order=1,b.total do
+        -- A competing viewer may already have removed this rectangle.
+        if b.isDrop and b.claimed[order] then
+            a.spent=math.max(a.spent,b.ends[order])
+        elseif a.spent<b.ends[order] then
+            break
+        end
+        k=order
+    end
     local start=(b.ends[k] or 0)+cfg.lead
     return k,k<b.total and a.spent>=start,math.max(0,start-a.spent),k<b.total and b.ends[k+1]-a.spent or 0
 end
 function M.close(p)
     if p.search then
         p.search=nil
+        p.dropScan=nil
         p.seq=p.seq+1
     end
 end
@@ -222,23 +256,28 @@ function M.open(p,world,key,kind,t,rand)
     if kind=="Core" and p.core and (not world[key] or world[key].owner~=p.uid or world[key].slot~=slot) then
         return false,"Hãy giao pin lõi trước."
     end
-    local red=world[key] and world[key].red and world[key].slot==slot
-    local boxes=kind=="Outer" and not red and p.opened or world
-    local b=boxes[key]
-    if not b or b.slot~=slot then
+    local b=world[key]
+    if not liveBox(b,t) then
+        if b then b.retired=true end
         b=create(key,kind,slot,rand)
-        boxes[key]=b
+        world[key]=b
     end
-    if (b.owner and b.owner~=p.uid) or #b.items==0 then return false,"Rương đã có người lấy." end
+    if #b.items==0 then
+        local state=M.chestState(world,key,t)
+        return false,"Rương trống • Hồi sau "..state.remainingSeconds.." giây."
+    end
+    if b.owner and b.owner~=p.uid then return false,"Rương đã có người lấy." end
     if p.search~=b then
         M.progress(p,t)
         local a=p.scans[key]
-        if not a or a.slot~=slot then
-            a={slot=slot,spent=0}
+        if not a or a.slot~=b.slot then
+            a={slot=b.slot,spent=0}
             p.scans[key]=a
         end
         a.at=t
+        p.dropScan=nil
         p.search=b
+        p.searchRevision=b.revision or 0
         p.seq=p.seq+1
     end
     return true
@@ -248,13 +287,12 @@ function M.openDrop(p,drop,key,t)
     local b=drop.box
     if not b then
         local title=if drop.orbital then "Kiện quỹ đạo (100%)" else "Tiếp tế (100%)"
-        b={key=key,kind="Drop",isDrop=true,slot=slot,items={},total=0,ends={},
+        b={key=key,kind="Drop",isDrop=true,claimed={},slot=slot,items={},total=0,ends={},
             label=(drop.area or "Quỹ đạo").."  /  "..title}
         for i,it in ipairs(drop.items) do
+            assert(put(b.items,"loot",it,true),"supply items must fit the loot grid")
             it.order=i
-            if put(b.items,"loot",it,true) then
-                b.ends[#b.items]=0
-            end
+            b.ends[i]=(b.ends[i-1] or 0)+cfg.lead+cfg.scan[it.grade]
         end
         b.total=#b.items
         drop.items=b.items
@@ -263,14 +301,16 @@ function M.openDrop(p,drop,key,t)
     if #b.items==0 then return false,"Kiện hàng đã hết vật phẩm." end
     if p.search~=b then
         M.progress(p,t)
+        p.dropScan={slot=b.slot,spent=0,at=t}
         p.search=b
+        p.searchRevision=b.revision or 0
         p.seq=p.seq+1
     end
     return true,"Đã mở "..b.label
 end
 function M.current(p,t)
     local b=p.search
-    return b and (b.isDrop or b.slot==M.clock(t)) and (not b.owner or b.owner==p.uid) and b or nil
+    return b and liveBox(b,t) and (not b.owner or b.owner==p.uid) and b or nil
 end
 local function transfer(p,cmd,home,t)
     local src,dst=cmd.src,cmd.dst
@@ -280,13 +320,15 @@ local function transfer(p,cmd,home,t)
     if src=="loot" and (not b or cmd.key~=b.key or cmd.slot~=b.slot or dst~="bag") then
         return false,"Rương không còn khả dụng."
     end
+    if b and p.searchRevision~=(b.revision or 0) then return false,"Rương vừa thay đổi, hãy chọn lại." end
     local arr=b and b.items or p[src]
     if not integer(cmd.i) or not arr[cmd.i] then return false,"Chọn lại vật phẩm." end
     local it=arr[cmd.i]
     if b and it.order>M.progress(p,t) then return false,"Đang tìm món này." end
     -- A ground pickup may have supplied a core since open. Check before
     -- either placement path mutates the item, the bag or the chest.
-    local first=b and not b.owner
+    local first=b and not b.claimed and not b.owner
+    local outerReward=b and b.kind=="Outer" and not p.scans[b.key].awarded
     if first and b.kind=="Core" and p.core then return false,"Hãy giao pin lõi trước." end
     -- Quick pickups may compact the bag if explicitly enabled. A manual drop
     -- always commits the exact coordinates shown in the preview.
@@ -310,19 +352,26 @@ local function transfer(p,cmd,home,t)
         table.insert(p[dst],it)
     end
     table.remove(arr,cmd.i)
+    if b then
+        if b.isDrop then b.claimed[it.order]=true end
+        b.revision=(b.revision or 0)+1
+        p.searchRevision=b.revision
+        if b.kind=="Outer" and not b.red and #b.items==0 then b.resetAt=t+M.outerRespawn end
+    end
     -- Only new loot earns a deposit bonus. Withdrawals cannot renew it.
     if b then it.freshLoot=true elseif dst=="vault" then it.freshLoot=nil end
     if first and not b.isDrop then
-        b.owner=p.uid
-        if b.kind=="Outer" then p.cells=p.cells+1
-        elseif b.kind=="Core" then p.core=true end
+        b.claimed=true
+        if b.kind~="Outer" then b.owner=p.uid end
+        if b.kind=="Core" then p.core=true end
     end
+    if outerReward then p.scans[b.key].awarded=true p.cells+=1 end
     p.seq=p.seq+1
     local msg=if b and record(p,it) then "Mới trong sổ  •  "..it.name else it.name
     if cmd.quick and not b then
         msg=(dst=="safe" and "Đã cất an toàn  •  " or "Đã chuyển về balo  •  ")..it.name
     end
-    if first and b.kind=="Outer" then msg=msg.."  +  1 mảnh pin" end
+    if outerReward then msg=msg.."  +  1 mảnh pin" end
     if first and b.kind=="Core" then msg=msg.."  +  Pin lõi" end
     local event=first and (b.red and "red" or (b.kind~="Outer" and b.kind~="Drop") and b.kind) or nil
     return true,msg,event,b and cfg.displayId(it) and #p.bag or nil
@@ -550,7 +599,8 @@ function M.disaster(slot,rand)
     for area=1,#cfg.labels/2 do table.insert(choices,area) end
     for _=1,3 do
         local district=table.remove(choices,rand(1,#choices))
-        local items={item(cfg.spec[district],2,false)}
+        local blue=cfg.items[3]
+        local items={item(blue[rand(1,#blue)],3,false)}
         local grade=if rand(1,100)<=20 then 5 else rand(3,4)
         local pool=cfg.items[grade]
         table.insert(items,item(pool[rand(1,#pool)],grade,false))
@@ -566,20 +616,15 @@ function M.disaster(slot,rand)
 end
 
 -- Periodic orbital supply pod: every item inside is guaranteed 100% pristine.
-local orbitalConsumables={
-    {cfg.spec[1],2},
-    {cfg.items[2][5],2},
-    {cfg.items[3][5],3},
-}
 function M.supplyDrop(slot,rand)
     local district=rand(1,cfg.innerArea-1)
     local grade=if rand(1,100)<=25 then 5 else rand(3,4)
     local pool=cfg.items[grade]
-    local pick=orbitalConsumables[rand(1,#orbitalConsumables)]
+    local blue=cfg.items[3]
     local items={
         item(pool[rand(1,#pool)],grade,false),
-        item(pick[1],pick[2],false),
-        item(cfg.spec[district],2,false),
+        item(blue[#blue],3,false),
+        item(blue[rand(1,#blue)],3,false),
     }
     local angle=(2*district-1)*math.pi/8
     local isle=cfg.isles[district-8]
@@ -667,13 +712,17 @@ function M.view(p,world,t,serverTime)
     if p.previousLayout and p.previousLayout.seq~=p.seq then p.previousLayout=nil end
     local shield=if p.shield and p.shield>0 and (p.shieldUntil or 0)>(serverTime or t) then p.shield else 0
     local s={discovered=p.discovered,autoPack=p.autoPack,canUndo=p.previousLayout~=nil,cash=p.cash,packLv=p.packLv,baseLv=p.baseLv,weapon=p.weapon,owned=p.owned,durability=p.durability,shield=shield,streak=p.streak or 0,contract=p.contract,bag=p.bag,safe=p.safe,vault=p.vault,seq=p.seq,core=p.core,cells=p.cells,delivered=p.delivered,
-        active=on,reset=reset,coreNext=coreNext,claimed={}}
-    for _,boxes in ipairs({world,p.opened}) do
-        for key,b in pairs(boxes) do
-            if b.slot==slot and b.red and #b.items>0 and not b.owner then
+        active=on,reset=reset,coreNext=coreNext,claimed={},chests={}}
+    for index=1,#cfg.labels do
+        local key=string.format("Outer_%02d",index)
+        s.chests[key]=M.chestState(world,key,t)
+    end
+    for key,b in pairs(world) do
+        if liveBox(b,t) then
+            if b.red and #b.items>0 and not b.owner then
                 s.redArea=cfg.areas[math.ceil(tonumber(key:sub(-2))/2)]
             end
-            if b.slot==slot and (#b.items==0 or (b.owner and b.owner~=p.uid)) then s.claimed[key]=true end
+            if #b.items==0 or (b.owner and b.owner~=p.uid) then s.claimed[key]=true end
         end
     end
     if M.heldId(p) then
@@ -682,6 +731,7 @@ function M.view(p,world,t,serverTime)
     end
     local b=M.current(p,t)
     if b then
+        p.searchRevision=b.revision or 0
         local k,glass,lead,remaining=M.progress(p,t)
         s.shapes={}
         s.key=b.key
@@ -690,13 +740,13 @@ function M.view(p,world,t,serverTime)
         s.loot={}
         s.total=b.total
         s.found=k
-        for i,it in ipairs(b.items) do
-            if it.order<=k then table.insert(s.loot,it)
+        -- Unidentified items expose only their occupied rectangle and scan order.
+        s.shapes={}
+        for _,it in ipairs(b.items) do
+            if it.order<=k then
+                table.insert(s.loot,it)
             else
-                local mask={}
-                for row in cfg.pix[it.icon]:gmatch("[^/]+") do table.insert(mask,(row:gsub("[A-Z]","#"))) end
-                local shadow={x=it.x,y=it.y,w=it.w,h=it.h,mask=table.concat(mask,"/"),rotated=it.rotated,order=it.order}
-                table.insert(s.shapes,shadow)
+                table.insert(s.shapes,{x=it.x,y=it.y,w=it.w,h=it.h,order=it.order})
                 if it.order==k+1 then
                     s.scan={glass=glass,remaining=glass and remaining or nil,duration=glass and cfg.scan[it.grade] or nil}
                 end

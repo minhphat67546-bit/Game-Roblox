@@ -11,7 +11,7 @@ local function unobstructed(root,target)
     return not hit or hit.Instance:IsDescendantOf(target.Parent)
 end
 
-return function(profiles,alive,net,send,makeDrop)
+return function(profiles,alive,net,send,makeDrop,robbery)
     return function(player)
         local p = profiles[player]
         local now = workspace:GetServerTimeNow()
@@ -32,9 +32,22 @@ return function(profiles,alive,net,send,makeDrop)
         local selected = Field.target(root,action,candidates,function(target)
             return unobstructed(root,target)
         end)
+        -- The accepted action is also the single visual cue on every client.
+        -- Character identity lets clients drop a late cue after a respawn.
+        if p.held and activeWeapon>0 then
+            p.held=nil
+            send(player)
+        end
         local function miss(msg)
             p.nextAction = now + 0.45
-            net:FireClient(player,{effect="miss",ready=p.nextAction,msg=msg})
+            net:FireClient(player,{effect="miss",actor=player.UserId,character=p.character,
+                swingWeapon=activeWeapon,ready=p.nextAction,msg=msg})
+            for observer in pairs(profiles) do
+                if observer~=player then
+                    net:FireClient(observer,{effect="whiff",actor=player.UserId,character=p.character,
+                        swingWeapon=activeWeapon,ready=p.nextAction})
+                end
+            end
         end
         if not selected then
             miss("Hướng về đối thủ cùng vùng, trong "..action.range.." stud.")
@@ -49,6 +62,7 @@ return function(profiles,alive,net,send,makeDrop)
             local drop,err = Loot.jostle(selected.profile,now)
             if not drop then miss(err) return end
             makeDrop(drop,position,selected.profile)
+            if robbery then robbery("jostle",player,position,drop.items,target.UserId) end
             local name = drop.items[1].name
             send(target,"Bạn làm rơi "..name.." • Bảo vệ "..Field.protection.." giây.","jostle")
             feedback = target.DisplayName.." làm rơi "..name
@@ -90,6 +104,6 @@ return function(profiles,alive,net,send,makeDrop)
             end
         end
         net:FireAllClients({effect="strike",from=root.Position,to=position,actor=player.UserId,
-            target=target.UserId,ready=p.nextAction,weapon=action==Field.outside and -1 or activeWeapon,msg=feedback})
+            target=target.UserId,ready=p.nextAction,character=p.character,swingWeapon=activeWeapon,weapon=action==Field.outside and -1 or activeWeapon,msg=feedback})
     end
 end

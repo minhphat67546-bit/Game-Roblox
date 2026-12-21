@@ -18,11 +18,16 @@ def color3(name, code):
     return f'<Color3 name="{name}">{channels}</Color3>'
 
 
-def label(key, text, color, distance=115):
-    gui = ('<Vector2 name="CanvasSize"><X>660</X><Y>150</Y></Vector2><token name="Face">2</token>'
+def label(key, text, color, distance=115, aspect=10.56/2.42):
+    # Match the panel proportions; reserve extra horizontal pixels for long
+    # names so TextScaled fits them on one line, including Vietnamese accents.
+    width = max(round(150*aspect), 110*len(text))
+    gui = (f'<Vector2 name="CanvasSize"><X>{width}</X><Y>150</Y></Vector2><token name="Face">2</token>'
            '<token name="SizingMode">0</token><float name="LightInfluence">0</float>'
            f'<float name="MaxDistance">{distance}</float>')
-    props = ('<UDim2 name="Size"><XS>1</XS><XO>0</XO><YS>1</YS><YO>0</YO></UDim2>'
+    props = ('<UDim2 name="Position"><XS>0.06</XS><XO>0</XO><YS>0.1</YS><YO>0</YO></UDim2>'
+             '<UDim2 name="Size"><XS>0.88</XS><XO>0</XO><YS>0.8</YS><YO>0</YO></UDim2>'
+             '<bool name="TextScaled">true</bool><bool name="TextWrapped">false</bool>'
              '<float name="BackgroundTransparency">1</float><token name="Font">20</token>'
              '<float name="TextSize">98</float><bool name="AutoLocalize">false</bool>'
              f'<string name="Text">{text}</string>' + color3("TextColor3",color))

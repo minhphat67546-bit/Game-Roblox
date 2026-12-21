@@ -34,7 +34,7 @@ for _,obj in game:GetDescendants() do
         count+=1
     end
 end
-assert(count==26 and game.ServerScriptService.Training and client.Canopy and client.Movement and client.Swords and client.TradeUI and client.PackStyle and client.FlightHUD and client.Outposts and client.Orbit and client.PackMenu and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
+assert(count==29 and client.WeaponFrames and client.WeaponMotion and game.ServerScriptService.BaseAppearance and game.ServerScriptService.Training and client.Canopy and client.Movement and client.Swords and client.TradeUI and client.PackStyle and client.FlightHUD and client.Outposts and client.Orbit and client.PackMenu and client.Journal and client.Inspection and client.PackLayout and client.LootFeedback
     and game.ServerScriptService.Packing and client.LootHUD and client.ItemModels and client.FieldView and rs.Field and game.ServerScriptService.Encounter)
 local map=game.Workspace.LastCore
 local docks=map["02_Outposts"]
@@ -169,8 +169,28 @@ for key,entries in cfg.drops do
         assert(first.icon==entry.row[5] and first.value==math.round(entry.row[2]*rate))
         assert(p.search.ends[1]==cfg.lead+cfg.scan[first.grade])
         local view=Loot.view(p,world,start)
-        assert(#view.loot==0 and #view.shapes==view.total and view.shapes[1].name==nil)
+        assert(view.found==0 and view.total==p.search.total and #view.loot==0 and #view.shapes==view.total)
+        assert(view.scan.glass==false and not view.scan.duration)
         assert(not move(p,take(p),start+.1))
+        local finish=start+p.search.ends[1]
+        local before=Loot.view(p,world,finish-.01)
+        assert(before.found==0 and #before.loot==0 and #before.shapes==view.total)
+        assert(before.scan.glass and before.scan.duration==cfg.scan[first.grade] and before.scan.remaining>0)
+        for i,rect in before.shapes do
+            local original=p.search.items[i]
+            assert(rect.order==original.order and rect.x==original.x and rect.y==original.y)
+            assert(rect.w==original.w and rect.h==original.h)
+            for key in rect do
+                assert(key=="order" or key=="x" or key=="y" or key=="w" or key=="h",key)
+            end
+        end
+        for field in before.scan do
+            assert(field=="glass" or field=="duration" or field=="remaining",field)
+        end
+        assert(not move(p,take(p),finish-.01))
+        local after=Loot.view(p,world,finish+.01)
+        assert(after.found==1 and #after.loot==1 and after.loot[1].icon==entry.row[5])
+        assert(#after.shapes==after.total-1 and after.scan and not after.scan.glass)
         local cmd=take(p)
         cmd.quick=false cmd.x=7-first.w cmd.y=6-first.h
         local ok,_,_,inspect=move(p,cmd,start+12)
@@ -210,6 +230,8 @@ assert(Loot.open(a,world,"Outer_01","Outer",1800,minRoll))
 assert(Loot.open(b,world,"Outer_01","Outer",1800,minRoll))
 local other=take(b)
 assert(not move(a,take(a),1807))
+local hiddenRed=Loot.view(a,world,1807)
+assert(#hiddenRed.shapes==1 and not hiddenRed.shapes[1].icon and #hiddenRed.loot==0 and hiddenRed.scan.glass)
 local ok,_,event,index=move(a,take(a),1808)
 assert(ok and event=="red" and index==1)
 assert(not move(b,other,1808) and #b.bag==0)
@@ -247,8 +269,8 @@ for _,it in ipairs(pod.drop.items) do
 end
 local dropLooter=profile()
 local openDropOk=Loot.openDrop(dropLooter,pod.drop,"Drop_1",10)
-assert(openDropOk and dropLooter.search and #dropLooter.search.items==3 and Loot.progress(dropLooter,10)==3)
-local takeDropOk=Loot.manage(dropLooter,"move",{src="loot",dst="bag",i=1,key="Drop_1",slot=dropLooter.search.slot,quick=true},false,dropLooter.seq,10)
+assert(openDropOk and dropLooter.search and #dropLooter.search.items==3 and Loot.progress(dropLooter,10)==0)
+local takeDropOk=Loot.manage(dropLooter,"move",{src="loot",dst="bag",i=1,key="Drop_1",slot=dropLooter.search.slot,quick=true},false,dropLooter.seq,10+dropLooter.search.ends[1]+.001)
 assert(takeDropOk and #dropLooter.bag==1 and #dropLooter.search.items==2 and dropLooter.bag[1].cond==100)
 local consumer=profile()
 consumer.bag={

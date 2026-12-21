@@ -87,6 +87,29 @@ for i,isle in ipairs(cfg.isles) do
     isle.first=string.format("Outer_%02d",2*area-1)
     isle.second=string.format("Outer_%02d",2*area)
 end
+-- General item rolls, in basis points (10,000 = 100%). Special district,
+-- collection and exclusive red slots are resolved separately.
+cfg.tierWeights = {
+    small    = {7800, 1900, 298,   1,    1},
+    standard = {7100, 2420, 470,   7,    3},
+    premium  = {6200, 3010, 750,  30,   10},
+    inner    = {2000, 4000, 3000,900,  100},
+    core     = {   0,    0,    0,8000,2000},
+}
+function cfg.chestTier(key)
+    if type(key)~="string" then return nil end
+    local kind,digits=key:match("^(%a+)_(%d%d)$")
+    local index=tonumber(digits)
+    if not index or index<1 then return nil end
+    if kind=="Core" and index==1 then return "core" end
+    if kind=="Inner" and index<=4 then return "inner" end
+    if kind=="Outer" and index<=#cfg.labels then
+        local mod=index%4
+        return if mod==1 then "small" elseif mod==0 then "premium" else "standard"
+    end
+    return nil
+end
+
 -- Workshop chests can face any aisle. Only interact from inside and in front.
 function cfg.atWorkshop(index,pos,relative)
     local shop=cfg.isles[math.ceil(index/2)-8]
@@ -226,7 +249,11 @@ end
 cfg.showcaseMin = 50000
 local legacy = {["Tinh thể nhật thực"]=1, ["Hạt sao băng"]=2, ["Di vật Mặt Trời"]=3, ["Trái tim cực quang"]=4}
 function cfg.displayId(it)
-    if not it or (it.grade~=5 and it.grade~=6) or (it.baseValue or it.value)<cfg.showcaseMin then return nil end
-    return legacy[it.name] or (it.icon>=76 and it.icon<=79 and it.icon or nil)
+    if not it or (it.grade~=5 and it.grade~=6) then return nil end
+    -- Older saves predate condition and stored the full price in value.
+    local base=it.baseValue or it.value
+    if type(base)~="number" or not (base>=cfg.showcaseMin) then return nil end
+    local id=it.icon
+    return legacy[it.name] or (cfg.byIcon[id] and id>=76 and id<=79 and id or nil)
 end
 return cfg

@@ -6,7 +6,7 @@ from market import item, label, color3, NEON, METAL, PLASTIC
 
 ROOMS = [
     ("Hospital", "Y TẾ", "45ECD9", "D6F5F9", (-1,)),
-    ("Harbour", "CẢNG 02", "FF9B36", "E46429", (1,)),
+    ("Harbour", "CẢNG", "FF9B36", "E46429", (1,)),
     ("Orchard", "NHÀ KÍNH", "A9FC64", "259482", (-1, 1)),
     ("PowerStation", "ĐIỆN", "FFE452", "2B3E59", ()),
     ("FuelStop", "TIẾP NHIÊN LIỆU", "FF6751", "F6EBDA", (-1,)),
@@ -107,7 +107,7 @@ def dress(name, title, glow, paint, foundation):
     lamp = item('PointLight','RoomLight',name+'/lamp',color3('Color',glow)+
                 '<float name="Brightness">0.85</float><float name="Range">19</float><bool name="Shadows">false</bool>')
     add('Luminaire',0,14,-5,6,.22,1,glow,NEON,child=lamp)
-    add('Sign',0,13.85,9.4,16,2.7,.36,DARK,child=label(name,title,glow))
+    add('Sign',0,13.85,9.4,16,2.7,.36,DARK,child=label(name,title,glow,aspect=16/2.7))
     for sign in (-1,1):
         add("DoorLeft" if sign<0 else "DoorRight",sign*2.59,6.06,8,5.16,10.75,.24,glow)
         strip(sign*15.5,13.6,9.3,14,.36,.32)
@@ -122,7 +122,7 @@ def dress(name, title, glow, paint, foundation):
                 for dx in range(-4,5,2):
                     add('Rib',x+dx,3.5,-14.89,.31,5.8,.24,DARK)
                 add('Serial',x,4,-14.64,4,2,.25,DARK,
-                    child=label(name+str(x),'A • 03' if x<0 else 'B • 04',WHITE))
+                    child=label(name+str(x),'A' if x<0 else 'B',WHITE,aspect=2))
             elif name=='Orchard':
                 for y in (1.5,4):
                     add('Nursery',x,y,-14.7,8.9,.74,.9,WHITE)

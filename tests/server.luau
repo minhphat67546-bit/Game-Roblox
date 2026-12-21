@@ -16,7 +16,7 @@ local function mock(t)
     return t
 end
 local function copy(v)
-    if type(v)~="table" then return v end
+    if type(v)~="table" or v.FindFirstChildOfClass then return v end
     local result={}
     for k,item in v do result[k]=copy(item) end
     return result
@@ -46,7 +46,7 @@ local function map()
         elseif m.Name:match("^Base_[A-L]$") then
             local key=m.Name:sub(-1)
             stores[key]=mock({Position=m.Shelter.Store.CFrame.Position,Locker={Triggered=signal()}})
-            table.insert(models,mock({Name=m.Name,Shelter=mock({Store=stores[key]}),
+            table.insert(models,mock({Name=m.Name,Shelter=mock({Store=stores[key],Trim=m.Shelter.Trim}),
                 Landing=mock({["Spawn_"..key]=m.Landing["Spawn_"..key]})}))
         end
     end
@@ -54,7 +54,7 @@ local function map()
 end
 
 return function(studio)
-    local sim={time=0,drops={},data={}}
+    local sim={time=0,drops={},data={},roofs={}}
     local island,lids,stores,markets,ports=map()
     sim.ports=ports
     sim.markets=markets
@@ -74,6 +74,13 @@ return function(studio)
         if class=="ProximityPrompt" then obj.Triggered=signal() end
         return setmetatable(obj,{__newindex=function(self,k,v)
             rawset(self,k,v)
+            if k=="Parent" and self.Name=="VaultArchitecture" then
+                sim.roofs[v.Name:sub(-1)]=self
+            elseif k=="Parent" and v and v.Name=="VaultArchitecture" then
+                v.panels=v.panels or {}
+                table.insert(v.panels,self)
+            end
+            if k=="Parent" and class=="PointLight" then v.lamp=self end
             if k=="Parent" and class=="ProximityPrompt" then v.prompt=self end
             if k=="Parent" and self.Name=="LostPack" then table.insert(sim.drops,self) end
             if k=="Position" then rawset(self,"CFrame",rb.CFrame.new(v)) end
@@ -81,8 +88,9 @@ return function(studio)
     end
     local players={PlayerAdded=signal(),PlayerRemoving=signal(),list={}}
     function players:GetPlayers() return self.list end
+    sim.effects={}
     local remote={OnServerEvent=signal(),FireClient=function(_,p,s) if s.effect then p.effect=copy(s) else p.state=copy(s) end end}
-    function remote:FireAllClients(s) sim.effect=copy(s) end
+    function remote:FireAllClients(s) local c=copy(s) sim.effect=c table.insert(sim.effects,c) end
     local db={}
     function db:UpdateAsync(key,update)
         if sim.beforeUpdate then sim.beforeUpdate(key) end
@@ -126,7 +134,7 @@ return function(studio)
             if due<=t then tasks[thread]=nil resume(thread) end
         end
     end
-    env.script={Parent=mock({Packing="Packing",Career="Career",Training="Training",Encounter="Encounter",Loot="Loot"})}
+    env.script={Parent=mock({BaseAppearance="BaseAppearance",Packing="Packing",Career="Career",Training="Training",Encounter="Encounter",Loot="Loot"})}
     env.Random={new=function() return {NextInteger=function(_,lo) return lo end} end}
     env.os={clock=function() return sim.time end,time=function() return math.floor(sim.time) end}
     local mods={}

@@ -17,7 +17,10 @@ function world:Raycast(_,_,params)
 end
 
 local function service(container)
-    return {WaitForChild=function(_,key) return container[key] end}
+    return {
+        WaitForChild=function(_,key) return container[key] end,
+        FindFirstChild=function(_,key) return container:FindFirstChild(key) end,
+    }
 end
 local modules={}
 local function loadModule(obj)
@@ -76,7 +79,7 @@ local victim,b,health=actor(2)
 local drops,events,updates={},{},{}
 local remote={
     FireAllClients=function(_,event) table.insert(events,event) end,
-    FireClient=function(_,who,event) assert(actors[who] and event.effect=="miss") end,
+    FireClient=function(_,who,event) assert(actors[who] and (event.effect=="miss" or event.effect=="whiff")) end,
 }
 local act=Encounter(actors,function(plr) return actors[plr].root end,remote,
     function(plr,_,reason) table.insert(updates,{plr,reason}) end,
@@ -219,8 +222,10 @@ local art=luau.load(place.StarterPlayer.StarterPlayerScripts.ItemModels.Source,
 for _,weapon in ipairs(loadModule(rs.Gear).weapons) do
     local id=weapon[3]
     local model=art.model(id)
-    assert(model~=art.model(id) and #model:GetChildren()>1)
-    for _,piece in ipairs(model:GetChildren()) do
+    local children=model:GetChildren()
+    assert(model~=art.model(id) and (if id==14 then #children>1 else #children>=1))
+    if id~=14 then assert(rs:FindFirstChild("WeaponModels"):FindFirstChild("Weapon_"..id)) end
+    for _,piece in ipairs(children) do
         assert(piece.Massless and not piece.CanCollide and not piece.CanTouch and not piece.CanQuery)
     end
 end
@@ -295,8 +300,8 @@ for weapon=0,3 do
     end
 end
 
--- 03-G1: dispatch the same wire request as the client through LootServer.
--- Keep the simulated Humanoid observable even when damage would clamp at zero.
+-- 03-G1 (PR #21): dispatch the same wire request as the client through LootServer.
+-- Adapted for Hoangle whiff broadcast while preserving HP, shield, cooldown and durability checks.
 do
     local sim = require("./server")(false)
     local shield = sim.gear.consumables["Lõi giáp tạm"]
@@ -327,11 +332,13 @@ do
     swing(1)
     local miss = attacker.effect
     assert(miss.effect == "miss" and miss.ready == 1.45 and type(miss.msg) == "string")
-    assert(not sim.effect and defender.effect == priorEffect)
+    assert(not sim.effect and defender.effect and defender.effect.effect == "whiff"
+        and defender.effect.actor == attacker.UserId and defender.effect.swingWeapon == 4)
     check(100, 30, 20, 0)
+    local whiff = defender.effect
     defender.root.Position = v(0, 3, 72)
     swing(1.39)
-    assert(attacker.effect == miss and not sim.effect)
+    assert(attacker.effect == miss and not sim.effect and defender.effect == whiff)
     check(100, 30, 20, 0)
     swing(miss.ready)
     local hit = sim.effect
@@ -358,5 +365,5 @@ do
     swing(sim.effect.ready)
     check(0, 0, 16, 3)
     assert(damage[3] == 17 and sim.effect.msg:find("−1 HP", 1, true))
-    print("PASS: 03-G1 act range, private miss, cooldown replay, shield spill, HP and wear per hit")
+    print("PASS: 03-G1 act range, whiff + private miss, cooldown replay, shield spill, HP and wear per hit")
 end
