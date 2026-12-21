@@ -108,6 +108,13 @@ def street_trees(xml):
             cf=prop(o,"CFrame")
             x,z=float(cf.findtext("X")),float(cf.findtext("Z"))
             h=float(prop(o,"size").findtext("Y"))
+            # Leave the inside kerb of the four new bypasses clear. Keep
+            # the invisible anchor aligned with its trunk on repeated builds.
+            radius=math.hypot(x,z)
+            moved=section=="03_OuterRoads" and 241<radius<249 and math.atan2(x,-z)%(math.pi/2)<3*math.pi/32
+            if moved:
+                x,z=round(x*236/radius,9),round(z*236/radius,9)
+                cf.find("X").text,cf.find("Z").text=str(x),str(z)
             segments.append((x,z,h))
             if prop(o,"Name").text!="TreeAnchor":
                 prop(o,"Name").text="TreeAnchor"
@@ -117,7 +124,7 @@ def street_trees(xml):
                         v=ET.SubElement(o.find("Properties"),"float" if key=="Transparency" else "bool",name=key)
                     v.text="1" if key=="Transparency" else "false"
                 return ET.tostring(o,encoding="unicode")
-            return raw
+            return ET.tostring(o,encoding="unicode") if moved else raw
         xml=xml[:a]+re.sub(pattern,replace,part,flags=re.S)+xml[b:]
     avenue=Deck("StreetTrees",0,0)
     for j,(x,z,h) in enumerate(segments):

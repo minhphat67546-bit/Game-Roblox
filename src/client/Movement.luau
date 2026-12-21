@@ -246,9 +246,10 @@ local function applyCamera()
     end
 end
 
+local motion
 local function inspectRig(char)
     local cached = rigs[char]
-    if cached then return cached end
+    if cached and not cached.dirty then return cached end
     local r15 = char:FindFirstChild("LowerTorso") ~= nil
     local joints, originals, offsets = {}, {}, {}
     local constraintRig = false
@@ -264,6 +265,8 @@ local function inspectRig(char)
         lShoulder = {"LeftUpperArm", "LeftShoulder"},
         rElbow = {"RightLowerArm", "RightElbow"},
         lElbow = {"LeftLowerArm", "LeftElbow"},
+        rWrist = {"RightHand", "RightWrist"},
+        lWrist = {"LeftHand", "LeftWrist"},
     } else {
         root = {"HumanoidRootPart", "RootJoint"},
         rHip = {"Torso", "Right Hip"},
@@ -274,19 +277,34 @@ local function inspectRig(char)
     for key, path in pairs(names) do
         local part = char:FindFirstChild(path[1])
         local joint = part and part:FindFirstChild(path[2])
+        if (not joint or not (joint:IsA("Motor6D") or joint:IsA("AnimationConstraint"))) and char.GetDescendants then
+            -- Streamed avatars can parent the motor/constraint on the proximal part.
+            for _,v in char:GetDescendants() do
+                if v.Name==path[2] and (v:IsA("Motor6D") or v:IsA("AnimationConstraint")) then joint=v break end
+            end
+        end
         if joint and joint:IsA("Motor6D") then
             joints[key] = joint
-            originals[key] = joint.C0
+            originals[key] = if cached and cached.joints[key]==joint then cached.originals[key] else joint.C0
         elseif joint and joint:IsA("AnimationConstraint") then
             joints[key] = joint
             offsets[key] = CFrame.identity
             constraintRig = true
         end
     end
-    if not joints.root then return nil end
+    if not joints.root and not joints.rShoulder then return nil end
     local hum = char:FindFirstChildOfClass("Humanoid")
     local animator = hum and hum:FindFirstChildOfClass("Animator")
-    cached = {r15 = r15, constraint = constraintRig, animator = animator, joints = joints, originals = originals, offsets = offsets, phase = 0, mode = "walk", blend = 0}
+    cached = {r15 = r15, constraint = constraintRig, animator = animator, written = {}, inputs = {}, joints = joints, originals = originals, offsets = offsets, phase = 0, mode = "walk", blend = 0}
+    if not rigs[char] and char.DescendantAdded then
+        local function invalidate(v)
+            if v:IsA("Motor6D") or v:IsA("AnimationConstraint") then
+                if rigs[char] then rigs[char].dirty=true end
+            end
+        end
+        char.DescendantAdded:Connect(invalidate)
+        char.DescendantRemoving:Connect(invalidate)
+    end
     rigs[char] = cached
     return cached
 end
@@ -298,11 +316,15 @@ local function poseJoint(rig, key, delta, alpha)
         local cur = (rig.offsets[key] or CFrame.identity):Lerp(delta, alpha)
         rig.offsets[key] = cur
         local baseTransform = joint.Transform
+        -- A sleeping animator may leave our previous output in Transform.
+        if baseTransform == rig.written[key] then baseTransform = rig.inputs[key] end
+        rig.inputs[key] = baseTransform
         if rig.blend > 0.02 then
             joint.Transform = (cur * baseTransform):Lerp(cur, rig.blend)
         else
             joint.Transform = cur * baseTransform
         end
+        rig.written[key] = joint.Transform
         return
     end
     local base = rig.originals[key]
@@ -317,10 +339,16 @@ local function poseJoint(rig, key, delta, alpha)
     joint.C0 = joint.C0:Lerp(goal, alpha)
 end
 
+-- Right/left shoulder pitch, right roll and right/left elbow bend (degrees).
+local readyArms={
+    [1]={52,17,15,38,20}, [2]={30,10,24,36,18},
+    [3]={66,50,8,18,57}, [4]={38,22,19,36,30},
+}
+
 local function animateCharacter(char, mode, speed, dt, actorId, looting)
     local rig = inspectRig(char)
     if not rig then return end
-    if rig.constraint and rig.animator and rig.animator.EvaluationThrottled then return end
+
     local alpha = 1 - math.exp(-16 * dt)
     local sw = actorId and swings[actorId]
     local swinging = sw and os.clock() < sw.ends
@@ -328,6 +356,41 @@ local function animateCharacter(char, mode, speed, dt, actorId, looting)
     local overrideGoal = if mode == "slide" then 0.92 elseif mode == "dash" then 0.80 elseif swinging or looting then 0.45 else 0
     rig.blend += (overrideGoal - rig.blend) * alpha
     local cf, ang = CFrame.new, CFrame.Angles
+    local held=char:FindFirstChild("HeldRelic")
+    local ready=held and readyArms[held:GetAttribute("EquippedWeapon")]
+    if looting or swinging then ready=nil end
+    local function arm(key,delta)
+        local j=rig.joints[key]
+        if not j then return end
+        -- Blend to an absolute post-Animator orientation. Adding the same
+        -- offset to an arbitrary run swing cannot keep a staff clear of the shoulder.
+        local base=rig.originals[key]
+        if base then
+            j.C0=base
+            if not rig.r15 then delta=base.Rotation:Inverse()*delta*base.Rotation end
+        end
+        rig.readyPose=rig.readyPose or {}
+        local current=(rig.readyPose[key] or j.Transform):Lerp(delta,alpha)
+        rig.readyPose[key]=current
+        rig.readyBase=rig.readyBase or {}
+        rig.readyBase[key]=j.Transform
+        j.Transform=current
+    end
+    local function armedPose(bob)
+        arm("rShoulder",ang(math.rad(ready[1]+bob),0,math.rad(ready[3])))
+        arm("lShoulder",ang(math.rad(ready[2]-bob),0,math.rad(-12)))
+        arm("rElbow",ang(math.rad(ready[4]),0,0))
+        arm("lElbow",ang(math.rad(ready[5]),0,0))
+        arm("rWrist",CFrame.identity)
+        arm("lWrist",CFrame.identity)
+        local weld=held:FindFirstChild("Swing")
+        local aim=held:GetAttribute("ReadyAim")
+        local torso=char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+        if weld and aim and torso and not held:GetAttribute("ClipActive") then
+            local rot=weld.Part0.CFrame.Rotation:Inverse()*torso.CFrame.Rotation*aim
+            weld.C0=rot+(held:GetAttribute("ReadySocket") or weld.C0.Position)
+        end
+    end
     if mode == "slide" then
         poseJoint(rig, "root", cf(0, -1.32, 0.15) * ang(math.rad(38), math.rad(8), 0), alpha)
         poseJoint(rig, "waist", ang(math.rad(-10), math.rad(-6), 0), alpha)
@@ -361,10 +424,14 @@ local function animateCharacter(char, mode, speed, dt, actorId, looting)
         poseJoint(rig, "lHip", ang(math.rad(-swing * 26), 0, 0), alpha)
         poseJoint(rig, "rKnee", ang(math.rad(-math.max(0, -swing) * 32 - 8), 0, 0), alpha)
         poseJoint(rig, "lKnee", ang(math.rad(-math.max(0, swing) * 32 - 8), 0, 0), alpha)
-        poseJoint(rig, "rShoulder", ang(math.rad(-swing * 34 + 10), 0, math.rad(8)), alpha)
-        poseJoint(rig, "lShoulder", ang(math.rad(swing * 34 + 10), 0, math.rad(-8)), alpha)
-        poseJoint(rig, "rElbow", ang(math.rad(52), 0, 0), alpha)
-        poseJoint(rig, "lElbow", ang(math.rad(52), 0, 0), alpha)
+        if ready then
+            armedPose(swing*6)
+        else
+            poseJoint(rig, "rShoulder", ang(math.rad(-swing * 34 + 10), 0, math.rad(8)), alpha)
+            poseJoint(rig, "lShoulder", ang(math.rad(swing * 34 + 10), 0, math.rad(-8)), alpha)
+            poseJoint(rig, "rElbow", ang(math.rad(52), 0, 0), alpha)
+            poseJoint(rig, "lElbow", ang(math.rad(52), 0, 0), alpha)
+        end
     elseif looting then
         poseJoint(rig, "root", cf(0, -0.14, 0) * ang(math.rad(-12), 0, 0), alpha)
         poseJoint(rig, "waist", ang(math.rad(-14), 0, 0), alpha)
@@ -375,8 +442,11 @@ local function animateCharacter(char, mode, speed, dt, actorId, looting)
         poseJoint(rig, "lElbow", ang(math.rad(46), 0, 0), alpha)
     else
         for key in pairs(rig.joints) do
-            poseJoint(rig, key, CFrame.identity, alpha)
+            if not ready or (key~="rShoulder" and key~="lShoulder" and key~="rElbow" and key~="lElbow") then
+                poseJoint(rig, key, CFrame.identity, alpha)
+            end
         end
+        if ready then armedPose(0) end
     end
     if swinging then
         local p = math.clamp(1 - (sw.ends - os.clock()) / sw.dur, 0, 1)
@@ -578,6 +648,14 @@ function M.applyBoost(duration)
     state.stamina = state.maxStamina
     state.exhausted = false
     state.boostTimer = math.max(state.boostTimer or 0, duration or 6)
+end
+
+function M.playStrike(char,actorId,weapon,art,miss)
+    if weapon and weapon>0 then
+        if not motion then motion=require(script.Parent:WaitForChild("WeaponMotion")).new(os.clock) end
+        if motion:play(char,inspectRig(char),weapon,art,miss) then return end
+    end
+    M.triggerSwing(actorId,weapon)
 end
 
 function M.triggerSwing(actorId, weapon)
@@ -792,8 +870,22 @@ function M.step(dt)
     return state
 end
 
+local function restoreArms()
+    if motion then motion:restore() end
+    for _,rig in pairs(rigs) do
+        if rig.readyBase then
+            for key,base in pairs(rig.readyBase) do
+                local j=rig.joints[key]
+                if j.Transform==rig.readyPose[key] then j.Transform=base end
+            end
+            table.clear(rig.readyBase)
+        end
+    end
+end
+if RunService.PreAnimation then RunService.PreAnimation:Connect(restoreArms) end
 if RunService.PreSimulation then
     RunService.PreSimulation:Connect(function(dt)
+        if not RunService.PreAnimation then restoreArms() end
         local char = plr and plr.Character
         if char then
             local root = char:FindFirstChild("HumanoidRootPart")
@@ -818,6 +910,7 @@ if RunService.PreSimulation then
                 end
             end
         end
+        if motion then motion:step() end
     end)
 end
 

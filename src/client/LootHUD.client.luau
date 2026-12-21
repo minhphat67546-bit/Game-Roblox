@@ -56,10 +56,14 @@ local function text(p,s,x,y,w,h,sz,c,center)
     o.TextTruncate=Enum.TextTruncate.AtEnd
     return o
 end
+-- Only the action factory opts in. Raw TextButtons created by el are modal
+-- surfaces, including the input catchers used by options and the journal.
+local soundEnabled=true
+local bindClick=Feedback.bindButtons(ui,script.Parent,function() return soundEnabled end)
 local function btn(p,t,x,y,w,h,bg,c,cb)
     local b=el(p,x,y,w,h,bg,"TextButton")
     b.Text=t b.Font=Enum.Font.GothamBold b.TextSize=14 b.TextColor3=c
-    b.Activated:Connect(cb)
+    bindClick(b,cb)
     return b
 end
 local function icon(p,id,x,y,S,turn)
@@ -86,8 +90,10 @@ local function money(n)
     return (s:reverse():gsub("^%.",""))
 end
 local st,sel,press,scanner
+local sweeping,lastOrder,mouse,lastClick=false,nil,nil,nil
 local active=false
 local tab="safe"
+local searching=false
 local page=1
 local grids={}
 local bagPlane,bagRevision,bagPrices
@@ -166,23 +172,37 @@ local function makeArchive()
             sync(plr.Character and plr.Character:FindFirstChild("HumanoidRootPart"))
         end)
     end
-    return {sync=sync,attach=attach,hide=hide}
+    return {sync=sync,attach=attach,hide=hide,isOpen=function() return card.Visible end}
 end
 local archive=makeArchive()
 index.Visible=false
 local ready,actionDelay=0,1
 local function act()
-    if not st or active or input:GetFocusedTextBox() or workspace:GetServerTimeNow()<ready then return end
+    if not st or active or press or searching or archive.isOpen() or input:GetFocusedTextBox()
+        or (st.fitness and st.fitness.started~=nil) or plr:GetAttribute("OnTreadmill")
+        or workspace:GetServerTimeNow()<ready then return end
     net:FireServer("act")
 end
 local action=btn(hud,shortcut("Va chạm  [F]"),0,0,145,51,card,accent,act)
 action.Name="FieldAction"
+action.TextWrapped=true
+action.TextScaled=true
+do
+    local fontSize=Instance.new("UITextSizeConstraint",action)
+    fontSize.MinTextSize=11
+    fontSize.MaxTextSize=14
+    local padding=Instance.new("UIPadding",action)
+    padding.PaddingLeft=UDim.new(0,8)
+    padding.PaddingRight=UDim.new(0,8)
+    padding.PaddingTop=UDim.new(0,4)
+    padding.PaddingBottom=UDim.new(0,10)
+end
 action.Visible=false
 action.AnchorPoint=Vector2.new(1,.5)
 action.Position=UDim2.new(1,-22,.53,0)
 local actionScale=Instance.new("UIScale",action)
 Instance.new("UICorner",action).CornerRadius=UDim.new(0,14)
-local refill=el(action,10,43,125,4,accent)
+local refill=el(action,2,39,125,4,accent)
 Instance.new("UICorner",refill).CornerRadius=UDim.new(0,2)
 local function updateAction()
     local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
@@ -277,19 +297,20 @@ local function resize()
     local available=ui.AbsoluteSize
     if available.X<=0 or available.Y<=0 then return end
     panel.Size=UDim2.fromScale(1,1)
-    -- The panel is scale-sized, so its offset stays zero even on wide displays.
-    toast.Size=UDim2.fromOffset(math.clamp(available.X-16,1,386),48)
-    toast.Position=if available.Y<450 then UDim2.new(.5,0,1,-56) else UDim2.fromScale(.5,.81)
     trade:resize(available)
     if layout then
         layoutMode=Layout.apply(layout,available,st and st.packLv or 1,tab)
     end
     local tlInset,brInset=guiService:GetGuiInset()
     flight:resize(available,Vector2.zero,input.TouchEnabled,tlInset,brInset)
+    toast.Size=flight.noticeSize
+    toast.Position=flight.noticePosition
     actionScale.Scale=math.clamp(available.X/800,.87,1)
-    action.Position=UDim2.new(1,-10,0,math.max(flight.minActionY,available.Y*.53))
+    action.Position=UDim2.new(1,-10,0,flight.actionY)
 end
 local function viewportChanged()
+    mouse=nil lastClick=nil
+    if sweeping then stopSweep() end
     if press then sel=nil cancelDrag() end
     if active and render then render() else resize() end
 end
@@ -368,12 +389,13 @@ end
 local flip=command("Kho 1/2",card,white,function()
     if tab=="vault" then
         page=page%(st.baseLv+1)+1
+        if press then sel=nil cancelDrag() end
         if sel and sel.src~="bag" then sel=nil end
         render()
     else secure() end
 end)
 local perCell=false
-local soundEnabled,lightEnabled=true,true
+local lightEnabled,musicEnabled=true,true
 Movement.setAudio(function(kind) Feedback.sfx(kind,soundEnabled) end)
 local function toggleLock()
     if not sel or sel.src=="loot" or (sel.src=="vault" and not st.home) then
@@ -387,7 +409,9 @@ local function sortBag()
     net:FireServer(st.canUndo and "undo" or "sort",0,st.seq)
 end
 local sort=command("Xếp gọn [G]",hex("23453F"),accent,sortBag)
+local discard
 local menu=Menu.new(panel,{
+    discard=function() discard() end,
     shortcut=shortcut,
     el=el,text=text,btn=btn,deep=deep,card=card,slot=slot,white=white,dim=dim,accent=accent,red=red,
     sort=sortBag,lock=toggleLock,journal=function() toggleJournal() end,
@@ -397,6 +421,10 @@ local menu=Menu.new(panel,{
     sound=function()
         soundEnabled=not soundEnabled
         if not soundEnabled then Feedback.silence() end
+        render()
+    end,
+    music=function()
+        musicEnabled=not musicEnabled
         render()
     end,
     motion=function()
@@ -438,6 +466,12 @@ local ghost=el(ui,0,0,1,1,accent)
 ghost.BackgroundTransparency=.63 ghost.Visible=false ghost.ZIndex=40
 local ghostEdge=Instance.new("UIStroke",ghost)
 ghostEdge.Thickness=2
+-- Keep the mark in the first cell, even if the footprint crosses an edge.
+local dropMark=text(ghost,"",5,5,24,24,20,deep,true)
+dropMark.Name="DropMark"
+dropMark.Font=Enum.Font.GothamBold
+dropMark.BackgroundTransparency=0
+Instance.new("UICorner",dropMark).CornerRadius=UDim.new(0,6)
 local floating=el(ui,0,0,52,52,deep)
 floating.Visible=false
 floating.ZIndex=42
@@ -449,8 +483,15 @@ floatingEdge.Thickness=2
 cancelDrag=function()
     press=nil ghost.Visible=false floating.Visible=false
 end
+local function abortPress()
+    if not press then return end
+    sel=nil lastClick=nil
+    cancelDrag()
+    displaySelection()
+end
 local serial=0
 local function say(s)
+    s=FlightHUD.metric(s)
     if active then info.Text=s return end
     serial=serial+1
     local code=serial
@@ -510,6 +551,7 @@ local function inspect(src,i)
     dismiss()
     local request={src=src,i=i}
     viewed=request
+    Feedback.sfx("inspect",soundEnabled)
     cancelDrag()
     heading.Text=it.name
     subtitle.Text=cfg.grades[it.grade].."    /    "..money(it.value).." xu    /    "..it.w.." × "..it.h
@@ -567,6 +609,34 @@ local function placement(g,x,y)
     if w~=h and fits(g,x,y,h,w) then return true,not sel.turn,h,w end
     return false,sel.turn,w,h
 end
+-- Count free cells separately from finding a contiguous footprint. Manual
+-- drops never repack the bag. Quick pickup still goes through the server.
+local function bagSpace(it)
+    local free=bagPlane.cols*bagPlane.rows
+    for _,a in ipairs(st.bag) do free-=a.w*a.h end
+    if free==0 then return "Ba lô đầy." end
+    local need=it.w*it.h-free
+    if need>0 then return "Thiếu "..need.." ô." end
+    for y=1,bagPlane.rows do
+        for x=1,bagPlane.cols do
+            if placement(bagPlane,x,y) then return nil end
+        end
+    end
+    return "Cần vùng trống "..it.w.."×"..it.h..".",true
+end
+local function spaceHelp()
+    if suggestion then return sel.space.." Bấm Cất gợi ý." end
+    if sel.tryPack then return sel.space.." Thử Nhặt để tự xếp." end
+    if sel.trySort then return sel.space.." Thử Xếp gọn." end
+    return sel.space.." Dọn chỗ hoặc về kho."
+end
+local function invalidDrop(g,x,y,w,h)
+    if not st.home and (g.k=="vault" or sel.src=="vault") then return "Kho chỉ xem. Về quầy kho." end
+    if g.k=="bag" and sel.space then return spaceHelp() end
+    if w>g.cols or h>g.rows then return "Món quá lớn cho ngăn này." end
+    if x+w-1>g.cols or y+h-1>g.off+g.rows then return "Vượt mép. Dịch vào trong." end
+    return "Ô đã có đồ. Chọn chỗ trống."
+end
 local function cursor(pos)
     for _,g in ipairs(grids) do
         local p,size=g.f.AbsolutePosition,g.f.AbsoluteSize
@@ -597,13 +667,20 @@ local function preview(pos)
     local cy=pos.Y-origin.Y
     floating.Position=UDim2.fromOffset(cx+(cx>ui.AbsoluteSize.X-79 and -70 or 14),cy+(cy<76 and 70 or -14))
     ghost.Visible=g~=nil and g.k~="loot"
-    if not ghost.Visible then return end
+    if not ghost.Visible then
+        info.Text=if sel.src=="loot" then "Kéo vào ba lô. Thả ngoài để hủy." else "Thả ngoài để hủy."
+        return
+    end
+    info.Text=if valid then (if turn~=sel.turn then "Thả để xoay và đặt " else "Thả để đặt ")..w.."×"..h
+        else invalidDrop(g,x,y,w,h)
     local leftPx,topPx,width,height=Grid.rect(x,y,w,h,g.off)
     ghost.Parent=g.f
     ghost.Position=UDim2.fromOffset(leftPx,topPx)
     ghost.Size=UDim2.fromOffset(width,height)
     ghost.BackgroundColor3=valid and accent or red
     ghostEdge.Color=ghost.BackgroundColor3
+    dropMark.Text=if valid then "+" else "×"
+    dropMark.BackgroundColor3=ghost.BackgroundColor3
 end
 local function at(g,x,y)
     for i,it in ipairs(st[g.k] or {}) do
@@ -611,8 +688,8 @@ local function at(g,x,y)
     end
 end
 local function commit(g,x,y)
-    local valid,turn=placement(g,x,y)
-    if not valid then say("Không vừa. Chọn ô trống hoặc xoay món đồ.") return end
+    local valid,turn,w,h=placement(g,x,y)
+    if not valid then say(invalidDrop(g,x,y,w,h)) return end
     local cmd={src=sel.src,dst=g.k,i=sel.i,x=x,y=y,turn=turn,key=st.key,slot=st.slot}
     net:FireServer("move",cmd,st.seq)
 end
@@ -623,13 +700,14 @@ local function commands(own,locked)
     if not sel then
         add(sort)
         if st.home and (st.core or #st.bag>0) then add(store) end
-    elseif sel.src=="loot" and not suggestion then
-        add(take)
+    elseif sel.src=="loot" then
+        if not sel.space or sel.tryPack then add(take) end
+        if sel.trySort then add(sort) end
     end
     if tab=="vault" or suggestion or (personal and (sel.src=="safe" or (sel.it.w<=2 and sel.it.h<=2))) then
         add(flip)
     end
-    if sel and sel.it.w~=sel.it.h and (own or sel.src=="loot") then add(rot) end
+    if sel and not sel.space and sel.it.w~=sel.it.h and (own or sel.src=="loot") then add(rot) end
     if personal and not locked and cfg.consumableInfo(sel.it) then add(useButton) end
     if personal and cfg.displayId(sel.it) then add(inspectButton) end
     options.Text=if sel then "Thêm" else "Tùy chọn"
@@ -637,19 +715,26 @@ local function commands(own,locked)
     Layout.commands(layout,layoutMode,list)
     local count=Journal.progress(cfg,st.discovered)
     local removable=own and not locked and not st.home and sel.src=="bag"
-    menu:update(st,sel,own,removable,perCell,soundEnabled,lightEnabled,count,#cfg.collection,reduced,lumi,Movement.getState().bodycam)
+    menu:update(st,sel,own,removable,perCell,soundEnabled,lightEnabled,count,#cfg.collection,reduced,lumi,Movement.getState().bodycam,musicEnabled)
 end
 
 displaySelection=function()
     focus.Parent=sel and tiles[sel.src] and tiles[sel.src][sel.i] or nil
     local own=sel and sel.src~="loot" and (sel.src~="vault" or st.home)
     local locked=own and sel.it.locked
-    suggestion=if sel and tab=="loot" and sel.src=="loot"
-        then Grid.suggest(st.bag,st.packLv+4,st.safe,sel.it) else nil
+    suggestion=nil
+    if sel and tab=="loot" and sel.src=="loot" then
+        local reason,fragmented=bagSpace(sel.it)
+        sel.space=reason
+        sel.tryPack=fragmented and st.autoPack and not sel.packFailed
+        sel.trySort=fragmented and not st.autoPack and not st.canUndo
+        if sel.space then suggestion=Grid.suggest(st.bag,st.packLv+4,st.safe,sel.it) end
+    end
     suggestedEdge.Parent=if suggestion then tiles.bag[suggestion] else nil
     if tab=="loot" then
-        if suggestion then
-            leftBottom.Text=(input.TouchEnabled and "Cất " or "Q  •  Cất ")..st.bag[suggestion].name.." để có chỗ"
+        if sel and sel.space then
+            leftBottom.Text=if suggestion then (input.TouchEnabled and "Cất " or "Q  •  Cất ")..st.bag[suggestion].name.." để có chỗ"
+                else sel.space
             leftBottom.TextColor3=gold
         else
             leftBottom.Text=leftBottom:GetAttribute("NormalText") or ""
@@ -713,6 +798,29 @@ local function grid(frame,k,w,h,off)
     for y=0,h-1 do for x=0,w-1 do
         PackStyle.slot(el,plane,x*step,y*step,step,k=="safe")
     end end
+    -- Empty slots stay visible. One neutral cover spans each unrevealed item.
+    if k=="loot" and st.scan then
+        for _,area in ipairs(st.shapes or {}) do
+            local x,y,width,height=Grid.rect(area.x,area.y,area.w,area.h,off)
+            local activeScan=area.order==st.found+1 and st.scan.glass
+            local cover=el(plane,x+1,y+1,width-2,height-2,hex("444953"))
+            cover.Name="SearchCover"
+            Instance.new("UICorner",cover).CornerRadius=UDim.new(0,8)
+            local edge=Instance.new("UIStroke",cover)
+            edge.Color=hex(activeScan and "C6CED7" or "717885")
+            if activeScan then
+                local stops={}
+                for n=0,16 do
+                    stops[n+1]=ColorSequenceKeypoint.new(n/16,hex(n%2==0 and "ACACAC" or "FFFFFF"))
+                end
+                local hatch=Instance.new("UIGradient",cover)
+                hatch.Rotation=45
+                hatch.Color=ColorSequence.new(stops)
+                scanner=Feedback.lens(cover,width-2,height-2,st.scan,accent,reduced)
+                scanner()
+            end
+        end
+    end
     for i,it in ipairs(st[k] or {}) do
         if it.y>off and it.y<=h+off then
             local color=hex(cfg.colors[it.grade])
@@ -728,28 +836,13 @@ local function grid(frame,k,w,h,off)
             PackStyle.price(el,text,tile,it,money(if perCell then Grid.unitValue(it) else it.value),tw,th)
         end
     end
-    if k=="loot" and st.scan then
-        for _,a in ipairs(st.shapes) do
-            local focus=a.order==st.found+1
-            local w1,h1=a.w*step-2,a.h*step-2
-            local f=el(plane,(a.x-1)*step+1,(a.y-1)*step+1,w1,h1,focus and hex("245675") or hex("25335D"))
-            Instance.new("UICorner",f).CornerRadius=UDim.new(0,9)
-            local shade=math.min(9,math.floor((math.min(w1,h1)-12)/8))
-            icon(f,a.mask,w1/2-4*shade,h1/2-4*shade,shade,a.rotated)
-            if focus then
-                local ed=Instance.new("UIStroke",f) ed.Color=dim ed.Thickness=1
-            end
-            if focus and st.scan.glass then
-                scanner=Feedback.lens(f,w1,h1,st.scan,accent,reduced)
-                scanner()
-            end
-        end
-    end
 end
 render=function()
     if not active or not st then return end
     if not main.Visible then resize() return end
-    if tab=="loot" and not st.key then tab="safe" end
+    if not st.key then searching=false end
+    tabs.loot.Visible=searching
+    if tab=="loot" and not searching then tab="safe" end
     resize()
     sort.Text=shortcut(st.canUndo and "Hoàn tác [G]" or "Xếp gọn [G]")
     rot.Text=shortcut("Xoay [R]")
@@ -793,7 +886,7 @@ render=function()
     elseif tab=="safe" then
         title.Text="Túi an toàn"
         grid(left,"safe",2,2,0)
-        skin:safe(left,lumi)
+        skin:safe(left,st.contract,money)
         leftBottom.Text=(st.persist and "Tự lưu  •  " or "Lưu trong phiên  •  ").."Đã giao "..st.delivered.." pin lõi."
     else
         local filled=0
@@ -811,7 +904,8 @@ render=function()
     if sel and press and press.last then preview(press.last) end
 end
 selectTab=function(k)
-    if k=="loot" and not st.key then say(input.TouchEnabled and "Đến gần rương và giữ nút mở." or "Hãy tới gần rương và giữ E.") return end
+    if k=="loot" and (not searching or not st.key) then say(input.TouchEnabled and "Đến gần rương và giữ nút mở." or "Hãy tới gần rương và giữ E.") return end
+    if press then sel=nil cancelDrag() end
     if sel and sel.src~="bag" then sel=nil end
     glints:ClearAllChildren()
     tab=k page=1
@@ -821,11 +915,11 @@ end
 rotate=function()
     if not sel then say("Chọn vật phẩm trước.") return end
     sel.turn=not sel.turn
-    if press and press.last then preview(press.last) end
     displaySelection()
+    if press and press.last then preview(press.last) end
 end
 -- Bind the second press to the visible item and current inventory revision.
-trash.Activated:Connect(function()
+discard=function()
     if not menu.overlay.Visible or menu.preferences or not trash.Visible or not sel or sel.it.locked then return end
     if st.home or sel.src~="bag" then return end
     local op="discard"
@@ -846,8 +940,7 @@ trash.Activated:Connect(function()
             trash.Text=original
         end
     end)
-end)
-local sweeping,lastOrder,mouse,lastClick=false,nil,nil,nil
+end
 local pending
 stopSweep=function()
     sweeping=false lastOrder=nil pending=nil lastClick=nil
@@ -862,6 +955,7 @@ show=function(k)
     if not st then return end
     action.Visible=false
     main.Visible=k~="market" index.Visible=false
+    searching=k=="loot" and st.key~=nil
     active=true tab=k page=1 sel=nil cancelDrag()
     Movement.setLooting(tab=="loot")
     toast.Visible=false
@@ -883,6 +977,7 @@ close=function(tell)
     journal:hide()
     dismiss()
     active=false
+    searching=false
     Movement.setLooting(false)
     setInventoryVisible(false)
     index.Visible=st~=nil
@@ -905,7 +1000,7 @@ toggleJournal=function()
         resize()
     end
     stopSweep()
-    cancelDrag()
+    abortPress()
     journal:show(st.discovered)
 end
 local function point(k)
@@ -943,7 +1038,6 @@ local function quick(pos)
     drain()
 end
 local activePing
-local supplyMarkers={}
 local function dropPing()
     local camObj=workspace.CurrentCamera
     local ch=plr.Character
@@ -969,11 +1063,11 @@ local function dropPing()
             cur=cur.Parent
         end
     end
-    local dist=math.round((pos-root.Position).Magnitude)
-    FieldView.ping(pos,label.." • "..dist.." stud",tone)
+    local dist=FlightHUD.distance((pos-root.Position).Magnitude)
+    if label~="Rương đồ" then FieldView.ping(pos,label.." • "..dist,tone) end
     activePing={pos=pos,untilTime=os.clock()+10}
     Feedback.sfx("ping",soundEnabled)
-    say("Đã đánh dấu: "..label.." ("..dist.." stud)")
+    say(if label=="Rương đồ" then "Đã ghim trên bản đồ." else "Đã đánh dấu: "..label.." ("..dist..")")
 end
 input.InputBegan:Connect(function(ev,used)
     if trade.body.Visible then
@@ -1003,13 +1097,21 @@ input.InputBegan:Connect(function(ev,used)
         if ev.KeyCode==Enum.KeyCode.G then sortBag() return end
     end
     if active and ev.KeyCode==Enum.KeyCode.E and not input:GetFocusedTextBox() then
+        if press then return end
         sweeping=true lastOrder=nil
         if not mouse then mouse=input:GetMouseLocation()-guiService:GetGuiInset() end
         quick(mouse)
         return
     end
     if not active and not used and not input:GetFocusedTextBox() then
-        if ev.KeyCode==Enum.KeyCode.F or ev.KeyCode==Enum.KeyCode.ButtonR2 then
+        if ev.UserInputType==Enum.UserInputType.MouseButton1 then
+            for _,gui in playerGui:GetGuiObjectsAtPosition(ev.Position.X,ev.Position.Y) do
+                if gui:IsA("GuiButton") or gui:IsA("TextBox") or gui.Active or gui.BackgroundTransparency<1
+                    or (gui:IsA("TextLabel") and gui.Text~="") or (gui:IsA("ImageLabel") and gui.Image~="") then return end
+            end
+            act()
+            return
+        elseif ev.KeyCode==Enum.KeyCode.F or ev.KeyCode==Enum.KeyCode.ButtonR2 then
             act()
             return
         elseif ev.KeyCode==Enum.KeyCode.One and st then
@@ -1037,7 +1139,16 @@ input.InputBegan:Connect(function(ev,used)
             if not sel or sel.src~=g.k or sel.i~=i then sel={src=g.k,i=i,it=it,turn=false} end
             press={input=ev,pos=ev.Position}
             displaySelection()
-        elseif g.k=="loot" then say("Đợi kính lúp quét xong rồi chọn món.") end
+        elseif g.k=="loot" then
+            lastClick=nil
+            for _,a in ipairs(st.shapes or {}) do
+                if x>=a.x and x<a.x+a.w and y>=a.y and y<a.y+a.h then
+                    say("Chờ soi xong món này.")
+                    return
+                end
+            end
+            say("Ô trống.")
+        end
     end
 end)
 local function within(ev)
@@ -1067,35 +1178,37 @@ input.InputEnded:Connect(function(ev)
     if modal.Visible then orbit:finish(if ev.UserInputType==Enum.UserInputType.MouseButton1 then "mouse" else ev) end
     if ev.KeyCode==Enum.KeyCode.E then sweeping=false lastOrder=nil end
     if not press or ev~=press.input then return end
-    if sel and press.last and ev.UserInputState~=Enum.UserInputState.Cancel then
-        local g,x,y=cursor(ev.Position)
-        if g and g.k~="loot" then commit(g,x,y) end
-    elseif sel and sel.src=="loot" and ev.UserInputType==Enum.UserInputType.Touch
-        and ev.UserInputState~=Enum.UserInputState.Cancel then
-        lastOrder=nil
-        quick(ev.Position)
-    elseif active and tab=="loot" and not modal.Visible and not menu.overlay.Visible and not journal.overlay.Visible
-        and sel and sel.src=="loot" and ev.UserInputType==Enum.UserInputType.MouseButton1
-        and ev.UserInputState~=Enum.UserInputState.Cancel then
-        local g,x,y=cursor(ev.Position)
-        local _,it
-        if g and g.k=="loot" then _,it=at(g,x,y) end
+    if ev.UserInputState==Enum.UserInputState.Cancel or not sel or not active
+        or modal.Visible or menu.overlay.Visible or journal.overlay.Visible then
+        abortPress()
+        return
+    end
+    local g,x,y=cursor(ev.Position)
+    if press.last then
+        if not g or g.k=="loot" then abortPress() return end
+        displaySelection()
+        commit(g,x,y)
+    elseif sel.src=="loot" then
+        -- The scan can finish between down and up. Never quick-pick a
+        -- neighbour that happened to appear under the releasing finger.
+        if tab~="loot" or not g or g.k~="loot" then abortPress() return end
+        local i,it=at(g,x,y)
+        if not it or i~=sel.i or it.order~=sel.it.order then abortPress() return end
         local now=os.clock()
-        if it and lastClick and lastClick.order==it.order and (now-lastClick.time)<=0.4 and (ev.Position-lastClick.pos).Magnitude<=12 then
+        if ev.UserInputType==Enum.UserInputType.Touch or
+            (lastClick and lastClick.order==sel.it.order and now-lastClick.time<=.4 and (ev.Position-lastClick.pos).Magnitude<=12) then
             lastClick=nil
             lastOrder=nil
             quick(ev.Position)
-        elseif it then
-            lastClick={order=it.order,time=now,pos=ev.Position}
         else
-            lastClick=nil
+            lastClick={order=sel.it.order,time=now,pos=ev.Position}
         end
     end
     cancelDrag()
 end)
 input.WindowFocusReleased:Connect(function()
     orbit:clear() stopSweep()
-    cancelDrag()
+    abortPress()
 end)
 local machines,treads={},{}
 local function refreshMachines()
@@ -1109,7 +1222,7 @@ local function refreshMachines()
             local xp=if data.started then math.min(data.limit,data.initial+elapsed) else data.xp
             local level,speed,cap,nextXP=f.fitness(xp)
             prompt.ActionText=if data.started then "Dừng tập  •  "..elapsed.."s" elseif xp>=data.limit then "Đã đạt tối đa" else "Bắt đầu tập"
-            prompt.ObjectText=string.format("Cấp %d • %.1f stud/s • %d thể lực",level,speed,cap)
+            prompt.ObjectText=string.format("Cấp %d • %s/s • %d thể lực",level,FlightHUD.distance(speed),cap)
             local machine=prompt.Parent.Parent
             local screen=machine:FindFirstChild("Readout")
             local sign=screen and screen:FindFirstChild("Sign")
@@ -1133,7 +1246,23 @@ local function moveBelt()
         if not running or not strip.Parent then treads[strip]=nil end
     end
 end
-local chests,lockers,signs,desks={},{},{},{}
+-- Movement owns recon and targeting. Only format its visible range field.
+if workspace.DescendantAdded then
+    workspace.DescendantAdded:Connect(function(obj)
+        if obj.Name~="BodycamReconTag" then return end
+        local title=obj:FindFirstChildWhichIsA("TextLabel",true)
+        if not title then return end
+        local function formatRange()
+            local value=title.Text:gsub(" • (%d+) stud %[",function(n)
+                return " • "..FlightHUD.distance(tonumber(n)).." ["
+            end)
+            if title.Text~=value then title.Text=value end
+        end
+        title:GetPropertyChangedSignal("Text"):Connect(formatRange)
+        formatRange()
+    end)
+end
+local chests,lockers,desks={},{},{}
 local function tag(part,txt,color,range,offset)
     local gui=Instance.new("BillboardGui")
     gui.Name="LocationTag"
@@ -1156,10 +1285,7 @@ local function update()
         if not prompt.Parent then desks[prompt]=nil else prompt.Enabled=unit==st.unit end
     end
     for k,m in pairs(lockers) do
-        -- At the dock the illuminated ID is readable. Keep the waypoint off the chart.
-        local lid=m.tag.Adornee
-        m.tag.Enabled=st.unit==k and lid~=nil and (not root or (root.Position-lid.Position).Magnitude>65)
-        m.prompt.Enabled=st.unit==k
+        if not m.prompt.Parent then lockers[k]=nil else m.prompt.Enabled=st.unit==k end
     end
     local pin=journal.target
     local target=not st.core and pin or nil
@@ -1175,20 +1301,9 @@ local function update()
         target.done=used(isle.first) and used(isle.second)
         target.chest=if used(isle.first) and not target.done then isle.second else isle.first
     end
-    -- Guidance stays in the HUD. Go through the door before aiming at the selected chest.
-    if nearest and nearest.kind=="Outer" and root then
-        local id=tonumber(nearest.key:sub(-2))
-        if id>16 then
-            waypoint=FlightHUD.entrance(cfg.isles[math.ceil(id/2)-8],root.Position)
-        end
-    end
-    local key=target and target.chest or nearest and nearest.key
-    if waypoint or (target and target.done) then key=nil end
-    local canOpen=false
-    local destination=st.core and lockers[st.unit] and lockers[st.unit].tag.Adornee or nil
+    flight:mapState(st,cfg,chests,lockers,target,nearest,waypoint)
     for _,v in ipairs(chests) do
         if not v.lid.Parent or not v.prompt.Parent then continue end
-        if v.key==key then destination=v.lid end
         local ok=not st.claimed[v.key]
         local off=v.kind=="Core" and not st.active
         local good=true
@@ -1200,7 +1315,6 @@ local function update()
                 good=math.abs(pt.X+16.5*v.side)<22.5 and pt.Z> -5 and pt.Z<9.7
             elseif v.kind=="Inner" then good=math.abs(pt.X+5)<14 and pt.Z> -4.9 and pt.Z<7.3 end
         end
-        if v.key==key then canOpen=ok and good and not off end
         v.prompt.Enabled=ok and good
         v.prompt.ActionText=off and "Chưa đến giờ" or v.kind~="Outer" and st.cells<2 and "Cần 2 mảnh pin" or "Lục tìm"
         v.lid.Color=(not ok or off) and slot or v.base
@@ -1222,12 +1336,27 @@ local function update()
             v.wasMine=st.key==v.key
         end
     end
-    if waypoint then destination={Position=waypoint} end
-    flight:render(st,cfg,workspace:GetServerTimeNow(),root and cfg.field.inCore(root.Position),
-        destination,root,input.TouchEnabled,target,canOpen,lumi)
+    flight:render(st,cfg,workspace:GetServerTimeNow(),root and cfg.field.inCore(root.Position),target,lumi)
+end
+-- Input only requests an action. An accepted strike or whiff plays once,
+-- including on the originating client. A retransmitted cue cannot restart it.
+local lastSwing=setmetatable({},{__mode="k"})
+local function playAccepted(data)
+    local char=data.character
+    if not char or not data.actor or type(data.ready)~="number" then return end
+    local owner=game:GetService("Players"):GetPlayerByUserId(data.actor)
+    if not owner or owner.Character~=char or (lastSwing[char] or -math.huge)>=data.ready then return end
+    local hum=char:FindFirstChildOfClass("Humanoid")
+    if not hum or hum.Health<=0 then return end
+    lastSwing[char]=data.ready
+    Movement.playStrike(char,data.actor,data.swingWeapon or data.weapon or 0,Art,data.effect~="strike")
 end
 net.OnClientEvent:Connect(function(data)
     if data.effect then
+        if data.effect=="robbery" then
+            say(data.msg)
+            return
+        end
         if data.effect=="boost" then
             if data.kind=="stamina" then Movement.applyBoost(data.duration) end
             Feedback.sfx(data.kind,soundEnabled)
@@ -1239,10 +1368,11 @@ net.OnClientEvent:Connect(function(data)
             say(data.msg)
             return
         end
+        if data.effect=="strike" or data.effect=="miss" or data.effect=="whiff" then playAccepted(data) end
+        if data.effect=="whiff" then return end
+        if data.effect=="miss" then Feedback.sfx("swing",soundEnabled) end
         if data.effect=="strike" then
             FieldView.strike(data)
-            Art.swing(data.actor,data.weapon)
-            Movement.triggerSwing(data.actor,data.weapon)
             if data.actor==plr.UserId then
                 Feedback.sfx("swing",soundEnabled)
                 Feedback.sfx(data.weapon==-1 and "jostle" or "hit",soundEnabled)
@@ -1258,6 +1388,14 @@ net.OnClientEvent:Connect(function(data)
     end
     local reveal=active and tab=="loot" and not journal.overlay.Visible and not menu.overlay.Visible and not modal.Visible and Feedback.discovery(st,data)
     local pickup=active and tab=="loot" and Feedback.pickup(st,data)
+    if data.scan and data.scan.glass and (data.event=="search" or (active and tab=="loot"))
+        and (not st or st.key~=data.key or st.slot~=data.slot or st.found~=data.found
+            or not st.scan or not st.scan.glass) then
+        Feedback.sfx("scan",soundEnabled)
+    end
+    if data.event=="moved" and data.stall=="sell" and st and data.seq~=st.seq and data.cash>st.cash then
+        Feedback.sfx("sale",soundEnabled)
+    end
     journal:record(st and st.discovered,data.discovered)
     if not st or st.seq~=data.seq then
         if journal.overlay.Visible then journal:show(data.discovered) end
@@ -1271,11 +1409,16 @@ net.OnClientEvent:Connect(function(data)
     end
     -- A rejected quick pickup leaves the attempted item selected so touch
     -- players can see its value and any safe-pocket option.
-    if data.event=="notice" and pending and pending.seq==data.seq and active and not press and not sel and tab=="loot" then
+    local noRoom=false
+    if data.event=="notice" and pending and pending.seq==data.seq and active and not press and tab=="loot" then
         local attempt=pending.request
         local it=data.loot and data.loot[attempt.i]
-        if attempt.key==data.key and attempt.slot==data.slot and it and it.order==pending.order then
-            sel={src="loot",i=attempt.i,it=it,turn=false}
+        -- The footer button retains the selection, while a tap clears it.
+        local same=not sel or (sel.src=="loot" and sel.i==attempt.i and sel.it.order==pending.order)
+        if same and attempt.key==data.key and attempt.slot==data.slot and it and it.order==pending.order then
+            noRoom=data.msg=="Balo chưa đủ chỗ. Món đồ vẫn ở trong rương."
+            sel=sel or {src="loot",i=attempt.i,it=it,turn=false}
+            if noRoom then sel.packFailed=data.autoPack end
         end
     end
     FlightHUD.record(flight.visited,st,data)
@@ -1295,8 +1438,11 @@ net.OnClientEvent:Connect(function(data)
         if data.stall then trade:update(data,false) else close(false) end
     elseif active then render() end
     update()
-    if data.msg and not trade.body.Visible then say(data.msg) end
+    if data.msg and not trade.body.Visible then
+        say(if noRoom and sel and sel.space then spaceHelp() else data.msg)
+    end
     if pickup and active and tab=="loot" then
+        Feedback.sfx("pickup",soundEnabled)
         leftBottom.Text="Đã nhặt  •  "..pickup.name.."  •  "..cfg.grades[pickup.grade]
         leftBottom.TextColor3=hex(cfg.colors[pickup.grade])
         -- Both server transfer paths append the incoming item, even after packing.
@@ -1322,30 +1468,20 @@ net.OnClientEvent:Connect(function(data)
 end)
 net:FireServer("sync")
 game:GetService("RunService").RenderStepped:Connect(function(dt)
+    Feedback.musicStep(dt,musicEnabled)
     local mov=if Movement.bound then Movement.getState() else Movement.step(dt)
     moveBelt()
     flight:updateMovement(mov,dt)
     trade:step(dt)
     updateAction()
-    flight:turn(workspace.CurrentCamera)
     local ch=plr.Character
     local rp=ch and ch:FindFirstChild("HumanoidRootPart")
     if rp and st then
         local homeLocker=st.unit and lockers[st.unit]
         local homePos=homeLocker and homeLocker.prompt and homeLocker.prompt.Parent and homeLocker.prompt.Parent.Position
-        local dropPos,bestD
-        for d in pairs(supplyMarkers) do
-            if not d.Parent then supplyMarkers[d]=nil continue end
-            local dist=(d.Position-rp.Position).Magnitude
-            if not bestD or dist<bestD then bestD,dropPos=dist,d.Position end
-        end
         local pingPos=if activePing and os.clock()<activePing.untilTime then activePing.pos else nil
-        flight:updateCompass(workspace.CurrentCamera,rp,{
-            home=homePos,
-            drop=dropPos,
-            core=st.active and Vector3.new(0,4,0) or nil,
-            ping=pingPos,
-        })
+        flight:mapPlayer(rp,workspace.CurrentCamera,pingPos)
+        flight:updateCompass(workspace.CurrentCamera,rp,{home=homePos})
     end
     if model then
         cam.CFrame=CFrame.new(0,0,orbit:step(dt))
@@ -1381,7 +1517,7 @@ local function watch(o)
         end
     elseif o.Name=="Locker" then
         local k=model.Parent.Name:sub(-1)
-        lockers[k]={tag=tag(lid,"CĂN CỨ  •  "..k,accent,880,5.5),prompt=o}
+        lockers[k]={prompt=o}
     elseif o.Name=="OpenChest" then
         local key=model.Name
         local kind=key:match("^(%a+)")
@@ -1398,11 +1534,6 @@ local function watch(o)
         end
         table.insert(chests,{key=key,kind=kind,workshop=kind=="Outer" and i>16 and i,
             side=i%2==1 and -1 or 1,lid=lid,baseCF=lid.CFrame,lidExtras=lidExtras,isOpen=false,wasMine=false,base=lid.Color,prompt=o,neon=neon})
-        local cover=model.Parent:FindFirstChild("Cover")
-        local header=cover and cover:FindFirstChild("Header")
-        if header and not signs[header] then
-            signs[header]=tag(header,kind=="Outer" and cfg.areas[math.ceil(i/2)] or "Phòng máy "..i,kind=="Outer" and accent or red,145,4)
-        end
     end
 end
 local map=workspace:WaitForChild("LastCore")
@@ -1411,7 +1542,6 @@ map.DescendantAdded:Connect(watch)
 local function dropped(o)
     if o.Name~="LostPack" then return end
     local kind=o:GetAttribute("Weather")
-    if kind or o:GetAttribute("Orbital") then supplyMarkers[o]=true end
     if kind then
         local event=cfg.field.events[kind]
         local marker=tag(o,"TIẾP TẾ • "..o:GetAttribute("District"),hex(event.color),750,6)

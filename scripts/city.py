@@ -1,8 +1,8 @@
 """Geometry of the continuous evacuation city, built once into the place."""
 import math
 from random import Random
-from market import item, label, METAL, NEON, PLASTIC
-from city_blocks import Deck, STEP, DARK, WHITE, RIM
+from market import item, label, METAL, NEON, PLASTIC, dock_angle
+from city_blocks import Deck, STEP, DARK, WHITE, RIM, EXIT_TURN, RING, BEND
 from trees import tree
 
 CYAN, AMBER, PEACH, GLASS = "5BE4F8", "FFC663", "FF826B", "1C3956"
@@ -40,9 +40,12 @@ def hull():
         arc("RimLight",499,2.86,1.5,.29,AMBER if j%4==0 else CYAN,NEON)
         arc("Apron",493,-.06,9.5,.1,"718399")
         arc("HullLight",502,-8,1.4,1.1,AMBER if j%4==0 else CYAN,NEON)
-        arc("Street",253,.13,16,.12,"2A3B54")
-        arc("Lane",259.6,.21,.42,.05,"F9C664")
-        arc("Curb",245.6,.21,.5,.05,WHITE)
+        if j%16 not in (1,2):
+            arc("Street",RING,.13,16,.12,"2A3B54")
+            if j%8 not in (0,3,4):
+                arc("Lane",259.6,.21,.42,.05,"F9C664")
+            if j%8:
+                arc("Curb",245.6,.21,.5,.05,WHITE)
         arc("Tramway",355,-.015,21,.14,"273852")
         arc("Curb",345,.11,.58,.1,"FFCB87")
         arc("Curb",365,.11,.58,.1,"FFCB87")
@@ -154,7 +157,7 @@ def promenade(model,q):
     p("Panel",0,36,9,51,.7,16,accent)
     p("Guide",0,34.5,18.6,54,.85,.55,tone,NEON)
     model.sign("station",0,30.9,18.6,24,station,WHITE)
-    model.sign("plaza",0,15.6,18,30,quarter+"   /   0"+str(q+1),tone)
+    model.sign("plaza",0,15.6,18,30,quarter,tone)
     for side in (-1,1):
         p("Pier",side*20,17,6,2.5,34,3,"C1D4E2",solid=True)
         p("Light",side*20,11,7.55,.7,14,.25,tone,NEON)
@@ -194,7 +197,7 @@ def promenade(model,q):
     p("Screen",0,25,6.85,5.3,3,.1,tone,NEON)
     for j in range(3):
         p("Glyph",-.7,25.75-.75*j,6.94,3.25-.56*j,.28,.12,GLASS)
-    model.sign("log",0,29.6,6,17,"NHẬT KÝ  0"+str(q+1),tone)
+    model.sign("log",0,29.6,6,17,"NHẬT KÝ",tone)
     for sign in (-1,1):
         model.sign("ramp"+str(sign),sign*49,7.5,20.1,18,"↑  NHẬT KÝ",AMBER)
 def trim_color(q):
@@ -304,6 +307,64 @@ def train():
     return model.xml()
 
 
+def exits():
+    # The shared boulevard has its own walkable surface at the approaches.
+    # The older spokes already run from the bridge to each airlock.
+    for unit in "ABCDEFGHIJKL":
+        angled = unit in "IJKL"
+        angle = -dock_angle(unit)
+        turn = EXIT_TURN if angled else 0
+        lane = Deck("Exit_"+unit, angle+turn, 305*math.cos(turn), -305*math.sin(turn))
+        for side in (-1,1):
+            lane.part("Shoulder",side*12.54,.24,38,2.05,.16,42,"8197AD",solid=True)
+            lane.part("Edge",side*10.5,.415,39.5 if angled else 42,
+                      .48,.08,19 if angled else 24,WHITE)
+        if not angled:
+            yield lane.xml()
+            continue
+
+        def chevron(deck,z):
+            for side in (-1,1):
+                deck.part("Chevron",side*1.92,.52,z,4.62,.08,.76,AMBER,NEON,turn=-side*.55)
+
+        for z in (34,43,51):
+            chevron(lane,z)
+        yield lane.xml()
+        # Cover the inside corner as well as the centreline at both joins.
+        for i in (3,0):
+            join = Deck(f"Junction_{unit}_{i}",angle-(4-i)*BEND,RING)
+            join.part("Asphalt",0,.213,0,19,.32,16,"2A3B54",solid=True)
+            if i==3:
+                join.part("Edge",0,.435,7.25,17.65,.06,.46,WHITE)
+            # Turn towards the tangent, then back towards the airlock.
+            heading = HALF-BEND/2 if i==3 else 0
+            for side in (-1,1):
+                join.part("Turn",side*1.92*math.cos(heading),.54,side*1.92*math.sin(heading),
+                          4.62,.08,.76,AMBER,NEON,turn=heading-side*.55)
+            yield join.xml()
+        # Clockwise coordinates decrease as the player turns left. Place
+        # the inner and outer kerbs separately, opening the T junctions.
+        half = RING*math.sin(BEND/2)
+        radius = RING*math.cos(BEND/2)
+        for j in range(3,0,-1):
+            deck = Deck(f"Bypass_{unit}_{j}",angle-(4.5-j)*BEND+HALF,0,-radius)
+            deck.part("Asphalt",0,.226+j*.006,0,16,.32,2*half+1,"2A3B54",solid=True)
+            for side in (-1,1):
+                # +X is inward. The outer side opens to the workshop and home.
+                start = 10 if side<0 and j==3 else 0
+                end = 11 if j==1 else 0
+                if side<0 and j==2:
+                    start = 11
+                if side<0 and j==3:
+                    end = 11
+                span = 2*half-start-end
+                if span>4:
+                    deck.part("Kerb",side*8.72,.24,(start-end)/2,1.45,.2,span,"8197AD",solid=True)
+                    deck.part("Edge",side*7.24,.452,(start-end)/2,.45,.06,span,WHITE)
+            chevron(deck,-3 if j==1 else 0)
+            yield deck.xml()
+
+
 def city():
-    groups=[hull(),heart(),train()]+[district(j) for j in range(16)]
+    groups=[hull(),heart(),train(),*exits()]+[district(j) for j in range(16)]
     return item("Folder","09_ArkCity","City",children="".join(groups))

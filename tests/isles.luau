@@ -37,12 +37,19 @@ for i,p in users do
     assert(sim:open(p,"Outer_17").event=="search")
 end
 sim:step(26)
+local taken,sawLens=0,false
 for _,p in users do
     local s=sim:take(p)
-    assert(s.cells==1 and #s.bag==1 and s.bag[1].name=="Thấu kính sao")
+    if #s.bag==1 then
+        taken+=1
+        assert(s.cells==1)
+        if s.bag[1].name=="Thấu kính sao" then sawLens=true end
+    end
     sim:request(p,"close")
 end
-print("PASS: twelve simultaneous A-L homes and respawns, owner-only shops and lockers, private pickups and full-server limit")
+assert(sawLens and taken>=3 and taken<=5)
+assert(users[1].state.chests.Outer_17.depleted)
+print("PASS: twelve simultaneous A-L homes and respawns, owner-only shops and lockers, shared outer pickups and full-server limit")
 for _,isle in cfg.isles do
     for _,key in {isle.first,isle.second} do
         local lid=sim.lids[key]
@@ -52,6 +59,10 @@ for _,isle in cfg.isles do
         assert(cfg.atWorkshop(index,front,vector(0,0,6)))
         assert(not cfg.atWorkshop(index,pos,vector(0,0,-2)))
         assert(not cfg.atWorkshop(index,vector(isle.x*448,4,isle.z*448),vector(0,0,5)))
+        if key=="Outer_17" then
+            assert(users[1].state.chests.Outer_17.depleted)
+            continue
+        end
         local s=sim:open(users[1],key)
         assert(s.label==cfg.areas[isle.area].."  /  "..cfg.labels[tonumber(key:sub(-2))],key.." got "..s.label)
         sim:step(sim.time+12)
@@ -70,26 +81,27 @@ for _,isle in cfg.isles do
         sim:request(users[1],"close")
     end
 end
+local p=occupied.L
+local startBag=#p.state.bag
 for _,key in {"Outer_31","Outer_32"} do
-    local p=occupied.L
     sim:open(p,key)
     sim:step(sim.time+17)
     sim:take(p)
     sim:request(p,"close")
 end
-local p=occupied.L
-assert(#p.state.bag==3)
+local expectedBag=startBag+2
+assert(#p.state.bag==expectedBag)
 p.root.Position=sim.stores.L.Position
 sim:step(sim.time+.1)
 local saved=sim:request(p,"all",0)
-assert(#saved.vault==3 and #saved.bag==0,tostring(saved.msg))
+assert(#saved.vault==expectedBag and #saved.bag==0,tostring(saved.msg))
 sim:leave(p)
 assert(sim.gallery.Gallery_L==nil)
 local replacement=sim:join(14)
 assert(replacement.state.unit=="L" and #replacement.state.vault==0)
 sim:leave(replacement)
 local returned=sim:join(p.UserId)
-assert(returned.state.unit=="L" and #returned.state.vault==3)
+assert(returned.state.unit=="L" and #returned.state.vault==expectedBag)
 local wave=sim.loot.disaster(12,function(_,hi) return hi end)
 for _,site in wave.sites do
     assert(site.district>=9 and math.abs(math.sqrt(site.x^2+site.z^2)-433)<.01)

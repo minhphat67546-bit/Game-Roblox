@@ -98,14 +98,15 @@ local function visit(t)
         local s=Loot.view(p,shared,t)
         assert(s.found==n)
         for _,item in ipairs(s.loot) do assert(item.order<=n) end
-        for _,shape in ipairs(s.shapes or {}) do
-            assert(not shape.value and not shape.grade and not shape.name and shape.order>n)
+        assert(#s.shapes==s.total-n)
+        for _,rect in s.shapes do
+            assert(rect.order>n and not rect.mask and not rect.icon and not rect.grade and not rect.name)
         end
         reveals+=n-p.seen
         p.seen=n
         local it=s.loot[1]
         if not it then continue end
-        local ok=Loot.manage(p,"move",{src="loot",dst="bag",i=1,quick=true,key=b.key,slot=slot},false,p.seq,t)
+        local ok=Loot.manage(p,"move",{src="loot",dst="bag",i=1,quick=true,key=b.key,slot=b.slot},false,p.seq,t)
         if not ok then continue end
         awards+=1
         if gear.byIcon[it.icon] then assert(p.discovered["LC"..it.icon]) end

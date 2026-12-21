@@ -8,6 +8,7 @@ local Career=require(script.Parent:WaitForChild("Career"))
 local Gear=require(RS:WaitForChild("Gear"))
 local Field=require(RS:WaitForChild("Field"))
 local Encounter=require(script.Parent:WaitForChild("Encounter"))
+local BaseAppearance=require(script.Parent:WaitForChild("BaseAppearance"))
 local Training=require(script.Parent:WaitForChild("Training"))
 local disaster=nil
 local net=RS:WaitForChild("LastCoreEvents")
@@ -82,6 +83,9 @@ local function send(plr,msg,special,inspect)
     local s=Loot.view(p,shared,clock(),workspace:GetServerTimeNow())
     s.reset=s.reset+started
     s.coreNext=s.coreNext+started
+    for _,state in pairs(s.chests) do
+        if state.resetAt then state.resetAt+=started end
+    end
     s.home=isHome(plr)
     s.stall=p.stall
     s.protectedUntil=p.protectedUntil
@@ -111,6 +115,40 @@ local function send(plr,msg,special,inspect)
 end
 local function all(except,msg)
     for plr in pairs(profiles) do if plr~=except then send(plr,msg) end end
+end
+local alertSeq=0
+local announcedRare=setmetatable({}, {__mode="k"})
+local function robbery(reason,actor,position,items,target)
+    local best
+    for _,it in ipairs(items) do
+        if reason~="rare" or ((it.grade or 1)>=5 and not announcedRare[it]) then
+            if not best or (it.grade or 1)>(best.grade or 1) then best=it end
+        end
+    end
+    if not best then return end
+    if reason=="rare" or reason=="stolen" then
+        for _,it in ipairs(items) do
+            if (it.grade or 1)>=5 then announcedRare[it]=true end
+        end
+    end
+    local area=Gear.areas[Gear.coreArea]
+    if not Field.inCore(position) then
+        local nearest=math.huge
+        for key,lid in pairs(lids) do
+            local index=tonumber(key:match("^Outer_(%d+)$"))
+            if index then
+                local distance=(lid.Position-position).Magnitude
+                if distance<nearest then nearest=distance area=Gear.areas[math.ceil(index/2)] end
+            end
+        end
+    end
+    local actorName=actor.DisplayName or actor.Name or ("Player "..tostring(actor.UserId))
+    local verb=reason=="jostle" and "Va chạm làm rơi" or reason=="loss" and "Đánh rơi" or reason=="stolen" and "Cướp được" or "Nhặt đồ hiếm"
+    local msg=verb.." tại "..area.." • "..actorName.." • "..best.name
+    alertSeq+=1
+    net:FireAllClients({effect="robbery",kind=reason,id=alertSeq,area=area,item=best.name,
+        grade=best.grade,position=position,actor=actor.UserId,actorName=actorName,
+        target=target,at=workspace:GetServerTimeNow(),duration=5,msg=msg})
 end
 local function makeDrop(drop,position,owner)
     local event=drop.kind and Field.events[drop.kind]
@@ -186,7 +224,7 @@ local function makeDrop(drop,position,owner)
         task.spawn(Career.save,owner,false)
     end
     local function update()
-        local contents=#drop.items==1 and drop.items[1].name or #drop.items.." món"
+        local contents=not (event or orbital) and #drop.items==1 and drop.items[1].name or #drop.items.." món"
         prompt.ObjectText=(drop.core and "Pin lõi + " or "")..contents.."  •  "..math.max(0,math.ceil(remaining())).."s"
     end
     update()
@@ -210,7 +248,13 @@ local function makeDrop(drop,position,owner)
             send(plr,msg,ok and "search" or "notice")
             return
         end
+        local before=#p.bag
         local ok,msg=Loot.pickup(p,drop)
+        if ok then
+            local acquired={}
+            for index=before+1,#p.bag do table.insert(acquired,p.bag[index]) end
+            robbery(owner and owner.uid~=plr.UserId and "stolen" or "rare",plr,bag.Position,acquired,owner and owner.uid)
+        end
         if ok and #drop.items==0 and not drop.core then bag:Destroy() else update() end
         send(plr,msg)
     end)
@@ -248,7 +292,7 @@ local function refresh(t)
         all(nil,"Còn 1 phút tới đợt mở lõi.")
     end
 end
-local act=Encounter(profiles,alive,net,send,makeDrop)
+local act=Encounter(profiles,alive,net,send,makeDrop,robbery)
 local function bindPlayer(plr)
     if profiles[plr] or waiting[plr] then return end
     local p=Loot.new()
@@ -266,6 +310,7 @@ local function bindPlayer(plr)
         elseif plr.Parent==Players then plr:Kick("Chưa thể tải kho. Vui lòng thử lại sau để bảo toàn đồ.") end
         return
     end
+    homes[p.unit].dress(p.baseLv)
     Training.restore(p)
     Loot.ensureWeapons(p)
     Loot.restoreJournal(p)
@@ -273,10 +318,16 @@ local function bindPlayer(plr)
     profiles[plr]=p
     local function lost(ch,leaving)
         if p.character~=ch or p.dead then return end
-        Training.cancel(p,plr)
+        local root=ch:FindFirstChild("HumanoidRootPart")
+        -- Credit the last whole second before the disconnect save, even
+        -- if the next training update has not run yet.
+        if leaving and p.training and root then
+            Training.tick(p,plr,root,true)
+        else
+            Training.cancel(p,plr)
+        end
         p.dead=true
         p.stall=nil
-        local root=ch:FindFirstChild("HumanoidRootPart")
         local v=root and root.Position or p.last
         if not v then return end
         if v.Y< -5 and p.last then v=p.last end
@@ -284,6 +335,7 @@ local function bindPlayer(plr)
         local drop=Loot.loss(p,inside)
         if drop then
             makeDrop(drop,v,p)
+            if not leaving then robbery("loss",plr,v,drop.items) end
             if not leaving then send(plr,"Rơi "..#drop.items.." món"..(drop.core and " và pin lõi" or "")..". Có 120 giây để nhặt lại.","death") end
         elseif not leaving then send(plr,"Đồ trong túi và kho vẫn an toàn.","death") end
     end
@@ -322,7 +374,9 @@ local function mount(model,kind)
         p.stall=nil
         local t=clock()
         refresh(t)
+        local previous=shared[key]
         local ok,msg=Loot.open(p,shared,key,kind,t,random)
+        if shared[key]~=previous then all(plr) end
         if ok then
             local cSlot=Loot.clock(t)
             p.openedContract=p.openedContract or {}
@@ -337,7 +391,7 @@ end
 local function locker(base)
     local key=base.Name:sub(-1)
     local part=base:WaitForChild("Shelter"):WaitForChild("Store")
-    homes[key]={part=part,spawn=base:WaitForChild("Landing"):WaitForChild("Spawn_"..key)}
+    homes[key]={part=part,dress=BaseAppearance.new(base),spawn=base:WaitForChild("Landing"):WaitForChild("Spawn_"..key)}
     local prompt=part:WaitForChild("Locker")
     prompt.Triggered:Connect(function(plr)
         if not profiles[plr] or profiles[plr].training or profiles[plr].dead or not near(plr,part,13) then return end
@@ -392,6 +446,7 @@ local function release(plr)
     p.exiting=true
     if p.onExit then p.onExit() end
     if occupied[p.unit]==plr then
+        homes[p.unit].dress(1)
         Map:SetAttribute("Gallery_"..p.unit,nil)
         occupied[p.unit]=nil
     end
@@ -505,16 +560,17 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     -- Only matching trade operations may borrow the commerce flag.
     -- A booth never authorizes vault transfers, deposits or deliveries.
     local cashBefore=p.cash or 0
-    local lootItem=(op=="move" and type(i)=="table" and i.src=="loot" and p.search and p.search.items) and p.search.items[i.i] or nil
+    local lootItem=(op=="move" and type(i)=="table" and type(i.i)=="number" and i.src=="loot" and p.search and p.search.items) and p.search.items[i.i] or nil
     local ok,msg,event,inspect=Loot.manage(p,op,i,required~=nil or isHome(plr),seq,clock())
     if ok then
+        if op=="base" and occupied[p.unit]==plr then homes[p.unit].dress(p.baseLv) end
         if (op=="sell" or op=="sellAll") and (p.cash or 0)>cashBefore then
             advanceContract(plr,p,"sell",(p.cash or 0)-cashBefore)
         elseif lootItem and (lootItem.grade or 1)>=2 then
             advanceContract(plr,p,"grade2",1)
         end
         local box=p.search
-        if lootItem and box and box.isDrop then
+        if lootItem and box and (box.isDrop or box.kind=="Outer") then
             -- A shared array shrinks on pickup. Invalidate every stale selection
             -- before a second player can take the item now at the same index.
             local empty=#box.items==0
@@ -522,12 +578,14 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
                 if viewer.search~=box then continue end
                 if empty then Loot.close(viewer) elseif other~=plr then viewer.seq+=1 end
                 if other~=plr then
-                    send(other,empty and "Kiện hàng đã hết." or "Kiện hàng vừa thay đổi.",empty and "end" or "search")
+                    send(other,empty and "Rương đã hết." or "Rương vừa thay đổi.",empty and "end" or "search")
                 end
             end
             local bag=lids[box.key]
-            if empty and bag and bag.Parent then bag:Destroy() end
+            if empty and box.isDrop and bag and bag.Parent then bag:Destroy() end
+            if box.kind=="Outer" then all(plr) end
         end
+        if lootItem then robbery("rare",plr,alive(plr).Position,{lootItem}) end
     end
     send(plr,msg,ok and (op=="lock" and "locked" or "moved") or "notice",inspect)
     if event=="extracted" or event=="delivered" then
@@ -541,6 +599,14 @@ task.spawn(function()
     while true do
         task.wait(0.08)
         refresh(clock())
+        local renewed=false
+        for _,box in pairs(shared) do
+            if box.kind=="Outer" and not box.red and not box.retired and box.resetAt and clock()>=box.resetAt then
+                box.retired=true
+                renewed=true
+            end
+        end
+        if renewed then all(nil) end
         for plr,p in pairs(profiles) do
             local root=alive(plr)
             if root and root.Position.Y>0 then p.last=root.Position end

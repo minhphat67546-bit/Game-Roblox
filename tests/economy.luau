@@ -61,7 +61,20 @@ local function action(r,world,kind)
         end
         local cmd={src="loot",dst="bag",key=key,slot=box.slot,i=1,quick=true}
         local ok,reason=Loot.manage(p,"move",cmd,false,p.seq,r.time)
+        if not ok and reason=="Rương vừa thay đổi, hãy chọn lại." then
+            Loot.view(p,world,r.time)
+            if #box.items==0 then
+                Loot.close(p)
+                travel(r)
+                return
+            end
+            ok,reason=Loot.manage(p,"move",cmd,false,p.seq,r.time)
+        end
         if not ok then
+            if reason=="Đang tìm món này." then
+                r.time=r.opened+box.ends[box.items[1].order]+0.001
+                return
+            end
             assert(reason:find("Balo chưa đủ chỗ"),reason)
             r.full=true
             r.index=#r.route

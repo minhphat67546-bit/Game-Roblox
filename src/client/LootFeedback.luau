@@ -2,24 +2,297 @@
 local Feedback = {}
 local sounds = game:GetService("SoundService")
 local tweens = game:GetService("TweenService")
-local ping = Instance.new("Sound")
-ping.Name = "LastCoreDiscovery"
-ping.SoundId = "rbxasset://sounds/electronicpingshort.wav"
-local click = Instance.new("Sound")
-click.Name = "LastCoreClick"
-click.SoundId = "rbxasset://sounds/button.wav"
-local stepSound = Instance.new("Sound")
-stepSound.Name = "LastCoreStep"
-stepSound.SoundId = "rbxasset://sounds/action_footsteps_plastic.mp3"
-local whoosh = Instance.new("Sound")
-whoosh.Name = "LastCoreWhoosh"
-whoosh.SoundId = "rbxasset://sounds/swoosh.wav"
-ping.Parent,click.Parent,stepSound.Parent,whoosh.Parent = sounds,sounds,sounds,sounds
+-- The sound bank is client-only. Reuse voices so a noisy room or rapid
+-- pickups cannot create an unbounded queue of overlapping local clones.
+local bank = {}
+local function voice(name, file)
+    local s = Instance.new("Sound")
+    s.Name = "LastCore"..name
+    s.SoundId = "rbxasset://sounds/"..file
+    s.Parent = sounds
+    table.insert(bank, s)
+    return s
+end
+local function play(s, pitch, volume)
+    if not s.IsLoaded then return end
+    s.PlaybackSpeed = pitch
+    s.Volume = volume
+    s.TimePosition = 0
+    s:Play()
+end
+
+local bell = "volume_slider.ogg" -- bundled chime, fundamental G4
+local pings = {}
+for i=1,6 do pings[i] = voice("Discovery"..i, bell) end
+local pingIndex = 0
+local movement = {
+    -- Use a short single contact. The footsteps loop would play a whole
+    -- walking cycle for each individual step emitted by Movement.
+    step = voice("Step", "action_jump_land.mp3"),
+    click = voice("Click", "action_jump_land.mp3"),
+    whoosh = voice("Whoosh", "action_jump.mp3"),
+}
+
 task.spawn(function()
-    pcall(function() game:GetService("ContentProvider"):PreloadAsync({ping,click,stepSound,whoosh}) end)
+    pcall(function() game:GetService("ContentProvider"):PreloadAsync(bank) end)
 end)
 
--- Pitch in semitones, relative to the engine's local electronic ping.
+-- One owner for the lifetime of PackHUD. The separate Studio handler may
+-- play an unobservable PlayLocalSound, even on drags and while SFX is off.
+-- Only suspend its live PlayerScripts copy. Never edit the Studio template.
+local function takeClicks(scripts,connect)
+    local suspended={}
+    local function claim(child)
+        if child.Name=="UIClickSFX" and child:IsA("LocalScript") and child.Enabled
+            and child.Parent==scripts and scripts:IsA("PlayerScripts") then
+            child.Enabled=false
+            suspended[child]=true
+        end
+    end
+    if scripts.ChildAdded then connect(scripts.ChildAdded,claim) end
+    local current=scripts:FindFirstChild("UIClickSFX")
+    if current then claim(current) end
+    return function()
+        for child in pairs(suspended) do
+            if child.Parent==scripts then child.Enabled=true end
+        end
+    end
+end
+
+local clickId="rbxassetid://111174530730534"
+local function clickVoice(name,id,speed)
+    local sound=Instance.new("Sound")
+    sound.Name=name
+    sound.SoundId=id
+    sound.Volume=.65
+    sound.PlaybackSpeed=speed
+    sound.Parent=sounds
+    task.spawn(function()
+        pcall(function() game:GetService("ContentProvider"):PreloadAsync({sound}) end)
+    end)
+    return sound
+end
+
+local function clickPlayer()
+    -- Use the owner's normal click directly when ready. Private voices
+    -- cover quiet, looping or unavailable sources without editing the original.
+    local fallback=clickVoice("ArkUIClick",clickId,1)
+    local tick=clickVoice("ArkUIClickTick","rbxasset://sounds/volume_slider.ogg",1.8)
+    local custom
+    local function sync()
+        local source=sounds:FindFirstChild("UIClick")
+        local id=if source and source:IsA("Sound") then source.SoundId else ""
+        if custom and custom.SoundId~=id then custom:Destroy() custom=nil end
+        if id~="" and source.IsLoaded and not source.Looped and source.Volume>=.5
+            and source.PlaybackSpeed>0 and not source.SoundGroup then
+            return source
+        end
+        if not custom and id~="" and id~=clickId then
+            custom=clickVoice("ArkUIClickCustom",id,if source.PlaybackSpeed>0 then source.PlaybackSpeed else 1)
+        end
+    end
+    sync()
+    local function trigger(sound)
+        sound.TimePosition=0
+        sound:Play()
+    end
+    local function click()
+        local original=sync()
+        if original and pcall(function() original:Play() end) then return end
+        if custom and custom.IsLoaded and pcall(trigger,custom) then return end
+        if fallback.IsLoaded and pcall(trigger,fallback) then return end
+        pcall(trigger,tick)
+    end
+    local function destroy()
+        if custom then custom:Destroy() end
+        fallback:Destroy()
+        tick:Destroy()
+    end
+    return click,destroy
+end
+
+-- Register action buttons at creation, before a callback can rebuild its page.
+-- Backdrops, the modal cursor and inventory tiles never use this registration.
+local owners=setmetatable({},{__mode="k"})
+function Feedback.bindButtons(gui,scripts,enabled)
+    if owners[gui] then return owners[gui] end
+    local click,destroy=clickPlayer()
+    local connections={}
+    local restore=takeClicks(scripts,function(signal,fn)
+        table.insert(connections,signal:Connect(fn))
+    end)
+    local bound=setmetatable({},{__mode="k"})
+    local function bind(button,action)
+        if bound[button] or not button:IsA("GuiButton") then return end
+        bound[button]=true
+        button.Activated:Connect(function(...)
+            -- A redraw may destroy this button and disconnect other listeners.
+            -- Queue first, then read the SFX toggle after the action runs.
+            task.defer(function()
+                if owners[gui]==bind and enabled() then click() end
+            end)
+            return action(...)
+        end)
+    end
+    owners[gui]=bind
+    gui.Destroying:Connect(function()
+        owners[gui]=nil
+        for _,connection in ipairs(connections) do connection:Disconnect() end
+        destroy()
+        restore()
+    end)
+    return bind
+end
+
+-- Studio entries are templates. Only our private, non-looping voice is ever
+-- stopped, paused or reconfigured. Never scan arbitrary sounds for music.
+local blocked={"afterearth","lastcoreorbit","uiclick","sfx","soundeffect","footstep","weapon","sword",
+    "gunshot","swing","buocchan","vukhi","bướcchân","vũkhí","tiếngbước","kiếm","daogăm"}
+local function excluded(obj)
+    local name=obj.Name:lower():gsub("[%s_%-%.]","")
+    if obj:GetAttribute("SFX")==true or obj:GetAttribute("IsSFX")==true
+        or name:match("^steps?%d*$") or name:match("^click%d*$") then return true end
+    for _,token in ipairs(blocked) do
+        if name:find(token,1,true) then return true end
+    end
+    return false
+end
+
+local function audioId(item)
+    -- Some Studio versions expose Asset instead of the legacy AssetId.
+    local ok,value=pcall(function() return item.AssetId end)
+    if ok and type(value)=="string" and value~="" then return value end
+    ok,value=pcall(function() return item.Asset end)
+    return if ok and type(value)=="string" then value else ""
+end
+
+-- Owner-supplied order. Keep IDs as strings, including on mobile.
+local defaults={
+    "134657194719256", -- Tender earth
+    "15930255433",     -- Roblox_RetroFluteMusic_01
+    "5409360995",      -- Dion Timmer - Shiawase
+    "1846271108",      -- Waltzing Flutes
+    "9047876673",      -- Happy Adventure
+}
+local musicVolume=.18
+local function collect()
+    local list={}
+    local external=false
+    local function visit(folder,inside)
+        for _,item in ipairs(folder:GetChildren()) do
+            if item:IsA("Folder") then
+                if not excluded(item) then
+                    local name=item.Name:lower()
+                    visit(item,inside or name=="music" or name=="playlist" or name=="bgm")
+                end
+                continue
+            end
+            if not inside then continue end
+            local classic=item:IsA("Sound")
+            if not classic and not item:IsA("AudioPlayer") then continue end
+            if excluded(item) or (classic and item.SoundGroup and excluded(item.SoundGroup)) then continue end
+            local uri=if classic then item.SoundId else audioId(item)
+            local id=uri:match("^rbxassetid://(%d+)$") or uri:match("[?&]id=(%d+)") or uri:match("^(%d+)$")
+            if not id then continue end
+            id=id:gsub("^0+","")
+            if id=="" or id=="111174530730534" then continue end
+            external=external or item.IsPlaying
+            local order=tonumber(item:GetAttribute("PlaylistOrder")) or tonumber(item:GetAttribute("Order"))
+                or tonumber(item:GetAttribute("TrackNumber")) or tonumber(item:GetAttribute("LayoutOrder"))
+                or tonumber(item.Name:match("^%s*(%d+)"))
+            table.insert(list,{id=id,order=order or math.huge,index=#list+1,
+                volume=math.min(item.Volume,musicVolume),speed=item.PlaybackSpeed})
+        end
+    end
+    for _,service in ipairs({sounds,game:GetService("ReplicatedStorage"),game:GetService("Workspace")}) do
+        visit(service,false)
+    end
+    table.sort(list,function(a,b)
+        if a.order==b.order then return a.index<b.index end
+        return a.order<b.order
+    end)
+    local tracks,byId={},{}
+    if sounds:GetAttribute("UseDefaultMusic")~=false then
+        for i,id in ipairs(defaults) do
+            tracks[i]={id=id,volume=musicVolume,speed=1}
+            byId[id]=i
+        end
+    end
+    for _,track in ipairs(list) do
+        if not byId[track.id] then
+            table.insert(tracks,track)
+            byId[track.id]=#tracks
+        end
+    end
+    return tracks,byId,external
+end
+
+local music,active,paused,finished
+local tracks,byId,external={},{},false
+local refresh,waiting,clock=0,0,0
+local retry={}
+local function stopTrack()
+    if music then music:Stop() end
+    active,paused,finished=nil,false,false
+end
+function Feedback.musicStep(dt,enabled)
+    if not enabled then
+        if active and not paused and not finished then music:Pause() paused=true end
+        refresh=0
+        return
+    end
+    clock+=dt
+    refresh-=dt
+    local rescan=refresh<=0 or finished
+    if rescan then
+        tracks,byId,external=collect()
+        refresh=2
+        if active and (not byId[active] or external) then stopTrack() end
+    end
+    if external or #tracks==0 then return end
+    if paused then music:Resume() paused=false end
+    local start=1
+    if active then
+        if not finished then
+            if music.IsLoaded and music.IsPlaying then waiting=0 return end
+            waiting+=dt
+            if waiting<10 then return end
+            -- No Ended event for denied, deleted or stalled assets.
+            retry[active]=clock+60
+        end
+        start=byId[active]%#tracks+1
+        stopTrack()
+    elseif not rescan then
+        -- All tracks failed. Only retry on a library refresh.
+        return
+    end
+    if not music then
+        music=Instance.new("Sound")
+        music.Name="ArkPlaylistVoice"
+        music.Looped=false
+        music.Ended:Connect(function() finished=true end)
+        music.Parent=sounds
+    end
+    for offset=0,#tracks-1 do
+        local track=tracks[(start+offset-1)%#tracks+1]
+        if (retry[track.id] or 0)>clock then continue end
+        local ok=pcall(function()
+            music.SoundId="rbxassetid://"..track.id
+            music.Volume=track.volume
+            music.PlaybackSpeed=track.speed
+            music.TimePosition=0
+            music:Play()
+        end)
+        if ok then
+            active,waiting=track.id,0
+            retry[active]=nil
+            return
+        end
+        stopTrack()
+        retry[track.id]=clock+60
+    end
+end
+
 local motifs = {
     {notes={-8}, step=.08, gain=.18},
     {notes={-5,0}, step=.075, gain=.19},
@@ -28,26 +301,30 @@ local motifs = {
     {notes={0,4,7,12}, step=.11, gain=.245},
     {notes={-7,0,3,7,15}, step=.125, gain=.26},
 }
-local generation=0
+local generation, discovery = 0, 0
 
 function Feedback.silence()
     generation+=1
+    for _,s in ipairs(pings) do if s.IsPlaying then s:Stop() end end
+    for _,s in pairs(movement) do if s.IsPlaying then s:Stop() end end
+end
+
+local function phrase(motif, reveal)
+    local serial=generation
+    for i,note in ipairs(motif.notes) do
+        task.delay((i-1)*motif.step,function()
+            if serial~=generation or (reveal and reveal~=discovery) then return end
+            pingIndex=pingIndex%#pings+1
+            play(pings[pingIndex], 2^(note/12), motif.gain*(if i==#motif.notes then 1 else .82))
+        end)
+    end
 end
 
 function Feedback.play(grade)
     local motif=motifs[grade]
     if not motif then return end
-    generation+=1
-    local serial=generation
-    for i,note in ipairs(motif.notes) do
-        task.delay((i-1)*motif.step,function()
-            if serial~=generation then return end
-            local sound=if ping.IsLoaded or not click.IsLoaded then ping else click
-            sound.PlaybackSpeed=2^(note/12)
-            sound.Volume=motif.gain*(if i==#motif.notes then 1 else .82)
-            sounds:PlayLocalSound(sound)
-        end)
-    end
+    discovery+=1
+    phrase(motif,discovery)
 end
 
 -- Family-friendly sci-fi / arcade sound effects built from local Roblox assets.
@@ -60,6 +337,10 @@ local sfxDefs = {
     jostle = {notes={7,11}, step=0.05, gain=0.22},
     chestOpen = {notes={-2,5,10}, step=0.055, gain=0.20},
     chestClose = {sound="click", pitch=0.85, vol=0.16},
+    scan = {notes={-5,2}, step=.12, gain=.09},
+    pickup = {notes={7,12}, step=.065, gain=.15},
+    sale = {notes={0,7,11,16}, step=.075, gain=.19},
+    inspect = {notes={-12,-5,0,4,11}, step=.15, gain=.14},
     heal = {notes={0,4,7,12}, step=0.06, gain=0.24},
     stamina = {notes={2,7,14}, step=0.055, gain=0.24},
     shield = {notes={-3,4,9}, step=0.06, gain=0.24},
@@ -72,22 +353,7 @@ function Feedback.sfx(kind, enabled)
     if enabled == false then return end
     local def = sfxDefs[kind]
     if not def then return end
-    if def.notes then
-        for i, note in ipairs(def.notes) do
-            task.delay((i - 1) * def.step, function()
-                local s = if ping.IsLoaded or not click.IsLoaded then ping else click
-                s.PlaybackSpeed = 2 ^ (note / 12)
-                s.Volume = def.gain
-                pcall(function() sounds:PlayLocalSound(s) end)
-            end)
-        end
-        return
-    end
-    local s = if def.sound == "step" then stepSound elseif def.sound == "whoosh" then whoosh else click
-    if not s.IsLoaded and click.IsLoaded then s = click end
-    s.PlaybackSpeed = def.pitch
-    s.Volume = def.vol
-    pcall(function() sounds:PlayLocalSound(s) end)
+    if def.notes then phrase(def) else play(movement[def.sound],def.pitch,def.vol) end
 end
 
 function Feedback.discovery(previous,current)

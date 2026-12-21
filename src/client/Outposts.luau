@@ -74,6 +74,10 @@ local function station(letter,accent,trim)
         return l
     end
     local runway,rotors={},{}
+    -- Match the first chord in city_blocks. Trim can stream before Landing.
+    local bend=math.pi/32
+    local yaw=if letter>="I" then math.atan2(253*math.sin(bend),305-253*math.cos(bend)) else 0
+    local lane=root*CF(0,0,3)*rot(0,-yaw,0)
     -- Raise the forward ID above the roof lip. Leave the original rear ID intact.
     disc(0,22.4,-8,16.5,4.5,dark)
     disc(0,22.4,-5.59,15.5,.4,accent,light)
@@ -174,7 +178,8 @@ local function station(letter,accent,trim)
         end
         -- Directional landing lights. All floor trim stays below ankle height.
         for j=1,6 do
-            local p=block("Runway",s*9.1,.48,40-j*4.68,.68,.09,2.8,accent,nil,light)
+            local p=block("Runway",0,0,0,.68,.09,2.8,accent,nil,light)
+            p.CFrame=lane*CF(s*9.1,.48,9+(j-1)*4.68)
             runway[j]=runway[j] or {}
             table.insert(runway[j],p)
         end
@@ -206,7 +211,9 @@ local function station(letter,accent,trim)
             gui.MaxDistance=95
             caption=Instance.new("TextLabel",gui)
             caption.Name="CollectorTitle"
-            caption.Size=UDim2.fromScale(1,1)
+            caption.Position=UDim2.fromScale(.05,.1)
+            caption.Size=UDim2.fromScale(.9,.8)
+            caption.TextScaled=true
             caption.BackgroundTransparency=1
             caption.Font=Enum.Font.GothamBlack
             caption.TextColor3=hex("FFE28C")

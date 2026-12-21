@@ -1,4 +1,5 @@
 """Treadmills from PR #15, mounted in the local frame of all twelve homes."""
+import math
 from city_blocks import Deck
 from market import item, label, dock_angle, NEON
 
@@ -12,7 +13,9 @@ def action(key, name, verb, title):
 
 
 def treadmill(letter):
-    machine = Deck("Treadmill_"+letter, -dock_angle(letter), 302, -16)
+    # Belt.LookVector is also the runner's facing. Put the display towards
+    # the exit and keep the rear step clear of the shelter and the fork.
+    machine = Deck("Treadmill_"+letter, -dock_angle(letter)+math.pi, -307, 16.5)
     p, mint = machine.part, "63FFCA"
     p("Stand",0,.27,0,6,.4,9,DECK,solid=True)
     p("Belt",0,.56,0,4.7,.2,8.6,INK,solid=True,
@@ -26,7 +29,7 @@ def treadmill(letter):
         p("Grip",2.6*side,3.6,-1.4,.43,.42,3.6,INK)
         p("Key",1.8*side,3.88,-2.55,.8,.32,.26,mint if side==1 else "F98253",NEON)
     p("Dashboard",0,4.7,-3.2,6.2,2.6,.75,INK,solid=True)
-    p("Readout",0,5,-2.80,5.8,1.3,.09,DECK,child=label(machine.key,"THỂ LỰC",mint))
+    p("Readout",0,5,-2.69,5.8,1.3,.09,DECK,child=label(machine.key,"THỂ LỰC",mint,aspect=5.8/1.3))
     for j in range(10):
         p("Level",-.99+j*.22,3.9,-2.78,.14,.27,.1,mint,NEON)
     return machine.xml()

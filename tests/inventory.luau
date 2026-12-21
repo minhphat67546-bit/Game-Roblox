@@ -129,6 +129,24 @@ local function entry(id)
     local row=Gear.byIcon[id]
     return {name=row.row[1],icon=id,value=row.row[2],w=row.row[3],h=row.row[4],grade=row.grade,x=1,y=1}
 end
+assert(Gear.showcaseMin==50000)
+for _,id in {76,79} do
+    local owner=profile()
+    local relic=entry(id)
+    owner.bag={relic}
+    assert(Gear.displayId(relic)==id) -- pre-condition save
+    relic.baseValue=49999
+    assert(not Gear.displayId(relic) and not command(owner,"hold",ref))
+    relic.baseValue,relic.value=50000,25000
+    assert(Gear.displayId(relic)==id and command(owner,"hold",ref) and Loot.heldId(owner)==id)
+    assert(not command(owner,"hold",{src="loot",i=1}))
+end
+assert(Gear.displayId({grade=5,name="Hạt sao băng",icon=10,value=51200})==2)
+assert(not Gear.displayId({grade=5,icon=75,value=50000}))
+assert(not Gear.displayId({grade=5,icon=76.5,value=50000}))
+assert(not Gear.displayId({grade=6,value=50000}))
+assert(not Gear.displayId({grade=6,icon=79}))
+print("PASS: gold/red 3D and hold require a model and 50,000 base price regardless of wear")
 -- Simulate a pre-journal profile. The current inventory is the only historical evidence.
 db["p.437"]={version=1,bag={entry(78)},safe={entry(49)},vault={entry(57)}}
 assert(Career.enter(visitor))
