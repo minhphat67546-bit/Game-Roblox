@@ -214,6 +214,36 @@ task.defer(function()
     end
 end)
 
+function View.dropBeacon(beacon)
+    local kind = beacon:GetAttribute("Weather")
+    local ev = kind and Field.events and Field.events[kind]
+    local tone = if ev then Color3.fromHex(ev.color) else Color3.fromHex("5EF0E0")
+    local pillar = neon(beacon.CFrame * CFrame.new(0, 75, 0), v(1.4, 150, 1.4), tone)
+    pillar.Name = "DropPillar"
+    pillar.Transparency = 0.28
+    pillar.Parent = beacon
+    local core = neon(beacon.CFrame * CFrame.new(0, 75, 0), v(0.45, 150, 0.45), white)
+    core.Name = "DropPillarCore"
+    core.Transparency = 0.16
+    core.Parent = beacon
+    local ring = neon(beacon.CFrame * CFrame.new(0, 0.2, 0) * CFrame.Angles(0, 0, math.pi / 2), v(0.24, 11, 11), tone)
+    ring.Name = "DropRing"
+    ring.Shape = Enum.PartType.Cylinder
+    ring.Transparency = 0.35
+    ring.Parent = beacon
+    if View.reduced then return end
+    task.spawn(function()
+        local phase = 0
+        while beacon.Parent and pillar.Parent do
+            phase += 0.35
+            local wave = 0.5 + 0.5 * math.sin(phase)
+            pillar.Transparency = 0.2 + 0.24 * wave
+            ring.Transparency = 0.25 + 0.3 * wave
+            task.wait(0.12)
+        end
+    end)
+end
+
 function View.orbitalDrop(pack)
     local teal = Color3.fromHex("5EF0E0")
     local gold = Color3.fromHex("FFD064")

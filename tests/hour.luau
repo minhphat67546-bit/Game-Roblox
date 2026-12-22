@@ -20,7 +20,11 @@ local function instance(class)
     function obj:IsDescendantOf()return self.Parent~=nil end
     function obj:Destroy() if self.Destroying.dispatch then self.Destroying.dispatch() end self.Parent=nil end
     function obj:SetAttribute(k,v)self[k]=v end
-    if class=="ProximityPrompt" then obj.Triggered=signal() end
+    if class=="ProximityPrompt" then
+        obj.Triggered=signal()
+        obj.PromptButtonHoldBegan=signal()
+        obj.PromptButtonHoldEnded=signal()
+    end
     return setmetatable(obj,{__newindex=function(self,k,v)
         rawset(self,k,v)
         if k=="Parent" and class=="ProximityPrompt" then v.prompt=self end
@@ -88,9 +92,18 @@ assert(request.test and not request.disaster)
 local existingTasks=#queue
 clock=1
 remote.OnServerEvent.dispatch(player,"hour")
-assert(request.disaster==1 and request.active and #items==3)
-assert(items[1].Weather==1 and items[1].District=="Bệnh viện")
+assert(request.disaster==1 and request.active and #items==0 and request.incomingDrops and #request.incomingDrops==4)
+clock+=mods.Field.dropLead
+assert(coroutine.resume(queue[existingTasks]))
+assert(#items==4 and not request.incomingDrops)
+assert(items[1].Weather==1 and items[1].District==mods.Field.dropRing[1].name)
 torso.Position=items[1].Position
+-- Instant trigger without holding must be rejected server-side.
+items[1].prompt.Triggered.dispatch(player)
+assert(request.event=="notice" and not request.key)
+items[1].prompt.PromptButtonHoldBegan.dispatch(player)
+clock+=mods.Field.dropHold
+items[1].prompt.PromptButtonHoldEnded.dispatch(player)
 items[1].prompt.Triggered.dispatch(player)
 assert(request.event=="search" and #request.loot==0 and #request.shapes==2 and request.found==0)
 clock+=10
@@ -108,8 +121,8 @@ torso.Position=items[2].Position
 items[2].prompt.Triggered.dispatch(player)
 assert(#request.bag==2)
 for i=existingTasks+1,#queue do assert(coroutine.resume(queue[i])) end
-assert(not items[2].Parent and not items[3].Parent)
-print("PASS: actual LootServer hour button, red window, 3 world packs, pickup, expiry and cleanup")
+assert(not items[2].Parent and not items[3].Parent and not items[4].Parent)
+print("PASS: actual LootServer hour button, 35s lead, 4 Core-ring packs, 1.5s hold check, pickup, expiry and cleanup")
 
 -- Exercise the actual server handler, including proximity and sequence checks.
 local function command(op,cmd,seq)
@@ -220,19 +233,22 @@ print("PASS: GP-05 exact 30/35 minute prompts, one LC79, announcement and late j
 live:step(3599.99)
 assert(not a.state.active and #live.drops==1 and live.drops[1].Orbital and not live.drops[1].Parent)
 table.clear(live.drops)
+table.clear(live.beacons)
 live.time=3600
 local hour=live:join(4)
 assert(hour.state.disaster==1 and hour.state.active and hour.state.redArea=="Bệnh viện")
+assert(hour.state.incomingDrops and #hour.state.incomingDrops==4 and #live.beacons==4 and #live.drops==0)
 assert(not hour.state.key and not hour.state.redKey and not next(hour.state.claimed))
+live:step(3600+live.field.dropLead)
 local seen={}
 for _,pack in live.drops do
     assert(pack.Weather==1 and pack.Parent and not seen[pack.District])
     seen[pack.District]=true
 end
-assert(#live.drops==3)
-live:step(3600.2)
-assert(#live.drops==3 and live:open(hour,"Outer_01").total==1)
-live:step(3610)
+assert(#live.drops==4 and not hour.state.incomingDrops)
+live:step(3635.2)
+assert(#live.drops==4 and live:open(hour,"Outer_01").total==1)
+live:step(3645)
 assert(live:take(hour).bag[1].icon==79 and not a.state.redArea)
 -- A full bag must not consume a revealed shared item.
 live.data["p.5"]={version=1,bag={{x=1,y=1,w=6,h=5}}}
@@ -242,10 +258,10 @@ assert(partial.state.disaster==1 and partial.state.active and not partial.state.
 local pack=live.drops[1]
 local open=live:pickup(partial,pack)
 assert(#open.loot==0 and #open.shapes==2)
-live:step(3710)
+live:step(3715)
 assert(#partial.state.loot==2 and live:take(partial).event=="notice" and #partial.state.bag==1)
 assert(pack.Parent)
-live:step(3888)
+live:step(3880)
 assert(#live:pickup(b,live.drops[2]).loot==0)
 live:step(3899.7)
 assert(#live:take(b).bag==1)
@@ -253,14 +269,16 @@ live:step(3899.99)
 assert(#live:take(b).bag==2)
 live.time=3900
 assert(#live:pickup(b,pack).bag==2)
-live:step(3901)
-assert(not pack.Parent and not live.drops[3].Parent and not b.state.disaster and not b.state.active)
+live:step(3903)
+assert(not pack.Parent and not live.drops[4].Parent and not b.state.disaster and not b.state.active)
 live:step(7200)
-assert(#live.drops==6 and b.state.disaster==1 and b.state.active and b.state.redArea)
+assert(b.state.disaster==1 and b.state.active and b.state.redArea and b.state.incomingDrops and #b.state.incomingDrops==4)
+live:step(7200+live.field.dropLead)
+assert(#live.drops==8 and b.state.disaster==1 and b.state.active and b.state.redArea)
 assert(live:open(b,"Outer_01").total==1)
-live:step(7208)
+live:step(7200+live.field.dropLead+8)
 assert(live:take(b).bag[3].icon==79 and not b.state.redArea)
-print("PASS: GP-05 hour join, three districts, partial supply, cutoff, cleanup and next hour")
+print("PASS: GP-05 hour join, 35s lead, four symmetric Core-ring packs, partial supply, cutoff, cleanup and next hour")
 
 -- All 32 outcomes publish the district while unclaimed. Only the player
 -- inspecting the selected chest sees its key, shapes or revealed item.

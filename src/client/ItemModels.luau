@@ -160,7 +160,8 @@ local function loadWeaponThumbnail(id)
         end
     end
     model.Parent = view
-    local camera = Instance.new("Camera", view)
+    local camera = Instance.new("Camera")
+    camera.Parent = view
     camera.FieldOfView = 28
     local half = size / 2
     local tan = math.tan(math.rad(camera.FieldOfView / 2))

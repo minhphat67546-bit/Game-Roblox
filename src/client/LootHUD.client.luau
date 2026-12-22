@@ -1262,7 +1262,7 @@ if workspace.DescendantAdded then
         formatRange()
     end)
 end
-local chests,lockers,desks={},{},{}
+local chests,lockers,desks,activeBeacons={},{},{},{}
 local function tag(part,txt,color,range,offset)
     local gui=Instance.new("BillboardGui")
     gui.Name="LocationTag"
@@ -1302,9 +1302,19 @@ local function update()
         target.chest=if used(isle.first) and not target.done then isle.second else isle.first
     end
     flight:mapState(st,cfg,chests,lockers,target,nearest,waypoint)
+    local nowTime=workspace:GetServerTimeNow()
+    for beacon,info in pairs(activeBeacons) do
+        if not beacon.Parent or not info.label.Parent then
+            activeBeacons[beacon]=nil
+        else
+            local left=math.max(0,math.ceil((info.landAt or nowTime)-nowTime))
+            info.label.Text=info.prefix.." • "..left.."s"
+        end
+    end
     for _,v in ipairs(chests) do
         if not v.lid.Parent or not v.prompt.Parent then continue end
-        local ok=not st.claimed[v.key]
+        local closed=st.closedWorkshops and st.closedWorkshops[v.key]==true
+        local ok=not st.claimed[v.key] and not closed
         local off=v.kind=="Core" and not st.active
         local good=true
         if root then
@@ -1316,10 +1326,10 @@ local function update()
             elseif v.kind=="Inner" then good=math.abs(pt.X+5)<14 and pt.Z> -4.9 and pt.Z<7.3 end
         end
         v.prompt.Enabled=ok and good
-        v.prompt.ActionText=off and "Chưa đến giờ" or v.kind~="Outer" and st.cells<2 and "Cần 2 mảnh pin" or "Lục tìm"
+        v.prompt.ActionText=closed and "Xưởng tạm đóng" or off and "Chưa đến giờ" or v.kind~="Outer" and st.cells<2 and "Cần 2 mảnh pin" or "Lục tìm"
         v.lid.Color=(not ok or off) and slot or v.base
         for _,part in ipairs(v.neon) do part.LocalTransparencyModifier=(not ok or off) and .95 or 0 end
-        local shouldOpen=(st.key==v.key) or (not ok)
+        local shouldOpen=(st.key==v.key) or (not ok and not closed)
         if shouldOpen~=v.isOpen then
             v.isOpen=shouldOpen
             local hinge=v.baseCF*CFrame.new(0,-v.lid.Size.Y*.5,-v.lid.Size.Z*.5)
@@ -1354,6 +1364,11 @@ end
 net.OnClientEvent:Connect(function(data)
     if data.effect then
         if data.effect=="robbery" then
+            say(data.msg)
+            return
+        end
+        if data.effect=="dropIncoming" then
+            Feedback.sfx("ping",soundEnabled)
             say(data.msg)
             return
         end
@@ -1540,6 +1555,23 @@ local map=workspace:WaitForChild("LastCore")
 for _,o in ipairs(map:GetDescendants()) do watch(o) end
 map.DescendantAdded:Connect(watch)
 local function dropped(o)
+    if o.Name=="DropBeacon" then
+        local kind=o:GetAttribute("Weather")
+        local ev=kind and cfg.field.events[kind]
+        local area=o:GetAttribute("Area") or "Vành đai Lõi"
+        local landAt=o:GetAttribute("LandAt") or workspace:GetServerTimeNow()
+        local left=math.max(0,math.ceil(landAt-workspace:GetServerTimeNow()))
+        local prefix=(if ev then "SẮP RƠI • " else "KIỆN QUỸ ĐẠO • ")..area
+        local marker=tag(o,prefix.." • "..left.."s",if ev then hex(ev.color) else accent,850,8)
+        marker.Size=UDim2.fromOffset(256,28)
+        local lbl=marker:FindFirstChildOfClass("TextLabel")
+        if lbl then
+            lbl.Size=UDim2.fromScale(1,1)
+            activeBeacons[o]={label=lbl,prefix=prefix,landAt=landAt}
+        end
+        if FieldView.dropBeacon then FieldView.dropBeacon(o) end
+        return
+    end
     if o.Name~="LostPack" then return end
     local kind=o:GetAttribute("Weather")
     if kind then

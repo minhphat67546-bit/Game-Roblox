@@ -14,7 +14,63 @@ local Field = {
         {name="Mưa thiên thạch", color="FF9960"},
         {name="Bão điện từ", color="80D7FF"},
     },
+    -- Step 2: Fair supply/orbital drops (35s lead warning, 1.5s server-verified hold,
+    -- symmetric plazas around the Core perimeter ring at r = 145 studs).
+    dropLead = 35,
+    dropHold = 1.5,
+    dropHoldTolerance = 0.2,
+    dropRadius = 145,
+    dropRing = {
+        {id="N", name="Vành đai Lõi • Bắc", short="Bắc", angle=0, x=0, z=-145},
+        {id="E", name="Vành đai Lõi • Đông", short="Đông", angle=math.pi/2, x=145, z=0},
+        {id="S", name="Vành đai Lõi • Nam", short="Nam", angle=math.pi, x=0, z=145},
+        {id="W", name="Vành đai Lõi • Tây", short="Tây", angle=3*math.pi/2, x=-145, z=0},
+    },
+    -- Step 3: Four shared contested mid-ring clusters (N/E/S/W) serving all 12 bases A-L,
+    -- plus opposite-pair rotation of 2 active offshore workshops per 5-minute cycle.
+    clusters = {
+        {id="N", name="Cụm Bắc", short="Bắc", angle=0, x=0, z=-233, color="5BE4F8",
+            chests={"Outer_15","Outer_16","Outer_01","Outer_02"}, bases={"L","A","I"}},
+        {id="E", name="Cụm Đông", short="Đông", angle=math.pi/2, x=233, z=0, color="FFC663",
+            chests={"Outer_03","Outer_04","Outer_05","Outer_06"}, bases={"B","C","J"}},
+        {id="S", name="Cụm Nam", short="Nam", angle=math.pi, x=0, z=233, color="FF9EAD",
+            chests={"Outer_07","Outer_08","Outer_09","Outer_10"}, bases={"D","E","K"}},
+        {id="W", name="Cụm Tây", short="Tây", angle=3*math.pi/2, x=-233, z=0, color="4BE1AB",
+            chests={"Outer_11","Outer_12","Outer_13","Outer_14"}, bases={"F","G","H"}},
+    },
 }
+
+local clusterByChest, clusterByBase = {}, {}
+for _, cluster in ipairs(Field.clusters) do
+    for _, key in ipairs(cluster.chests) do clusterByChest[key] = cluster end
+    for _, unit in ipairs(cluster.bases) do clusterByBase[unit] = cluster end
+end
+
+function Field.clusterForChest(key)
+    return clusterByChest[key]
+end
+
+function Field.clusterForBase(unit)
+    return clusterByBase[unit]
+end
+
+function Field.workshopForChest(key)
+    if type(key) ~= "string" then return nil end
+    local index = tonumber(key:match("^Outer_(%d%d)$"))
+    if not index or index <= 16 or index > 32 then return nil end
+    return math.ceil((index - 16) / 2)
+end
+
+function Field.activeWorkshops(slot)
+    local first = (math.max(0, math.floor(slot or 0)) % 4) + 1
+    return {first, first + 4}
+end
+
+function Field.isWorkshopActive(workshopId, slot)
+    if type(workshopId) ~= "number" or workshopId < 1 or workshopId > 8 then return false end
+    local pair = Field.activeWorkshops(slot)
+    return workshopId == pair[1] or workshopId == pair[2]
+end
 
 function Field.inCore(position)
     return position.X^2 + position.Z^2 <= Field.radius^2

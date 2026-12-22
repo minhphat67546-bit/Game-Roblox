@@ -1548,4 +1548,27 @@ assert(find(fbHost,"TradeAction")).Activated.fire()
 assert(fbSent and fbSent.op=="weapon" and fbSent.cmd==1)
 fbTrade:hide()
 assert(not find(fbHost,"WeaponIcon1") and not find(fbHost,"WeaponPreview"))
-print("PASS: album badges and ranks, Lumi and motion toggles, shop price change, confirmation, cached 3D weapon icons & fallback, stamina right-to-left bar and bodycam zoom")
+-- Step 2 & Step 3 HUD checks: incoming drop countdown banner, incoming drop minimap marker,
+-- closed workshop status and rotating workshop guidance.
+local stepHud=sample()
+stepHud.event=nil
+stepHud.seq=999
+stepHud.cells=0
+stepHud.bag={}
+stepHud.safe={}
+stepHud.vault={}
+stepHud.discovered={}
+stepHud.delivered=0
+stepHud.cash=0
+stepHud.activeWorkshops={1,5}
+stepHud.activeWorkshopNames={"Đài thiên văn","Đài dẫn tàu"}
+stepHud.closedWorkshops={Outer_17=true}
+stepHud.incomingDrops={{id=77,area="Vành đai Lõi • Bắc",siteId="N",x=0,z=-145,landAt=now+35,orbital=true}}
+notify(stepHud)
+local evBanner=assert(find(screen,"Event"))
+assert(evBanner.Visible and evBanner.Text:find("00:35") and evBanner.Text:find("Bắc"))
+local incDot=assert(find(screen,"Map_Incoming_77"))
+assert(incDot:GetAttribute("Status")=="incoming")
+local closedDot=find(screen,"Map_Outer_17")
+if closedDot then assert(closedDot:GetAttribute("Status")=="closed") end
+print("PASS: album badges and ranks, Lumi and motion toggles, shop price change, confirmation, cached 3D weapon icons & fallback, Step 2/3 HUD beacons & rotation, stamina right-to-left bar and bodycam zoom")

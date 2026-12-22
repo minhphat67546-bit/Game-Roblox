@@ -369,6 +369,7 @@ return function(profiles,alive,net,send,makeDrop,robbery)
 end
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBXA000000000000000000000000000001F"><Properties><string name="Name">Loot</string><ProtectedString name="Source"><![CDATA[-- Lõi cuối cùng • toạ độ lưới bắt đầu từ 1, góc trên bên trái.
 local cfg=require(game:GetService("ReplicatedStorage"):WaitForChild("Gear"))
+local Field=cfg.field
 local Packing=require(script.Parent:WaitForChild("Packing"))
 local M={period=300,interval=1800,lifetime=120,outerRespawn=150,chances=cfg.chances}
 local outerGeneration=0
@@ -537,6 +538,8 @@ end
 local function liveBox(b,t)
     if not b or b.retired then return false end
     if b.kind=="Outer" and not b.red then
+        local workshop=Field.workshopForChest(b.key)
+        if workshop and not Field.isWorkshopActive(workshop,M.clock(t)) then return false end
         -- A depleted chest gets the full cooldown, even across a world tick.
         return t<(b.resetAt or ((b.cycle+1)*M.period))
     end
@@ -545,11 +548,16 @@ end
 
 -- Public availability contains no item identities or scan results.
 function M.chestState(world,key,t)
+    local slot=M.clock(t)
+    local workshop=Field.workshopForChest(key)
+    local cluster=Field.clusterForChest(key)
     local b=world[key]
-    local available=liveBox(b,t)
+    local closed=workshop~=nil and not Field.isWorkshopActive(workshop,slot) and not (b and b.red and liveBox(b,t))
+    local available=not closed and liveBox(b,t)
     local depleted=available and #b.items==0 or false
     local resetAt=depleted and (b.resetAt or (b.slot+1)*M.period) or nil
-    return {depleted=depleted,remaining=depleted and 0 or (available and #b.items or nil),
+    return {depleted=depleted,closed=closed,cluster=cluster and cluster.id or nil,workshop=workshop,
+        remaining=closed and 0 or (depleted and 0 or (available and #b.items or nil)),
         resetAt=resetAt,remainingSeconds=resetAt and math.max(0,math.ceil(resetAt-t)) or 0}
 end
 local function create(key,kind,slot,rand)
@@ -626,6 +634,12 @@ function M.open(p,world,key,kind,t,rand)
         return false,"Hãy giao pin lõi trước."
     end
     local b=world[key]
+    local workshop=kind=="Outer" and Field.workshopForChest(key) or nil
+    if workshop and not Field.isWorkshopActive(workshop,slot) and not (b and b.red and liveBox(b,t)) then
+        local pair=Field.activeWorkshops(slot)
+        local n1,n2=cfg.isles[pair[1]][1],cfg.isles[pair[2]][1]
+        return false,"Xưởng này tạm đóng đợt này. Xưởng mở: "..n1.." & "..n2.."."
+    end
     if not liveBox(b,t) then
         if b then b.retired=true end
         b=create(key,kind,slot,rand)
@@ -962,35 +976,29 @@ function M.jostle(p,now)
     return {items={it},core=false}
 end
 
--- Every twelfth five-minute cycle, three different districts receive supplies.
--- Supply drop items always arrive at 100% pristine condition.
+-- Every twelfth five-minute cycle, four symmetric plazas around the Core ring
+-- receive supplies after a 35s lead warning. All drop items are 100% pristine.
 function M.disaster(slot,rand)
     if slot<=0 or slot%12~=0 then return nil end
     local kind=rand(1,#cfg.field.events)
-    local wave={kind=kind,slot=slot,sites={}}
-    local choices={}
-    for area=1,#cfg.labels/2 do table.insert(choices,area) end
-    for _=1,3 do
-        local district=table.remove(choices,rand(1,#choices))
-        local blue=cfg.items[3]
+    local wave={kind=kind,slot=slot,lead=Field.dropLead,sites={}}
+    local blue=cfg.items[3]
+    for i,site in ipairs(Field.dropRing) do
         local items={item(blue[rand(1,#blue)],3,false)}
         local grade=if rand(1,100)<=20 then 5 else rand(3,4)
         local pool=cfg.items[grade]
         table.insert(items,item(pool[rand(1,#pool)],grade,false))
-        local angle=(2*district-1)*math.pi/8
-        local isle=cfg.isles[district-8]
-        -- Land supplies on the clear crossing, away from either search bay.
-        local x,z=188*math.sin(angle),-188*math.cos(angle)
-        if isle then x,z=433*isle.x,433*isle.z end
-        table.insert(wave.sites,{district=district, x=x, z=z,
-            drop={items=items,core=false,slot=slot,kind=kind,area=cfg.areas[district]}})
+        table.insert(wave.sites,{district=i,siteIndex=i,siteId=site.id,x=site.x,z=site.z,lead=Field.dropLead,
+            drop={items=items,core=false,slot=slot,kind=kind,area=site.name,siteId=site.id}})
     end
     return wave
 end
 
--- Periodic orbital supply pod: every item inside is guaranteed 100% pristine.
+-- Periodic orbital supply pod: lands symmetrically on the Core perimeter ring
+-- after a 35s warning; every item inside is guaranteed 100% pristine.
 function M.supplyDrop(slot,rand)
-    local district=rand(1,cfg.innerArea-1)
+    local idx=rand(1,#Field.dropRing)
+    local site=Field.dropRing[idx]
     local grade=if rand(1,100)<=25 then 5 else rand(3,4)
     local pool=cfg.items[grade]
     local blue=cfg.items[3]
@@ -999,12 +1007,8 @@ function M.supplyDrop(slot,rand)
         item(blue[#blue],3,false),
         item(blue[rand(1,#blue)],3,false),
     }
-    local angle=(2*district-1)*math.pi/8
-    local isle=cfg.isles[district-8]
-    local x,z=188*math.sin(angle),-188*math.cos(angle)
-    if isle then x,z=433*isle.x,433*isle.z end
-    return {district=district,x=x,z=z,
-        drop={items=items,core=false,slot=slot,orbital=true,area=cfg.areas[district]}}
+    return {district=idx,siteIndex=idx,siteId=site.id,x=site.x,z=site.z,lead=Field.dropLead,
+        drop={items=items,core=false,slot=slot,orbital=true,area=site.name,siteId=site.id}}
 end
 
 function M.loss(p,inside)
@@ -1084,11 +1088,30 @@ function M.view(p,world,t,serverTime)
     local slot,on,reset,coreNext=M.clock(t)
     if p.previousLayout and p.previousLayout.seq~=p.seq then p.previousLayout=nil end
     local shield=if p.shield and p.shield>0 and (p.shieldUntil or 0)>(serverTime or t) then p.shield else 0
+    local activePair=Field.activeWorkshops(slot)
+    local activeNames={cfg.isles[activePair[1]][1],cfg.isles[activePair[2]][1]}
     local s={discovered=p.discovered,autoPack=p.autoPack,canUndo=p.previousLayout~=nil,cash=p.cash,packLv=p.packLv,baseLv=p.baseLv,weapon=p.weapon,owned=p.owned,durability=p.durability,shield=shield,streak=p.streak or 0,contract=p.contract,bag=p.bag,safe=p.safe,vault=p.vault,seq=p.seq,core=p.core,cells=p.cells,delivered=p.delivered,
-        active=on,reset=reset,coreNext=coreNext,claimed={},chests={}}
+        active=on,reset=reset,coreNext=coreNext,claimed={},chests={},clusters={},
+        activeWorkshops=activePair,activeWorkshopNames=activeNames,closedWorkshops={}}
     for index=1,#cfg.labels do
         local key=string.format("Outer_%02d",index)
-        s.chests[key]=M.chestState(world,key,t)
+        local cs=M.chestState(world,key,t)
+        s.chests[key]=cs
+        if cs.closed then s.closedWorkshops[key]=true end
+    end
+    for _,cluster in ipairs(Field.clusters) do
+        local readyCount,depletedCount,nextReset=0,0,nil
+        for _,key in ipairs(cluster.chests) do
+            local cs=s.chests[key]
+            if cs and cs.depleted then
+                depletedCount+=1
+                if cs.resetAt and (not nextReset or cs.resetAt<nextReset) then nextReset=cs.resetAt end
+            else
+                readyCount+=1
+            end
+        end
+        table.insert(s.clusters,{id=cluster.id,name=cluster.name,short=cluster.short,
+            ready=readyCount,total=#cluster.chests,depleted=depletedCount,nextResetAt=nextReset})
     end
     for key,b in pairs(world) do
         if liveBox(b,t) then
@@ -1268,6 +1291,7 @@ local function atCounter(plr,p,side)
 end
 local lids,dropExpiry={},{}
 local dropSeq=0
+local pendingDrops,pendingSeq={},0
 local function reachable(plr,key)
     local lid=lids[key]
     if dropExpiry[key] and dropExpiry[key]()<=0 then return false end
@@ -1299,6 +1323,17 @@ local function send(plr,msg,special,inspect)
     s.coreNext=s.coreNext+started
     for _,state in pairs(s.chests) do
         if state.resetAt then state.resetAt+=started end
+    end
+    for _,cluster in ipairs(s.clusters or {}) do
+        if cluster.nextResetAt then cluster.nextResetAt+=started end
+    end
+    if #pendingDrops>0 then
+        s.incomingDrops={}
+        for _,entry in ipairs(pendingDrops) do
+            table.insert(s.incomingDrops,{id=entry.id,area=entry.area,siteId=entry.siteId,
+                x=entry.position.X,z=entry.position.Z,landAt=started+entry.landAt,
+                kind=entry.kind,orbital=entry.orbital})
+        end
     end
     s.home=isHome(plr)
     s.stall=p.stall
@@ -1411,11 +1446,27 @@ local function makeDrop(drop,position,owner)
     end
     local prompt=Instance.new("ProximityPrompt")
     prompt.Name="Salvage"
-    prompt.HoldDuration=if (orbital or event) then 0.15 else 0.35
+    prompt.HoldDuration=if (orbital or event) then Field.dropHold else 0.35
     prompt.MaxActivationDistance=11
     prompt.RequiresLineOfSight=not (orbital or event)
     prompt.ActionText=if event then "Mở hòm tiếp tế" elseif orbital then "Mở kiện quỹ đạo" else "Nhặt đồ rơi"
     prompt.Parent=bag
+    local holdStarts={}
+    if orbital or event then
+        if prompt.PromptButtonHoldBegan then
+            prompt.PromptButtonHoldBegan:Connect(function(plr)
+                local p=profiles[plr]
+                if not p or p.training or p.dead or p.exiting or not bag.Parent or not near(plr,bag,12) then return end
+                holdStarts[plr]={started=os.clock(),ended=nil}
+            end)
+        end
+        if prompt.PromptButtonHoldEnded then
+            prompt.PromptButtonHoldEnded:Connect(function(plr)
+                local h=holdStarts[plr]
+                if h then h.ended=os.clock() end
+            end)
+        end
+    end
     dropSeq+=1
     local dropKey="Drop_"..dropSeq
     -- Vòng đời đồ rơi dùng đồng hồ thực, độc lập với nút tua thử rương.
@@ -1450,6 +1501,14 @@ local function makeDrop(drop,position,owner)
             return
         end
         if orbital or event then
+            local h=holdStarts[plr]
+            holdStarts[plr]=nil
+            local nowClock=os.clock()
+            local held=if h and (not h.ended or nowClock-h.ended<=0.25) then (h.ended or nowClock)-h.started else -1
+            if held<Field.dropHold-Field.dropHoldTolerance then
+                send(plr,string.format("Hãy giữ nút mở đủ %.1f giây để mở kiện hàng.",Field.dropHold),"notice")
+                return
+            end
             p.stall=nil
             local ok,msg=Loot.openDrop(p,drop,dropKey,clock())
             if ok then
@@ -1473,6 +1532,7 @@ local function makeDrop(drop,position,owner)
         send(plr,msg)
     end)
     bag.Destroying:Connect(function()
+        table.clear(holdStarts)
         lids[dropKey]=nil
         dropExpiry[dropKey]=nil
     end)
@@ -1482,25 +1542,96 @@ local function makeDrop(drop,position,owner)
         if bag.Parent then bag:Destroy() end
     end)
 end
+-- Pre-drop warning beacons give all 12 bases 35s notice before crates land around the Core ring.
+local function scheduleDrop(drop,position,t,lead,silent)
+    local waitTime=math.max(0,lead or Field.dropLead)
+    pendingSeq+=1
+    local id=pendingSeq
+    local landAt=t+waitTime
+    local beacon=Instance.new("Part")
+    beacon.Name="DropBeacon"
+    beacon.Size=Vector3.new(4,1,4)
+    beacon.Anchored=true
+    beacon.CanCollide=false
+    beacon.CanTouch=false
+    beacon.CanQuery=false
+    beacon.Transparency=1
+    beacon.Position=Vector3.new(position.X,1,position.Z)
+    beacon:SetAttribute("DropId",id)
+    beacon:SetAttribute("Area",drop.area or "Vành đai Lõi")
+    beacon:SetAttribute("SiteId",drop.siteId or "")
+    beacon:SetAttribute("LandAt",started+landAt)
+    if drop.kind then beacon:SetAttribute("Weather",drop.kind) end
+    if drop.orbital then beacon:SetAttribute("Orbital",true) end
+    beacon.Parent=packs
+    local entry={id=id,drop=drop,position=position,area=drop.area or "Vành đai Lõi",
+        siteId=drop.siteId,kind=drop.kind,orbital=drop.orbital==true,
+        announcedAt=t,landAt=landAt,beacon=beacon}
+    table.insert(pendingDrops,entry)
+    if not silent then
+        local title=if drop.kind and Field.events[drop.kind] then Field.events[drop.kind].name else "Kiện quỹ đạo (100%)"
+        local msg=string.format("Báo trước %ds: %s sắp rơi tại %s!",math.round(waitTime),title,entry.area)
+        net:FireAllClients({effect="dropIncoming",id=id,area=entry.area,siteId=entry.siteId,
+            position=position,landAt=started+landAt,lead=waitTime,kind=entry.kind,orbital=entry.orbital,msg=msg})
+    end
+    return entry
+end
+local function landPendingDrops(t)
+    local landed,landedArea=0,nil
+    local keep={}
+    for _,entry in ipairs(pendingDrops) do
+        if t>=entry.landAt then
+            if entry.beacon and entry.beacon.Parent then entry.beacon:Destroy() end
+            local expiredEvent=entry.kind and entry.drop.slot~=Loot.clock(t)
+            if not expiredEvent then
+                makeDrop(entry.drop,entry.position)
+                landed+=1
+                landedArea=entry.area
+            end
+        else
+            table.insert(keep,entry)
+        end
+    end
+    pendingDrops=keep
+    return landed,landedArea
+end
 -- Prompts and joins can arrive at a slot boundary before the next timer tick.
 local slot=0
 local warned=-1
 local function refresh(t)
     local current,on,_,nextCore=Loot.clock(t)
+    local landed,landedArea=landPendingDrops(t)
     if current~=slot then
         slot=current
+        -- Clear any unlanded disaster beacons from an older cycle.
+        for idx=#pendingDrops,1,-1 do
+            local entry=pendingDrops[idx]
+            if entry.kind and entry.drop.slot~=current then
+                table.remove(pendingDrops,idx)
+                if entry.beacon and entry.beacon.Parent then entry.beacon:Destroy() end
+            end
+        end
+        local pair=Field.activeWorkshops(current)
+        local shops=Gear.isles[pair[1]][1].." & "..Gear.isles[pair[2]][1]
         disaster=Loot.disaster(current,random)
         if disaster then
             for _,site in ipairs(disaster.sites) do
-                makeDrop(site.drop,Vector3.new(site.x,3,site.z))
+                scheduleDrop(site.drop,Vector3.new(site.x,3,site.z),t,Field.dropLead,true)
             end
+            local ev=Field.events[disaster.kind]
+            net:FireAllClients({effect="dropIncoming",id=pendingSeq,area="Vành đai Lõi (Bắc/Đông/Nam/Tây)",
+                landAt=started+t+Field.dropLead,lead=Field.dropLead,kind=disaster.kind,orbital=false,
+                msg=string.format("Báo trước %ds: %s — 4 kiện tiếp tế sắp rơi quanh vành đai Lõi!",Field.dropLead,ev.name)})
         elseif current>0 and current%2==0 then
             local pod=Loot.supplyDrop(current,random)
-            makeDrop(pod.drop,Vector3.new(pod.x,3,pod.z))
-            all(nil,"Kiện hàng quỹ đạo (100% nguyên bản) đang rơi tại "..pod.drop.area.."!")
+            scheduleDrop(pod.drop,Vector3.new(pod.x,3,pod.z),t,Field.dropLead,false)
         end
         local district=Loot.redDrop(shared,current,random)
-        all(nil,on and ("Lõi mở 5 phút! Đồ đỏ xuất hiện tại "..district..".") or "Đợt rương mới đã xuất hiện.")
+        all(nil,on and ("Lõi mở 5 phút! Đồ đỏ tại "..district.." • Xưởng mở: "..shops..".")
+            or ("Đợt rương mới • Xưởng mở: "..shops.."."))
+    elseif landed>0 then
+        all(nil,landed>1 and "4 kiện tiếp tế đã tiếp đất quanh vành đai Lõi!"
+            or ("Kiện quỹ đạo (100%) đã tiếp đất tại "..(landedArea or "Vành đai Lõi").."!"))
     elseif nextCore-t<=60 and warned~=nextCore then
         warned=nextCore
         all(nil,"Còn 1 phút tới đợt mở lõi.")
@@ -1718,10 +1849,8 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     if op=="drop" then
         if Run:IsStudio() and #Players:GetPlayers()==1 then
             local pod=Loot.supplyDrop(slot,random)
-            local root=alive(plr)
-            local pos=if root then root.Position+root.CFrame.LookVector*14 else Vector3.new(pod.x,3,pod.z)
-            makeDrop(pod.drop,Vector3.new(pos.X,3.5,pos.Z))
-            send(plr,"Kiện hàng quỹ đạo (100% nguyên bản) đang rơi trước mặt bạn!")
+            scheduleDrop(pod.drop,Vector3.new(pod.x,3,pod.z),clock(),Field.dropLead,false)
+            send(plr,string.format("Báo trước %ds: Kiện quỹ đạo (100%%) sắp rơi tại %s!",Field.dropLead,pod.drop.area))
         end
         return
     end
@@ -2492,7 +2621,63 @@ local Field = {
         {name="Mưa thiên thạch", color="FF9960"},
         {name="Bão điện từ", color="80D7FF"},
     },
+    -- Step 2: Fair supply/orbital drops (35s lead warning, 1.5s server-verified hold,
+    -- symmetric plazas around the Core perimeter ring at r = 145 studs).
+    dropLead = 35,
+    dropHold = 1.5,
+    dropHoldTolerance = 0.2,
+    dropRadius = 145,
+    dropRing = {
+        {id="N", name="Vành đai Lõi • Bắc", short="Bắc", angle=0, x=0, z=-145},
+        {id="E", name="Vành đai Lõi • Đông", short="Đông", angle=math.pi/2, x=145, z=0},
+        {id="S", name="Vành đai Lõi • Nam", short="Nam", angle=math.pi, x=0, z=145},
+        {id="W", name="Vành đai Lõi • Tây", short="Tây", angle=3*math.pi/2, x=-145, z=0},
+    },
+    -- Step 3: Four shared contested mid-ring clusters (N/E/S/W) serving all 12 bases A-L,
+    -- plus opposite-pair rotation of 2 active offshore workshops per 5-minute cycle.
+    clusters = {
+        {id="N", name="Cụm Bắc", short="Bắc", angle=0, x=0, z=-233, color="5BE4F8",
+            chests={"Outer_15","Outer_16","Outer_01","Outer_02"}, bases={"L","A","I"}},
+        {id="E", name="Cụm Đông", short="Đông", angle=math.pi/2, x=233, z=0, color="FFC663",
+            chests={"Outer_03","Outer_04","Outer_05","Outer_06"}, bases={"B","C","J"}},
+        {id="S", name="Cụm Nam", short="Nam", angle=math.pi, x=0, z=233, color="FF9EAD",
+            chests={"Outer_07","Outer_08","Outer_09","Outer_10"}, bases={"D","E","K"}},
+        {id="W", name="Cụm Tây", short="Tây", angle=3*math.pi/2, x=-233, z=0, color="4BE1AB",
+            chests={"Outer_11","Outer_12","Outer_13","Outer_14"}, bases={"F","G","H"}},
+    },
 }
+
+local clusterByChest, clusterByBase = {}, {}
+for _, cluster in ipairs(Field.clusters) do
+    for _, key in ipairs(cluster.chests) do clusterByChest[key] = cluster end
+    for _, unit in ipairs(cluster.bases) do clusterByBase[unit] = cluster end
+end
+
+function Field.clusterForChest(key)
+    return clusterByChest[key]
+end
+
+function Field.clusterForBase(unit)
+    return clusterByBase[unit]
+end
+
+function Field.workshopForChest(key)
+    if type(key) ~= "string" then return nil end
+    local index = tonumber(key:match("^Outer_(%d%d)$"))
+    if not index or index <= 16 or index > 32 then return nil end
+    return math.ceil((index - 16) / 2)
+end
+
+function Field.activeWorkshops(slot)
+    local first = (math.max(0, math.floor(slot or 0)) % 4) + 1
+    return {first, first + 4}
+end
+
+function Field.isWorkshopActive(workshopId, slot)
+    if type(workshopId) ~= "number" or workshopId < 1 or workshopId > 8 then return false end
+    local pair = Field.activeWorkshops(slot)
+    return workshopId == pair[1] or workshopId == pair[2]
+end
 
 function Field.inCore(position)
     return position.X^2 + position.Z^2 <= Field.radius^2
@@ -4462,7 +4647,8 @@ function TradeUI.new(parent,ui)
             local pose=CFrame.Angles(0,0,math.rad(tilt))*CFrame.Angles(.1,math.rad(yaw),0)
             model:PivotTo(pose*bounds:ToObjectSpace(model:GetPivot()))
             model.Parent=view
-            local camera=Instance.new("Camera",view)
+            local camera=Instance.new("Camera")
+            camera.Parent=view
             camera.FieldOfView=28
             local half=size/2
             local tan=math.tan(math.rad(camera.FieldOfView/2))
@@ -5271,8 +5457,9 @@ end
 function FlightHUD.nearest(s,visited,chests,position)
     local best,dist
     local kind=if s.cells<2 then "Outer" elseif s.active then "Core" else "Inner"
+    local closed=s.closedWorkshops
     for _,v in ipairs(chests) do
-        if v.kind==kind and v.lid.Parent and not s.claimed[v.key] and not visited[v.key] then
+        if v.kind==kind and v.lid.Parent and not s.claimed[v.key] and not (closed and closed[v.key]) and not visited[v.key] then
             local d=(v.lid.Position-position).Magnitude
             if not dist or d<dist then best,dist=v,d end
         end
@@ -5479,10 +5666,12 @@ local function minimap(self,root,box,label,btn)
             local color=if v.kind=="Core" then T.red elseif v.kind=="Inner" then hex("CB9BFF") else cyan
             if type(tier)=="number" and cfg.colors[tier] then color=hex(cfg.colors[tier]) end
             local status="ready"
-            if s.claimed[id] then status,color="empty",T.slot
+            if s.closedWorkshops and s.closedWorkshops[id] then status,color="closed",hex("45536B")
+            elseif s.claimed[id] then status,color="empty",T.slot
             elseif v.kind~="Outer" and (s.cells<2 or (v.kind=="Core" and not s.active)) then status,color="locked",hex("8B809F")
             elseif self.visited[id] then status,color="visited",hex("E99550") end
-            local dot=mark("Map_"..id,pos,color,if status=="ready" then 6 else 4,0,status)
+            local dotSize=if status=="closed" then 3 elseif status=="ready" then 6 else 4
+            local dot=mark("Map_"..id,pos,color,dotSize,0,status)
             dot:SetAttribute("Tier",tier)
             if key==id and not (target and target.done) then
                 goal=pos
@@ -5490,6 +5679,21 @@ local function minimap(self,root,box,label,btn)
             elseif key=="RedDrop" and s.redArea and v.kind=="Outer" and cfg.areas[math.ceil(tonumber(id:sub(-2))/2)]==s.redArea then
                 goal=if goal then (goal+pos)/2 else pos
                 title="Khu đỏ"
+            end
+        end
+        if s.incomingDrops and #s.incomingDrops>0 then
+            local nearestDrop,nearestDist
+            for _,d in ipairs(s.incomingDrops) do
+                local pos=Vector3.new(d.x,3,d.z)
+                local ev=d.kind and cfg.field and cfg.field.events and cfg.field.events[d.kind]
+                local tone=if ev then hex(ev.color) else cyan
+                mark("Map_Incoming_"..tostring(d.id),pos,tone,9,45,"incoming")
+                local dist=if origin then (pos-origin).Magnitude else 0
+                if not nearestDist or dist<nearestDist then nearestDrop,nearestDist=d,dist end
+            end
+            if nearestDrop and not target and not s.core then
+                goal=Vector3.new(nearestDrop.x,3,nearestDrop.z)
+                title="Drop "..(nearestDrop.siteId or "Lõi")
             end
         end
         if waypoint and target and not target.done then goal,title=waypoint,"Ghim" end
@@ -5908,12 +6112,32 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         end
         progress.Text=if s.core then "PIN" else math.min(2,s.cells).."/2"
         self.tutorial=FlightHUD.tutorialActive(self.tutorial,s)
+        if s.activeWorkshopNames and #s.activeWorkshopNames>=2 then
+            advice.Text="4 cụm Bắc/Đông/Nam/Tây • Xưởng mở: "..s.activeWorkshopNames[1]..", "..s.activeWorkshopNames[2]
+        end
         local event=s.disaster and cfg.field.events[s.disaster]
         local untilReset=(s.reset or now)-now
         local untilCore=(s.coreNext or now+1800)-now
+        local incoming
+        for _,d in ipairs(s.incomingDrops or {}) do
+            if d.landAt and d.landAt>now and (not incoming or d.landAt<incoming.landAt) then
+                incoming=d
+            end
+        end
         alert.Visible=false
         alert.TextColor3=cyan
-        if event then
+        if incoming then
+            local ev=incoming.kind and cfg.field.events[incoming.kind]
+            local count=#(s.incomingDrops or {})
+            if ev and count>1 then
+                alert.Text=ev.name.." • "..count.." kiện Lõi rơi sau "..clock(incoming.landAt-now)
+                alert.TextColor3=hex(ev.color)
+            else
+                alert.Text="Kiện rơi • "..(incoming.area or "Vành đai Lõi").." • "..clock(incoming.landAt-now)
+                alert.TextColor3=if ev then hex(ev.color) else cyan
+            end
+            alert.Visible=true
+        elseif event then
             alert.Text=event.name.."  •  Tiếp tế "..clock(untilReset)
             alert.TextColor3=hex(event.color)
             alert.Visible=true
@@ -7922,6 +8146,36 @@ task.defer(function()
     end
 end)
 
+function View.dropBeacon(beacon)
+    local kind = beacon:GetAttribute("Weather")
+    local ev = kind and Field.events and Field.events[kind]
+    local tone = if ev then Color3.fromHex(ev.color) else Color3.fromHex("5EF0E0")
+    local pillar = neon(beacon.CFrame * CFrame.new(0, 75, 0), v(1.4, 150, 1.4), tone)
+    pillar.Name = "DropPillar"
+    pillar.Transparency = 0.28
+    pillar.Parent = beacon
+    local core = neon(beacon.CFrame * CFrame.new(0, 75, 0), v(0.45, 150, 0.45), white)
+    core.Name = "DropPillarCore"
+    core.Transparency = 0.16
+    core.Parent = beacon
+    local ring = neon(beacon.CFrame * CFrame.new(0, 0.2, 0) * CFrame.Angles(0, 0, math.pi / 2), v(0.24, 11, 11), tone)
+    ring.Name = "DropRing"
+    ring.Shape = Enum.PartType.Cylinder
+    ring.Transparency = 0.35
+    ring.Parent = beacon
+    if View.reduced then return end
+    task.spawn(function()
+        local phase = 0
+        while beacon.Parent and pillar.Parent do
+            phase += 0.35
+            local wave = 0.5 + 0.5 * math.sin(phase)
+            pillar.Transparency = 0.2 + 0.24 * wave
+            ring.Transparency = 0.25 + 0.3 * wave
+            task.wait(0.12)
+        end
+    end)
+end
+
 function View.orbitalDrop(pack)
     local teal = Color3.fromHex("5EF0E0")
     local gold = Color3.fromHex("FFD064")
@@ -8155,7 +8409,8 @@ local function loadWeaponThumbnail(id)
         end
     end
     model.Parent = view
-    local camera = Instance.new("Camera", view)
+    local camera = Instance.new("Camera")
+    camera.Parent = view
     camera.FieldOfView = 28
     local half = size / 2
     local tan = math.tan(math.rad(camera.FieldOfView / 2))
@@ -9838,7 +10093,7 @@ if workspace.DescendantAdded then
         formatRange()
     end)
 end
-local chests,lockers,desks={},{},{}
+local chests,lockers,desks,activeBeacons={},{},{},{}
 local function tag(part,txt,color,range,offset)
     local gui=Instance.new("BillboardGui")
     gui.Name="LocationTag"
@@ -9878,9 +10133,19 @@ local function update()
         target.chest=if used(isle.first) and not target.done then isle.second else isle.first
     end
     flight:mapState(st,cfg,chests,lockers,target,nearest,waypoint)
+    local nowTime=workspace:GetServerTimeNow()
+    for beacon,info in pairs(activeBeacons) do
+        if not beacon.Parent or not info.label.Parent then
+            activeBeacons[beacon]=nil
+        else
+            local left=math.max(0,math.ceil((info.landAt or nowTime)-nowTime))
+            info.label.Text=info.prefix.." • "..left.."s"
+        end
+    end
     for _,v in ipairs(chests) do
         if not v.lid.Parent or not v.prompt.Parent then continue end
-        local ok=not st.claimed[v.key]
+        local closed=st.closedWorkshops and st.closedWorkshops[v.key]==true
+        local ok=not st.claimed[v.key] and not closed
         local off=v.kind=="Core" and not st.active
         local good=true
         if root then
@@ -9892,10 +10157,10 @@ local function update()
             elseif v.kind=="Inner" then good=math.abs(pt.X+5)<14 and pt.Z> -4.9 and pt.Z<7.3 end
         end
         v.prompt.Enabled=ok and good
-        v.prompt.ActionText=off and "Chưa đến giờ" or v.kind~="Outer" and st.cells<2 and "Cần 2 mảnh pin" or "Lục tìm"
+        v.prompt.ActionText=closed and "Xưởng tạm đóng" or off and "Chưa đến giờ" or v.kind~="Outer" and st.cells<2 and "Cần 2 mảnh pin" or "Lục tìm"
         v.lid.Color=(not ok or off) and slot or v.base
         for _,part in ipairs(v.neon) do part.LocalTransparencyModifier=(not ok or off) and .95 or 0 end
-        local shouldOpen=(st.key==v.key) or (not ok)
+        local shouldOpen=(st.key==v.key) or (not ok and not closed)
         if shouldOpen~=v.isOpen then
             v.isOpen=shouldOpen
             local hinge=v.baseCF*CFrame.new(0,-v.lid.Size.Y*.5,-v.lid.Size.Z*.5)
@@ -9930,6 +10195,11 @@ end
 net.OnClientEvent:Connect(function(data)
     if data.effect then
         if data.effect=="robbery" then
+            say(data.msg)
+            return
+        end
+        if data.effect=="dropIncoming" then
+            Feedback.sfx("ping",soundEnabled)
             say(data.msg)
             return
         end
@@ -10116,6 +10386,23 @@ local map=workspace:WaitForChild("LastCore")
 for _,o in ipairs(map:GetDescendants()) do watch(o) end
 map.DescendantAdded:Connect(watch)
 local function dropped(o)
+    if o.Name=="DropBeacon" then
+        local kind=o:GetAttribute("Weather")
+        local ev=kind and cfg.field.events[kind]
+        local area=o:GetAttribute("Area") or "Vành đai Lõi"
+        local landAt=o:GetAttribute("LandAt") or workspace:GetServerTimeNow()
+        local left=math.max(0,math.ceil(landAt-workspace:GetServerTimeNow()))
+        local prefix=(if ev then "SẮP RƠI • " else "KIỆN QUỸ ĐẠO • ")..area
+        local marker=tag(o,prefix.." • "..left.."s",if ev then hex(ev.color) else accent,850,8)
+        marker.Size=UDim2.fromOffset(256,28)
+        local lbl=marker:FindFirstChildOfClass("TextLabel")
+        if lbl then
+            lbl.Size=UDim2.fromScale(1,1)
+            activeBeacons[o]={label=lbl,prefix=prefix,landAt=landAt}
+        end
+        if FieldView.dropBeacon then FieldView.dropBeacon(o) end
+        return
+    end
     if o.Name~="LostPack" then return end
     local kind=o:GetAttribute("Weather")
     if kind then

@@ -54,7 +54,7 @@ local function map()
 end
 
 return function(studio)
-    local sim={time=0,drops={},data={},roofs={}}
+    local sim={time=0,drops={},beacons={},data={},roofs={}}
     local island,lids,stores,markets,ports=map()
     sim.ports=ports
     sim.markets=markets
@@ -71,7 +71,11 @@ return function(studio)
         function obj:IsDescendantOf() return self.Parent~=nil end
         function obj:Destroy() if self.Destroying.dispatch then self.Destroying.dispatch() end  self.Parent=nil end
         function obj:SetAttribute(k,v) self[k]=v end
-        if class=="ProximityPrompt" then obj.Triggered=signal() end
+        if class=="ProximityPrompt" then
+            obj.Triggered=signal()
+            obj.PromptButtonHoldBegan=signal()
+            obj.PromptButtonHoldEnded=signal()
+        end
         return setmetatable(obj,{__newindex=function(self,k,v)
             rawset(self,k,v)
             if k=="Parent" and self.Name=="VaultArchitecture" then
@@ -83,6 +87,7 @@ return function(studio)
             if k=="Parent" and class=="PointLight" then v.lamp=self end
             if k=="Parent" and class=="ProximityPrompt" then v.prompt=self end
             if k=="Parent" and self.Name=="LostPack" then table.insert(sim.drops,self) end
+            if k=="Parent" and self.Name=="DropBeacon" then table.insert(sim.beacons,self) end
             if k=="Position" then rawset(self,"CFrame",rb.CFrame.new(v)) end
         end})
     end
@@ -191,8 +196,23 @@ return function(studio)
     function sim:take(p)
         return self:request(p,"move",{src="loot",dst="bag",i=1,quick=true,key=p.state.key,slot=p.state.slot})
     end
-    function sim:pickup(p,pack)
+    function sim:beginHold(p,pack)
         p.root.Position=pack.Position
+        pack.prompt.PromptButtonHoldBegan.dispatch(p)
+    end
+    function sim:finishHold(p,pack)
+        p.root.Position=pack.Position
+        pack.prompt.PromptButtonHoldEnded.dispatch(p)
+        pack.prompt.Triggered.dispatch(p)
+        return p.state
+    end
+    function sim:pickup(p,pack,holdSeconds)
+        p.root.Position=pack.Position
+        if pack.Orbital or pack.Weather then
+            pack.prompt.PromptButtonHoldBegan.dispatch(p)
+            self:step(self.time+(holdSeconds or self.field.dropHold))
+            pack.prompt.PromptButtonHoldEnded.dispatch(p)
+        end
         pack.prompt.Triggered.dispatch(p)
         return p.state
     end

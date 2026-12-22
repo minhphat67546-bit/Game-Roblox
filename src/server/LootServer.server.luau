@@ -54,6 +54,7 @@ local function atCounter(plr,p,side)
 end
 local lids,dropExpiry={},{}
 local dropSeq=0
+local pendingDrops,pendingSeq={},0
 local function reachable(plr,key)
     local lid=lids[key]
     if dropExpiry[key] and dropExpiry[key]()<=0 then return false end
@@ -85,6 +86,17 @@ local function send(plr,msg,special,inspect)
     s.coreNext=s.coreNext+started
     for _,state in pairs(s.chests) do
         if state.resetAt then state.resetAt+=started end
+    end
+    for _,cluster in ipairs(s.clusters or {}) do
+        if cluster.nextResetAt then cluster.nextResetAt+=started end
+    end
+    if #pendingDrops>0 then
+        s.incomingDrops={}
+        for _,entry in ipairs(pendingDrops) do
+            table.insert(s.incomingDrops,{id=entry.id,area=entry.area,siteId=entry.siteId,
+                x=entry.position.X,z=entry.position.Z,landAt=started+entry.landAt,
+                kind=entry.kind,orbital=entry.orbital})
+        end
     end
     s.home=isHome(plr)
     s.stall=p.stall
@@ -197,11 +209,27 @@ local function makeDrop(drop,position,owner)
     end
     local prompt=Instance.new("ProximityPrompt")
     prompt.Name="Salvage"
-    prompt.HoldDuration=if (orbital or event) then 0.15 else 0.35
+    prompt.HoldDuration=if (orbital or event) then Field.dropHold else 0.35
     prompt.MaxActivationDistance=11
     prompt.RequiresLineOfSight=not (orbital or event)
     prompt.ActionText=if event then "Mở hòm tiếp tế" elseif orbital then "Mở kiện quỹ đạo" else "Nhặt đồ rơi"
     prompt.Parent=bag
+    local holdStarts={}
+    if orbital or event then
+        if prompt.PromptButtonHoldBegan then
+            prompt.PromptButtonHoldBegan:Connect(function(plr)
+                local p=profiles[plr]
+                if not p or p.training or p.dead or p.exiting or not bag.Parent or not near(plr,bag,12) then return end
+                holdStarts[plr]={started=os.clock(),ended=nil}
+            end)
+        end
+        if prompt.PromptButtonHoldEnded then
+            prompt.PromptButtonHoldEnded:Connect(function(plr)
+                local h=holdStarts[plr]
+                if h then h.ended=os.clock() end
+            end)
+        end
+    end
     dropSeq+=1
     local dropKey="Drop_"..dropSeq
     -- Vòng đời đồ rơi dùng đồng hồ thực, độc lập với nút tua thử rương.
@@ -236,6 +264,14 @@ local function makeDrop(drop,position,owner)
             return
         end
         if orbital or event then
+            local h=holdStarts[plr]
+            holdStarts[plr]=nil
+            local nowClock=os.clock()
+            local held=if h and (not h.ended or nowClock-h.ended<=0.25) then (h.ended or nowClock)-h.started else -1
+            if held<Field.dropHold-Field.dropHoldTolerance then
+                send(plr,string.format("Hãy giữ nút mở đủ %.1f giây để mở kiện hàng.",Field.dropHold),"notice")
+                return
+            end
             p.stall=nil
             local ok,msg=Loot.openDrop(p,drop,dropKey,clock())
             if ok then
@@ -259,6 +295,7 @@ local function makeDrop(drop,position,owner)
         send(plr,msg)
     end)
     bag.Destroying:Connect(function()
+        table.clear(holdStarts)
         lids[dropKey]=nil
         dropExpiry[dropKey]=nil
     end)
@@ -268,25 +305,96 @@ local function makeDrop(drop,position,owner)
         if bag.Parent then bag:Destroy() end
     end)
 end
+-- Pre-drop warning beacons give all 12 bases 35s notice before crates land around the Core ring.
+local function scheduleDrop(drop,position,t,lead,silent)
+    local waitTime=math.max(0,lead or Field.dropLead)
+    pendingSeq+=1
+    local id=pendingSeq
+    local landAt=t+waitTime
+    local beacon=Instance.new("Part")
+    beacon.Name="DropBeacon"
+    beacon.Size=Vector3.new(4,1,4)
+    beacon.Anchored=true
+    beacon.CanCollide=false
+    beacon.CanTouch=false
+    beacon.CanQuery=false
+    beacon.Transparency=1
+    beacon.Position=Vector3.new(position.X,1,position.Z)
+    beacon:SetAttribute("DropId",id)
+    beacon:SetAttribute("Area",drop.area or "Vành đai Lõi")
+    beacon:SetAttribute("SiteId",drop.siteId or "")
+    beacon:SetAttribute("LandAt",started+landAt)
+    if drop.kind then beacon:SetAttribute("Weather",drop.kind) end
+    if drop.orbital then beacon:SetAttribute("Orbital",true) end
+    beacon.Parent=packs
+    local entry={id=id,drop=drop,position=position,area=drop.area or "Vành đai Lõi",
+        siteId=drop.siteId,kind=drop.kind,orbital=drop.orbital==true,
+        announcedAt=t,landAt=landAt,beacon=beacon}
+    table.insert(pendingDrops,entry)
+    if not silent then
+        local title=if drop.kind and Field.events[drop.kind] then Field.events[drop.kind].name else "Kiện quỹ đạo (100%)"
+        local msg=string.format("Báo trước %ds: %s sắp rơi tại %s!",math.round(waitTime),title,entry.area)
+        net:FireAllClients({effect="dropIncoming",id=id,area=entry.area,siteId=entry.siteId,
+            position=position,landAt=started+landAt,lead=waitTime,kind=entry.kind,orbital=entry.orbital,msg=msg})
+    end
+    return entry
+end
+local function landPendingDrops(t)
+    local landed,landedArea=0,nil
+    local keep={}
+    for _,entry in ipairs(pendingDrops) do
+        if t>=entry.landAt then
+            if entry.beacon and entry.beacon.Parent then entry.beacon:Destroy() end
+            local expiredEvent=entry.kind and entry.drop.slot~=Loot.clock(t)
+            if not expiredEvent then
+                makeDrop(entry.drop,entry.position)
+                landed+=1
+                landedArea=entry.area
+            end
+        else
+            table.insert(keep,entry)
+        end
+    end
+    pendingDrops=keep
+    return landed,landedArea
+end
 -- Prompts and joins can arrive at a slot boundary before the next timer tick.
 local slot=0
 local warned=-1
 local function refresh(t)
     local current,on,_,nextCore=Loot.clock(t)
+    local landed,landedArea=landPendingDrops(t)
     if current~=slot then
         slot=current
+        -- Clear any unlanded disaster beacons from an older cycle.
+        for idx=#pendingDrops,1,-1 do
+            local entry=pendingDrops[idx]
+            if entry.kind and entry.drop.slot~=current then
+                table.remove(pendingDrops,idx)
+                if entry.beacon and entry.beacon.Parent then entry.beacon:Destroy() end
+            end
+        end
+        local pair=Field.activeWorkshops(current)
+        local shops=Gear.isles[pair[1]][1].." & "..Gear.isles[pair[2]][1]
         disaster=Loot.disaster(current,random)
         if disaster then
             for _,site in ipairs(disaster.sites) do
-                makeDrop(site.drop,Vector3.new(site.x,3,site.z))
+                scheduleDrop(site.drop,Vector3.new(site.x,3,site.z),t,Field.dropLead,true)
             end
+            local ev=Field.events[disaster.kind]
+            net:FireAllClients({effect="dropIncoming",id=pendingSeq,area="Vành đai Lõi (Bắc/Đông/Nam/Tây)",
+                landAt=started+t+Field.dropLead,lead=Field.dropLead,kind=disaster.kind,orbital=false,
+                msg=string.format("Báo trước %ds: %s — 4 kiện tiếp tế sắp rơi quanh vành đai Lõi!",Field.dropLead,ev.name)})
         elseif current>0 and current%2==0 then
             local pod=Loot.supplyDrop(current,random)
-            makeDrop(pod.drop,Vector3.new(pod.x,3,pod.z))
-            all(nil,"Kiện hàng quỹ đạo (100% nguyên bản) đang rơi tại "..pod.drop.area.."!")
+            scheduleDrop(pod.drop,Vector3.new(pod.x,3,pod.z),t,Field.dropLead,false)
         end
         local district=Loot.redDrop(shared,current,random)
-        all(nil,on and ("Lõi mở 5 phút! Đồ đỏ xuất hiện tại "..district..".") or "Đợt rương mới đã xuất hiện.")
+        all(nil,on and ("Lõi mở 5 phút! Đồ đỏ tại "..district.." • Xưởng mở: "..shops..".")
+            or ("Đợt rương mới • Xưởng mở: "..shops.."."))
+    elseif landed>0 then
+        all(nil,landed>1 and "4 kiện tiếp tế đã tiếp đất quanh vành đai Lõi!"
+            or ("Kiện quỹ đạo (100%) đã tiếp đất tại "..(landedArea or "Vành đai Lõi").."!"))
     elseif nextCore-t<=60 and warned~=nextCore then
         warned=nextCore
         all(nil,"Còn 1 phút tới đợt mở lõi.")
@@ -504,10 +612,8 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     if op=="drop" then
         if Run:IsStudio() and #Players:GetPlayers()==1 then
             local pod=Loot.supplyDrop(slot,random)
-            local root=alive(plr)
-            local pos=if root then root.Position+root.CFrame.LookVector*14 else Vector3.new(pod.x,3,pod.z)
-            makeDrop(pod.drop,Vector3.new(pos.X,3.5,pos.Z))
-            send(plr,"Kiện hàng quỹ đạo (100% nguyên bản) đang rơi trước mặt bạn!")
+            scheduleDrop(pod.drop,Vector3.new(pod.x,3,pod.z),clock(),Field.dropLead,false)
+            send(plr,string.format("Báo trước %ds: Kiện quỹ đạo (100%%) sắp rơi tại %s!",Field.dropLead,pod.drop.area))
         end
         return
     end

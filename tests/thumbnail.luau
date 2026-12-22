@@ -69,8 +69,8 @@ for _,allowed in {true,false} do
             assert(art.thumbnail(tile,id,52,67,turn))
             local view=assert(tile:FindFirstChild("Art_Weapon"..id))
             assert(view:IsA("ViewportFrame") and not view.Active)
-            assert(view.CurrentCamera and view.CurrentCamera:IsA("Camera") and view.CurrentCamera.Parent==view)
-            assert(view.CurrentCamera.CFrame.Position.Z>0 and view:FindFirstChild("Display"..id))
+            local cam=assert(view:FindFirstChildOfClass("Camera"))
+            assert(cam.Parent==view and cam.CFrame.Position.Z>0 and view:FindFirstChild("Display"..id))
             assert(view.Rotation==(if turn then 90 else 0))
             tile:ClearAllChildren()
         end

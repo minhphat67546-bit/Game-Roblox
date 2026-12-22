@@ -62,6 +62,11 @@ for run=1,runs do
     for box=1,#load(place.ReplicatedStorage.Gear).labels do
         local t=(box-1)*16+(box>18 and 12 or 0)
         local key=string.format("Outer_%02d",box)
+        if box>16 then
+            local workshop=math.ceil((box-16)/2)
+            local activeSlot=(workshop-1)%4
+            t=activeSlot*300+((box-17)%2)*20+10
+        end
         assert(Loot.open(p,world,key,"Outer",t,math.random))
         local attempt=math.random(1,3)
         if Loot.sortBag and attempt==1 then request("sort",0,t) end

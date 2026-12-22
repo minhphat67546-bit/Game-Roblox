@@ -141,7 +141,8 @@ function TradeUI.new(parent,ui)
             local pose=CFrame.Angles(0,0,math.rad(tilt))*CFrame.Angles(.1,math.rad(yaw),0)
             model:PivotTo(pose*bounds:ToObjectSpace(model:GetPivot()))
             model.Parent=view
-            local camera=Instance.new("Camera",view)
+            local camera=Instance.new("Camera")
+            camera.Parent=view
             camera.FieldOfView=28
             local half=size/2
             local tan=math.tan(math.rad(camera.FieldOfView/2))
