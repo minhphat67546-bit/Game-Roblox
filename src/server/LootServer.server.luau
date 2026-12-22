@@ -574,16 +574,22 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
             -- A shared array shrinks on pickup. Invalidate every stale selection
             -- before a second player can take the item now at the same index.
             local empty=#box.items==0
+            local notified={[plr]=true}
             for other,viewer in pairs(profiles) do
                 if viewer.search~=box then continue end
                 if empty then Loot.close(viewer) elseif other~=plr then viewer.seq+=1 end
                 if other~=plr then
+                    notified[other]=true
                     send(other,empty and "Rương đã hết." or "Rương vừa thay đổi.",empty and "end" or "search")
                 end
             end
             local bag=lids[box.key]
             if empty and box.isDrop and bag and bag.Parent then bag:Destroy() end
-            if box.kind=="Outer" then all(plr) end
+            if box.kind=="Outer" then
+                for other in pairs(profiles) do
+                    if not notified[other] then send(other) end
+                end
+            end
         end
         if lootItem then robbery("rare",plr,alive(plr).Position,{lootItem}) end
     end

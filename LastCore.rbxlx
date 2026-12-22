@@ -601,7 +601,7 @@ function M.progress(p,t)
     local k=0
     for order=1,b.total do
         -- A competing viewer may already have removed this rectangle.
-        if b.isDrop and b.claimed[order] then
+        if (b.isDrop and b.claimed[order]) or (b.taken and b.taken[order]) then
             a.spent=math.max(a.spent,b.ends[order])
         elseif a.spent<b.ends[order] then
             break
@@ -722,7 +722,11 @@ local function transfer(p,cmd,home,t)
     end
     table.remove(arr,cmd.i)
     if b then
-        if b.isDrop then b.claimed[it.order]=true end
+        if b.isDrop then b.claimed[it.order]=true
+        elseif b.kind=="Outer" then
+            b.taken=b.taken or {}
+            b.taken[it.order]=true
+        end
         b.revision=(b.revision or 0)+1
         p.searchRevision=b.revision
         if b.kind=="Outer" and not b.red and #b.items==0 then b.resetAt=t+M.outerRespawn end
@@ -1784,16 +1788,22 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
             -- A shared array shrinks on pickup. Invalidate every stale selection
             -- before a second player can take the item now at the same index.
             local empty=#box.items==0
+            local notified={[plr]=true}
             for other,viewer in pairs(profiles) do
                 if viewer.search~=box then continue end
                 if empty then Loot.close(viewer) elseif other~=plr then viewer.seq+=1 end
                 if other~=plr then
+                    notified[other]=true
                     send(other,empty and "Rương đã hết." or "Rương vừa thay đổi.",empty and "end" or "search")
                 end
             end
             local bag=lids[box.key]
             if empty and box.isDrop and bag and bag.Parent then bag:Destroy() end
-            if box.kind=="Outer" then all(plr) end
+            if box.kind=="Outer" then
+                for other in pairs(profiles) do
+                    if not notified[other] then send(other) end
+                end
+            end
         end
         if lootItem then robbery("rare",plr,alive(plr).Position,{lootItem}) end
     end

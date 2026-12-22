@@ -80,3 +80,79 @@ local beforeStolen = countAlerts("stolen")
 dropPart.prompt.Triggered.dispatch(p1)
 assert(countAlerts("stolen") == beforeStolen + 1)
 print("PASS: robbery alerts for jostle and stolen pickup")
+
+-- 7. Two-player Outer contention with staggered arrival and mid-scan pickup:
+-- removing order 1 or 2 must skip the missing slot for the second viewer instead
+-- of leaving s.scan=nil and stalling the HUD on a blank chest.
+sim:step(500)
+local p3 = sim:join(3)
+local o1 = sim:open(p1, "Outer_02")
+assert(o1.event == "search" and o1.key == "Outer_02" and o1.total == 3)
+sim:step(525)
+local o1Ready = sim:request(p1, "sync")
+assert(#o1Ready.loot == 3)
+local p1CellsBefore = o1Ready.cells
+local take1 = sim:take(p1)
+assert(take1.cells == p1CellsBefore + 1 and #take1.loot == 2 and take1.loot[1].order == 2)
+
+sim:step(526)
+local o2 = sim:open(p2, "Outer_02")
+assert(o2.event == "search" and o2.key == "Outer_02" and o2.total == 3)
+assert(o2.found == 1, "late viewer must skip already-taken order 1")
+assert(#o2.loot == 0 and #o2.shapes == 2 and o2.shapes[1].order == 2)
+assert(o2.scan ~= nil and o2.scan.glass == false, "late viewer must keep active scan for order 2")
+
+sim:step(526 + sim.gear.lead + 0.05)
+assert(p2.state.found == 1 and p2.state.scan ~= nil and p2.state.scan.glass == true)
+
+sim:step(526.7)
+local p2SeqBeforeTake2 = p2.state.seq
+local take2 = sim:take(p1)
+assert(take2.cells == p1CellsBefore + 1, "second pickup from same outer chest must not award another cell")
+assert(#take2.loot == 1 and take2.loot[1].order == 3)
+assert(p2.state.event == "search" and p2.state.msg == "Rương vừa thay đổi.")
+assert(p2.state.seq > p2SeqBeforeTake2)
+assert(p2.state.found == 2, "mid-scan viewer must skip newly-taken order 2")
+assert(#p2.state.loot == 0 and #p2.state.shapes == 1 and p2.state.shapes[1].order == 3)
+assert(p2.state.scan ~= nil and p2.state.scan.glass == false)
+
+-- 8. Last-item contention: p2 finishes scanning order 3 and empties Outer_02 while p1 watches.
+-- Both viewers and non-viewer p3 receive consistent depletion state; p1 gets clean "end" without duplicate clobber.
+sim:step(540)
+assert(p2.state.found == 3 and #p2.state.loot == 1 and p2.state.loot[1].order == 3 and p2.state.scan == nil)
+local p2CellsBefore = p2.state.cells
+local p1PreEmptySeq = p1.state.seq
+local p1BagBefore = #p1.state.bag
+local outer2Slot = p1.state.slot
+local takeLast = sim:take(p2)
+assert(takeLast.cells == p2CellsBefore + 1, "second player must also earn 1 cell from shared outer chest")
+assert(takeLast.key == nil and takeLast.chests.Outer_02.depleted)
+assert(p1.state.event == "end" and p1.state.msg == "Rương đã hết.")
+assert(p1.state.key == nil and p1.state.chests.Outer_02.depleted and p1.state.claimed.Outer_02)
+assert(p3.state.chests.Outer_02.depleted and p3.state.claimed.Outer_02)
+
+sim:step(540.1)
+sim:request(p1, "move", {src="loot", dst="bag", i=1, quick=true, key="Outer_02", slot=outer2Slot}, p1PreEmptySeq)
+assert(#p1.state.bag == p1BagBefore, "stale seq move after depletion must not duplicate item")
+sim:step(540.2)
+sim:request(p1, "move", {src="loot", dst="bag", i=1, quick=true, key="Outer_02", slot=outer2Slot})
+assert(#p1.state.bag == p1BagBefore, "post-depletion move must not duplicate item")
+local reopenEmpty = sim:open(p1, "Outer_02")
+assert(reopenEmpty.event == "notice" and reopenEmpty.msg and reopenEmpty.msg:find("Rương trống") and reopenEmpty.key == nil)
+
+-- 9. Direct Loot.manage searchRevision guard when seq still matches before view refresh.
+local directWorld = {}
+local a, b = sim.loot.new(), sim.loot.new()
+a.uid, b.uid = 101, 102
+assert(sim.loot.open(a, directWorld, "Outer_03", "Outer", 10, function(lo) return lo end))
+assert(sim.loot.open(b, directWorld, "Outer_03", "Outer", 10, function(lo) return lo end))
+local slot3 = a.search.slot
+local okA = sim.loot.manage(a, "move", {src="loot", dst="bag", i=1, quick=true, key="Outer_03", slot=slot3}, false, a.seq, 35)
+assert(okA and #a.bag == 1)
+local okB, errB = sim.loot.manage(b, "move", {src="loot", dst="bag", i=1, quick=true, key="Outer_03", slot=slot3}, false, b.seq, 35)
+assert(not okB and errB == "Rương vừa thay đổi, hãy chọn lại." and #b.bag == 0 and #directWorld.Outer_03.items == 2)
+local viewB = sim.loot.view(b, directWorld, 35)
+assert(#viewB.loot == 2 and viewB.loot[1].order == 2)
+local okB2 = sim.loot.manage(b, "move", {src="loot", dst="bag", i=1, quick=true, key="Outer_03", slot=slot3}, false, b.seq, 35)
+assert(okB2 and #b.bag == 1 and b.bag[1].order == 2)
+print("PASS: staggered outer contention, mid-scan skip, clean viewer close, per-player cell award and searchRevision guard")
