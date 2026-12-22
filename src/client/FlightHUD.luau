@@ -26,10 +26,21 @@ local function clock(t)
     return string.format("%02d:%02d",math.floor(t/60),t%60)
 end
 
+local function empty(s,key)
+    local state=key and key:match("^Outer_") and s.chests and s.chests[key]
+    if state then return state.depleted==true end
+    return s.claimed and s.claimed[key]
+end
+
 -- A partly looted chest stays open for more items, but only the first pickup
 -- earns a cell. Forget visited chests when the server renews the loot.
 function FlightHUD.record(visited,old,s)
     if not old or old.reset~=s.reset then table.clear(visited) end
+    if old and old.chests and s.chests then
+        for key,state in pairs(s.chests) do
+            if key:match("^Outer_") and state.depleted==false and empty(old,key) then visited[key]=nil end
+        end
+    end
     if old and s.cells>old.cells and s.event=="moved" then
         local key=s.key or old.key
         if key and key:match("^Outer_") then visited[key]=true end
@@ -40,7 +51,7 @@ function FlightHUD.nearest(s,visited,chests,position)
     local best,dist
     local kind=if s.cells<2 then "Outer" elseif s.active then "Core" else "Inner"
     for _,v in ipairs(chests) do
-        if v.kind==kind and v.lid.Parent and not s.claimed[v.key] and not visited[v.key] then
+        if v.kind==kind and v.lid.Parent and not s.claimed[v.key] and not empty(s,v.key) and not visited[v.key] then
             local d=(v.baseCF.Position-position).Magnitude
             if not dist or d<dist then best,dist=v,d end
         end
@@ -66,6 +77,119 @@ function FlightHUD.tutorialActive(current,s)
         and (s.baseLv or 1)==1 and (s.cash or 0)==0
 end
 
+-- A separate, non-interactive layer survives inventory redraws. Keep only
+-- public event fields. The server assigns increasing ids for this session.
+local headlines={jostle="Va chạm",rare="Nhặt đồ hiếm",stolen="Cướp đồ",loss="Rơi đồ"}
+local function robberyFeed(self,ui,box,label,showPing,purse,risk)
+    local card=rim(box(ui,0,0,264,38,ink,9))
+    card.Name="RobberyBanner"
+    card.Visible=false
+    card.Active=false
+    card.ZIndex=49
+    local stripe=box(card,4,5,3,28,T.red,2)
+    local function line(name,y,color)
+        local t=label(card,name,"",12,y,244,17,14,color,true)
+        t.TextScaled=true
+        t.TextWrapped=false
+        Instance.new("UITextSizeConstraint",t).MaxTextSize=14
+        return t
+    end
+    local header=line("RobberyArea",2,T.red)
+    local item=line("RobberyItem",19,T.white)
+    local brief=line("RobberySummary",0,T.gold)
+    brief.Position=UDim2.fromOffset(5,0)
+    local queue,lastId={},-1
+    local current,shownAt,fieldVisible
+    local w,available,pad,compact=320,320,8,true
+    local offset=Vector2.zero
+    local function layout()
+        fieldVisible=self.root.Visible
+        local replace=current~=nil and compact and fieldVisible
+        purse.Visible=not replace
+        risk.Visible=not replace
+        header.Visible=fieldVisible
+        item.Visible=fieldVisible
+        stripe.Visible=fieldVisible
+        brief.Visible=not fieldVisible
+        local x,y,width
+        if not fieldVisible then
+            -- The inventory, Index and trade headers have different controls.
+            -- Share only the thin top margin, including after rotation.
+            width=math.min(376,w-12)
+            x,y=(w-width)/2,0
+        elseif compact then
+            x,y,width=pad,27,math.min(385,available-2*pad)
+        else
+            x,y,width=296,76,math.min(304,available-312)
+        end
+        width=math.max(1,math.floor(width))
+        card.Position=UDim2.fromOffset(offset.X+math.floor(x),offset.Y+y)
+        card.Size=UDim2.fromOffset(width,if fieldVisible then 38 else 14)
+        brief.Size=UDim2.fromOffset(math.max(1,width-10),14)
+        header.Size=UDim2.fromOffset(math.max(1,width-20),17)
+        item.Size=header.Size
+    end
+    local function resize(sz,inset,hudWidth,margin,tight)
+        w,available,pad,compact,offset=sz.X,hudWidth,margin,tight,inset
+        layout()
+    end
+    local function step(now,changed)
+        -- Share a burst's remaining lifetime. Never reset a packet's TTL.
+        local nextUp
+        for i=#queue,1,-1 do
+            local event=queue[i]
+            if event.expires<=now then
+                table.remove(queue,i)
+                changed=true
+            elseif not event.shown then
+                nextUp=event
+            end
+        end
+        if current and current.expires<=now then current=nil end
+        local dwell=if #queue>=3 then 1.6 else 2.5
+        if nextUp and (not current or now-shownAt>=dwell) then
+            current=nextUp
+            current.shown=true
+            shownAt=now
+            changed=true
+        end
+        if changed then
+            if current then
+                header.Text=current.heading
+                item.Text=current.item
+                brief.Text=current.heading.."  •  "..current.item
+                header.TextColor3=current.color
+                stripe.BackgroundColor3=current.color
+            end
+            card.Visible=current~=nil
+            showPing(current,queue)
+            layout()
+        elseif fieldVisible~=self.root.Visible then layout() end
+    end
+    function self:robbery(data)
+        if type(data)~="table" then return end
+        local title=headlines[data.kind]
+        if data.effect~="robbery" or not title or type(data.id)~="number" or data.id<=lastId then return end
+        if type(data.at)~="number" or type(data.duration)~="number" then return end
+        lastId=data.id
+        local now=workspace:GetServerTimeNow()
+        local expires=data.at+data.duration
+        step(now)
+        if not (expires>now) then return end
+        if #queue==3 then table.remove(queue,if queue[1]==current then 2 else 1) end
+        table.insert(queue,{
+            heading=title.."  •  "..(data.area or "Ark City"),
+            item=data.item or "", color=if data.kind=="rare" then T.gold else T.red,
+            position=if typeof(data.position)=="Vector3" then data.position else nil,
+            expires=expires,
+        })
+        step(now,true)
+    end
+    return resize,function()
+        if #queue>0 then step(workspace:GetServerTimeNow()) end
+    end
+end
+
 -- North is -Z. Tap to switch between the whole island and a local view.
 -- Markers use world geometry and public state only, never the scan contents.
 local function minimap(self,root,box,label,btn)
@@ -77,6 +201,7 @@ local function minimap(self,root,box,label,btn)
     end),14)
     map.Name="Minimap"
     local scale=Instance.new("UIScale",map)
+    scale.Scale=1
     rim(map,hex("39718A"))
     local field=box(map,4,4,152,132,hex("10263B"),9)
     -- The rings and ticks are range references, never guessed streets.
@@ -95,13 +220,41 @@ local function minimap(self,root,box,label,btn)
     local readout=label(map,"MapDistance","",4,136,152,23,16,T.gold,true)
     readout.TextScaled=true
     Instance.new("UITextSizeConstraint",readout).MaxTextSize=16
+    -- Reserve a second line inside the same map footprint only while needed.
+    local fieldScale=Instance.new("UIScale",field)
+    fieldScale.Scale=1
+    local timer=label(map,"ChestReset","",1,136,158,23,15,T.accent,true)
+    timer.Visible=false
+    timer.TextScaled=true
+    timer.TextWrapped=false
+    Instance.new("UITextSizeConstraint",timer).MaxTextSize=19
     local function point(name,size,color)
         local f=box(field,0,0,size,size,color,2)
         f.AnchorPoint=Vector2.new(.5,.5)
         f.Name=name
         return f
     end
-    local markers={}
+    local signal=point("RobberyPing",16,nil)
+    signal.Visible=false
+    local pingEdge=Instance.new("UIStroke",signal)
+    pingEdge.Thickness=2
+    local otherPings={}
+    for i=1,2 do
+        local dot=point("RobberyEcho"..i,9,T.red)
+        dot.Visible=false
+        dot.ZIndex=2
+        otherPings[i]={dot=dot}
+    end
+    signal.ZIndex=3
+    local marker=label(signal,"AlertMark","!",0,0,16,16,15,T.red,true)
+    local cooldown=point("ResetMarker",10,nil)
+    cooldown.Visible=false
+    cooldown.ZIndex=2
+    local outline=Instance.new("UIStroke",cooldown)
+    outline.Color=T.accent
+    outline.Thickness=1
+    local eventPosition,selected,pinned
+    local markers,deadlines={},{}
     local focus=point("MapPin",13,nil)
     local edge=Instance.new("UIStroke",focus)
     edge.Color=T.gold
@@ -125,6 +278,58 @@ local function minimap(self,root,box,label,btn)
         f.Visible=clamp or div==1
         if f.Visible then f.Position=UDim2.fromOffset(76+x/div,66+z/div) end
     end
+    local function positionPings()
+        place(signal,eventPosition,true)
+        for _,entry in ipairs(otherPings) do place(entry.dot,entry.pos,true) end
+    end
+    local function showPing(event,queue)
+        eventPosition=event and event.position
+        if event then
+            pingEdge.Color=event.color
+            marker.TextColor3=event.color
+        end
+        local i=0
+        for _,entry in ipairs(otherPings) do entry.pos=nil end
+        for _,other in ipairs(queue) do
+            if other~=event then
+                i+=1
+                otherPings[i].pos=other.position
+                otherPings[i].dot.BackgroundColor3=other.color
+            end
+        end
+        positionPings()
+    end
+    local function refreshTimer(force)
+        if not selected then return end
+        local seconds=math.max(0,math.ceil(selected.deadline-workspace:GetServerTimeNow()))
+        if not force and seconds==selected.seconds then return end
+        selected.seconds=seconds
+        if scale.Scale<.85 then
+            timer.Text=if seconds>0 then "Trống • "..clock(seconds) else "Trống • Chờ"
+        else
+            timer.Text=if seconds>0 then "Trống • Hồi sau "..clock(seconds) else "Trống • Chờ cập nhật"
+        end
+    end
+    local function selectTimer()
+        local best,distance
+        for _,entry in pairs(markers) do
+            if origin and entry.deadline and (entry.dot.Visible or entry==pinned) then
+                local d=(entry.pos-origin).Magnitude
+                if entry==pinned then best=entry break end
+                if not distance or d<distance then best,distance=entry,d end
+            end
+        end
+        if selected~=best then
+            selected=best
+            if best then best.seconds=nil end
+            timer.Visible=best~=nil
+            fieldScale.Scale=if best then .84 else 1
+            field.Position=if best then UDim2.fromOffset(16,4) else UDim2.fromOffset(4,4)
+            readout.Position=UDim2.fromOffset(4,if best then 113 else 136)
+        end
+        place(cooldown,best and best.pos,true)
+        refreshTimer()
+    end
     local function updateFocus()
         local dest=ping or goal
         place(focus,dest,true)
@@ -135,6 +340,8 @@ local function minimap(self,root,box,label,btn)
     redraw=function()
         for _,entry in pairs(markers) do place(entry.dot,entry.pos,false) end
         place(player,origin,true)
+        positionPings()
+        selectTimer()
         updateFocus()
     end
     function self:mapPlayer(rp,camera,manual)
@@ -150,6 +357,21 @@ local function minimap(self,root,box,label,btn)
         end
     end
     function self:mapState(s,cfg,chests,lockers,target,nearest)
+        -- Anchor fallback seconds independently of streamed models. Repeated
+        -- map updates and wave resets must not extend a depleted chest's wait.
+        if s.chests then
+            for id in pairs(deadlines) do
+                if not s.chests[id] then deadlines[id]=nil end
+            end
+            for id,state in pairs(s.chests) do
+                if not id:match("^Outer_") or not state.depleted then deadlines[id]=nil
+                elseif type(state.resetAt)=="number" then deadlines[id]=state.resetAt
+                elseif not deadlines[id] and type(state.remainingSeconds)=="number" then
+                    deadlines[id]=workspace:GetServerTimeNow()+state.remainingSeconds
+                end
+            end
+        else table.clear(deadlines) end
+        pinned=nil
         local seen={}
         local redDistance=math.huge
         local key=target and target.chest or nearest and nearest.key
@@ -189,11 +411,15 @@ local function minimap(self,root,box,label,btn)
             local color=if v.kind=="Core" then T.red elseif v.kind=="Inner" then hex("CB9BFF") else cyan
             if type(tier)=="number" and cfg.colors[tier] then color=hex(cfg.colors[tier]) end
             local status="ready"
-            if s.claimed[id] then status,color="empty",T.slot
+            if empty(s,id) then status,color="empty",T.slot
             elseif v.kind~="Outer" and (s.cells<2 or (v.kind=="Core" and not s.active)) then status,color="locked",hex("8B809F")
             elseif self.visited[id] then status,color="visited",hex("E99550") end
             local dot=mark("Map_"..id,pos,color,if status=="ready" then 6 else 4,0,status)
             dot:SetAttribute("Tier",tier)
+            local entry=markers["Map_"..id]
+            if target and target.chest==id then pinned=entry end
+            local state=v.kind=="Outer" and s.chests and s.chests[id]
+            entry.deadline=if state and state.depleted then deadlines[id] else nil
             if key==id and not (target and target.done) then
                 goal=pos
                 title=if target then "Ghim" elseif v.kind=="Core" then "Lõi" elseif v.kind=="Inner" then "Máy" else "Rương"
@@ -213,7 +439,7 @@ local function minimap(self,root,box,label,btn)
         end
         redraw()
     end
-    return map,scale
+    return map,scale,showPing,refreshTimer
 end
 
 function FlightHUD.new(ui,el,text,btn,callbacks)
@@ -296,7 +522,8 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     end
     edge(bagText)
 
-    local map,mapScale=minimap(self,root,box,label,btn)
+    local map,mapScale,showPing,refreshTimer=minimap(self,root,box,label,btn)
+    local sizeFeed,tickFeed=robberyFeed(self,ui,box,label,showPing,purse,risk)
     local progress=label(purse,"Cells","",150,23,50,17,12,T.gold,true)
     home.Size=UDim2.fromOffset(50,19)
     home.Position=UDim2.fromOffset(150,3)
@@ -472,6 +699,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local compact=flat or hudWidth<564
         local pad=if compact then 8 else 16
         local f=if compact then .82 else 1
+        sizeFeed(sz,inset,hudWidth,pad,compact)
         local walletW=206*f
         local stacked=compact
         local sideBySide=flat
@@ -489,6 +717,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         bookScale.Scale=scale
         local size=if flat then math.clamp(h-174,86,120) elseif touch then math.clamp(h*.23,96,152) else math.clamp(h*.23,108,174)
         mapScale.Scale=size/160
+        refreshTimer(true)
         local row=if flat then 68 elseif compact then 118 else math.clamp(h*.32,150,260)
         local mapY=if flat then (if touch then math.max(68,h-size-150) else h-size-60) elseif touch then math.max(row+60*scale+6,h-size-174) elseif w<750 then h-size-140 else h-size-12
         if flat then
@@ -644,7 +873,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             alert.Text=if s.active then "Lõi đang mở  •  "..clock(untilReset) else "Lõi mở sau  "..clock(untilCore)
             alert.Visible=true
         elseif untilReset>0 and untilReset<=30 then
-            alert.Text="Rương có đồ mới sau  "..clock(untilReset)
+            alert.Text=(if s.chests then "Đổi đợt sau  " else "Rương có đồ mới sau  ")..clock(untilReset)
             alert.Visible=true
         end
         guide.Visible=self.tutorial and luna and not alert.Visible
@@ -687,6 +916,8 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         end
     end
     function self:updateMovement(mov,dt)
+        tickFeed()
+        refreshTimer()
         if hitTimer>0 then
             hitTimer=math.max(0,hitTimer-(dt or 0.016))
             local fade=1-(hitTimer/0.19)

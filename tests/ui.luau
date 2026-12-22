@@ -403,10 +403,55 @@ assert(math.abs(find(screen,"MapPlayer").Rotation)<.1)
 env.workspace.CurrentCamera.CFrame=r.CFrame.Angles(0,math.pi,0)
 services.RunService.RenderStepped.fire(.016)
 assert(math.abs(math.abs(find(screen,"MapPlayer").Rotation)-180)<.1)
-click("Minimap")
+local mapClicks=clickCount
+click("Minimap",E.UserInputType.MouseButton1)
+assert(clickCount==mapClicks+1)
 assert(not find(screen,"Map_Core_01") and find(screen,"Map_Outer_01"))
-click("Minimap")
+click("Minimap",E.UserInputType.Touch)
+assert(clickCount==mapClicks+2)
 assert(find(screen,"Map_Core_01"))
+do
+    local map=assert(find(screen,"Minimap"))
+    assert(map.Active and map.Activated.count()==1)
+    local snap=table.clone(first)
+    snap.chests={Outer_01={depleted=true},Inner_01={depleted=true,resetAt=now+150}}
+    notify(snap)
+    assert(not find(map,"ChestReset") and not find(map,"ResetMarker"),"missing Outer deadline")
+    snap.chests.Outer_01.remainingSeconds=12
+    notify(snap)
+    assert(line("ChestReset")=="Trống • Hồi sau 00:12")
+    local marker=assert(find(map,"ResetMarker"))
+    assert(marker.Position==find(map,"Map_Outer_01").Position)
+    now+=5
+    snap.reset+=300
+    notify(snap)
+    assert(line("ChestReset")=="Trống • Hồi sau 00:07","snapshot restarted countdown")
+    snap.chests.Outer_01.resetAt=now+2
+    notify(snap)
+    assert(line("ChestReset")=="Trống • Hồi sau 00:02","absolute deadline takes precedence")
+    notify({effect="robbery",kind="stolen",id=1,area="Bệnh viện",item="Đồng",
+        position=two.Position,at=now,duration=5,msg="PRIVATE"})
+    assert(line("RobberyArea")=="Cướp đồ  •  Bệnh viện" and line("RobberyItem")=="Đồng")
+    assert(not find(screen,"PRIVATE") and find(map,"RobberyPing"))
+    for _,name in {"RobberyBanner","RobberyPing","ResetMarker","ChestReset"} do
+        local obj=assert(find(screen,name))
+        assert(not obj:IsA("GuiButton") and obj.Activated.count()==0)
+    end
+    now+=2
+    services.RunService.RenderStepped.fire(.016)
+    assert(line("ChestReset")=="Trống • Chờ cập nhật" and marker.Visible)
+    local refill=table.clone(snap)
+    refill.chests={Outer_01={depleted=false}}
+    notify(refill)
+    assert(not find(map,"ChestReset") and not marker.Visible)
+    now+=3
+    services.RunService.RenderStepped.fire(.016)
+    assert(not find(screen,"RobberyBanner") and not find(map,"RobberyPing"))
+    assert(clickCount==mapClicks+2,"passive alerts emitted a click")
+    now=0
+    notify(first)
+    print("PASS: server deadlines, wave change, refill, expiry, silent alerts and one click per map toggle")
+end
 for _,size in {{390,786},{750,344},{480,262},{444,262},{320,444},{568,320},{1024,768}} do
     setTouch(size[1]<900)
     screen.AbsoluteSize=r.Vector2.new(size[1],size[2])

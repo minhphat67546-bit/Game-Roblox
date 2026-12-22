@@ -74,6 +74,7 @@ local soundEnabled=true
 local bindClick=Feedback.bindButtons(ui,script.Parent,function() return soundEnabled end)
 local function btn(p,t,x,y,w,h,bg,c,cb)
     local b=el(p,x,y,w,h,bg,"TextButton")
+    b.Active=true -- Only action buttons opt into activation and the shared click binder.
     b.Text=t b.Font=Enum.Font.GothamBold b.TextSize=14 b.TextColor3=c
     bindClick(b,cb)
     return b
@@ -1460,7 +1461,7 @@ end
 net.OnClientEvent:Connect(function(data)
     if data.effect then
         if data.effect=="robbery" then
-            say(data.msg)
+            flight:robbery(data)
             return
         end
         if data.effect=="boost" then
