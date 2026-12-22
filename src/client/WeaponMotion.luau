@@ -2,6 +2,14 @@
 -- Only upper-body joints are owned. The character is the lifetime of a track.
 local clips=require(script.Parent:WaitForChild("WeaponFrames"))
 local channels={waist=2,neck=3,rShoulder=4,rElbow=5,rWrist=6,lShoulder=10,lElbow=11,lWrist=12}
+-- Visual markers only. Light1's 7/10/13 ticks at 30 Hz surround its own
+-- contact by 100 ms on each side. Anchor those offsets to the local clip.
+local function trailVisible(t,frame)
+    if t.clip.id~="SW01" then return false end
+    if not t.rig.r15 then return frame>=9 and frame<9+.24*60 end
+    local relative=(frame-t.clip.contact)/60
+    return relative>=-3/30 and relative<3/30
+end
 local Motion={}
 function Motion.new(clock)
     local active={}
@@ -68,7 +76,7 @@ function Motion.new(clock)
                 t.output[j]=j.Transform
             end
             if not t.prop then t.prop=t.art.beginClip(char,t.weapon,t.clip.grip) end
-            if t.prop then t.prop:step(f,w) end
+            if t.prop then t.prop:step(f,w,trailVisible(t,f)) end
         end
     end
     return player

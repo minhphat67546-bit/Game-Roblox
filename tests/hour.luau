@@ -1,8 +1,7 @@
--- Boot the packaged server with a simulated solo Studio player and clock.
+-- Boot the gameplay server with a simulated solo Studio player and clock.
 local rb=require("@lune/roblox")
 local luau=require("@lune/luau")
-local fs=require("@lune/fs")
-local place=rb.deserializePlace(fs.readFile("LastCore.rbxlx"))
+local place=require("./gameplayPlace")
 local function signal()
     return {Connect=function(self,cb)self.dispatch=cb end}
 end

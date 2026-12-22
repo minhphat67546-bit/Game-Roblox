@@ -315,39 +315,25 @@ function Art.reduceMotion(on)
     reduced=on
 end
 
--- Combat feedback animates the hand weld and never reparents it to the torso.
+-- The same sample drives the arm, grip and trail. A delayed stop from an
+-- earlier swing must never switch off a later swing on the same grip.
 local function slashTrail(model,grip)
-    if not reduced then
-        local trail=grip:FindFirstChild("Slash")
-        if not trail then
-            local base,tip=Instance.new("Attachment",grip),Instance.new("Attachment",grip)
-            base.Position=Vector3.new(0,.8,0)
-            tip.Position=Vector3.new(0,grip.CFrame:PointToObjectSpace(model.Point.Position).Y,0)
-            trail=Instance.new("Trail")
-            trail.Name="Slash"
-            trail.Attachment0,trail.Attachment1=base,tip
-            trail.Lifetime=.14
-            trail.Color=ColorSequence.new(model.Point.Color)
-            trail.Transparency=NumberSequence.new(.37,1)
-            trail.LightEmission=.8
-            trail.Parent=grip
-        end
-        trail.Enabled=true
-        task.delay(.24,function() if trail.Parent then trail.Enabled=false end end)
-    end
-end
-
-function Art.swing(uid,weapon)
-    if weapon<=0 then return end
-    local owner=players:GetPlayerByUserId(uid)
-    local char=owner and owner.Character
-    local model=char and char:FindFirstChild("HeldRelic")
-    local joint=model and model:FindFirstChild("Swing")
-    if not joint or model:GetAttribute("EquippedWeapon")~=weapon then return end
-    if weapon==1 and model:FindFirstChild("Point") then slashTrail(model,joint.Part1) end
-    local turn=if weapon==4 then CFrame.Angles(-.5,.85,0) elseif weapon==1 then CFrame.Angles(-.65,.9,0) else CFrame.Angles(-.32,0,0)
-    local info=TweenInfo.new(.14,Enum.EasingStyle.Quad,Enum.EasingDirection.Out,0,true)
-    game:GetService("TweenService"):Create(joint,info,{C0=joint.C0*turn}):Play()
+    local trail=grip:FindFirstChild("Slash")
+    if trail then return trail end
+    local point=model:FindFirstChild("Point")
+    if not point then return end
+    local base,tip=Instance.new("Attachment",grip),Instance.new("Attachment",grip)
+    base.Position=Vector3.new(0,.8,0)
+    tip.Position=Vector3.new(0,grip.CFrame:PointToObjectSpace(point.Position).Y,0)
+    trail=Instance.new("Trail")
+    trail.Name="Slash"
+    trail.Attachment0,trail.Attachment1=base,tip
+    trail.Lifetime=.14
+    trail.Color=ColorSequence.new(point.Color)
+    trail.Transparency=NumberSequence.new(.37,1)
+    trail.LightEmission=.8
+    trail.Parent=grip
+    return trail
 end
 
 local function nock(model,grip,left)
@@ -393,19 +379,23 @@ function Art.beginClip(char,weapon,offset)
     local joint=model and model:FindFirstChild("Swing")
     if not joint or model:GetAttribute("EquippedWeapon")~=weapon then return end
     local hand,grip,rest=joint.Part0,joint.Part1,joint.C0
+    if not hand or not grip or hand.Parent~=char or grip.Parent~=model then return end
     -- BW01 has no grip key. Align the model's vertical limb and +Z string
     -- with the reference right-hand bow mount during the draw.
     local target=CFrame.new(rest.Position)*(if offset then offset.Rotation else CFrame.Angles(-.28,0,0))
     local session={}
     model:SetAttribute("ClipActive",true)
     function session:valid()
-        return model.Parent==char and joint.Parent==model and hand.Parent==char and joint.Part1==grip
+        return model.Parent==char and model:GetAttribute("EquippedWeapon")==weapon
+            and joint.Parent==model and hand.Parent==char and joint.Part0==hand
+            and grip.Parent==model and joint.Part1==grip
     end
-    function session:step(frame,w)
+    function session:step(frame,w,showTrail)
         joint.C0=rest:Lerp(target,w)
-        if weapon==1 and frame>=9 and not self.trail then
-            self.trail=true
-            slashTrail(model,grip)
+        self.lastPose=joint.C0
+        if weapon==1 then
+            if showTrail and not reduced and not self.trail then self.trail=slashTrail(model,grip) end
+            if self.trail then self.trail.Enabled=showTrail and not reduced end
         elseif weapon==3 and not reduced then
             if frame>=24 and frame<42 and not self.release then
                 local left=char:FindFirstChild("LeftHand") or char:FindFirstChild("Left Arm")
@@ -418,7 +408,16 @@ function Art.beginClip(char,weapon,offset)
     end
     function session:finish()
         if self.release then self.release(); self.release=nil end
-        if self:valid() then joint.C0=rest; model:SetAttribute("ClipActive",nil) end
+        if self.trail and self.trail.Parent then
+            self.trail.Enabled=false
+            self.trail:Clear()
+        end
+        -- Unequip may change the attribute before replacing the weld.
+        -- Restore only if this session still owns the previous output.
+        if joint.Parent==model and joint.Part0==hand and joint.Part1==grip and joint.C0==self.lastPose then
+            joint.C0=rest
+        end
+        if model.Parent==char then model:SetAttribute("ClipActive",nil) end
     end
     return session
 end

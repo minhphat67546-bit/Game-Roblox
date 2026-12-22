@@ -309,7 +309,9 @@ do
     local first,second=world.Outer_01.items[1],world.Outer_01.items[2]
     assert(Loot.manage(a,"move",command,false,sa.seq,25))
     local updated=Loot.view(b,world,25)
-    assert(updated.seq==sb.seq+1 and #updated.loot==#sb.loot-1)
+    assert(updated.seq==sb.seq+1 and #updated.loot==#sb.loot-1,
+        string.format("shared snapshot seq %d -> %d, loot %d -> %d",sb.seq,updated.seq,#sb.loot,#updated.loot))
+    assert(Loot.view(b,world,25).seq==updated.seq,"same revision must not consume a second seq")
     assert(not Loot.manage(b,"move",command,false,sb.seq,25))
     assert(#b.bag==0 and b.cells==0 and world.Outer_01.items[1]==second)
     assert(Loot.manage(b,"move",command,false,updated.seq,25))
@@ -367,4 +369,37 @@ do
     s:step(s.time+1)
     assert(s:request(observer,"all",0).delivered==1)
     print("PASS: pickup then missing root/removal/exit transfers exactly one pin at its last interaction location")
+end
+
+-- A15: three clients select the same tile. Reopening a chest in the same
+-- generation and reconnecting with the same user ID must not revive requests.
+do
+    local s=server(false)
+    local a,b,c=s:join(801),s:join(802),s:join(803)
+    for _,p in {a,b,c} do assert(s:open(p,"Outer_01").event=="search") end
+    s:step(25)
+    local staleB,staleC=b.state.seq,c.state.seq
+    local slot=a.state.slot
+    local cmd={src="loot",dst="bag",key="Outer_01",slot=slot,i=1,quick=true}
+    assert(#a.state.loot==3 and #b.state.loot==3 and #c.state.loot==3)
+    close(s,b)
+    assert(s:open(b,"Outer_01").slot==slot and b.state.seq>staleB)
+    assert(s:request(b,"move",cmd,staleB).event=="notice" and #b.state.bag==0)
+    assert(s:take(a).cells==1 and a.state.bag[1].order==1)
+    assert(s:request(c,"move",cmd,staleC).event=="notice" and c.state.cells==0)
+    assert(#b.state.loot==2 and #c.state.loot==2 and c.state.loot[1].order==2)
+    local latest=c.state.seq
+    s:leave(c)
+    local replacement=s:join(803)
+    s:request(c,"move",cmd,latest)
+    assert(#replacement.state.bag==0 and replacement.state.cells==0)
+    assert(#s:open(replacement,"Outer_01").shapes==2)
+    s:step(50)
+    assert(s:take(b).bag[1].order==2 and #replacement.state.loot==1)
+    assert(s:take(replacement).bag[1].order==3)
+    for _,p in {a,b,replacement} do
+        assert(p.state.cells==1 and #p.state.bag==1 and not p.state.key)
+        assert(p.state.chests.Outer_01.depleted)
+    end
+    print("PASS A15: close/reopen, contested tile, disconnect, old endpoint rejected, orders 1/2/3 conserved")
 end
