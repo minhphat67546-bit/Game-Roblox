@@ -36,6 +36,19 @@ local function shortcut(s)
     if input.TouchEnabled then return (s:gsub("%s*%[%u%]$","")) end
     return s
 end
+-- Input capability still drives touch controls and safe layout. Only the
+-- shortcut decorations follow the current device on hybrid screens.
+local keyboardOverride
+local function keyboardHints()
+    if keyboardOverride~=nil then return keyboardOverride end
+    if input.PreferredInput then return input.PreferredInput==Enum.PreferredInput.KeyboardAndMouse end
+    return not input.TouchEnabled
+end
+local function keyHint(target,key,padding)
+    -- Optional String attributes on StarterPlayerScripts.LootHUD.
+    local asset=script.GetAttribute and script:GetAttribute("Key"..key.."ImageId")
+    return PackStyle.keyHint(target,key,asset,padding)
+end
 local function el(parent,x,y,w,h,bg,cls)
     local f=Instance.new(cls or "Frame")
     f.BorderSizePixel=0
@@ -110,6 +123,7 @@ local flight=FlightHUD.new(ui,el,text,btn,{
     insignia=Journal.insignia,money=money,
 })
 local hud,index=flight.root,flight.index
+local bagHint=keyHint(flight.packLabel,"B")
 -- Local story fragments. Reading them has no inventory or persistence side effects.
 local function makeArchive()
     local lines={
@@ -188,6 +202,7 @@ local action=btn(hud,shortcut("Va chạm  [F]"),0,0,145,51,card,accent,act)
 action.Name="FieldAction"
 action.TextWrapped=true
 action.TextScaled=true
+local actionHint
 do
     local fontSize=Instance.new("UITextSizeConstraint",action)
     fontSize.MinTextSize=11
@@ -197,6 +212,7 @@ do
     padding.PaddingRight=UDim.new(0,8)
     padding.PaddingTop=UDim.new(0,4)
     padding.PaddingBottom=UDim.new(0,10)
+    actionHint=keyHint(action,"F",padding)
 end
 action.Visible=false
 action.AnchorPoint=Vector2.new(1,.5)
@@ -208,7 +224,7 @@ Instance.new("UICorner",refill).CornerRadius=UDim.new(0,2)
 local function updateAction()
     local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
     action.Visible=st~=nil and not active and root~=nil
-    if not action.Visible then return end
+    if not action.Visible then actionHint("",false) return end
     local weaponId=st.weapon or 0
     local spec=cfg.weapons[weaponId]
     local curDur=if spec and st.durability and type(st.durability[tostring(weaponId)])=="number"
@@ -219,11 +235,11 @@ local function updateAction()
     local style=cfg.field.action(root.Position,weaponId,broken)
     local remaining=math.max(0,ready-workspace:GetServerTimeNow())
     local color=if broken and inCore then red else hex(style.color)
-    local suffix=input.TouchEnabled and "" or "   [F]"
     local labelText=if broken and inCore then "Hỏng • Đấm"
         elseif spec and inCore then style.label.." ("..curDur..")"
         else style.label
-    action.Text=remaining>0 and string.format("%.1f s",remaining) or labelText..suffix
+    actionHint(if remaining>0 then string.format("%.1f s",remaining) else labelText,
+        remaining<=0 and keyboardHints())
     action.TextColor3=remaining>0 and dim or color
     action.BackgroundColor3=style.damage>0 and hex("542431") or card
     refill.BackgroundColor3=color
@@ -306,6 +322,7 @@ local function resize()
     end
     local tlInset,brInset=guiService:GetGuiInset()
     flight:resize(available,Vector2.zero,input.TouchEnabled,tlInset,brInset)
+    bagHint("Ba lô",keyboardHints())
     toast.Size=flight.noticeSize
     toast.Position=flight.noticePosition
     actionScale.Scale=math.clamp(available.X/800,.87,1)
@@ -417,6 +434,13 @@ local function sortBag()
     net:FireServer(st.canUndo and "undo" or "sort",0,st.seq)
 end
 local sort=command("Xếp gọn [G]",hex("23453F"),accent,sortBag)
+local sortHint=keyHint(sort,"G")
+local takeHint=keyHint(take,"E")
+local function packHints()
+    local keyboard=keyboardHints()
+    sortHint(if st and st.canUndo then "Hoàn tác" else "Xếp gọn",keyboard)
+    takeHint("Nhặt",keyboard)
+end
 local discard
 local menu=Menu.new(panel,{
     discard=function() discard() end,
@@ -858,9 +882,8 @@ render=function()
     tabs.loot.Visible=searching
     if tab=="loot" and not searching then tab="safe" end
     resize()
-    sort.Text=shortcut(st.canUndo and "Hoàn tác [G]" or "Xếp gọn [G]")
+    packHints()
     rot.Text=shortcut("Xoay [R]")
-    take.Text=shortcut("Nhặt [E]")
     sort.BackgroundColor3=st.canUndo and gold or accent
     -- Scan progress never changes the bag revision. Preserve its hit targets
     -- and existing thumbnails through each discovery and tab change.
@@ -1084,6 +1107,21 @@ local function dropPing()
     activePing={pos=pos,untilTime=os.clock()+10}
     Feedback.sfx("ping",soundEnabled)
     say(if label=="Rương đồ" then "Đã ghim trên bản đồ." else "Đã đánh dấu: "..label.." ("..dist..")")
+end
+if input.LastInputTypeChanged then
+    local changed=input.LastInputTypeChanged:Connect(function(kind)
+        local types=Enum.UserInputType
+        local keyboard=kind==types.Keyboard or kind.Name:match("^Mouse")~=nil
+        if not keyboard and kind~=types.Touch and not kind.Name:match("^Gamepad") then return end
+        if keyboardOverride==keyboard then return end
+        keyboardOverride=keyboard
+        -- No render or resize here: changing device must not rebuild a grid
+        -- under a held finger, dispatch an action or move a touch target.
+        bagHint("Ba lô",keyboard)
+        packHints()
+        updateAction()
+    end)
+    ui.Destroying:Connect(function() changed:Disconnect() end)
 end
 input.InputBegan:Connect(function(ev,used)
     if trade.body.Visible then

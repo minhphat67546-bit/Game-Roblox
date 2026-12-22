@@ -22,7 +22,14 @@ local function new(class,parent)
         SetAttribute=function(self,key,value) self["attr"..key]=value end,AbsoluteSize=r.Vector2.new(900,710),
         Activated=signal(),InputBegan=signal(),GetPropertyChangedSignal=signal,
         ClearAllChildren=function() end,Destroy=function() end}
-    if class=="Sound" then
+    if class=="ImageLabel" then
+        obj.IsLoaded=false
+        obj.loaded=signal()
+        function obj:GetPropertyChangedSignal(prop)
+            assert(prop=="IsLoaded")
+            return self.loaded
+        end
+    elseif class=="Sound" then
         obj.IsLoaded=true
         function obj:Play()
             assert(self.Name=="ArkUIClick")
@@ -60,6 +67,7 @@ end}
 local rs=mock({Gear={consumableInfo=function() end,consumableSlots={},collectorMilestones={1,8,16,32},conditionInfo=function(cond) assert(cond==100) return {label="Nguyên vẹn"} end,weapons={[2]={"Trượng băng",8100,15,35}},byIcon={},chapters={},collection={},field=require("../src/shared/Field"),colors={"ffffff"},grades={"Thường"},displayId=function() end},
     SlotGrid=require("../src/shared/SlotGrid"),LastCoreEvents=net})
 local input={GetFocusedTextBox=function()return nil end,InputBegan=signal(), InputChanged=signal(),InputEnded=signal(),WindowFocusReleased=signal()}
+input.LastInputTypeChanged=signal()
 local world=mock({FindFirstChild=function()end,GetServerTimeNow=function() return 101 end,LastCore={GetDescendants=function()return {}end,DescendantAdded=signal()},
     LastCoreDrops={GetChildren=function()return {}end,ChildAdded=signal()}})
 local services={Players={LocalPlayer=mock({PlayerGui=new("PlayerGui")})},ReplicatedStorage=rs,UserInputService=input,
@@ -73,13 +81,18 @@ env.Instance={new=new}
 env.game={GetService=function(_,k) return services[k] end}
 env.require=function(m) return m end
 env.workspace=world
-env.script={Parent=mock({Movement=luau.load(fs.readFile("src/client/Movement.luau"),{environment=env})(),TradeUI=luau.load(fs.readFile("src/client/TradeUI.luau"),{environment=env})(),PackStyle=luau.load(fs.readFile("src/client/PackStyle.luau"),{environment=env})(),FlightHUD=luau.load(fs.readFile("src/client/FlightHUD.luau"),{environment=env})(),PackMenu=luau.load(fs.readFile("src/client/PackMenu.luau"),{environment=env})(),PackLayout=luau.load(fs.readFile("src/client/PackLayout.luau"),{environment=env})(),Journal=luau.load(fs.readFile("src/client/Journal.luau"),{environment=env})(),Inspection=require("../src/client/Inspection"),LootFeedback={musicStep=function()end,pickup=function()end,discovery=function()end,silence=function()end,sfx=function()end},FieldView={reduceMotion=function()end,weather=function()end,award=function()end,orbitalDrop=function()end,ping=function()end},ItemModels={reduceMotion=function()end,thumbnail=function()return true end}})}
 env.task={spawn=function()end,defer=function(fn)fn()end}
+env.script={Parent=mock({Movement=luau.load(fs.readFile("src/client/Movement.luau"),{environment=env})(),TradeUI=luau.load(fs.readFile("src/client/TradeUI.luau"),{environment=env})(),PackStyle=luau.load(fs.readFile("src/client/PackStyle.luau"),{environment=env})(),FlightHUD=luau.load(fs.readFile("src/client/FlightHUD.luau"),{environment=env})(),PackMenu=luau.load(fs.readFile("src/client/PackMenu.luau"),{environment=env})(),PackLayout=luau.load(fs.readFile("src/client/PackLayout.luau"),{environment=env})(),Journal=luau.load(fs.readFile("src/client/Journal.luau"),{environment=env})(),Inspection=require("../src/client/Inspection"),LootFeedback={musicStep=function()end,pickup=function()end,discovery=function()end,silence=function()end,sfx=function()end},FieldView={reduceMotion=function()end,weather=function()end,award=function()end,orbitalDrop=function()end,ping=function()end},ItemModels={reduceMotion=function()end,thumbnail=function()return true end}})}
 services.SoundService={FindFirstChild=function() end}
 env.script.Parent.FindFirstChild=function(self,k) return self[k] end
 local feedback=luau.load(fs.readFile("src/client/LootFeedback.luau"),{environment=env})()
 env.script.Parent.LootFeedback.bindButtons=feedback.bindButtons
 env.script.Parent.LootFeedback.lens=feedback.lens
+-- In-memory image handles only. No ContentProvider, Roblox uploads or network.
+function env.script:GetAttribute(name)
+    local key=name:match("^Key([BEFG])ImageId$")
+    if key then return tostring(E.KeyCode[key].Value) end
+end
 local source=fs.readFile("src/client/LootHUD.client.luau")
 luau.load(source,{environment=env,debugName="LootHUD"})()
 local state={event="search",seq=1,unit="A",bag={},safe={},vault={},claimed={},loot={},label="Outer_01",
@@ -529,4 +542,73 @@ do
     activate(named.Card_LC48,1)
     activate(named.CloseIndex,1)
     print("PASS: standalone bag, tabs, mute, silent backdrop and new Index buttons after redraw")
+end
+
+do
+    local before=clicks
+    local change=input.LastInputTypeChanged.fire
+    local function loaded(key,ready)
+        local image=assert(named["KeyHint"..key])
+        assert(image.ClassName=="ImageLabel" and not image.Active and not image.Selectable)
+        assert(image.Image=="rbxassetid://"..E.KeyCode[key].Value and not image.Activated.fire)
+        image.IsLoaded=ready
+        image.loaded.fire()
+        return image
+    end
+    for _,missing in {"","invalid","rbxassetid://"} do
+        local caption=new("TextLabel")
+        local show=env.script.Parent.PackStyle.keyHint(caption,"B",missing)
+        show("Ba lô",true)
+        assert(caption.Text=="Ba lô [B]")
+        show("Ba lô",false)
+        assert(caption.Text=="Ba lô")
+    end
+    input.InputBegan.fire({KeyCode=E.KeyCode.B},false)
+    net.op=nil
+    input.TouchEnabled=true
+    change(E.UserInputType.Keyboard)
+    draw(.016)
+    assert(named.PackLabel.Text=="Ba lô [B]" and actionButton.Text:find("[F]",1,true))
+    local bagSize,fieldSize=named.PackButton.Size,actionButton.Size
+    local b,f=loaded("B",true),loaded("F",true)
+    assert(b.Parent==named.PackLabel and b.Visible and named.PackLabel.Text=="Ba lô")
+    assert(f.Parent==actionButton and f.Visible and not actionButton.Text:find("[F]",1,true))
+    loaded("B",false)
+    assert(not b.Visible and named.PackLabel.Text=="Ba lô [B]")
+    change(touch)
+    loaded("B",true)
+    assert(not b.Visible and not f.Visible and named.PackLabel.Text=="Ba lô")
+    assert(named.PackButton.Size==bagSize and actionButton.Size==fieldSize and not net.op)
+    change(E.UserInputType.MouseMovement)
+    assert(b.Visible and f.Visible)
+    change(E.UserInputType.Gamepad1)
+    assert(not b.Visible and not f.Visible)
+    change(E.UserInputType.Keyboard)
+    state.canUndo=false state.packLv=1
+    openChest({item(1,1,1,1)},{item(1,1,1,1,1)})
+    local g=assert(button("Xếp gọn [G]"))
+    assert(loaded("G",true).Parent==g and g.Text=="Xếp gọn")
+    state.event=nil state.canUndo=true
+    net.OnClientEvent.fire(state)
+    assert(g.Text=="Hoàn tác" and named.KeyHintG.Visible)
+    loaded("G",false)
+    assert(g.Text=="Hoàn tác [G]")
+    local ev=begin(30,95,E.UserInputType.MouseButton1)
+    local take=assert(button("Nhặt [E]"))
+    local e=loaded("E",true)
+    assert(e.Parent==take and take.Text=="Nhặt" and e.Visible)
+    drag(ev,800,95)
+    local grid=planes.right
+    change(touch)
+    assert(not e.Visible and take.Text=="Nhặt" and g.Text=="Hoàn tác")
+    assert(ghost.Visible and planes.right==grid and not net.op)
+    orientation.fire()
+    input.InputEnded.fire(ev)
+    assert(not ghost.Visible and not floating.Visible and not net.op and clicks==before)
+    change(E.UserInputType.Keyboard)
+    input.InputEnded.fire(begin(30,95,E.UserInputType.MouseButton1))
+    assert(e.Visible and button("Nhặt")==take)
+    take.Activated.fire()
+    assert(net.op=="move" and net.cmd.quick and clicks==before+1)
+    print("PASS: B/E/F/G load, text fallback, hybrid input, silent orientation cancel and one pickup click")
 end

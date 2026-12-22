@@ -64,6 +64,50 @@ local function valueColor(full)
     return if full then hex("FF9581") else mint
 end
 
+-- RhosGFX CC0 keycaps. Keep the original text and hit target until the
+-- configured image actually loads. This decoration never handles input.
+function Style.keyHint(target,key,asset,padding)
+    local id=if type(asset)=="string" then asset:match("^%s*([1-9]%d*)%s*$")
+        or asset:match("^%s*rbxassetid://([1-9]%d*)%s*$") else nil
+    local icon,originalRight
+    local label,enabled="",false
+    local suffix=(if key=="F" then "   [" else " [")..key.."]"
+    local function paint()
+        local loaded=enabled and icon and icon.IsLoaded
+        target.Text=if enabled and not loaded then label..suffix else label
+        if icon then
+            icon.Visible=loaded==true
+            padding.PaddingRight=if loaded then UDim.new(originalRight.Scale,originalRight.Offset+25) else originalRight
+        end
+    end
+    if id then
+        padding=padding or Instance.new("UIPadding",target)
+        originalRight=padding.PaddingRight or UDim.new(0,0)
+        icon=Instance.new("ImageLabel")
+        icon.Name="KeyHint"..key
+        icon.BackgroundTransparency=1
+        icon.Active=false
+        icon.Selectable=false
+        icon.Visible=false
+        -- The key fills the reserved space to the right of the padded text.
+        icon.Position=UDim2.new(1,2,.5,-10)
+        icon.Size=UDim2.fromOffset(20,20)
+        icon.Parent=target
+        icon:GetPropertyChangedSignal("IsLoaded"):Connect(paint)
+        icon.Image="rbxassetid://"..id
+        -- A hidden label may not be fetched until visible. Never wait for
+        -- the download on the HUD thread or hide the fallback on failure.
+        task.spawn(function()
+            pcall(function() game:GetService("ContentProvider"):PreloadAsync({icon}) end)
+        end)
+    end
+    return function(value,show)
+        if value==label and enabled==show then return end
+        label,enabled=value,show
+        paint()
+    end
+end
+
 function Style.new(main,bar,tabs,balance,close,el,text)
     if not loaded then
         loaded=true

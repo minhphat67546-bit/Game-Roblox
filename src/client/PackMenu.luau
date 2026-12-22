@@ -39,7 +39,7 @@ function Menu.new(panel,ui)
     local item=el(body,16,58,332,96,nil)
     self.lock=radius(btn(item,"Khóa [L]",0,0,149,42,slot,white,ui.lock),8)
     self.trash=radius(btn(item,"Bỏ",157,0,175,42,card,ui.red,ui.discard),8)
-    self.sort=radius(btn(item,"Xếp gọn [G]",0,50,161,38,card,accent,function()
+    self.sort=radius(btn(item,"Xếp gọn",0,50,161,38,card,accent,function()
         self:hide()
         ui.sort()
     end),8)
@@ -113,7 +113,8 @@ function Menu.new(panel,ui)
         progress.Text=count.." / "..total.." món   ›"
         self.itemName=selection and selection.it.name
         indexLabel.Text=ui.shortcut("Index   [J]")
-        self.sort.Text=ui.shortcut(st.canUndo and "Hoàn tác [G]" or "Xếp gọn [G]")
+        -- The options overlay consumes keyboard input. G is only active on the grid.
+        self.sort.Text=if st.canUndo then "Hoàn tác" else "Xếp gọn"
         self.lock.Visible=canLock==true
         self.trash.Visible=canRemove==true
         self.lock.Size=UDim2.fromOffset(if canRemove then 149 else 332,42)
