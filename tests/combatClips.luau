@@ -55,6 +55,20 @@ for _,layout in {"R15 Motor6D","R15 AnimationConstraint","R6 Motor6D"} do
         assert(largestChange>.02 and steps==#clip.frames-1,layout.." "..clip.id)
         now+=1;engine:restore();engine:step()
         assert(shoulder.Transform==C.identity and finishes==1)
+        -- A complete whiff uses the faster contact timing but still restores
+        -- the arm pose, including constraints, without touching locomotion.
+        local missStart=now
+        assert(engine:play(char,rig,weapon,art,true))
+        local rate=math.max(1,(clip.contact+3)/26)
+        for frame=0,#clip.frames-2 do
+            engine:restore()
+            now=missStart+(frame+.01)/(60*rate)
+            engine:step()
+            assert(leg.Transform==C.Angles(.7,0,0))
+        end
+        now=missStart+#clip.frames/(60*rate)
+        engine:restore();engine:step()
+        assert(shoulder.Transform==C.identity and finishes==2)
         for _,reason in {"swap","death","respawn"} do
             hum.Health=100;root.Parent=char;valid=true
             assert(engine:play(char,rig,weapon,art,true))
@@ -63,7 +77,7 @@ for _,layout in {"R15 Motor6D","R15 AnimationConstraint","R6 Motor6D"} do
             now+=.1;engine:restore();engine:step()
             assert(shoulder.Transform==C.identity)
         end
-        assert(finishes==4)
+        assert(finishes==5)
         print("PASS",layout,clip.id,steps,"prop samples; peak axis delta",largestChange)
     end
 end
