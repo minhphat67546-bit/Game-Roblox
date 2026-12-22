@@ -126,12 +126,11 @@ function Feedback.bindButtons(gui,scripts,enabled)
         if bound[button] or not button:IsA("GuiButton") then return end
         bound[button]=true
         button.Activated:Connect(function(...)
-            -- A redraw may destroy this button and disconnect other listeners.
-            -- Queue first, then read the SFX toggle after the action runs.
-            task.defer(function()
-                if owners[gui]==bind and enabled() then click() end
-            end)
-            return action(...)
+            local audible=button.Active~=false and button.Interactable~=false and button.Visible~=false
+            -- Redraw can destroy the button. Keep both steps in this listener,
+            -- sampling mute after this action and before the next activation.
+            action(...)
+            if audible and owners[gui]==bind and enabled() then click() end
         end)
     end
     owners[gui]=bind

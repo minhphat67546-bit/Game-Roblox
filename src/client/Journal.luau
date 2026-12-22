@@ -161,6 +161,8 @@ function Journal.new(parent,ui)
             end),10)
         islands.Name="IslandGuide"
         islands.TextSize=if narrow then 15 else math.clamp(math.ceil(13/scale.Scale),17,28)
+        islands.TextScaled=true
+        Instance.new("UITextSizeConstraint",islands).MaxTextSize=islands.TextSize
         local closeWidth=if extra>0 and not narrow then 140 else 112
         local close=round(btn(bar,ui.shortcut("Đóng  [J]"),width-28-closeWidth,6,closeWidth,42+extra,card,white,ui.back),10)
         close.Name="CloseIndex"

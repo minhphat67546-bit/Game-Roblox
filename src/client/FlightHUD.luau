@@ -321,6 +321,9 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     box(bagFace,21,21,8,9,ink,2)
     box(bagFace,23,23,4,5,T.gold,1)
     local bagText=label(bagFace,"PackLabel","Ba lô",48,4,91,25,18,T.white,true)
+    bagText.TextScaled=true
+    local bagFont=Instance.new("UITextSizeConstraint",bagText)
+    self.packLabel=bagText
     local space=label(bagFace,"Capacity","0/30",52,28,83,18,14,T.white,true)
     space.BackgroundColor3=hex("392271")
     space.BackgroundTransparency=.12
@@ -350,6 +353,8 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     guide.Visible=false
     local advice=label(guide,"Advice","Mở rương, lấy món đầu tiên để nhận mảnh pin.",36,0,158,44,12,T.white)
     advice.TextWrapped=true
+    advice.TextScaled=true
+    Instance.new("UITextSizeConstraint",advice).MaxTextSize=12
     local skip=round(btn(guide,"Bỏ qua",198,0,66,44,T.card,cyan,function()
         self.tutorial=false
         guide.Visible=false
@@ -543,8 +548,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local stripY=if flat then (if touch then math.max(162,math.min(70+size,h-98)) else 68) elseif compact then 68 else 98
         at(guide,pad,stripY)
         at(alert,pad,stripY)
-        bagText.Text=if touch then "Ba lô" else "Ba lô [B]"
-        bagText.TextSize=if touch then 20 else 17
+        bagFont.MaxTextSize=if touch then 20 else 17
         staminaScale.Scale=f
         bodycamScale.Scale=f
         hotbarScale.Scale=f
@@ -642,6 +646,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         hotbar.Visible=hasAny
         for i=1,3 do
             hotSlots[i].count.Text=tostring(counts[i])
+            hotSlots[i].btn.Interactable=counts[i]>0
             hotSlots[i].btn.BackgroundColor3=if counts[i]>0 then T.card else ink
             hotSlots[i].count.TextColor3=if counts[i]>0 then T.white else T.dim
         end
