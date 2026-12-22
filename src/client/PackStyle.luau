@@ -33,6 +33,132 @@ local function gradient(obj,a,b,angle)
     gradient.Rotation=angle or 90
     return gradient
 end
+-- Original Ark surfaces. Keep depth, highlights and print off the hit plane.
+local palettes={
+    sky={"A6F2FF","38BBF8","1670D8","104399"},
+    green={"C9FF92","66E63C","2FB21F","197224"},
+    red={"FF4545","FF1F1F","E00000","980D24"},
+    yellow={"FFF08A","FFC93A","F59A12","B5530D"},
+    blue={"86DCFF","3FA8F2","2276D4","143F9C"},
+    purple={"D7A6FF","9C55F0","6A28C8","42118B"},
+    orange={"FFC46A","FF9A30","F0661A","AC350C"},
+    well={"2A3F62","1F3050","16233D","121C37"},
+    pearl={"FFFFFF","C8E7FF","8BAAF0","5361AC"},
+}
+local paints={}
+for key,p in pairs(palettes) do
+    paints[key]=ColorSequence.new({
+        ColorSequenceKeypoint.new(0,hex(p[1])),
+        ColorSequenceKeypoint.new(.48,hex(p[2])),
+        ColorSequenceKeypoint.new(1,hex(p[3])),
+    })
+end
+local function patch(parent,name,pos,size,color,alpha,r)
+    local f=Instance.new("Frame")
+    f.Name=name
+    f.BorderSizePixel=0
+    f.BackgroundColor3=color
+    f.BackgroundTransparency=alpha
+    f.Position=pos
+    f.Size=size
+    f.Active=false
+    f.ZIndex=0
+    round(f,r)
+    f.Parent=parent
+    return f
+end
+local paper=Color3.new(1,1,1)
+function Style.letter(label,width)
+    label.Font=Enum.Font.GothamBlack
+    label.TextColor3=paper
+    label.TextTruncate=Enum.TextTruncate.None
+    local stroke=line(label,ink,width or 1.6)
+    stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual
+    return label
+end
+function Style.surface(obj,tone,r,depth,printed)
+    local lift=depth or 4
+    obj.BackgroundTransparency=0
+    local edge=line(obj,ink,2)
+    edge.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+    local face=patch(obj,"Enamel",UDim2.fromOffset(0,0),UDim2.new(1,0,1,-lift),paper,0,r)
+    local g=Instance.new("UIGradient",face)
+    g.Rotation=90
+    patch(face,"Gloss",UDim2.fromOffset(5,2),UDim2.new(1,-10,0,3),paper,.48,3)
+    if printed then
+        for i=1,12 do
+            local u=((i-1)%6+.32+(if i<=6 then 0 else .36))/6
+            local v=if i<=6 then .30 else .72
+            patch(face,"Stud",UDim2.new(u,-3, v,-2),UDim2.fromOffset(7,7),ink,.92,4)
+            patch(face,"StudLight",UDim2.new(u,-3,v,-3),UDim2.fromOffset(7,7),paper,.85,4)
+        end
+    end
+    local function paint(key)
+        obj.BackgroundColor3=hex(palettes[key][4])
+        g.Color=paints[key]
+    end
+    paint(tone)
+    return paint
+end
+local captions=setmetatable({},{__mode="k"})
+function Style.write(b,value)
+    b.Text=value
+    if captions[b] then captions[b].Text=value end
+end
+function Style.button(b,tone,r,size)
+    b.AutoButtonColor=false
+    local paint=Style.surface(b,tone,r,4)
+    b.TextTransparency=1
+    local name=Style.letter(Instance.new("TextLabel"),1.6)
+    name.Name="ButtonCaption"
+    name.Size=UDim2.new(1,-8,1,-7)
+    name.Position=UDim2.fromOffset(4,2)
+    name.BackgroundTransparency=1
+    name.Text=b.Text
+    name.TextScaled=true
+    name.TextWrapped=false
+    name.Active=false
+    Instance.new("UITextSizeConstraint",name).MaxTextSize=size or 18
+    name.Parent=b
+    captions[b]=name
+    return paint
+end
+
+-- Only author IDs listed for game use. Keep a local illustration or glyph
+-- visible during moderation, a failed request, or a later texture eviction.
+local images={
+    bag="100502433134221",book="88251876852077",coins="78190095108772",
+    gemchest="79466628555036",lock="81851082928770",gear="124331924736766",
+    music="124496008605478",sfx="94659535052457",vfx="135141386631584",
+    low="131389088670356",moneybag="135411772831771",trophy="94922324878489",
+}
+function Style.picture(host,key)
+    local image=Instance.new("ImageLabel")
+    image.Name="ArkIcon_"..key
+    image.BackgroundTransparency=1
+    image.Size=UDim2.fromScale(1,1)
+    image.Position=UDim2.fromOffset(0,0)
+    image.ScaleType=Enum.ScaleType.Fit
+    image.Active=false
+    image.Selectable=false
+    image.ImageTransparency=1
+    image.ZIndex=2
+    image.Parent=host
+    local function sync()
+        local ready=image.IsLoaded==true
+        image.ImageTransparency=if ready then 0 else 1
+        if host.ClassName=="ImageLabel" then
+            host.ImageTransparency=if ready then 1 else 0
+        elseif host.ClassName=="TextLabel" then
+            host.TextTransparency=if ready then 1 else 0
+        end
+    end
+    image:GetPropertyChangedSignal("IsLoaded"):Connect(sync)
+    image.Image="rbxassetid://"..images[key]
+    sync()
+    return image
+end
+
 local function sprite(parent,index,x,y,w,h)
     local obj=Instance.new("ImageLabel")
     obj.Name="PackIcon"..index
@@ -46,6 +172,8 @@ local function sprite(parent,index,x,y,w,h)
         obj.Visible=false
     end
     obj.Parent=parent
+    local key=({[0]="bag",[1]="coins",[4]="gemchest"})[index]
+    if key then Style.picture(obj,key) end
     return obj
 end
 Style.sprite=sprite
@@ -74,7 +202,7 @@ function Style.keyHint(target,key,asset,padding)
     local suffix=(if key=="F" then "   [" else " [")..key.."]"
     local function paint()
         local loaded=enabled and icon and icon.IsLoaded
-        target.Text=if enabled and not loaded then label..suffix else label
+        Style.write(target,if enabled and not loaded then label..suffix else label)
         if icon then
             icon.Visible=loaded==true
             padding.PaddingRight=if loaded then UDim.new(originalRight.Scale,originalRight.Offset+25) else originalRight
@@ -116,41 +244,43 @@ function Style.new(main,bar,tabs,balance,close,el,text)
     end
     local self={}
     main.Name="Backpack"
-    main.BackgroundColor3=navy
-    gradient(main,white,hex("B8CADD"))
-    line(main,hex("415E79"),1.2)
+    main.BackgroundColor3=paper
+    gradient(main,hex("72D9FF"),hex("3267CF"))
+    line(main,ink,3)
     local function box(p,x,y,w,h,tone,r)
         return round(el(p,x,y,w,h,tone),r or 10)
     end
     -- The wells sit behind the interactive planes and never affect grid pitch.
-    local leftWell=box(main,0,0,374,300,hex("081324"),15)
-    local rightWell=box(main,0,0,374,300,hex("081324"),15)
+    local leftWell=box(main,0,0,374,300,hex("203758"),15)
+    local rightWell=box(main,0,0,374,300,hex("203758"),15)
     local tip=box(main,0,0,374,56,hex("152942"),13)
     for _,o in {leftWell,rightWell,tip} do
         o.ZIndex=0
-        line(o,hex("263F5B"),1)
+        line(o,ink,2)
     end
     local manifest=badge(text,bar,"Manifest","ARK CITY   /   HÀNG SƠ TÁN",0,0,250,30,14,hex("BBD9F6"),true)
     manifest.ZIndex=2
+    Style.letter(manifest,1.4)
     local tipSymbol=badge(text,tip,"HintMark","i",10,14,25,25,17,ink,true)
     backing(tipSymbol,hex("59E6F6"),13)
-    bar.BackgroundColor3=Color3.new(1,1,1)
-    round(bar,15)
-    gradient(bar,hex("1B3856"),hex("292450"),10)
-    local orbit=sprite(bar,8,0,0,400,54)
+    round(bar,12)
+    Style.surface(bar,"sky",12,5,true)
     local pack=sprite(bar,0,2,-5,74)
     local heading=badge(text,bar,"PackTitle","BA LÔ",83,0,122,62,34,white,true)
     heading.Font=Enum.Font.GothamBlack
-    line(heading,ink,1)
+    Style.letter(heading,2.3)
+    heading.TextWrapped=false
     heading.TextScaled=true
     local headingLimit=Instance.new("UITextSizeConstraint",heading)
     local level=badge(text,bar,"PackLevel","",222,14,74,32,16,gold,true)
-    backing(level,hex("35335B"),12)
+    backing(level,hex("552597"),10)
+    Style.letter(level,1.3)
     local purse=box(bar,0,0,172,40,hex("0B1630"),15)
+    Style.surface(purse,"yellow",12,3)
     local coin=sprite(purse,1,3,3,34)
     balance.Parent=purse
     balance.TextColor3=gold
-    balance.Font=Enum.Font.GothamBold
+    Style.letter(balance,1.8)
     local limit=Instance.new("UITextSizeConstraint",balance)
     limit.MaxTextSize=17
     close.Name="ClosePack"
@@ -159,9 +289,7 @@ function Style.new(main,bar,tabs,balance,close,el,text)
     close.BackgroundColor3=hex("473044")
     close.TextColor3=white
     close.ZIndex=3
-    gradient(close,white,hex("DFB9E8"))
-    local closeRim=line(close,hex("B37995"),1)
-    closeRim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+    Style.button(close,"red",9,34)
 
     local labels={}
     for i,b in ipairs(tabs) do
@@ -171,8 +299,11 @@ function Style.new(main,bar,tabs,balance,close,el,text)
         b.Name="Tab"..i
         local label=badge(text,b,"TabCaption",caption,0,0,84,22,14,white,true)
         local picture=sprite(b,3+i,0,0,34)
-        gradient(b,white,hex("C5DFEF"))
-        labels[i]={label=label,picture=picture}
+        Style.letter(label,1.4)
+        label.TextScaled=true
+        local limit=Instance.new("UITextSizeConstraint",label)
+        limit.MaxTextSize=17
+        labels[i]={label=label,picture=picture,paint=Style.surface(b,"blue",8,5)}
     end
     local head=box(main,0,0,354,60,hex("152A44"),12)
     local count=badge(text,head,"BagSpace","",12,3,149,26,16,white)
@@ -194,16 +325,15 @@ function Style.new(main,bar,tabs,balance,close,el,text)
         local side=if wide then math.clamp(math.ceil(44/v.scale.Scale),44,104)
             elseif portrait then 44 else 46
         place(bar,if wide then 786 else 8,8,width,height)
-        place(orbit,0,0,width,height)
         manifest.Visible=not compact
         place(manifest,286,0,244,height)
         place(pack,3,-4,height+8,height+8)
         pack.Visible=atlas~=nil and not wide
         local hx=if pack.Visible then height+9 else 8
-        local hw=if wide then 64 elseif portrait then 88 else 124
+        local hw=if wide then 73 elseif portrait then 88 else 124
         place(heading,hx,0,hw,height)
         headingLimit.MaxTextSize=if wide then 20 elseif portrait then 24 else 34
-        place(level,hx+hw+6,math.floor((height-29)/2),if compact then 48 else 74,29)
+        place(level,hx+hw+6,math.floor((height-29)/2),if wide then math.min(48,width-side-98) elseif portrait then 48 else 74,29)
         level.TextSize=if compact then 13 else 16
         -- In landscape the third column holds the wallet, tips and actions.
         local pw=if wide then width-side-12 elseif portrait then 120 else 184
@@ -226,7 +356,7 @@ function Style.new(main,bar,tabs,balance,close,el,text)
             place(b,nextX,top,tabW,tabH)
             nextX+=tabW+6
             local t=labels[i]
-            local size=if tabW>120 then 36 else 30
+            local size=if tabW>120 then 44 else 34
             place(t.picture,8,(tabH-size)/2,size,size)
             local inset=if atlas then size+9 else 0
             place(t.label,inset,0,tabW-inset-3,tabH)
@@ -264,8 +394,7 @@ function Style.new(main,bar,tabs,balance,close,el,text)
         limit.MaxTextSize=balance.TextSize
         for i,b in ipairs(v.tabs) do
             local selected=b==tab
-            b.BackgroundColor3=if selected then mint else hex("1A304B")
-            labels[i].label.TextColor3=if selected then ink else white
+            labels[i].paint(if selected then "yellow" else "blue")
         end
     end
 
@@ -292,11 +421,11 @@ function Style.new(main,bar,tabs,balance,close,el,text)
 end
 
 local hues={
-    {"354861","15243A"},{"1C594E","102930"},{"20517E","11253F"},
-    {"563D7D","201C3F"},{"7A532A","301F18"},{"7F2D4B","2E1A30"},
+    {"637FA1","294160"},{"32A58B","154558"},{"368CD4","133F78"},
+    {"985DDE","412365"},{"D59335","703816"},{"DD4974","752449"},
 }
 function Style.slot(el,plane,x,y,step,safe)
-    local f=round(el(plane,x+2,y+2,step-4,step-4,if safe then hex("103744") else hex("14263D")),9)
+    local f=round(el(plane,x+2,y+2,step-4,step-4,if safe then hex("185060") else hex("304969")),9)
     if safe then
         line(f,hex("36919F"),1)
         local a=el(f,step/2-10,step/2-4,16,4,hex("459090"))
@@ -341,10 +470,6 @@ function Style.price(el,text,tile,it,amount,w,h)
 end
 
 function Style.action(button,primary)
-    button.BackgroundColor3=if primary then mint else hex("223A59")
-    button.TextColor3=if primary then ink else white
-    local edge=line(button,if primary then mint else hex("406280"),1)
-    edge.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
-    gradient(button,white,if primary then hex("BEF5FF") else hex("CDE0FF"))
+    return Style.button(button,if primary then "green" else "blue",12,18)
 end
 return Style

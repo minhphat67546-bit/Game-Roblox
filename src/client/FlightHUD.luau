@@ -463,7 +463,11 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         return p,Instance.new("UIScale",p),face
     end
 
-    local purse,purseScale=panel("Wallet",206,42)
+    local style=callbacks.style
+    local purse=box(root,0,0,206,42,ink,9)
+    purse.Name="Wallet"
+    local purseScale=Instance.new("UIScale",purse)
+    style.surface(purse,"yellow",9,3,true)
     -- Evacuation ship crest, built locally so it survives missing textures.
     local ship=el(purse,5,5,34,32,nil)
     ship.Name="ArkCrest"
@@ -473,8 +477,9 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     box(ship,1,13,32,6,cyan,3)
     box(ship,5,14,24,2,T.white,1)
     for i=0,2 do box(ship,9+7*i,21,3,3,T.gold,2) end
-    label(purse,"ArkName","ARK CITY",44,2,100,15,11,cyan)
+    style.letter(label(purse,"ArkName","ARK CITY",44,1,100,15,11,cyan),1.2)
     local cash=label(purse,"Coins","0 xu",43,15,105,24,16,T.gold)
+    style.letter(cash,1.6)
     cash.TextScaled=true
     Instance.new("UITextSizeConstraint",cash).MaxTextSize=16
     local home=label(purse,"Home","",150,6,50,28,14,cyan,true)
@@ -487,23 +492,29 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     round(risk,8)
 
     local function launch(name,tone,fn)
-        local b=rim(round(btn(root,"",0,0,148,60,ink,T.white,fn),10),tone)
+        local b=round(btn(root,"",0,0,148,60,ink,T.white,fn),10)
         b.Name=name
-        local face=box(b,3,3,142,54,T.card,8)
-        box(face,1,7,3,40,tone,2)
+        style.surface(b,tone,10,5,true)
+        local face=el(b,3,1,142,54,nil)
         return b,face,Instance.new("UIScale",b)
     end
-    local pack,bagFace,packScale=launch("PackButton",violet,callbacks.bag)
+    local pack,bagFace,packScale=launch("PackButton","purple",callbacks.bag)
+    local bagArt=el(bagFace,0,1,52,52,nil)
+    local localBag=el(bagArt,1,0,50,50,nil)
     -- Backpack with lift loop, front pocket, straps and clasp.
-    box(bagFace,16,6,18,10,ink,5)
-    box(bagFace,20,9,10,7,hex("B7A4FF"),3)
-    box(bagFace,4,23,42,20,ink,6)
-    box(bagFace,8,11,34,34,ink,9)
-    box(bagFace,11,14,28,28,hex("F5F2FF"),7)
-    box(bagFace,13,25,24,15,hex("60559A"),4)
-    box(bagFace,14,28,22,11,hex("BCADFF"),3)
-    box(bagFace,21,21,8,9,ink,2)
-    box(bagFace,23,23,4,5,T.gold,1)
+    box(localBag,16,6,18,10,ink,5)
+    box(localBag,20,9,10,7,hex("B7A4FF"),3)
+    box(localBag,4,23,42,20,ink,6)
+    box(localBag,8,11,34,34,ink,9)
+    box(localBag,11,14,28,28,hex("F5F2FF"),7)
+    box(localBag,13,25,24,15,hex("60559A"),4)
+    box(localBag,14,28,22,11,hex("BCADFF"),3)
+    box(localBag,21,21,8,9,ink,2)
+    box(localBag,23,23,4,5,T.gold,1)
+    local bagImage=style.picture(bagArt,"bag")
+    local function bagReady() localBag.Visible=not bagImage.IsLoaded end
+    bagImage:GetPropertyChangedSignal("IsLoaded"):Connect(bagReady)
+    bagReady()
     local bagText=label(bagFace,"PackLabel","Ba lô",48,4,91,25,18,T.white,true)
     bagText.TextScaled=true
     local bagFont=Instance.new("UITextSizeConstraint",bagText)
@@ -512,19 +523,20 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     space.BackgroundColor3=hex("302C56")
     space.BackgroundTransparency=.12
     round(space,8)
-    local book,bookFace,bookScale=launch("IndexButton",cyan,callbacks.index)
-    callbacks.insignia(bookFace,el,text,6,6)
+    local book,bookFace,bookScale=launch("IndexButton","blue",callbacks.index)
+    local localBook,word=callbacks.insignia(bookFace,el,text,6,6)
+    local cover=style.picture(el(bookFace,0,1,52,52,nil),"book")
+    local function bookReady() localBook.Visible=not cover.IsLoaded end
+    cover:GetPropertyChangedSignal("IsLoaded"):Connect(bookReady)
+    bookReady()
     self.index=book
-    local function edge(f)
-        local stroke=Instance.new("UIStroke",f)
-        stroke.Color=ink
-        stroke.Thickness=1.5
-    end
-    edge(bagText)
+    style.letter(bagText,1.8)
+    word.TextSize=23
 
     local map,mapScale,showPing,refreshTimer=minimap(self,root,box,label,btn)
     local sizeFeed,tickFeed=robberyFeed(self,ui,box,label,showPing,purse,risk)
     local progress=label(purse,"Cells","",150,23,50,17,12,T.gold,true)
+    style.letter(progress,1.3)
     home.Size=UDim2.fromOffset(50,19)
     home.Position=UDim2.fromOffset(150,3)
     local alert=label(root,"Event","",0,0,264,44,13,cyan,true)
@@ -533,10 +545,12 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     alert.TextWrapped=true
     round(alert,10)
     alert.Visible=false
-    local guide=rim(box(root,0,0,264,44,T.deep,9),violet)
+    local guide=box(root,0,0,264,44,T.deep,9)
+    style.surface(guide,"purple",9,3)
     guide.Name="Luna"
     guide.Visible=false
     local advice=label(guide,"Advice","Mở rương và nhặt đồ để lấy mảnh pin.",43,0,150,44,13,T.white)
+    style.letter(advice,1.2)
     advice.TextWrapped=true
     advice.TextScaled=true
     Instance.new("UITextSizeConstraint",advice).MaxTextSize=13
@@ -545,12 +559,13 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         guide.Visible=false
     end),10)
     skip.Name="SkipTutorial"
+    style.button(skip,"blue",9,14)
     function self:attachGuide()
         -- Luna is a tutorial radio call sign, not a character or companion.
         local moon=box(guide,11,4,19,19,violet,10)
         box(moon,6,-2,15,15,T.deep,8)
         box(guide,28,6,4,4,cyan,2)
-        label(guide,"LunaCallsign","LUNA",1,24,40,16,10,violet,true)
+        style.letter(label(guide,"LunaCallsign","LUNA",1,22,40,16,10,violet,true),1)
     end
 
     local debugPanel=box(root,0,0,284,174,ink,12)

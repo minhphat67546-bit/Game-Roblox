@@ -26,7 +26,8 @@ local function insignia(parent,el,text,x,y)
     word.Font=Enum.Font.GothamBlack
     local outline=Instance.new("UIStroke",word)
     outline.Color=ink
-    outline.Thickness=1
+    outline.Thickness=1.8
+    return book,word
 end
 
 Journal.insignia=insignia

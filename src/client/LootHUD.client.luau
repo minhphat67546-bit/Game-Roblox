@@ -142,7 +142,7 @@ local grids={}
 local bagPlane,bagRevision,bagPrices
 local render,close,show,selectTab,rotate,displaySelection,stopSweep,toggleJournal,backJournal,cancelDrag,drain
 local flight=FlightHUD.new(ui,el,text,btn,{
-    movement=Movement,
+    movement=Movement,style=PackStyle,
     bag=function() show("safe") end,
     index=function() toggleJournal() end,
     test=function(op) net:FireServer(op) end,
@@ -778,7 +778,7 @@ local function commands(own,locked)
     if sel and not sel.space and sel.it.w~=sel.it.h and (own or sel.src=="loot") then add(rot) end
     if personal and not locked and cfg.consumableInfo(sel.it) then add(useButton) end
     if personal and cfg.displayId(sel.it) then add(inspectButton) end
-    options.Text=if sel then "Thêm" else "Tùy chọn"
+    PackStyle.write(options,if sel then "Thêm" else "Tùy chọn")
     add(options)
     Layout.commands(layout,layoutMode,list)
     local count=Journal.progress(cfg,st.discovered)
@@ -813,9 +813,9 @@ displaySelection=function()
         end
     end
     if tab~="vault" then
-        flip.Text=shortcut(sel and sel.src=="safe" and "Lấy ra [Q]" or "Cất [Q]")
+        PackStyle.write(flip,shortcut(sel and sel.src=="safe" and "Lấy ra [Q]" or "Cất [Q]"))
         flip.TextColor3=own and accent or dim
-        if suggestion then flip.Text="Cất gợi ý" flip.TextColor3=gold end
+        if suggestion then PackStyle.write(flip,"Cất gợi ý") flip.TextColor3=gold end
     end
     lock.Text=shortcut(locked and "Mở khóa [L]" or "Khóa [L]")
     lock.TextColor3=locked and gold or own and white or dim
@@ -920,8 +920,7 @@ render=function()
     if tab=="loot" and not searching then tab="safe" end
     resize()
     packHints()
-    rot.Text=shortcut("Xoay [R]")
-    sort.BackgroundColor3=st.canUndo and gold or accent
+    PackStyle.write(rot,shortcut("Xoay [R]"))
     -- Scan progress never changes the bag revision. Preserve its hit targets
     -- and existing thumbnails through each discovery and tab change.
     focus.Parent=nil
@@ -940,8 +939,8 @@ render=function()
     leftBottom.TextColor3=dim
     leftBottom.Visible=tab~="vault"
     flip.TextColor3=white
-    flip.Text="Kho "..page.."/"..(st.baseLv+1)
-    store.Text=st.core and "Gửi + pin" or "Gửi cả ba lô"
+    PackStyle.write(flip,"Kho "..page.."/"..(st.baseLv+1))
+    PackStyle.write(store,st.core and "Gửi + pin" or "Gửi cả ba lô")
     title.TextColor3=tab=="safe" and accent or white
     if tab=="loot" then
         local location=st.label:gsub("^.-/%s*","")
