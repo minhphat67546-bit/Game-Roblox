@@ -6,7 +6,8 @@ local decode=require("./base64")
 local place=r.deserializePlace(fs.readFile("LastCore.rbxlx"))
 local rs=place.ReplicatedStorage
 local source=fs.readFile("src/client/ItemModels.luau")
-local function loadArt(allowed)
+local swords=luau.load(place.StarterPlayer.StarterPlayerScripts.Swords.Source,{environment=r})()
+local function loadArt(allowed,withSwords)
     local calls={}
     local services={
         Players={PlayerAdded={Connect=function() end},GetPlayers=function() return {} end},
@@ -25,8 +26,8 @@ local function loadArt(allowed)
     }
     local env=table.clone(r)
     env.game={GetService=function(_,name) return services[name] end}
-    env.script={Parent={WaitForChild=function() end}}
-    env.require=function() return {} end
+    env.script={Parent={WaitForChild=function(_,name) return name end}}
+    env.require=function(name) return if withSwords~=false and name=="Swords" then swords else {} end
     env.Content={fromObject=function() return r.Content.fromObject(r.Instance.new("EditableImage")) end}
     return luau.load(source,{environment=env,debugName="ItemModels"})(),calls
 end
@@ -63,5 +64,22 @@ for _,allowed in {true,false} do
     assert(#calls==32)
     assert(art.thumbnail(tile,48,52,67,false,true)==allowed)
     assert(#calls==32)
+    for id=14,17 do
+        for _,turn in {false,true} do
+            assert(art.thumbnail(tile,id,52,67,turn))
+            local view=assert(tile:FindFirstChild("Art_Weapon"..id))
+            assert(view:IsA("ViewportFrame") and not view.Active)
+            assert(view.CurrentCamera and view.CurrentCamera:IsA("Camera") and view.CurrentCamera.Parent==view)
+            assert(view.CurrentCamera.CFrame.Position.Z>0 and view:FindFirstChild("Display"..id))
+            assert(view.Rotation==(if turn then 90 else 0))
+            tile:ClearAllChildren()
+        end
+        assert(not art.thumbnail(tile,id,52,67,false,true) and #tile:GetChildren()==0)
+    end
+    assert(#calls==32)
 end
-print("PASS: LC48-79 original buffers, fitted rotated previews, cache and bounded fallback")
+local fallbackArt=loadArt(true,false)
+local fallbackTile=r.Instance.new("Frame")
+assert(not fallbackArt.thumbnail(fallbackTile,14,52,67,false) and #fallbackTile:GetChildren()==0)
+assert(fallbackArt.thumbnail(fallbackTile,15,52,67,false) and fallbackTile:FindFirstChild("Art_Weapon15"))
+print("PASS: LC48-79 original buffers, 3D weapon thumbnails (14-17), fitted rotated previews, cache and safe fallback")

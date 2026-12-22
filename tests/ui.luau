@@ -142,10 +142,12 @@ env.game={GetService=function(_,name) return services[name] end}
 local deferred={}
 env.task={spawn=function()end,delay=function()end,defer=function(fn) table.insert(deferred,fn) end}
 env.os={clock=function()return now end}
+local modelCalls=0
 local cache={
     [client.FieldView]={reduceMotion=function()end,weather=function()end},
     [client.ItemModels]={model=function(id)
         assert(id>=14 and id<=17)
+        modelCalls+=1
         local model=new("Model")
         model.Name="Display"..id
         function model:GetBoundingBox() return r.CFrame.new(0,1,0),r.Vector3.new(1,4,1) end
@@ -1025,19 +1027,21 @@ for _,size in ipairs(sizes) do
             click("Weapons")
             frame("arms"..size[1])
             for id=1,4 do
-                assert(find(screen,"WeaponIcon"..id))
+                local thumb=assert(find(screen,"WeaponIcon"..id))
+                assert(thumb.ClassName=="ViewportFrame" and thumb.Active==false and thumb.CurrentCamera.CFrame.Position.Z>0)
                 click("Upgrade"..id)
                 local view=assert(find(screen,"WeaponPreview"))
-                assert(view.ClassName=="ViewportFrame" and view.CurrentCamera.CFrame.Position.Z>0)
+                assert(view.ClassName=="ViewportFrame" and view.Active==false and view.CurrentCamera.CFrame.Position.Z>0)
                 assert(find(view,"Display"..(13+id)).pose and view.Ambient and view.LightDirection)
             end
+            assert(modelCalls==8,"weapon shop Viewports must be cached across selections and redraws")
             click("Upgrade2")
             click("TradeAction")
-            assert(not net.op and find(screen,"Đang dùng"))
+            assert(not net.op and find(screen,"Đang dùng") and modelCalls==8)
             click("Upgrade1")
             click("TradeAction")
             click("TradeAction")
-            assert(net.op=="weapon" and net.cmd==1)
+            assert(net.op=="weapon" and net.cmd==1 and modelCalls==8)
         end
         state.home=false
     end
@@ -1496,4 +1500,52 @@ assert(Movement.canSpot(camera,r.Vector3.zero,target,{},{}))
 env.workspace.Raycast=function() return {Instance={IsDescendantOf=function()return false end}} end
 assert(not Movement.canSpot(camera,r.Vector3.zero,target,{},{}))
 env.workspace.Raycast=nil
-print("PASS: album badges and ranks, Lumi and motion toggles, shop price change, confirmation, stamina right-to-left bar and bodycam zoom")
+assert(modelCalls==8,"repair and equip redraws must reuse cached weapon Viewports")
+-- Weapon shop fallback when 3D model build fails: non-interactive fallback icons, clicks still work.
+local fbHost=new("Frame")
+local fbSent
+local fbTrade=env.require(client.TradeUI).new(fbHost,{
+    cfg=cfg,
+    money=function(n) return tostring(n) end,
+    icon=function() end,
+    style={sprite=function() return {Visible=false} end},
+    art={model=function() error("missing model") end,thumbnail=function() return false end,previewSword=function() return function() end end},
+    orbit=env.require(client.Inspection).new(),
+    reduced=function() return true end,
+    el=function(p,x,y,w,h,bg,cls)
+        local f=new(cls or "Frame",p)
+        f.Size=r.UDim2.fromOffset(w,h) f.Position=r.UDim2.fromOffset(x,y)
+        f.BackgroundTransparency=bg and 0 or 1
+        if bg then f.BackgroundColor3=bg end
+        return f
+    end,
+    text=function(p,s,x,y,w,h)
+        local t=new("TextLabel",p)
+        t.Text=s t.Size=r.UDim2.fromOffset(w,h) t.Position=r.UDim2.fromOffset(x,y)
+        return t
+    end,
+    btn=function(p,s,x,y,w,h,bg,fg,cb)
+        local b=new("TextButton",p)
+        b.Text=s b.Size=r.UDim2.fromOffset(w,h) b.Position=r.UDim2.fromOffset(x,y)
+        b.Activated:Connect(cb)
+        return b
+    end,
+    send=function(op,cmd,seq) fbSent={op=op,cmd=cmd,seq=seq} end,
+    close=function() end,
+})
+fbTrade:update({seq=1,stall="upgrade",cash=50000,weapon=4,owned={["4"]=true},durability={["4"]=20},bag={},vault={},safe={},packLv=1,baseLv=1},true)
+assert(find(fbHost,"Weapons")).Activated.fire()
+for id=1,4 do
+    local fallbackIcon=assert(find(fbHost,"WeaponIcon"..id))
+    assert(fallbackIcon.ClassName=="Frame" and fallbackIcon.Active==false)
+    assert(find(fbHost,"Upgrade"..id)).Activated.fire()
+    local fallbackPreview=assert(find(fbHost,"WeaponPreview"))
+    assert(fallbackPreview.ClassName=="Frame" and fallbackPreview.Active==false)
+end
+assert(find(fbHost,"Upgrade1")).Activated.fire()
+assert(find(fbHost,"TradeAction")).Activated.fire()
+assert(find(fbHost,"TradeAction")).Activated.fire()
+assert(fbSent and fbSent.op=="weapon" and fbSent.cmd==1)
+fbTrade:hide()
+assert(not find(fbHost,"WeaponIcon1") and not find(fbHost,"WeaponPreview"))
+print("PASS: album badges and ranks, Lumi and motion toggles, shop price change, confirmation, cached 3D weapon icons & fallback, stamina right-to-left bar and bodycam zoom")

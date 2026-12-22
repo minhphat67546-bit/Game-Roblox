@@ -2,7 +2,7 @@
 local players = game:GetService("Players")
 local assets = game:GetService("AssetService")
 local data = game:GetService("ReplicatedStorage"):WaitForChild("ItemArt")
-local models, images, meshes = {}, {}, {}
+local models, images, meshes, weaponViews = {}, {}, {}, {}
 local Art = {}
 local Swords=require(script.Parent:WaitForChild("Swords"))
 function Art.previewSword(view,level)
@@ -106,7 +106,104 @@ local function loadThumbnail(id)
     return {template=label,w=w,h=h}
 end
 
+local function weaponBounds(model)
+    local ok, cf, size = pcall(function() return model:GetBoundingBox() end)
+    if ok and cf and size and size.Magnitude > 0 then return cf, size end
+    local minV, maxV
+    for _, obj in model:GetDescendants() do
+        if obj:IsA("BasePart") then
+            local half = obj.Size / 2
+            local c = obj.CFrame
+            for sx = -1, 1, 2 do for sy = -1, 1, 2 do for sz = -1, 1, 2 do
+                local pt = c * Vector3.new(sx * half.X, sy * half.Y, sz * half.Z)
+                if not minV then
+                    minV, maxV = pt, pt
+                else
+                    minV = Vector3.new(math.min(minV.X, pt.X), math.min(minV.Y, pt.Y), math.min(minV.Z, pt.Z))
+                    maxV = Vector3.new(math.max(maxV.X, pt.X), math.max(maxV.Y, pt.Y), math.max(maxV.Z, pt.Z))
+                end
+            end end end
+        end
+    end
+    if not minV then return nil, nil end
+    return CFrame.new((minV + maxV) / 2), maxV - minV
+end
+
+local function loadWeaponThumbnail(id)
+    local model = Art.model(id)
+    if not model then return nil end
+    local bounds, size = weaponBounds(model)
+    if not bounds or not size or size.Magnitude <= 0 then
+        model:Destroy()
+        return nil
+    end
+    local view = Instance.new("ViewportFrame")
+    view.Name = "Art_Weapon" .. id
+    view.BackgroundTransparency = 1
+    view.BorderSizePixel = 0
+    view.AnchorPoint = Vector2.new(.5, .5)
+    view.Active = false
+    pcall(function() view.Interactable = false end)
+    view.Ambient = Color3.fromHex("B7CBE5")
+    view.LightColor = Color3.fromHex("FFF2D6")
+    view.LightDirection = Vector3.new(-.45, -.65, -1)
+    local yaw = if id == 16 then 78 else -18
+    local tilt = if id == 16 then -18 else -38
+    local pose = CFrame.Angles(0, 0, math.rad(tilt)) * CFrame.Angles(.1, math.rad(yaw), 0)
+    local pivoted = pcall(function()
+        model:PivotTo(pose * bounds:ToObjectSpace(model:GetPivot()))
+    end)
+    if not pivoted then
+        local inv = bounds:Inverse()
+        for _, obj in model:GetDescendants() do
+            if obj:IsA("BasePart") then obj.CFrame = pose * (inv * obj.CFrame) end
+        end
+    end
+    model.Parent = view
+    local camera = Instance.new("Camera", view)
+    camera.FieldOfView = 28
+    local half = size / 2
+    local tan = math.tan(math.rad(camera.FieldOfView / 2))
+    local distance = 0
+    for sx = -1, 1, 2 do for sy = -1, 1, 2 do for sz = -1, 1, 2 do
+        local point = pose * Vector3.new(sx * half.X, sy * half.Y, sz * half.Z)
+        distance = math.max(distance, point.Z + math.max(math.abs(point.Y), math.abs(point.X)) / tan)
+    end end end
+    camera.CFrame = CFrame.new(0, 0, math.max(distance, .5) * 1.12)
+    view.CurrentCamera = camera
+    return view
+end
+
+local function weaponThumbnail(parent, id, width, height, rotated)
+    if weaponViews[id] == nil then
+        local ok, tpl = pcall(loadWeaponThumbnail, id)
+        weaponViews[id] = if ok and tpl then tpl else false
+    end
+    local tpl = weaponViews[id]
+    if not tpl then return false end
+    local ok, view = pcall(function()
+        local clone = tpl:Clone()
+        local cam = clone:FindFirstChildOfClass("Camera")
+        if not cam then clone:Destroy(); return nil end
+        clone.CurrentCamera = cam
+        clone.Active = false
+        pcall(function() clone.Interactable = false end)
+        local areaHeight = math.max(1, height - 15)
+        local side = math.max(1, math.min(width - 4, areaHeight - 4))
+        clone.Size = UDim2.fromOffset(side, side)
+        clone.Position = UDim2.fromOffset(width / 2, areaHeight / 2)
+        clone.Rotation = rotated and 90 or 0
+        clone.Parent = parent
+        return clone
+    end)
+    return ok and view ~= nil
+end
+
 function Art.thumbnail(parent,id,width,height,rotated,silhouette)
+    if id>=14 and id<=17 then
+        if silhouette then return false end
+        return weaponThumbnail(parent,id,width,height,rotated)
+    end
     if id<48 or id>79 or images[id]==false then return false end
     if not images[id] then
         local ok,entry=pcall(loadThumbnail,id)
@@ -185,7 +282,8 @@ local function nativeModel(id)
     end
     -- Shop icons 14..16 also identify the hand models. Their origin is the grip.
     -- Custom 3D WeaponModels override
-    local customFolder = game:GetService("ReplicatedStorage"):FindFirstChild("WeaponModels")
+    local rep = game:GetService("ReplicatedStorage")
+    local customFolder = rep.FindFirstChild and rep:FindFirstChild("WeaponModels")
     local customWeapon = customFolder and customFolder:FindFirstChild("Weapon_"..id)
     if customWeapon then
         model:Destroy()
@@ -193,6 +291,7 @@ local function nativeModel(id)
     end
     if id==14 then
         model:Destroy()
+        if not (Swords and Swords.build) then return nil end
         return Swords.build(1)
     elseif id==15 then
         shape(v(.13,3.62,.13),cf(0,.45,0),dark)
@@ -268,10 +367,13 @@ function Art.model(id)
             if ok then model=result else warn("LastCore: dùng mô hình dự phòng LC"..id, result) end
         end
         model = model or nativeModel(id)
+        if not model then return nil end
         model.Name = "Display"..id
         model.WorldPivot = CFrame.identity
-        for _,p in model:GetChildren() do
-            p.CanCollide,p.CanTouch,p.CanQuery,p.Massless = false,false,false,true
+        for _,p in model:GetDescendants() do
+            if p:IsA("BasePart") then
+                p.CanCollide,p.CanTouch,p.CanQuery,p.Massless = false,false,false,true
+            end
         end
         models[id] = model
     end
