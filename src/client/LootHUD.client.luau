@@ -41,8 +41,7 @@ end
 local keyboardOverride
 local function keyboardHints()
     if keyboardOverride~=nil then return keyboardOverride end
-    if input.PreferredInput then return input.PreferredInput==Enum.PreferredInput.KeyboardAndMouse end
-    return not input.TouchEnabled
+    return not input.TouchEnabled and (not input.PreferredInput or input.PreferredInput==Enum.PreferredInput.KeyboardAndMouse)
 end
 local function keyHint(target,key,padding)
     -- Optional String attributes on StarterPlayerScripts.LootHUD.
@@ -1145,22 +1144,32 @@ local function dropPing()
     Feedback.sfx("ping",soundEnabled)
     say(if label=="Rương đồ" then "Đã ghim trên bản đồ." else "Đã đánh dấu: "..label.." ("..dist..")")
 end
+local function hintInput(kind,keyDown)
+    -- A simulated touch may also report mouse motion/clicks. Only a real
+    -- key press can bring the decorations back after touch or gamepad.
+    if not kind then return end
+    local keyboard=kind==Enum.UserInputType.Keyboard and keyDown==true and not input:GetFocusedTextBox()
+    if not keyboard and kind~=Enum.UserInputType.Touch and not kind.Name:match("^Gamepad") then return end
+    if keyboardOverride==keyboard then return end
+    keyboardOverride=keyboard
+    -- Never rebuild a grid, move a hit target or fire an action here.
+    bagHint("Ba lô",keyboard)
+    packHints()
+    updateAction()
+end
 if input.LastInputTypeChanged then
-    local changed=input.LastInputTypeChanged:Connect(function(kind)
-        local types=Enum.UserInputType
-        local keyboard=kind==types.Keyboard or kind.Name:match("^Mouse")~=nil
-        if not keyboard and kind~=types.Touch and not kind.Name:match("^Gamepad") then return end
-        if keyboardOverride==keyboard then return end
-        keyboardOverride=keyboard
-        -- No render or resize here: changing device must not rebuild a grid
-        -- under a held finger, dispatch an action or move a touch target.
-        bagHint("Ba lô",keyboard)
-        packHints()
-        updateAction()
+    local changed=input.LastInputTypeChanged:Connect(function(kind) hintInput(kind,false) end)
+    ui.Destroying:Connect(function() changed:Disconnect() end)
+end
+if input.GetPropertyChangedSignal then
+    local changed=input:GetPropertyChangedSignal("TouchEnabled"):Connect(function()
+        if input.TouchEnabled then hintInput(Enum.UserInputType.Touch,false) end
     end)
     ui.Destroying:Connect(function() changed:Disconnect() end)
 end
 input.InputBegan:Connect(function(ev,used)
+    -- Processed grid touches and overlays can precede LastInputTypeChanged.
+    hintInput(ev.UserInputType,not used)
     if trade.body.Visible then
         if ev.KeyCode==Enum.KeyCode.B or ev.UserInputType==Enum.UserInputType.MouseButton2 then close(true) end
         return

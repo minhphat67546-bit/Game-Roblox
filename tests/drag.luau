@@ -68,6 +68,11 @@ local rs=mock({Gear={consumableInfo=function() end,consumableSlots={},collectorM
     SlotGrid=require("../src/shared/SlotGrid"),LastCoreEvents=net})
 local input={GetFocusedTextBox=function()return nil end,InputBegan=signal(), InputChanged=signal(),InputEnded=signal(),WindowFocusReleased=signal()}
 input.LastInputTypeChanged=signal()
+local touchChanged=signal()
+function input:GetPropertyChangedSignal(property)
+    assert(property=="TouchEnabled")
+    return touchChanged
+end
 local world=mock({FindFirstChild=function()end,GetServerTimeNow=function() return 101 end,LastCore={GetDescendants=function()return {}end,DescendantAdded=signal()},
     LastCoreDrops={GetChildren=function()return {}end,ChildAdded=signal()}})
 local services={Players={LocalPlayer=mock({PlayerGui=new("PlayerGui")})},ReplicatedStorage=rs,UserInputService=input,
@@ -277,6 +282,7 @@ local function button(text)
 end
 local function hint(s) return named.PackHint.Text:find(s,1,true) end
 input.TouchEnabled=true
+touchChanged.fire()
 world.GetServerTimeNow=function()return 104 end
 openChest({},{item(1,1,1,1,1)})
 state.event=nil state.total=3
@@ -547,6 +553,10 @@ end
 do
     local before=clicks
     local change=input.LastInputTypeChanged.fire
+    local function keyboard()
+        change(E.UserInputType.Keyboard)
+        input.InputBegan.fire({UserInputType=E.UserInputType.Keyboard,KeyCode=E.KeyCode.LeftShift},false)
+    end
     local function loaded(key,ready)
         local image=assert(named["KeyHint"..key])
         assert(image.ClassName=="ImageLabel" and not image.Active and not image.Selectable)
@@ -566,7 +576,7 @@ do
     input.InputBegan.fire({KeyCode=E.KeyCode.B},false)
     net.op=nil
     input.TouchEnabled=true
-    change(E.UserInputType.Keyboard)
+    keyboard()
     draw(.016)
     assert(named.PackLabel.Text=="Ba lô [B]" and actionButton.Text:find("[F]",1,true))
     local bagSize,fieldSize=named.PackButton.Size,actionButton.Size
@@ -580,13 +590,41 @@ do
     assert(not b.Visible and not f.Visible and named.PackLabel.Text=="Ba lô")
     assert(named.PackButton.Size==bagSize and actionButton.Size==fieldSize and not net.op)
     change(E.UserInputType.MouseMovement)
+    assert(not b.Visible and not f.Visible,"mouse movement after touch restored shortcuts")
+    keyboard()
     assert(b.Visible and f.Visible)
     change(E.UserInputType.Gamepad1)
     assert(not b.Visible and not f.Visible)
-    change(E.UserInputType.Keyboard)
+    input.TouchEnabled=false
+    input.PreferredInput=E.PreferredInput.KeyboardAndMouse
+    keyboard()
     state.canUndo=false state.packLv=1
     openChest({item(1,1,1,1)},{item(1,1,1,1,1)})
     local g=assert(button("Xếp gọn [G]"))
+    -- Studio can leave PreferredInput at KeyboardAndMouse and deliver the
+    -- processed grid tap without a LastInputTypeChanged(Touch) transition.
+    input.TouchEnabled=true
+    touchChanged.fire()
+    assert(g.Text=="Xếp gọn","touch capability changed while chest was open")
+    orientation.fire()
+    keyboard()
+    assert(g.Text=="Xếp gọn [G]")
+    local original=planes.right
+    local tap={UserInputType=touch,Position=r.Vector3.new(322,271,0)}
+    input.InputBegan.fire(tap,true)
+    assert(g.Text=="Xếp gọn" and not named.KeyHintG.Visible,"processed grid touch left G visible")
+    change(E.UserInputType.MouseMovement)
+    change(E.UserInputType.MouseButton1)
+    input.InputEnded.fire(tap)
+    change(E.UserInputType.Keyboard)
+    assert(g.Text=="Xếp gọn" and original==planes.right and not net.op and clicks==before)
+    assert(not loaded("G",true).Visible and g.Text=="Xếp gọn")
+    state.event=nil
+    net.OnClientEvent.fire(state)
+    assert(not named.KeyHintG.Visible and button("Xếp gọn")==g)
+    keyboard()
+    assert(named.KeyHintG.Visible)
+    print("PASS: open PC chest to touch, processed grid tap, emulated mouse, late icon, refresh and real key")
     assert(loaded("G",true).Parent==g and g.Text=="Xếp gọn")
     state.event=nil state.canUndo=true
     net.OnClientEvent.fire(state)
@@ -605,7 +643,7 @@ do
     orientation.fire()
     input.InputEnded.fire(ev)
     assert(not ghost.Visible and not floating.Visible and not net.op and clicks==before)
-    change(E.UserInputType.Keyboard)
+    keyboard()
     input.InputEnded.fire(begin(30,95,E.UserInputType.MouseButton1))
     assert(e.Visible and button("Nhặt")==take)
     take.Activated.fire()

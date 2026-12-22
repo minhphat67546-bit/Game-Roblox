@@ -102,7 +102,18 @@ end
 local net={OnClientEvent=signal()}
 function net:FireServer(op,cmd,seq) self.op=op self.cmd=cmd self.seq=seq end
 local input={InputBegan=signal(),InputChanged=signal(),InputEnded=signal(),
+    LastInputTypeChanged=signal(),
     WindowFocusReleased=signal(),GetFocusedTextBox=function()return nil end}
+local touchChanged=signal()
+function input:GetPropertyChangedSignal(name)
+    assert(name=="TouchEnabled")
+    return touchChanged
+end
+local function setTouch(value)
+    if input.TouchEnabled==value then return end
+    input.TouchEnabled=value
+    touchChanged.fire()
+end
 local playerGui=new("PlayerGui")
 local flip=signal()
 function playerGui:GetPropertyChangedSignal(property)
@@ -275,6 +286,8 @@ local function click(label,kind)
 end
 local function key(code)
     input.InputBegan.fire({KeyCode=E.KeyCode[code],UserInputType=E.UserInputType.Keyboard},false)
+    -- Layout cases use shortcuts to reach a screen, then resume touch input.
+    if input.TouchEnabled then input.LastInputTypeChanged.fire(E.UserInputType.Touch) end
 end
 local function specimen(id,x,y)
     local entry=cfg.byIcon[id]
@@ -395,7 +408,7 @@ assert(not find(screen,"Map_Core_01") and find(screen,"Map_Outer_01"))
 click("Minimap")
 assert(find(screen,"Map_Core_01"))
 for _,size in {{390,786},{750,344},{480,262},{444,262},{320,444},{568,320},{1024,768}} do
-    input.TouchEnabled=size[1]<900
+    setTouch(size[1]<900)
     screen.AbsoluteSize=r.Vector2.new(size[1],size[2])
     flip.fire()
     services.RunService.RenderStepped.fire(.016)
@@ -414,7 +427,7 @@ for _,size in {{390,786},{750,344},{480,262},{444,262},{320,444},{568,320},{1024
         assert(a.X>=b.X+v.X or b.X>=a.X+u.X or a.Y>=b.Y+v.Y or b.Y>=a.Y+u.Y,id)
     end
 end
-input.TouchEnabled=false
+setTouch(false)
 screen.AbsoluteSize=r.Vector2.new(1120,684)
 flip.fire()
 click("SkipTutorial")
@@ -588,6 +601,40 @@ assert(not find(screen,"Tự xếp khi nhặt nhanh") and not find(screen,"Kho C
 print("PASS: two default actions, standalone Index button and J return directly to island")
 services.RunService.RenderStepped.fire(.016)
 frame("loot")
+do
+    -- Switch a live PC chest to a narrow landscape viewport with stale
+    -- desktop preference. No device notification accompanies the grid tap.
+    local U=E.UserInputType
+    local size=screen.AbsoluteSize
+    local before,op=clickCount,net.op
+    input.PreferredInput=E.PreferredInput.KeyboardAndMouse
+    assert(find(screen,"Xếp gọn [G]"))
+    setTouch(true)
+    screen.AbsoluteSize=r.Vector2.new(750,344)
+    flip.fire()
+    local grid=assert(find(screen,"Grid_loot"))
+    assert(find(screen,"Xếp gọn"))
+    frame()
+    local p=grid.AbsolutePosition+grid.AbsoluteSize*.94
+    local tap={UserInputType=U.Touch,Position=r.Vector3.new(p.X,p.Y,0)}
+    input.InputBegan.fire({UserInputType=U.Keyboard,KeyCode=E.KeyCode.LeftShift},false)
+    assert(find(screen,"Xếp gọn [G]"))
+    input.InputBegan.fire(tap,true)
+    input.InputEnded.fire(tap)
+    input.LastInputTypeChanged.fire(U.MouseMovement)
+    assert(find(screen,"Grid_loot")==grid and find(screen,"Xếp gọn"))
+    frame()
+    net.OnClientEvent.fire(state)
+    frame()
+    assert(clickCount==before and net.op==op)
+    setTouch(false)
+    screen.AbsoluteSize=size
+    flip.fire()
+    key("LeftShift")
+    assert(find(screen,"Xếp gọn [G]"))
+    input.PreferredInput=nil
+    print("PASS: open chest, narrow landscape, touch inside loot grid, refresh and keyboard return")
+end
 do
     local U=E.UserInputType
     local function pressButton(label,kind)
@@ -823,7 +870,7 @@ for _,size in ipairs(sizes) do
     rightNotch=size[4] or notch
     top=size[5] or 36
     screen.AbsoluteSize=r.Vector2.new(size[1]-notch-rightNotch,size[2]-top)
-    input.TouchEnabled=size[1]<900
+    setTouch(size[1]<900)
     resize.fire()
     key("B")
     assert(find(screen,"IndexButton"))
@@ -1120,7 +1167,7 @@ print("PASS: shared bag icons, wallet and capacity indicators")
 
 key("B")
 -- Double-click on a revealed chest item quick-loots on desktop without breaking single click.
-input.TouchEnabled=false
+setTouch(false)
 net.op,net.cmd=nil,nil
 local dblState=sample()
 dblState.seq=full.seq+1
@@ -1175,7 +1222,7 @@ do
     end
     local oldTop=top
     top=58
-    input.TouchEnabled=false
+    setTouch(false)
     screen.AbsoluteSize=r.Vector2.new(1450,586-top)
     resize.fire()
     key("B")
@@ -1194,7 +1241,7 @@ do
         {760,600,false},{763,450,true},{764,450,true},{800,302,true},{2560,1024,false},
     } do
         local w,h,touch=table.unpack(case)
-        input.TouchEnabled=touch
+        setTouch(touch)
         screen.AbsoluteSize=r.Vector2.new(w,h)
         flip.fire()
         services.RunService.RenderStepped.fire(.016)
@@ -1229,7 +1276,7 @@ do
         checkSafeLabels()
         key("B")
     end
-    input.TouchEnabled=true
+    setTouch(true)
     screen.AbsoluteSize=r.Vector2.new(750,344)
     resize.fire()
     mission.bag={{name="Túi cứu thương",w=2,h=2}}
@@ -1247,7 +1294,7 @@ do
     assert(line("Capacity"):find("30/30 !") and not find(screen,"ContractSummary"))
     movement.bodycam=false
     now=0
-    input.TouchEnabled=false
+    setTouch(false)
     screen.AbsoluteSize=r.Vector2.new(1096,605)
     resize.fire()
     notify(fresh)
@@ -1268,7 +1315,7 @@ end
 -- A long CoreGui list can consume clicks over the inventory at any resolution.
 -- Check the on/off state across child dialogs, forced closes, and destruction.
 assert(listEnabled)
-input.TouchEnabled=false
+setTouch(false)
 notch,rightNotch,top=0,0,58
 screen.AbsoluteSize=r.Vector2.new(1096,605)
 resize.fire()
@@ -1332,12 +1379,11 @@ notify(core)
 assert(listEnabled)
 click("PackButton")
 assert(not listEnabled)
-screen.Destroying.fire()
-assert(listEnabled)
 key("B")
-input.TouchEnabled=true
+assert(listEnabled)
+setTouch(true)
 fresh.seq=core.seq
-print("PASS: player list restored on dismiss, death and teardown, correct core handoff before/at/after counter")
+print("PASS: player list restored on dismiss and death, correct core handoff before/at/after counter")
 
 fresh.event="market"
 fresh.stall="upgrade"
@@ -1501,7 +1547,7 @@ env.workspace.CurrentCamera.FieldOfView=70
 input.MouseDeltaSensitivity=.85
 input.MouseIconEnabled=true
 assert(not live.bodycam and not find(screen,"BodycamBadge") and not find(screen,"CenterDot"))
-input.TouchEnabled=false
+setTouch(false)
 screen.AbsoluteSize=r.Vector2.new(1200,680)
 resize.fire()
 Movement.toggleCamera()
@@ -1563,7 +1609,7 @@ do
     bag.key=nil
     for _,spec in {{1366,732,0,36},{750,344,62,58}} do
         local w,h,left,bar=table.unpack(spec)
-        input.TouchEnabled=left>0
+        setTouch(left>0)
         notch,rightNotch,top=left,left,bar
         screen.AbsoluteSize=r.Vector2.new(w,h)
         flip.fire()
@@ -1601,3 +1647,8 @@ do
     assert(#shapes==2 and shapes[1]~=shapes[2],"shared salvage silhouette")
     print("PASS: price column, Vietnamese settings, display threshold and shaded salvage")
 end
+-- Teardown disconnects live device listeners. It must be the last UI case.
+assert(not listEnabled and touchChanged.count()==1 and input.LastInputTypeChanged.count()==1)
+screen.Destroying.fire()
+assert(listEnabled and touchChanged.count()==0 and input.LastInputTypeChanged.count()==0)
+print("PASS: teardown restores player list and disconnects hint listeners")
