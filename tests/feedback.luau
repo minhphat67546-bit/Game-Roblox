@@ -1,9 +1,13 @@
--- Exercise the packaged UI modules without a sound device or renderer.
+-- Run directly on client sources, or pass --packaged to check a synced place.
 local fs=require("@lune/fs")
 local r=require("@lune/roblox")
 local luau=require("@lune/luau")
-local scripts=r.deserializePlace(fs.readFile("LastCore.rbxlx")).StarterPlayer.StarterPlayerScripts
-local orbit=luau.load(scripts.Inspection.Source)().new()
+local packaged=require("@lune/process").args[1]=="--packaged"
+local scripts=packaged and r.deserializePlace(fs.readFile("LastCore.rbxlx")).StarterPlayer.StarterPlayerScripts
+local function source(name)
+    return if scripts then scripts[name].Source else fs.readFile("src/client/"..name..".luau")
+end
+local orbit=luau.load(source("Inspection"))().new()
 local function near(a,b) return math.abs(a-b)<.001 end
 for _,width in {166,386,564} do
     orbit:reset()
@@ -109,7 +113,7 @@ env.Instance={new=object}
 env.task={spawn=function()end,delay=function(delay,fn)table.insert(pending,{delay=delay,fn=fn}) end}
 env.TweenInfo={new=function()return {}end}
 env.os={clock=function()return now end}
-local fx=luau.load(scripts.LootFeedback.Source,{debugName="LootFeedback",environment=env})()
+local fx=luau.load(source("LootFeedback"),{debugName="LootFeedback",environment=env})()
 local motifs={}
 for grade=1,6 do
     local it={order=3,grade=grade}
@@ -337,6 +341,7 @@ do
     local function expect(delta,fn)
         local n=#clicks
         fn()
+        assert(#clicks==n+delta,"click must belong to the activation, before the next input")
         finish()
         assert(#clicks==n+delta,"expected "..delta.." click(s), got "..(#clicks-n))
     end
@@ -345,12 +350,20 @@ do
         assert(clicks[#clicks]==custom)
     end
     expect(2,function() activate() activate() end)
+    for _,key in {"Active","Interactable","Visible"} do
+        button[key]=false
+        expect(0,activate)
+        button[key]=true
+    end
+    -- A raw modal background can receive Activated, but has no action binding.
+    local backdrop=action("TextButton","PackOptions")
+    expect(0,function() backdrop.Activated.fire() end)
     for _,class in {"TextButton","ImageButton"} do
         for i=1,3 do
             local dynamic=action(class,"Upgrade1")
             local calls=0
             local function redraw(ev,count)
-                assert(#deferred==1 and ev.UserInputType==U.Touch and count==1)
+                assert(ev.UserInputType==U.Touch and count==1)
                 calls+=1
                 dynamic:Destroy()
             end
@@ -370,6 +383,11 @@ do
     expect(0,activate)
     expect(1,function() toggle.Activated.fire() end)
     assert(enabled)
+    expect(1,function()
+        toggle.Activated.fire()
+        activate()
+        toggle.Activated.fire()
+    end)
     custom.IsLoaded=false
     expect(1,activate)
     assert(clicks[#clicks]==fallback and fallback.SoundId==default)

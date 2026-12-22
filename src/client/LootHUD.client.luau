@@ -90,6 +90,7 @@ local function money(n)
     return (s:reverse():gsub("^%.",""))
 end
 local st,sel,press,scanner
+local coveredOrder
 local sweeping,lastOrder,mouse,lastClick=false,nil,nil,nil
 local active=false
 local tab="safe"
@@ -287,6 +288,8 @@ local trade=require(script.Parent:WaitForChild("TradeUI")).new(panel,{
 local toast=text(ui,"",0,0,386,48,14,gold,true)
 toast.Name="FieldNotice"
 toast.TextWrapped=true
+toast.TextScaled=true
+Instance.new("UITextSizeConstraint",toast).MaxTextSize=14
 Instance.new("UICorner",toast).CornerRadius=UDim.new(0,12)
 toast.AnchorPoint=Vector2.new(.5,.5) toast.Position=UDim2.fromScale(.5,.81)
 toast.BackgroundColor3=deep toast.BackgroundTransparency=.05 toast.Visible=false toast.ZIndex=41
@@ -338,6 +341,9 @@ local right=el(main,403,108,354,295,nil)
 local glints=el(main,16,108,354,236,nil)
 glints.ZIndex=6
 local leftBottom=text(main,"",17,350,350,48,13,dim)
+leftBottom.Name="LootStatus"
+leftBottom.TextScaled=true
+Instance.new("UITextSizeConstraint",leftBottom).MaxTextSize=14
 local info=text(main,"",16,405,742,30,14,white)
 info.Name="PackHint"
 info.TextScaled=true
@@ -348,6 +354,8 @@ local footer=el(main,0,0,354,40,nil)
 footer.Name="PackActions"
 local function command(label,bg,fg,fn)
     local b=btn(footer,label,0,0,1,1,bg,fg,fn)
+    b.TextScaled=true
+    Instance.new("UITextSizeConstraint",b).MaxTextSize=17
     local corner=Instance.new("UICorner",b)
     corner.CornerRadius=UDim.new(0,12)
     PackStyle.action(b,bg==accent or label=="Xếp gọn [G]" or label=="Gửi cả ba lô")
@@ -732,7 +740,10 @@ displaySelection=function()
     end
     suggestedEdge.Parent=if suggestion then tiles.bag[suggestion] else nil
     if tab=="loot" then
-        if sel and sel.space then
+        if coveredOrder and not sel then
+            leftBottom.Text="Chờ soi xong món này."
+            leftBottom.TextColor3=dim
+        elseif sel and sel.space then
             leftBottom.Text=if suggestion then (input.TouchEnabled and "Cất " or "Q  •  Cất ")..st.bag[suggestion].name.." để có chỗ"
                 else sel.space
             leftBottom.TextColor3=gold
@@ -805,6 +816,7 @@ local function grid(frame,k,w,h,off)
             local activeScan=area.order==st.found+1 and st.scan.glass
             local cover=el(plane,x+1,y+1,width-2,height-2,hex("444953"))
             cover.Name="SearchCover"
+            cover.ClipsDescendants=true
             Instance.new("UICorner",cover).CornerRadius=UDim.new(0,8)
             local edge=Instance.new("UIStroke",cover)
             edge.Color=hex(activeScan and "C6CED7" or "717885")
@@ -841,6 +853,8 @@ render=function()
     if not active or not st then return end
     if not main.Visible then resize() return end
     if not st.key then searching=false end
+    if not searching or not st.scan or (coveredOrder and st.found>=coveredOrder) then coveredOrder=nil end
+    glints.Visible=searching and tab=="loot"
     tabs.loot.Visible=searching
     if tab=="loot" and not searching then tab="safe" end
     resize()
@@ -949,6 +963,8 @@ end
 show=function(k)
     trade:hide()
     stopSweep()
+    coveredOrder=nil
+    glints:ClearAllChildren()
     menu:hide()
     journal:hide()
     dismiss()
@@ -1136,6 +1152,7 @@ input.InputBegan:Connect(function(ev,used)
             return
         end
         if i then
+            coveredOrder=nil
             if not sel or sel.src~=g.k or sel.i~=i then sel={src=g.k,i=i,it=it,turn=false} end
             press={input=ev,pos=ev.Position}
             displaySelection()
@@ -1143,6 +1160,13 @@ input.InputBegan:Connect(function(ev,used)
             lastClick=nil
             for _,a in ipairs(st.shapes or {}) do
                 if x>=a.x and x<a.x+a.w and y>=a.y and y<a.y+a.h then
+                    -- Forget even an in-flight quick pickup. Its late rejection
+                    -- must not restore the previous item or its safe suggestion.
+                    stopSweep()
+                    sel=nil
+                    coveredOrder=a.order
+                    cancelDrag()
+                    displaySelection()
                     say("Chờ soi xong món này.")
                     return
                 end
@@ -1397,6 +1421,16 @@ net.OnClientEvent:Connect(function(data)
         Feedback.sfx("sale",soundEnabled)
     end
     journal:record(st and st.discovered,data.discovered)
+    if st and (st.key~=data.key or st.slot~=data.slot) then
+        stopSweep()
+        coveredOrder=nil
+        if sel and sel.src=="loot" then sel=nil cancelDrag() end
+    elseif sel and sel.src=="loot" then
+        local current=data.loot and data.loot[sel.i]
+        if not current or current.order~=sel.it.order then
+            sel=nil cancelDrag()
+        end
+    end
     if not st or st.seq~=data.seq then
         if journal.overlay.Visible then journal:show(data.discovered) end
         dismiss() cancelDrag()

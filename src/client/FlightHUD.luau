@@ -350,6 +350,8 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     guide.Visible=false
     local advice=label(guide,"Advice","Mở rương, lấy món đầu tiên để nhận mảnh pin.",36,0,158,44,12,T.white)
     advice.TextWrapped=true
+    advice.TextScaled=true
+    Instance.new("UITextSizeConstraint",advice).MaxTextSize=12
     local skip=round(btn(guide,"Bỏ qua",198,0,66,44,T.card,cyan,function()
         self.tutorial=false
         guide.Visible=false
@@ -642,6 +644,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         hotbar.Visible=hasAny
         for i=1,3 do
             hotSlots[i].count.Text=tostring(counts[i])
+            hotSlots[i].btn.Interactable=counts[i]>0
             hotSlots[i].btn.BackgroundColor3=if counts[i]>0 then T.card else ink
             hotSlots[i].count.TextColor3=if counts[i]>0 then T.white else T.dim
         end

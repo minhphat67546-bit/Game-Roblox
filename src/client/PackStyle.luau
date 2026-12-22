@@ -138,26 +138,30 @@ function Style.new(main,bar,tabs,balance,close,el,text)
         local compact=wide or portrait
         local width=if wide then 238 else w-16
         local height=if compact then 52 else 64
+        -- A tall bag shrinks the whole landscape panel. Reserve a separate
+        -- right column for the close target, clear of both title and wallet.
+        local side=if wide then math.clamp(math.ceil(44/v.scale.Scale),44,104)
+            elseif portrait then 44 else 46
         place(bar,if wide then 786 else 8,8,width,height)
         place(orbit,0,0,width,height)
         place(pack,3,-4,height+8,height+8)
-        local hx=if atlas then height+9 else 8
-        local hw=if wide then 74 elseif portrait then 88 else 124
+        pack.Visible=atlas~=nil and not wide
+        local hx=if pack.Visible then height+9 else 8
+        local hw=if wide then 64 elseif portrait then 88 else 124
         place(heading,hx,0,hw,height)
         heading.TextSize=if wide then 20 elseif portrait then 24 else 34
         place(level,hx+hw+6,math.floor((height-29)/2),if compact then 48 else 74,29)
         level.TextSize=if compact then 13 else 16
         -- In landscape the third column holds the wallet, tips and actions.
-        local pw=if wide then width elseif portrait then 120 else 184
+        local pw=if wide then width-side-12 elseif portrait then 120 else 184
         local ph=if portrait then 34 else 40
         place(purse,if wide then 0 else width-pw-(if portrait then 55 else 77),
             if wide then 64 else (height-ph)/2,pw,ph)
         place(coin,3,3,ph-6,ph-6)
         local indent=if atlas then ph else 0
         place(balance,indent,0,pw-indent-2,ph)
-        place(close,width-(if compact then 45 else 56),if compact then 6 else 9,
-            if compact then 40 else 46,if compact then 40 else 46)
-        close.TextSize=if compact then 30 else 34
+        place(close,width-side-(if compact then 5 else 10),math.max(0,(height-side)/2),side,side)
+        close.TextSize=if wide then math.floor(side*.7) elseif portrait then 30 else 34
         place(leftWell,x-10,y-10,374,if portrait then by-y-58 else bh+20)
         place(rightWell,bx-10,by-10,374,bh+20)
         local tabH=if compact then 54 else 60

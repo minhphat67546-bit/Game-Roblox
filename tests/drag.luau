@@ -14,12 +14,21 @@ local ghost,actionButton,floating
 local planes={}
 local named,buttons,orientation={},{},signal()
 local covers,lenses={},{}
+local clicks=0
 local function new(class,parent)
     local obj={ClassName=class,Parent=parent,Destroying=signal(),AbsolutePosition=r.Vector2.zero,
+        IsA=function(_,kind) return class==kind or (kind=="GuiButton" and class=="TextButton") end,
         GetAttribute=function(self,key)return self["attr"..key] end,
         SetAttribute=function(self,key,value) self["attr"..key]=value end,AbsoluteSize=r.Vector2.new(900,710),
         Activated=signal(),InputBegan=signal(),GetPropertyChangedSignal=signal,
         ClearAllChildren=function() end,Destroy=function() end}
+    if class=="Sound" then
+        obj.IsLoaded=true
+        function obj:Play()
+            assert(self.Name=="ArkUIClick")
+            clicks+=1
+        end
+    end
     return setmetatable(obj,{__newindex=function(self,k,v)
         rawset(self,k,v)
         if k=="Name" then
@@ -65,13 +74,15 @@ env.game={GetService=function(_,k) return services[k] end}
 env.require=function(m) return m end
 env.workspace=world
 env.script={Parent=mock({Movement=luau.load(fs.readFile("src/client/Movement.luau"),{environment=env})(),TradeUI=luau.load(fs.readFile("src/client/TradeUI.luau"),{environment=env})(),PackStyle=luau.load(fs.readFile("src/client/PackStyle.luau"),{environment=env})(),FlightHUD=luau.load(fs.readFile("src/client/FlightHUD.luau"),{environment=env})(),PackMenu=luau.load(fs.readFile("src/client/PackMenu.luau"),{environment=env})(),PackLayout=luau.load(fs.readFile("src/client/PackLayout.luau"),{environment=env})(),Journal=luau.load(fs.readFile("src/client/Journal.luau"),{environment=env})(),Inspection=require("../src/client/Inspection"),LootFeedback={musicStep=function()end,pickup=function()end,discovery=function()end,silence=function()end,sfx=function()end},FieldView={reduceMotion=function()end,weather=function()end,award=function()end,orbitalDrop=function()end,ping=function()end},ItemModels={reduceMotion=function()end,thumbnail=function()return true end}})}
-env.script.Parent.LootFeedback.bindButtons=function()
-    return function(button,action) button.Activated:Connect(action) end
-end
-env.task={spawn=function()end}
+env.task={spawn=function()end,defer=function(fn)fn()end}
+services.SoundService={FindFirstChild=function() end}
+env.script.Parent.FindFirstChild=function(self,k) return self[k] end
+local feedback=luau.load(fs.readFile("src/client/LootFeedback.luau"),{environment=env})()
+env.script.Parent.LootFeedback.bindButtons=feedback.bindButtons
+env.script.Parent.LootFeedback.lens=feedback.lens
 local source=fs.readFile("src/client/LootHUD.client.luau")
 luau.load(source,{environment=env,debugName="LootHUD"})()
-local state={event="search",seq=1,unit="A",bag={},safe={},claimed={},loot={},label="Outer_01",
+local state={event="search",seq=1,unit="A",bag={},safe={},vault={},claimed={},loot={},label="Outer_01",
     key="Outer_01",slot=0,total=1,found=1,cash=0,weapon=0,cells=0,packLv=1,baseLv=1}
 local cases=0
 for _,device in {E.UserInputType.MouseButton1,E.UserInputType.Touch} do
@@ -113,6 +124,7 @@ for _,device in {E.UserInputType.MouseButton1,E.UserInputType.Touch} do
         end
     end
 end
+assert(clicks==0,"grid drags emitted a button click")
 print("PASS:",cases,"HUD mouse and touch drags from press to preview to server request")
 
 -- Two items swept before the first response. Second changes from index 2 to 1.
@@ -253,7 +265,6 @@ end
 local function hint(s) return named.PackHint.Text:find(s,1,true) end
 input.TouchEnabled=true
 world.GetServerTimeNow=function()return 104 end
-env.script.Parent.LootFeedback.lens=luau.load(fs.readFile("src/client/LootFeedback.luau"),{environment=env})().lens
 openChest({},{item(1,1,1,1,1)})
 state.event=nil state.total=3
 state.scan={glass=true,remaining=.7,duration=1}
@@ -262,8 +273,31 @@ net.OnClientEvent.fire(state)
 assert(#covers==2 and #lenses==1)
 local cover=covers[1]
 assert(covers[2].Position==r.UDim2.fromOffset(179,2) and covers[2].Size==r.UDim2.fromOffset(54,54))
-assert(cover.Parent==planes.left and cover.Size==r.UDim2.fromOffset(113,113))
+assert(cover.Parent==planes.left and cover.ClipsDescendants and cover.Size==r.UDim2.fromOffset(113,113))
 assert(named.Lens.Parent==cover and cover.BackgroundColor3==r.Color3.fromHex("444953"))
+do
+    local before=clicks
+    input.InputEnded.fire(begin(30,95,E.UserInputType.MouseButton1))
+    assert(button("Nhặt") and hint("xu/ô"))
+    input.InputEnded.fire(begin(110,160))
+    assert(hint("soi") and not button("Nhặt") and not hint("xu"))
+    net.OnClientEvent.fire(state)
+    assert(not button("Nhặt") and not hint("xu") and not named.LootStatus.Text:find("xu"))
+    input.InputEnded.fire(begin(500,95))
+    assert(not net.op and clicks==before,"covered tap retained a transfer or emitted a click")
+    -- A rejected quick pickup can arrive after the next tap hit a cover.
+    input.InputEnded.fire(begin(30,95))
+    assert(net.cmd.quick and net.cmd.i==1)
+    net.op=nil
+    input.InputEnded.fire(begin(210,95))
+    state.event="notice" state.msg="Balo chưa đủ chỗ. Món đồ vẫn ở trong rương."
+    net.OnClientEvent.fire(state)
+    state.event=nil state.msg=nil
+    net.OnClientEvent.fire(state)
+    input.InputEnded.fire(begin(500,95))
+    assert(not net.op and not button("Nhặt") and not hint("xu") and clicks==before)
+    print("PASS: covered taps clear selection, price and pending retry across refresh")
+end
 input.InputEnded.fire(begin(110,160))
 assert(not net.op and hint("soi"))
 input.InputEnded.fire(begin(320,200))
@@ -282,6 +316,21 @@ state.loot[3]=item(4,1,1,1,3)
 net.OnClientEvent.fire(state)
 assert(#covers==0 and #lenses==0)
 print("PASS: grey item, empty slot and reveal between touch down/up")
+
+-- A replacement in the same array slot is not the item the player selected.
+for _,change in {"order","slot"} do
+    openChest({},{item(1,1,1,1,1)})
+    input.InputEnded.fire(begin(30,95,E.UserInputType.MouseButton1))
+    assert(button("Nhặt"))
+    state=table.clone(state)
+    state.event=nil
+    if change=="order" then state.loot={item(1,1,1,1,2)} state.found=2 state.total=2
+    else state.slot+=1 end
+    net.OnClientEvent.fire(state)
+    input.InputEnded.fire(begin(500,95))
+    assert(not net.op and not button("Nhặt") and not hint("xu/ô"),change)
+end
+print("PASS: same-revision item replacement and new chest slot cancel selection")
 
 for _,device in {touch,E.UserInputType.MouseButton1} do
     input.TouchEnabled=device==touch
@@ -430,3 +479,54 @@ state.seq+=1 state.event="notice"
 net.OnClientEvent.fire(state)
 assert(not button("Thêm") and not button("Cất gợi ý"))
 print("PASS: explicit safe suggestion, insufficient area, fragmented slots, undo and opt-in quick packing")
+
+-- Open a standalone bag while the last snapshot still has a chest key.
+do
+    local function activate(b,delta)
+        local before=clicks
+        b.Activated.fire()
+        assert(clicks==before+delta,b.Name or b.Text)
+    end
+    state.event=nil
+    activate(named.ClosePack,1)
+    activate(named.Hotbar1,0)
+    activate(named.PackButton,1)
+    net.OnClientEvent.fire(state)
+    assert(not named.Tab1.Visible and named.Tab2.Size.X.Offset==174 and named.Grid_safe)
+    activate(named.Tab3,1)
+    activate(named.Tab2,1)
+    activate(button("Tùy chọn"),1)
+    activate(named.DiscoverySound,0)
+    activate(named.DiscoveryGlow,0)
+    activate(named.DiscoverySound,1)
+    activate(named.PackOptions,0)
+    for _,size in {r.Vector2.new(750,344),r.Vector2.new(800,302)} do
+        named.PackHUD.AbsoluteSize=size
+        for level=1,4 do
+            state.packLv=level
+            state.seq+=1
+            net.OnClientEvent.fire(state)
+            orientation.fire()
+            local panel=named.Backpack.Size
+            local scale=math.min((size.X-14)/panel.X.Offset,(size.Y-18)/panel.Y.Offset)
+            local close=named.ClosePack
+            assert(close.Size.X.Offset*scale>=44 and close.Size.Y.Offset*scale>=44)
+            local levelTag=named.PackLevel
+            assert(levelTag.Position.X.Offset+levelTag.Size.X.Offset<=close.Position.X.Offset)
+            assert(close.Parent.Position.Y.Offset+close.Position.Y.Offset+close.Size.Y.Offset
+                <=named.PackHint.Position.Y.Offset)
+        end
+    end
+    assert(named.Advice.TextScaled and named.FieldNotice.TextScaled and named.LootStatus.TextScaled)
+    rs.Gear.collection={{code="LC48",source="Test",row={"Test",10,1,1},grade=1}}
+    rs.Gear.chapters={{title="Test",items=rs.Gear.collection}}
+    input.InputBegan.fire(journalKey,false)
+    assert(named.IslandGuide.TextScaled)
+    assert(named.IslandGuide.Position.X.Offset+named.IslandGuide.Size.X.Offset<named.CloseIndex.Position.X.Offset)
+    local first=named.Card_LC48
+    activate(first,1)
+    assert(named.Card_LC48~=first)
+    activate(named.Card_LC48,1)
+    activate(named.CloseIndex,1)
+    print("PASS: standalone bag, tabs, mute, silent backdrop and new Index buttons after redraw")
+end
