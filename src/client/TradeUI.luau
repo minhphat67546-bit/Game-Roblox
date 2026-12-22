@@ -2,8 +2,8 @@
 -- revision, proximity checks and final balance. No local inventory mutations.
 local TradeUI={}
 local hex=Color3.fromHex
-local ink,navy,slot,paper=hex("0C132C"),hex("151F40"),hex("27375F"),hex("F6FCFF")
-local muted,amber,mint,red=hex("B6C9E9"),hex("FFDA66"),hex("68F6DF"),hex("FF889A")
+local ink,navy,slot,paper=hex("070F20"),hex("0C192F"),hex("1C314E"),hex("F6FCFF")
+local muted,amber,mint,red=hex("B6C9E9"),hex("FFBF55"),hex("59E6F6"),hex("FF889A")
 local sources={{"bag","Ba lô"},{"vault","Kho"},{"safe","An toàn"}}
 local thresholds={[2]="xanh lá",[3]="xanh dương",[4]="tím",[5]="vàng",[6]="đỏ"}
 local function rounded(o,r)
@@ -27,6 +27,7 @@ function TradeUI.new(parent,ui)
     local sprite=ui.style.sprite
     local body=rounded(ui.el(parent,0,0,880,424,navy),20)
     body.Name="TradingDesk"
+    edge(body,hex("405E7C"),1)
     body.AnchorPoint=Vector2.new(.5,.5)
     body.Position=UDim2.fromScale(.5,.5)
     body.Visible=false
@@ -132,35 +133,9 @@ function TradeUI.new(parent,ui)
         camera.CFrame=CFrame.new(0,0,distance*1.1)
         view.CurrentCamera=camera
     end
-    local function weaponThumb(p,obj,x,y,side)
-        local view=Instance.new("ViewportFrame")
-        view.Name="WeaponIcon"..obj.weapon
-        view.Position=UDim2.fromOffset(x,y)
-        view.Size=UDim2.fromOffset(side,side)
-        view.BackgroundTransparency=1
-        illuminate(view)
-        view.Parent=p
-        local model=ui.art.model(obj.icon)
-        local bounds,size=model:GetBoundingBox()
-        local yaw=if obj.weapon==3 then 78 else -18
-        local tilt=if obj.weapon==3 then -18 else -38
-        local pose=CFrame.Angles(0,0,math.rad(tilt))*CFrame.Angles(.1,math.rad(yaw),0)
-        model:PivotTo(pose*bounds:ToObjectSpace(model:GetPivot()))
-        model.Parent=view
-        local camera=Instance.new("Camera",view)
-        camera.FieldOfView=28
-        local half=size/2
-        local tan=math.tan(math.rad(camera.FieldOfView/2))
-        local distance=0
-        for sx=-1,1,2 do for sy=-1,1,2 do for sz=-1,1,2 do
-            local point=pose*Vector3.new(sx*half.X,sy*half.Y,sz*half.Z)
-            distance=math.max(distance,point.Z+math.max(math.abs(point.Y),math.abs(point.X))/tan)
-        end end end
-        camera.CFrame=CFrame.new(0,0,distance*1.12)
-        view.CurrentCamera=camera
-    end
     local function image(p,obj,x,y,side)
-        if obj.weapon then weaponThumb(p,obj,x,y,side) return end
+        -- Only the selected model needs a viewport. Keep list icons flat.
+        if obj.weapon then weaponIcon(p,obj.weapon,x,y,side) return end
         if obj.sprite then
             local art=sprite(p,obj.sprite,x,y,side)
             if art.Visible then return end
@@ -168,7 +143,7 @@ function TradeUI.new(parent,ui)
         local tile=ui.el(p,x,y,side,side,nil)
         if not ui.art.thumbnail(tile,obj.icon,side,side+15,false) then
             local unit=math.floor(side/8)
-            icon(tile,obj.icon,(side-unit*8)/2,(side-unit*8)/2,unit,false)
+            icon(tile,obj.icon,(side-unit*8)/2,(side-unit*8)/2,unit,false,obj.name)
         end
     end
     local function choose(id)
@@ -197,7 +172,7 @@ function TradeUI.new(parent,ui)
             local selected=source==id
             if selected then compartment=pair[2] end
             button(p,"Source_"..id,pair[2].."  "..#state[id],16+(i-1)*166,86,158,47,
-                selected and amber or slot,selected and ink or paper,function() switch(id) end)
+                selected and mint or slot,selected and ink or paper,function() switch(id) end)
         end
         for j=0,7 do
             local i=first+j
@@ -218,7 +193,7 @@ function TradeUI.new(parent,ui)
                 gradient(b,navy:Lerp(tone,.47),ink:Lerp(tone,.12),70)
                 edge(b,i==selection and amber or tone,i==selection and 3 or 1)
                 image(b,it,26,4,64)
-                label(b,money(it.value),4,69,108,25,16,paper,true)
+                label(b,money(it.value),4,69,108,25,16,amber,true)
                 if it.locked then
                     local badge=box(b,4,5,52,22,ink,7)
                     label(badge,"Khóa",0,0,52,22,13,amber,true)
@@ -325,16 +300,28 @@ function TradeUI.new(parent,ui)
             local height=if compact then 51 elseif gear then 64 else 100
             local gap=compact and 4 or 8
             local selected=selection==i
-            local b=button(p,"Upgrade"..i,"",16,145+(i-1)*(height+gap),488,height,selected and hex("22495B") or slot,
+            local b=button(p,"Upgrade"..i,"",16,145+(i-1)*(height+gap),488,height,selected and hex("15435B") or slot,
                 paper,function() choose(i) end)
-            if selected then edge(b,mint,2.5) end
+            edge(b,if selected then mint else hex("324D68"),if selected then 1.5 else 1)
+            box(b,348,8,1,height-16,hex("375871"),1)
             local size=if compact then 42 elseif gear then 52 else 82
             image(b,o.art,14,(height-size)/2,size)
             local left=size+28
-            label(b,o.name,left,compact and 3 or (height/2-30),225,compact and 24 or 32,compact and 18 or 21,paper)
-            label(b,o.desc,left,compact and 27 or (height/2+1),286,compact and 22 or 27,compact and 13 or 14,o.broken and red or muted)
+            local room=338-left
+            local title=label(b,o.name,left,compact and 2 or (height/2-30),room,compact and 24 or 32,compact and 18 or 21,paper)
+            local desc=label(b,o.desc,left,compact and 25 or (height/2+1),room,compact and 24 or 28,compact and 13 or 14,o.broken and red or muted)
+            title.Name="OfferTitle"
+            desc.Name="OfferDetail"
+            for _,field in {title,desc} do
+                field.TextScaled=true
+                Instance.new("UITextSizeConstraint",field).MaxTextSize=field.TextSize
+            end
             local price=o.badge or o.disabled or (o.amount==0 and "Đã có" or money(o.amount).." xu")
-            label(b,price,356,0,122,height,16,o.broken and red or ((o.disabled or o.badge=="Đang dùng" or o.badge=="Đã có") and muted or amber),true)
+            local amount=label(b,price,355,0,122,height,16,o.broken and red or ((o.disabled or o.badge=="Đang dùng" or o.badge=="Đã có") and muted or amber),true)
+            amount.Name="OfferPrice"
+            amount.TextXAlignment=Enum.TextXAlignment.Right
+            amount.TextScaled=true
+            Instance.new("UITextSizeConstraint",amount).MaxTextSize=16
         end
         return offers[selection]
     end
@@ -417,12 +404,12 @@ function TradeUI.new(parent,ui)
         preview=nil
         canvas:ClearAllChildren()
         local sell=mode=="sell"
-        local accent=sell and amber or mint
+        local accent=mint
         local bar=box(canvas,10,10,860,64,Color3.new(1,1,1),15)
-        gradient(bar,sell and hex("B54E26") or hex("167684"),sell and hex("67324A") or hex("314194"),12)
+        gradient(bar,sell and hex("353050") or hex("173955"),sell and hex("182840") or hex("28274F"),12)
         sprite(bar,8,0,0,605,64)
         sprite(bar,sell and 1 or 7,12,3,58)
-        label(bar,sell and "BÁN ĐỒ" or "NÂNG CẤP",82,0,286,64,30,paper).Font=Enum.Font.GothamBlack
+        label(bar,sell and "BÁN ĐỒ" or "NÂNG CẤP",82,0,231,64,25,paper).Font=Enum.Font.GothamBlack
         if sell then
             button(bar,"BulkMode",below and "Bán từng món" or "Bán tất cả",322,7,210,50,
                 below and navy or amber,below and paper or ink,function()
@@ -440,7 +427,7 @@ function TradeUI.new(parent,ui)
         cash.Name="MarketCash"
         cash.TextScaled=true
         Instance.new("UITextSizeConstraint",cash).MaxTextSize=19
-        local close=rounded(ui.btn(bar,"×",794,5,56,54,hex("ED5369"),paper,ui.close),13)
+        local close=rounded(ui.btn(bar,"×",794,5,56,54,hex("493052"),paper,ui.close),13)
         close.Modal=true
         close.Name="CloseMarket"
         close.TextSize=34
@@ -468,7 +455,10 @@ function TradeUI.new(parent,ui)
             local revision=state.seq
             local function row(y,caption,s,color)
                 label(pane,caption,18,y,143,29,15,muted)
-                label(pane,s,160,y,166,29,16,color,true)
+                local amount=label(pane,s,160,y,166,29,16,color,true)
+                amount.TextXAlignment=Enum.TextXAlignment.Right
+                amount.TextScaled=true
+                Instance.new("UITextSizeConstraint",amount).MaxTextSize=16
             end
             local disabled
             local verb
@@ -562,6 +552,8 @@ function TradeUI.new(parent,ui)
         local x=if sell and pages>1 then 215 else 18
         local note=label(canvas,notice or hint,x,362,503-x,46,15,notice and accent or muted)
         note.TextWrapped=true
+        note.TextScaled=true
+        Instance.new("UITextSizeConstraint",note).MaxTextSize=15
         note.Name="TradeHint"
     end
     function self:resize(sz)

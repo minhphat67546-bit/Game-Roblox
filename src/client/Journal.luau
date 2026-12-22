@@ -12,7 +12,7 @@ end
 local function insignia(parent,el,text,x,y)
     local ink,paper=Color3.fromHex("102131"),Color3.fromHex("F6FCFF")
     local book=el(parent,x,y,39,37,nil)
-    book.Rotation=-9
+    book.Rotation=-5
     round(el(book,1,6,34,30,ink),5)
     round(el(book,4,9,29,24,Color3.fromHex("99C7E5")),3)
     round(el(book,5,11,28,20,paper),2)
@@ -22,11 +22,11 @@ local function insignia(parent,el,text,x,y)
     el(book,12,15,13,2,Color3.fromHex("4484A8"))
     el(book,26,22,6,11,ink)
     el(book,27,22,4,9,Color3.fromHex("FFD66D"))
-    local word=text(parent,"Index",x+44,y-4,91,44,28,paper,true)
+    local word=text(parent,"Index",x+44,y-4,91,44,24,paper,true)
     word.Font=Enum.Font.GothamBlack
     local outline=Instance.new("UIStroke",word)
     outline.Color=ink
-    outline.Thickness=2.5
+    outline.Thickness=1
 end
 
 Journal.insignia=insignia
@@ -67,7 +67,7 @@ function Journal.new(parent,ui)
     overlay.Text=""
     overlay.AutoButtonColor=false
     overlay.Visible=false
-    overlay.BackgroundTransparency=.2
+    overlay.BackgroundTransparency=.36
     local shell=el(overlay,0,0,776,544,deep)
     shell.AnchorPoint=Vector2.new(.5,.5)
     shell.Position=UDim2.fromScale(.5,.5)
@@ -107,7 +107,10 @@ function Journal.new(parent,ui)
         overlay.Visible=false
         self.showIsles=false
     end
-    round(body,18)
+    round(body,13)
+    local edge=Instance.new("UIStroke",shell)
+    edge.Color=hex("395677")
+    edge.Thickness=1
     shell.BackgroundTransparency=1
     local function bold(parent,s,x,y,w,h,size,color)
         local label=text(parent,s,x,y,w,h,size,color,true)
@@ -117,7 +120,7 @@ function Journal.new(parent,ui)
     -- Use the remaining space below each district for a non-interactive
     -- preview of the crystals on the home counter. No separate reward claim.
     local function crystals(x,y,w,h,total,rank)
-        local panel=round(el(body,x,y,w,h,hex("382C66")),13)
+        local panel=round(el(body,x,y,w,h,hex("272348")),13)
         panel.Name="CrystalGoals"
         local gold=hex("FFE28C")
         bold(panel,"Pha lê căn cứ",0,9,w,26,16,gold)
@@ -128,7 +131,7 @@ function Journal.new(parent,ui)
             local center=w/2+(i-2.5)*40
             local gem=round(el(panel,center-11,yMid-11,22,22,earned and tone or hex("675D91")),4)
             gem.Rotation=45
-            round(el(gem,3,3,16,16,earned and white or hex("382C66")),3)
+            round(el(gem,3,3,16,16,earned and white or hex("272348")),3)
             if earned then round(el(gem,6,6,13,13,tone),2) end
             bold(panel,tostring(goal),center-19,yMid+16,38,21,13,earned and tone or dim)
         end
@@ -144,12 +147,14 @@ function Journal.new(parent,ui)
         overlay.Visible=true
         body:ClearAllChildren()
         local narrow,width=self.portrait,self.w
-        local blue=hex("68ECFF")
+        local blue=accent
         local extra=self.extra
-        local bar=round(el(body,8,8,width-16,54+extra,hex("14568C")),12)
+        local bar=round(el(body,8,8,width-16,54+extra,hex("172F4F")),12)
         insignia(bar,el,text,10,9+extra/2)
+        round(el(bar,0,8,3,38+extra,blue),2)
         if not narrow then
-            bold(bar,total.." / "..#cfg.collection,153,3+extra/2,103,31,18,white)
+            bold(bar,"ĐÃ KHÁM PHÁ",160,3+extra/2,139,31,14,dim)
+            bold(bar,total.." / "..#cfg.collection,324,3+extra/2,110,31,18,blue)
             local track=round(el(bar,162,36+extra/2,272,9,deep),5)
             round(el(track,0,0,0,0,blue),5).Size=UDim2.fromScale(total/#cfg.collection,1)
         end
@@ -228,15 +233,17 @@ function Journal.new(parent,ui)
             local tracked=self.target==entry
             local tone=hex(cfg.colors[entry.grade])
             local x,y=16+((i-1)%columns)*dx,top+math.floor((i-1)/columns)*dy
-            local tile=round(btn(body,"",x,y,w,h,found and card:Lerp(tone,.21) or hex("263051"),white,function()
+            local tile=round(btn(body,"",x,y,w,h,found and card:Lerp(tone,.21) or hex("172943"),white,function()
                 self.target=if self.target==entry then nil else entry
                 self:show(self.known)
             end),13)
             tile.Name="Card_"..entry.code
             local outline=Instance.new("UIStroke",tile)
             outline.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
-            outline.Thickness=tracked and 3 or 1.5
-            outline.Color=tracked and blue or found and tone or hex("405483")
+            outline.Thickness=tracked and 2 or 1
+            outline.Color=tracked and blue or found and tone or hex("324B66")
+            local band=round(el(tile,3,h-56,w-6,53,deep),7)
+            band.BackgroundTransparency=.22
             local pictureSize=h-62
             local picture=el(tile,(w-pictureSize)/2,7,pictureSize,pictureSize,nil)
             if not ui.art.thumbnail(picture,row[5],pictureSize,pictureSize+15,false,not found) then
@@ -251,8 +258,12 @@ function Journal.new(parent,ui)
             tag.BackgroundTransparency=0
             tag.BackgroundColor3=tracked and blue or self.fresh[entry.code] and hex("FFDE77") or found and tone or slot
             round(tag,8)
-            bold(tile,row[1],3,h-55,w-6,31,15,white).TextWrapped=true
-            bold(tile,ui.money(row[2]).." xu  •  "..row[3].."×"..row[4],3,h-24,w-6,22,13,found and tone or dim)
+            local title=bold(tile,row[1],5,h-55,w-10,30,15,white)
+            title.TextWrapped=true
+            title.TextScaled=true
+            Instance.new("UITextSizeConstraint",title).MaxTextSize=15
+            bold(tile,ui.money(row[2]).." xu",6,h-25,w-60,21,13,hex("FFBF55")).Name="IndexPrice"
+            bold(tile,row[3].."×"..row[4],w-53,h-25,47,21,13,dim)
         end
         local rank,title=Journal.award(total)
         local remaining=8-#chapter.items

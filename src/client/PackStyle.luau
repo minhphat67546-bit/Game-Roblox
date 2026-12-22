@@ -2,7 +2,7 @@
 -- when the device doesn't grant an editable image allocation.
 local Style={}
 local hex=Color3.fromHex
-local ink,navy,white,gold,mint=hex("0B102A"),hex("171F45"),hex("F7FBFF"),hex("FFDA65"),hex("63F4D6")
+local ink,navy,white,gold,mint=hex("070F20"),hex("0C192F"),hex("F7FBFF"),hex("FFBF55"),hex("59E6F6")
 local loaded,atlas=false,nil
 local function load()
     local codec=game:GetService("EncodingService")
@@ -117,29 +117,36 @@ function Style.new(main,bar,tabs,balance,close,el,text)
     local self={}
     main.Name="Backpack"
     main.BackgroundColor3=navy
-    gradient(main,white,hex("B6BBE9"))
-    line(main,ink,5)
+    gradient(main,white,hex("B8CADD"))
+    line(main,hex("415E79"),1.2)
     local function box(p,x,y,w,h,tone,r)
         return round(el(p,x,y,w,h,tone),r or 10)
     end
     -- The wells sit behind the interactive planes and never affect grid pitch.
-    local leftWell=box(main,0,0,374,300,hex("111836"),15)
-    local rightWell=box(main,0,0,374,300,hex("111836"),15)
-    local tip=box(main,0,0,374,56,hex("212E59"),13)
-    for _,o in {leftWell,rightWell,tip} do o.ZIndex=0 end
+    local leftWell=box(main,0,0,374,300,hex("081324"),15)
+    local rightWell=box(main,0,0,374,300,hex("081324"),15)
+    local tip=box(main,0,0,374,56,hex("152942"),13)
+    for _,o in {leftWell,rightWell,tip} do
+        o.ZIndex=0
+        line(o,hex("263F5B"),1)
+    end
+    local manifest=badge(text,bar,"Manifest","ARK CITY   /   HÀNG SƠ TÁN",0,0,250,30,14,hex("BBD9F6"),true)
+    manifest.ZIndex=2
     local tipSymbol=badge(text,tip,"HintMark","i",10,14,25,25,17,ink,true)
-    backing(tipSymbol,hex("8DDAFF"),13)
+    backing(tipSymbol,hex("59E6F6"),13)
     bar.BackgroundColor3=Color3.new(1,1,1)
     round(bar,15)
-    gradient(bar,hex("8251F1"),hex("425BC7"),10)
+    gradient(bar,hex("1B3856"),hex("292450"),10)
     local orbit=sprite(bar,8,0,0,400,54)
     local pack=sprite(bar,0,2,-5,74)
     local heading=badge(text,bar,"PackTitle","BA LÔ",83,0,122,62,34,white,true)
     heading.Font=Enum.Font.GothamBlack
-    line(heading,hex("301D6C"),2.2)
+    line(heading,ink,1)
+    heading.TextScaled=true
+    local headingLimit=Instance.new("UITextSizeConstraint",heading)
     local level=badge(text,bar,"PackLevel","",222,14,74,32,16,gold,true)
-    backing(level,hex("382886"),12)
-    local purse=box(bar,0,0,172,40,hex("221D5C"),15)
+    backing(level,hex("35335B"),12)
+    local purse=box(bar,0,0,172,40,hex("0B1630"),15)
     local coin=sprite(purse,1,3,3,34)
     balance.Parent=purse
     balance.TextColor3=gold
@@ -149,11 +156,11 @@ function Style.new(main,bar,tabs,balance,close,el,text)
     close.Name="ClosePack"
     close.Text="×"
     close.Font=Enum.Font.GothamBlack
-    close.BackgroundColor3=hex("FF546E")
+    close.BackgroundColor3=hex("473044")
     close.TextColor3=white
     close.ZIndex=3
-    gradient(close,white,hex("FFC1BF"))
-    local closeRim=line(close,hex("772459"),2)
+    gradient(close,white,hex("DFB9E8"))
+    local closeRim=line(close,hex("B37995"),1)
     closeRim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
 
     local labels={}
@@ -164,16 +171,16 @@ function Style.new(main,bar,tabs,balance,close,el,text)
         b.Name="Tab"..i
         local label=badge(text,b,"TabCaption",caption,0,0,84,22,14,white,true)
         local picture=sprite(b,3+i,0,0,34)
-        gradient(b,white,hex("CECDF7"))
+        gradient(b,white,hex("C5DFEF"))
         labels[i]={label=label,picture=picture}
     end
-    local head=box(main,0,0,354,60,hex("283663"),12)
+    local head=box(main,0,0,354,60,hex("152A44"),12)
     local count=badge(text,head,"BagSpace","",12,3,149,26,16,white)
     local rail=box(head,12,34,132,11,ink,6)
     local fill=box(rail,0,0,0,11,mint,6)
     fill.Name="CapacityMeter"
-    local divider=box(head,156,10,2,38,hex("485882"),1)
-    local headingValue=badge(text,head,"ValueLabel","Giá trị đồ",165,3,181,21,13,hex("B5C6F2"),true)
+    local divider=box(head,156,10,2,38,hex("34526E"),1)
+    local headingValue=badge(text,head,"ValueLabel","Giá trị đồ",165,3,181,21,13,hex("B6CCE5"),true)
     local value=badge(text,head,"BagValue","",165,22,181,29,18,gold,true)
 
     function self:resize(v,mode,w,h,x,y,bx,by,bh)
@@ -188,12 +195,14 @@ function Style.new(main,bar,tabs,balance,close,el,text)
             elseif portrait then 44 else 46
         place(bar,if wide then 786 else 8,8,width,height)
         place(orbit,0,0,width,height)
+        manifest.Visible=not compact
+        place(manifest,286,0,244,height)
         place(pack,3,-4,height+8,height+8)
         pack.Visible=atlas~=nil and not wide
         local hx=if pack.Visible then height+9 else 8
         local hw=if wide then 64 elseif portrait then 88 else 124
         place(heading,hx,0,hw,height)
-        heading.TextSize=if wide then 20 elseif portrait then 24 else 34
+        headingLimit.MaxTextSize=if wide then 20 elseif portrait then 24 else 34
         place(level,hx+hw+6,math.floor((height-29)/2),if compact then 48 else 74,29)
         level.TextSize=if compact then 13 else 16
         -- In landscape the third column holds the wallet, tips and actions.
@@ -217,9 +226,11 @@ function Style.new(main,bar,tabs,balance,close,el,text)
             place(b,nextX,top,tabW,tabH)
             nextX+=tabW+6
             local t=labels[i]
-            local size=if compact then 32 else 37
-            place(t.picture,(tabW-size)/2,1,size,size)
-            place(t.label,0,if atlas then tabH-23 else 0,tabW,if atlas then 23 else tabH)
+            local size=if tabW>120 then 36 else 30
+            place(t.picture,8,(tabH-size)/2,size,size)
+            local inset=if atlas then size+9 else 0
+            place(t.label,inset,0,tabW-inset-3,tabH)
+            t.label.TextSize=if tabW>120 then 17 else 14
         end
         local hh=if portrait then 46 else tabH
         place(head,bx,if portrait then by-hh-12 else top,354,hh)
@@ -253,7 +264,7 @@ function Style.new(main,bar,tabs,balance,close,el,text)
         limit.MaxTextSize=balance.TextSize
         for i,b in ipairs(v.tabs) do
             local selected=b==tab
-            b.BackgroundColor3=if selected then mint else hex("334472")
+            b.BackgroundColor3=if selected then mint else hex("1A304B")
             labels[i].label.TextColor3=if selected then ink else white
         end
     end
@@ -281,13 +292,13 @@ function Style.new(main,bar,tabs,balance,close,el,text)
 end
 
 local hues={
-    {"53617F","303953"},{"19775F","11473F"},{"2363B0","1B396D"},
-    {"8142B9","442875"},{"B67021","623414"},{"BC354E","601D44"},
+    {"354861","15243A"},{"1C594E","102930"},{"20517E","11253F"},
+    {"563D7D","201C3F"},{"7A532A","301F18"},{"7F2D4B","2E1A30"},
 }
 function Style.slot(el,plane,x,y,step,safe)
-    local f=round(el(plane,x+2,y+2,step-4,step-4,if safe then hex("17465A") else hex("243059")),9)
+    local f=round(el(plane,x+2,y+2,step-4,step-4,if safe then hex("103744") else hex("14263D")),9)
     if safe then
-        line(f,hex("44BFAE"),1.5)
+        line(f,hex("36919F"),1)
         local a=el(f,step/2-10,step/2-4,16,4,hex("459090"))
         round(a,2)
         round(el(f,step/2-4,step/2-10,4,16,hex("459090")),2)
@@ -295,19 +306,21 @@ function Style.slot(el,plane,x,y,step,safe)
 end
 
 function Style.tile(el,tile,it,color,w,h)
-    round(tile,9)
+    round(tile,7)
     tile.BackgroundTransparency=1
-    local outline=round(el(tile,1,1,w-2,h-2,Color3.new(1,1,1)),9)
+    local outline=round(el(tile,1,1,w-2,h-2,Color3.new(1,1,1)),7)
     local tones=hues[it.grade]
     gradient(outline,hex(tones[1]),hex(tones[2]),65)
-    local border=line(outline,color,if it.grade>=5 then 2 else 1.4)
+    local border=line(outline,color,if it.grade>=5 then 1.5 else 1)
     border.Name="Rarity"
     if it.grade>=4 and w>65 and h>65 then sprite(outline,3,w-28,4,22) end
 end
 
 function Style.price(el,text,tile,it,amount,w,h)
     local size=if w<60 then (if #amount>=6 then 11 elseif #amount>=5 then 13 else 15) else 16
-    local caption=badge(text,tile,"Price",amount,3,h-22,w-6,19,size,white,true)
+    local caption=badge(text,tile,"Price",amount,3,h-22,w-6,19,size,gold,true)
+    caption.TextScaled=true
+    Instance.new("UITextSizeConstraint",caption).MaxTextSize=size
     backing(caption,ink,6)
     caption.BackgroundTransparency=.18
     if it.cond and it.cond<100 then
@@ -328,10 +341,10 @@ function Style.price(el,text,tile,it,amount,w,h)
 end
 
 function Style.action(button,primary)
-    button.BackgroundColor3=if primary then mint else hex("415490")
+    button.BackgroundColor3=if primary then mint else hex("223A59")
     button.TextColor3=if primary then ink else white
-    local edge=line(button,ink,2)
+    local edge=line(button,if primary then mint else hex("406280"),1)
     edge.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
-    gradient(button,white,if primary then hex("B8F1E9") else hex("B3B9EF"))
+    gradient(button,white,if primary then hex("BEF5FF") else hex("CDE0FF"))
 end
 return Style

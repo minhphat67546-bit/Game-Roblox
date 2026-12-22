@@ -79,10 +79,34 @@ local function btn(p,t,x,y,w,h,bg,c,cb)
     bindClick(b,cb)
     return b
 end
-local function icon(p,id,x,y,S,turn)
+-- Shared legacy icon numbers describe material families. Give the variants
+-- their own silhouettes without changing item IDs, prices or the art bank.
+local variants={
+    ["Bộ tời cáp"]=".S....S./.SOOOOS./.SYOOYS./WSYOOWSW/.SYOOYS./.SBBBBS./....O.../...OO...",
+    ["Vali chống sốc"]="..SSSS../..S..S../SBBBBBBS/BSWSSWSB/SSYSSYSS/BSBBBBSB/BSSSSSSB/SBBBBBBS",
+    ["Bản đồ vệ tinh"]="WW...WW./WCCWWCCW/WCCWYWCW/WCGYGWCW/WGYWGCWW/WCCWWCCW/.WW..WW./........",
+    ["Chip giải mã"]=".Y.Y.Y../YGGGGGG./.GSWWSGY/YGCBBCG./.GCBBCGY/YGSSSSG./.GGGGGGY/..Y.Y.Y.",
+    ["Kính quang học"]="..SSSS../.SWCCCS./SWCCCCCS/SCCGGGCS/SCGGGGCS/.SCGGCS./..SBBSB./......BB",
+    ["Bộ điều áp"]="..SSSS../.SWWWWS./.SWWRWS./.SWRBWS./..SSSS../...YO.../.SSYYSS./.BB..BB.",
+    ["Mô-tơ nhỏ"]="......../..SSSS../.SYOYOS./WSOYOOSB/SSOYOOSB/.SBBBBS./..S..S../........",
+    ["Bộ ổn áp"]="...SS.../.SSWWS../.SCYCCS./.SYYCCS./.SCCYCS./.SCCYCS./.SBBBBS./..Y..Y..",
+    ["Quạt tản nhiệt"]="SSSSSSSS/SBWWBBBS/SBBWCWWS/SCCYSWBS/SWWSYCCS/SBBWCWBS/SBBWBBBS/SSSSSSSS",
+    ["Ắc quy công nghiệp"]=".RR..CC./.SSSSSS./SWWWWWSB/SBCCBCSB/SBCCBCSB/SBGBGGSB/SBBBBBSB/.BBBBBB.",
+    ["Ổn định lõi"]="...YY.../.SSWWS../SCBYYBCS/SCYWWYCS/SCYWWYCS/SCBYYBCS/.SSBBS../...YY...",
+    ["Pin phản vật chất"]="..RRRR../.SBBBBS./.SBWWBS./.SRCCRS./.SBCCBS./.SRWWRS./.SBBBBS./..RRRR..",
+    ["Máy bộ đàm"]=".....B../.....S../..BBBBB./..SCCCB./..SBBBS./..SYSYB./..SSSSB./..BBBBB.",
+    ["Tinh thể nhật thực"]="...W..../..WCY.../.WCCYY../.CWWYOO./.CWCYYO./..CYYO../...YO.../...O....",
+    ["Hạt sao băng"]="......WW/....WYY./...WYO../..WYYO../.WCCYO../.CWWCO../.OCCO.../..OO....",
+    ["Di vật Mặt Trời"]="...YY.../.Y.WW.Y./..WYYW../Y.WOOW.Y/Y.WOOW.Y/..WYYW../.Y.WW.Y./...YY...",
+    ["Trái tim cực quang"]=".WW..WW./WCCWWCCW/CCGCCGCC/CGGCCGGC/.CGCCGC./..CGGC../...CC.../........",
+}
+local function icon(p,id,x,y,S,turn,name)
     local r=0
     local masked=type(id)=="string"
-    local image=masked and id or cfg.pix[id]
+    local image=if masked then id else variants[name] or cfg.pix[id]
+    -- Light the top faces and cool the underside, including rotated previews.
+    -- Masked Index silhouettes never inherit the material or a variant.
+    local shade=hex("0B192F")
     for row in image:gmatch("[^/]+") do
         local j=1
         while j<=#row do
@@ -92,7 +116,12 @@ local function icon(p,id,x,y,S,turn)
             if ch~="." then
                 local a,b,w,h=k-1,r,j-k,1
                 if turn then a,b,w,h=7-b,a,1,w end
-                el(p,x+a*S,y+b*S,w*S+.25,h*S+.25,masked and hex("0B1319") or hex(cfg.palette[ch]))
+                local tone=shade
+                if not masked then
+                    local light=math.clamp((6-a-b)*.045,-.36,.27)
+                    tone=hex(cfg.palette[ch]):Lerp(if light>0 then white else shade,math.abs(light))
+                end
+                el(p,x+a*S,y+b*S,w*S+.25,h*S+.25,tone)
             end
         end
         r=r+1
@@ -200,6 +229,10 @@ local function act()
 end
 local action=btn(hud,shortcut("Va chạm  [F]"),0,0,145,51,card,accent,act)
 action.Name="FieldAction"
+local actionRim=Instance.new("UIStroke",action)
+actionRim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+actionRim.Color=accent
+actionRim.Thickness=1
 action.TextWrapped=true
 action.TextScaled=true
 local actionHint
@@ -241,13 +274,14 @@ local function updateAction()
     actionHint(if remaining>0 then string.format("%.1f s",remaining) else labelText,
         remaining<=0 and keyboardHints())
     action.TextColor3=remaining>0 and dim or color
+    actionRim.Color=remaining>0 and slot or color
     action.BackgroundColor3=style.damage>0 and hex("542431") or card
     refill.BackgroundColor3=color
     refill.Size=UDim2.fromOffset(125*math.clamp(1-remaining/actionDelay,0,1),4)
 end
 local curtain=el(ui,0,0,0,0,hex("030C12"))
 curtain.Size=UDim2.fromScale(1,1)
-curtain.BackgroundTransparency=.33
+curtain.BackgroundTransparency=.51
 curtain.Visible=false
 -- Release a first-person mouse while any inventory or trading view is open.
 local cursor=el(curtain,0,0,1,1,nil,"TextButton")
@@ -294,7 +328,7 @@ main.Position=UDim2.fromScale(.5,.5)
 main.Active=true
 Instance.new("UICorner",main).CornerRadius=UDim.new(0,14)
 local scale=Instance.new("UIScale",main)
-local reduced,lumi=false,true
+local reduced,luna=false,true
 local trade=require(script.Parent:WaitForChild("TradeUI")).new(panel,{
     orbit=require(script.Parent:WaitForChild("Inspection")).new(),reduced=function() return reduced end,
     cfg=cfg,money=money,style=PackStyle,icon=icon,art=Art,el=el,text=text,btn=btn,
@@ -352,7 +386,7 @@ for i,k in ipairs({"loot","safe","vault"}) do
     Instance.new("UICorner",tabs[k]).CornerRadius=UDim.new(0,8)
 end
 local skin=PackStyle.new(main,bar,{tabs.loot,tabs.safe,tabs.vault},balance,closeButton,el,text)
-flight:attachGuide(PackStyle.sprite)
+flight:attachGuide()
 local left=el(main,16,108,354,295,nil)
 local right=el(main,403,108,354,295,nil)
 local glints=el(main,16,108,354,236,nil)
@@ -472,8 +506,8 @@ local menu=Menu.new(panel,{
         flight:updateMovement(Movement.getState(),0)
         render()
     end,
-    lumi=function()
-        lumi=not lumi
+    luna=function()
+        luna=not luna
         render()
     end,
     light=function()
@@ -537,15 +571,18 @@ modal.Text=""
 modal.ZIndex=45
 modal.AutoButtonColor=false
 modal.Visible=false
-modal.BackgroundTransparency=.05
+modal.BackgroundTransparency=.16
 local inspectCard=el(modal,0,0,418,478,card)
 inspectCard.AnchorPoint=Vector2.new(.5,.5)
 inspectCard.Position=UDim2.fromScale(.5,.5)
+inspectCard.Name="InspectCard"
+Instance.new("UICorner",inspectCard).CornerRadius=UDim.new(0,12)
 local inspectScale=Instance.new("UIScale",inspectCard)
-local ribbon=el(inspectCard,0,0,418,4,gold)
+local ribbon=el(inspectCard,16,4,386,2,gold)
 local heading=text(inspectCard,"",14,13,390,28,19,white,true)
 local subtitle=text(inspectCard,"",14,43,390,24,14,gold,true)
 local viewport=el(inspectCard,16,76,386,260,deep,"ViewportFrame")
+Instance.new("UICorner",viewport).CornerRadius=UDim.new(0,10)
 local cam=Instance.new("Camera")
 cam.FieldOfView=34
 cam.CFrame=CFrame.new(0,.05,3.68)
@@ -587,8 +624,7 @@ local function inspect(src,i)
     cancelDrag()
     heading.Text=it.name
     subtitle.Text=cfg.grades[it.grade].."    /    "..money(it.value).." xu    /    "..it.w.." × "..it.h
-    subtitle.TextColor3=hex(cfg.colors[it.grade])
-    ribbon.BackgroundColor3=subtitle.TextColor3
+    ribbon.BackgroundColor3=hex(cfg.colors[it.grade])
     local held=src=="bag" and st.heldBag==i or src=="safe" and st.heldSafe==i
     hold.Text=held and "Cất khỏi tay" or "Cầm trên tay"
     journal:hide()
@@ -689,7 +725,7 @@ local function preview(pos)
         local rotated=(it.rotated==true)~=turn
         floatingEdge.Color=hex(cfg.colors[it.grade])
         if not Art.thumbnail(floatingIcon,it.icon,52,67,rotated) then
-            icon(floatingIcon,it.icon,6,6,5,rotated)
+            icon(floatingIcon,it.icon,6,6,5,rotated,it.name)
         end
         floating.Visible=true
     end
@@ -747,7 +783,7 @@ local function commands(own,locked)
     Layout.commands(layout,layoutMode,list)
     local count=Journal.progress(cfg,st.discovered)
     local removable=own and not locked and not st.home and sel.src=="bag"
-    menu:update(st,sel,own,removable,perCell,soundEnabled,lightEnabled,count,#cfg.collection,reduced,lumi,Movement.getState().bodycam,musicEnabled)
+    menu:update(st,sel,own,removable,perCell,soundEnabled,lightEnabled,count,#cfg.collection,reduced,luna,Movement.getState().bodycam,musicEnabled)
 end
 
 displaySelection=function()
@@ -865,9 +901,10 @@ local function grid(frame,k,w,h,off)
             tiles[k][i]=tile
             PackStyle.tile(el,tile,it,color,tw,th)
             local image=el(tile,3,3,tw-6,th-26,nil)
+            image.Name="ItemArt2D"
             local S=math.min(7,math.floor(math.min(tw-6,th-26)/8))
             if not Art.thumbnail(image,it.icon,tw-6,th-11,it.rotated) then
-                icon(image,it.icon,(tw-6)/2-4*S,(th-26)/2-4*S,S,it.rotated)
+                icon(image,it.icon,(tw-6)/2-4*S,(th-26)/2-4*S,S,it.rotated,it.name)
             end
             PackStyle.price(el,text,tile,it,money(if perCell then Grid.unitValue(it) else it.value),tw,th)
         end
@@ -1355,15 +1392,13 @@ local function update()
     if root and not target and not st.core then
         nearest=FlightHUD.nearest(st,flight.visited,chests,root.Position)
     end
-    local waypoint
     if target and target.isle and root then
         local isle=target.isle
-        waypoint,target.route=FlightHUD.waypoint(isle,root.Position)
         local function used(id) return st.claimed[id] or flight.visited[id] end
         target.done=used(isle.first) and used(isle.second)
         target.chest=if used(isle.first) and not target.done then isle.second else isle.first
     end
-    flight:mapState(st,cfg,chests,lockers,target,nearest,waypoint)
+    flight:mapState(st,cfg,chests,lockers,target,nearest)
     for _,v in ipairs(chests) do
         if not v.lid.Parent or not v.prompt.Parent then continue end
         local ok=not st.claimed[v.key]
@@ -1398,7 +1433,7 @@ local function update()
             v.wasMine=st.key==v.key
         end
     end
-    flight:render(st,cfg,workspace:GetServerTimeNow(),root and cfg.field.inCore(root.Position),target,lumi)
+    flight:render(st,cfg,workspace:GetServerTimeNow(),root and cfg.field.inCore(root.Position),target,luna)
 end
 -- Input only requests an action. An accepted strike or whiff plays once,
 -- including on the originating client. A retransmitted cue cannot restart it.

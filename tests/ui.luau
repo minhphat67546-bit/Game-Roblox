@@ -4,9 +4,23 @@ local fs=require("@lune/fs")
 local r=require("@lune/roblox")
 local luau=require("@lune/luau")
 local serde=require("@lune/serde")
-local dump=require("@lune/process").args[1]
+local args=require("@lune/process").args
+local packaged=args[1]=="--packaged"
+local dump=args[packaged and 2 or 1]
 local place=r.deserializePlace(fs.readFile("LastCore.rbxlx"))
 local client=place.StarterPlayer.StarterPlayerScripts
+-- Compare the exact UI modules under review. Never write back to the place.
+local replaced=0
+for _,name in {"FlightHUD","LootHUD","PackStyle","PackMenu","PackLayout","Journal","TradeUI","LootFeedback"} do
+    local path="src/client/"..name..(name=="LootHUD" and ".client" or "")..".luau"
+    local source=fs.readFile(path)
+    if client[name].Source~=source then
+        assert(not packaged,"Stale packaged UI: "..path)
+        client[name].Source=source
+        replaced+=1
+    end
+end
+print(if replaced==0 then "PACKAGED UI: all eight modules match" else "SOURCE UI: "..replaced.." modules updated in memory only")
 local E=r.Enum
 local function signal(activation)
     local handlers={}
@@ -208,15 +222,16 @@ local function layout(obj,x,y,w,h,scale,out)
                 string.format("%s: (%.1f,%.1f) %.1fx%.1f",obj.Text,x,y,w,h))
         end
         if out then
-            local record={x=x+notch,y=y+top,w=w,h=h,text=if obj.TextTransparency==1 then "" else obj.Text,align=obj.TextXAlignment~=E.TextXAlignment.Left,
+            local record={name=obj.Name,x=x+notch,y=y+top,w=w,h=h,text=if obj.TextTransparency==1 then "" else obj.Text,align=obj.TextXAlignment~=E.TextXAlignment.Left,right=obj.TextXAlignment==E.TextXAlignment.Right,
                 cls=obj.ClassName,alpha=1-obj.BackgroundTransparency,bg=color(obj.BackgroundColor3),
                 font=(obj.TextSize or 14)*scale,icon=obj.icon,silhouette=obj.silhouette,rotation=obj.Rotation,fg=color(obj.TextColor3),
-                wrap=obj.TextWrapped,bold=obj.Font==E.Font.GothamBlack or obj.Font==E.Font.GothamBold}
+                scaled=obj.TextScaled,wrap=obj.TextWrapped,bold=obj.Font==E.Font.GothamBlack or obj.Font==E.Font.GothamBold}
             if obj.ImageRectOffset then
                 local off,rect=obj.ImageRectOffset,obj.ImageRectSize
                 record.sheet={off.X,off.Y,rect.X,rect.Y}
             end
             for _,c in ipairs(obj.children) do
+                if c.ClassName=="UITextSizeConstraint" and obj.TextScaled then record.font=(c.MaxTextSize or obj.TextSize or 14)*scale end
                 if c.ClassName=="UIGradient" then
                     record.gradient={color(c.Color.Keypoints[1].Value),color(c.Color.Keypoints[2].Value),c.Rotation}
                 end
@@ -224,7 +239,7 @@ local function layout(obj,x,y,w,h,scale,out)
                 if c.ClassName=="UICorner" then
                     record.corner=math.min(w/2,h/2,scale*c.CornerRadius.Offset+math.min(w,h)*c.CornerRadius.Scale)
                 end
-                if c.ClassName=="UIStroke" then record.stroke=color(c.Color) record.line=scale*c.Thickness end
+                if c.ClassName=="UIStroke" then record.stroke=color(c.Color) record.line=scale*(c.Thickness or 1) end
             end
             table.insert(out,record)
         end
@@ -331,7 +346,9 @@ end
 notify(first)
 assert(line("Capacity")=="0/30 ô" and line("Cells")=="0/2")
 assert(line("MapDistance")=="Rương · 18.2 m" and not find(one,"LocationTag"))
-assert(find(screen,"Lumi") and line("Advice"):find("mảnh pin"))
+assert(find(screen,"Luna") and line("Advice"):find("mảnh pin"))
+assert(line("LunaCallsign")=="LUNA" and find(screen,"ArkCrest"))
+assert(not find(screen,"ChestBlip") and not find(screen,"CoreBlip"))
 assert(not find(screen,"Direction") and not find(screen,"Mission") and not find(screen,"CoreBlip"))
 assert(find(screen,"Base_A"))
 assert(find(screen,"Map_Inner_01"):GetAttribute("Status")=="locked")
@@ -382,8 +399,12 @@ for _,size in {{390,786},{750,344},{480,262},{444,262},{320,444},{568,320},{1024
     screen.AbsoluteSize=r.Vector2.new(size[1],size[2])
     flip.fire()
     services.RunService.RenderStepped.fire(.016)
-    frame()
-    local guide=find(screen,"Lumi")
+    if size[1]==750 then
+        notch,rightNotch,top=62,62,58
+        frame("tutorialMobile")
+        notch,rightNotch,top=0,0,36
+    else frame() end
+    local guide=find(screen,"Luna")
     assert(guide and find(screen,"SkipTutorial").AbsoluteSize.Y>=44)
     for _,id in {"Minimap","PackButton","IndexButton","FieldAction","StaminaBar","SprintButton","BurstButton"} do
         local other=find(screen,id)
@@ -398,7 +419,7 @@ screen.AbsoluteSize=r.Vector2.new(1120,684)
 flip.fire()
 click("SkipTutorial")
 notify(first)
-assert(not find(screen,"Lumi"))
+assert(not find(screen,"Luna"))
 click("PackButton")
 frame()
 assert(find(screen,"Grid_bag") and not find(screen,"Tab1") and not find(screen,"GuideTitle"))
@@ -406,7 +427,7 @@ local leftTab=assert(find(screen,"Tab2"))
 assert(leftTab.Size.X.Offset==174 and find(screen,"Tab3").Position.X.Offset==leftTab.Position.X.Offset+180)
 key("B")
 notify(first)
-assert(not find(screen,"Lumi"))
+assert(not find(screen,"Luna"))
 click("IndexButton")
 click("Tín hiệu đỏ")
 click("Lõi Xích Nhật")
@@ -415,7 +436,7 @@ notify(first)
 assert(line("MapDistance")=="Đã ghim" and not find(one,"LocationTag"))
 first.redArea=cfg.areas[1]
 notify(first)
-assert(line("MapDistance"):find("Khu đỏ") and find(screen,"MapPin"))
+assert(line("MapDistance")=="Khu đỏ · "..hud.distance((one.Position-root.Position).Magnitude) and find(screen,"MapPin"))
 first.redArea=nil
 key("J")
 click("Bỏ ghim")
@@ -442,7 +463,7 @@ key("B")
 pickup.key=nil pickup.event=nil
 notify(pickup)
 assert(line("Cells")=="1/2" and not find(one,"LocationTag") and not find(two,"LocationTag"))
-assert(not find(screen,"Lumi") and find(screen,"Map_Outer_01"):GetAttribute("Status")=="visited")
+assert(not find(screen,"Luna") and find(screen,"Map_Outer_01"):GetAttribute("Status")=="visited")
 local renewed=table.clone(pickup)
 renewed.reset+=300
 notify(renewed)
@@ -488,21 +509,20 @@ do
     click("Isle1")
     click("CloseIndex")
     notify(first)
-    local function route(label)
-        local pos,step=hud.waypoint(isle,root.Position)
-        assert(step:find(label) and line("MapDistance")=="Ghim · "..hud.distance((pos-root.Position).Magnitude))
-        return find(screen,"MapPin")
+    local function checkAnchor()
+        -- A moved workshop must use its bound lid, even after the lid swings.
+        local distance=hud.distance((a.Position-root.Position).Magnitude)
+        assert(line("MapDistance")=="Ghim · "..distance and find(screen,"MapPin"))
+        assert(not find(a,"LocationTag") and not find(screen,"Direction"))
     end
-    assert(route("cổng khu ở"))
-    root.Position=r.Vector3.new(isle.x*300,4,isle.z*300)
-    notify(first)
-    assert(route("Theo đại lộ"))
-    root.Position=r.Vector3.new(cfg.isles[6].x*440,4,cfg.isles[6].z*440)
-    notify(first)
-    assert(route("Theo đường vành đai"))
-    root.Position=r.Vector3.new(isle.x*410,4,isle.z*410)
-    notify(first)
-    assert(not find(a,"LocationTag") and route("Vào cửa chính"))
+    checkAnchor()
+    for _,pos in {r.Vector3.new(isle.x*300,4,isle.z*300),
+        r.Vector3.new(cfg.isles[6].x*440,4,cfg.isles[6].z*440),
+        r.Vector3.new(isle.x*410,4,isle.z*410)} do
+        root.Position=pos
+        notify(first)
+        checkAnchor()
+    end
     root.Position=r.Vector3.new(isle.x*458,4,isle.z*458)
     notify(first)
     assert(line("MapDistance")=="Ghim · "..hud.distance((a.Position-root.Position).Magnitude))
@@ -523,7 +543,7 @@ do
     root.Position=r.Vector3.new(0,4,-305)
     notify(first)
     assert(not find(one,"LocationTag"))
-    print("PASS: eight shop pins, entrance, rotated chest, HUD-only guidance, second chest and delivery priority")
+    print("PASS: eight shop pins, live anchors, rotated chest, HUD-only guidance, second chest and delivery priority")
 end
 local state=sample()
 state.event=nil
@@ -624,6 +644,7 @@ assert(line("BagSpace")=="26 / 30 ô" and line("BagValue")=="418.710 xu")
 assert(math.abs(find(screen,"CapacityMeter").Size.X.Scale-26/30)<.001)
 
 assert(find(find(screen,"Grid_bag"),"104.960"))
+assert(find(screen,"Price").TextColor3==r.Color3.fromHex("FFBF55"))
 assert(find(find(screen,"Grid_bag"),"Locked") and find(find(screen,"Grid_bag"),"Rarity"))
 click("An toàn")
 frame("pack")
@@ -664,10 +685,10 @@ do
     assert(clickCount==before+1)
 end
 click("Giảm chuyển động")
-click("Lời nhắc của Lumi")
-assert(find(find(screen,"ReduceMotion"),"Bật") and find(find(screen,"LumiHints"),"Tắt"))
+click("Lời nhắc của Luna")
+assert(find(find(screen,"ReduceMotion"),"Bật") and find(find(screen,"LunaHints"),"Tắt"))
 click("Giảm chuyển động")
-click("Lời nhắc của Lumi")
+click("Lời nhắc của Luna")
 click("Tự xếp khi nhặt nhanh")
 assert(net.op=="auto")
 state.autoPack=true
@@ -769,10 +790,10 @@ local function checkHUD(testing,weather)
     end
     if weather then table.insert(controls,"Event") end
     if testing then table.insert(controls,"Studio") end
-    for _,id in {"FieldNotice","Lumi","ContractCard","ContractSummary","CompassBar","BodycamBadge","ZoomButton","StreakBadge","Hotbar","ShieldTag"} do
+    for _,id in {"FieldNotice","Luna","ContractCard","ContractSummary","CompassBar","BodycamBadge","ZoomButton","StreakBadge","Hotbar","ShieldTag"} do
         if find(screen,id) then table.insert(controls,id) end
     end
-    local header={Event=true,Lumi=true,ContractCard=true,ContractSummary=true,CompassBar=true}
+    local header={Event=true,Luna=true,ContractCard=true,ContractSummary=true,CompassBar=true}
     for i,id in ipairs(controls) do
         local item=assert(find(screen,id),id..context)
         local pos,sz=item.AbsolutePosition,item.AbsoluteSize
@@ -913,7 +934,17 @@ for _,size in ipairs(sizes) do
         end
         assert(commands(2)==2)
         click("Tùy chọn")
-        frame()
+        frame(if level==1 then "settings"..size[1] else nil)
+        local motion=assert(find(screen,"ReduceMotion"))
+        local auto=assert(find(screen,"AutoPack"))
+        local luna=assert(find(screen,"Lời nhắc của Luna"))
+        assert(luna.TextScaled and luna.AbsoluteSize.Y>0 and utf8.len(luna.Text)==17)
+        if size[1]==874 or size[1]==800 or size[1]==568 then
+            assert(auto.AbsolutePosition.X+auto.AbsoluteSize.X<motion.AbsolutePosition.X)
+            assert(auto.AbsolutePosition.Y==motion.AbsolutePosition.Y)
+        else
+            assert(auto.AbsolutePosition.Y~=motion.AbsolutePosition.Y or auto.AbsolutePosition.X~=motion.AbsolutePosition.X)
+        end
         click("Xong")
         touchDrag(level)
         click("An toàn")
@@ -924,7 +955,7 @@ for _,size in ipairs(sizes) do
         key("J")
         state.event="sample" state.inspect=2
         net.OnClientEvent.fire(state)
-        assert(find(screen,"Đặt lại"))
+        assert(find(screen,"Đặt lại") and find(screen,"InspectCard"))
         frame(if level==4 then "view"..size[1] else nil)
         key("B")
         state.inspect=nil state.event="locker" state.home=true
@@ -1025,8 +1056,18 @@ for _,size in ipairs(sizes) do
             click("Weapons")
             frame("arms"..size[1])
             for id=1,4 do
-                assert(find(screen,"WeaponIcon"..id))
+                assert(find(screen,"WeaponIcon"..id).ClassName=="Frame")
+                local entry=assert(find(screen,"Upgrade"..id))
+                local amount=assert(find(entry,"OfferPrice"))
+                assert(amount.TextScaled and amount.TextXAlignment==E.TextXAlignment.Right)
+                for _,part in {"OfferTitle","OfferDetail"} do
+                    local field=assert(find(entry,part))
+                    assert(field.TextScaled and utf8.len(field.Text))
+                    assert(field.Position.X.Offset+field.Size.X.Offset<amount.Position.X.Offset)
+                end
+                local before=clickCount
                 click("Upgrade"..id)
+                assert(clickCount==before+1,"double click after redrawing equipment list")
                 local view=assert(find(screen,"WeaponPreview"))
                 assert(view.ClassName=="ViewportFrame" and view.CurrentCamera.CFrame.Position.Z>0)
                 assert(find(view,"Display"..(13+id)).pose and view.Ambient and view.LightDirection)
@@ -1168,14 +1209,18 @@ do
         assert(find(screen,"CompassBar").AbsolutePosition.Y==2)
         if find(screen,"CompassBar") then
             local clip=find(screen,"CompassClip")
+            local home=find(clip,"HomeBlip")
             for _,mark in ipairs(clip.children) do
                 if mark.Visible then
                     assert(mark.AbsolutePosition.X>=clip.AbsolutePosition.X)
                     assert(mark.AbsolutePosition.X+mark.AbsoluteSize.X<=clip.AbsolutePosition.X+clip.AbsoluteSize.X)
+                    if home and mark.Name:sub(1,4)=="Dir_" then
+                        assert(mark.AbsolutePosition.Y+mark.AbsoluteSize.Y<=home.AbsolutePosition.Y,"Home covers compass")
+                    end
                 end
             end
         end
-        assert(not find(screen,"ContractCard") and not find(screen,"ContractSummary") and not find(screen,"Lumi"))
+        assert(not find(screen,"ContractCard") and not find(screen,"ContractSummary") and not find(screen,"Luna"))
         assert((find(screen,"StreakBadge")~=nil)==(w>=764 and h>=450))
         key("B")
         frame()
@@ -1193,7 +1238,7 @@ do
     frame()
     checkHUD(true,true)
     assert(find(screen,"Hotbar") and line("Risk"):find("Giáp +30",1,true))
-    assert(not find(screen,"Lumi") and not find(screen,"ContractSummary"))
+    assert(not find(screen,"Luna") and not find(screen,"ContractSummary"))
     mission.disaster=nil
     mission.bag={{name="Test",w=6,h=5}}
     notify(mission)
@@ -1496,4 +1541,63 @@ assert(Movement.canSpot(camera,r.Vector3.zero,target,{},{}))
 env.workspace.Raycast=function() return {Instance={IsDescendantOf=function()return false end}} end
 assert(not Movement.canSpot(camera,r.Vector3.zero,target,{},{}))
 env.workspace.Raycast=nil
-print("PASS: album badges and ranks, Lumi and motion toggles, shop price change, confirmation, stamina right-to-left bar and bodycam zoom")
+print("PASS: album badges and ranks, Luna and motion toggles, shop price change, confirmation, stamina right-to-left bar and bodycam zoom")
+
+-- Use the real display gate for both the menu and incoming inspect requests.
+do
+    local s=sample()
+    s.event="sample"
+    s.inspect=1
+    local gold=specimen(76,1,1)
+    s.bag={gold}
+    for _,case in {{4,cfg.showcaseMin+1,false},{5,cfg.showcaseMin-1,false},
+        {5,cfg.showcaseMin,true},{6,cfg.showcaseMin,true}} do
+        s.seq+=1
+        gold.grade,gold.baseValue,gold.value=case[1],case[2],1
+        notify(s)
+        assert((find(screen,"InspectCard")~=nil)==case[3],"3D eligibility changed")
+    end
+    local bag=sample()
+    bag.event="sample"
+    bag.seq=s.seq+1
+    bag.key=nil
+    for _,spec in {{1366,732,0,36},{750,344,62,58}} do
+        local w,h,left,bar=table.unpack(spec)
+        input.TouchEnabled=left>0
+        notch,rightNotch,top=left,left,bar
+        screen.AbsoluteSize=r.Vector2.new(w,h)
+        flip.fire()
+        notify(bag)
+        frame("personal"..(w+left*2))
+        assert(find(screen,"Grid_bag") and not find(screen,"Grid_loot") and not find(screen,"Tab1"))
+        assert(not find(screen,"SearchCover") and not find(screen,"Lens"))
+    end
+    s.seq=bag.seq
+    -- Legacy shapes share icon numbers but need different silhouettes.
+    s.inspect=nil
+    s.seq+=1
+    s.bag={{name="Dây đồng",x=1,y=1,w=1,h=1,icon=1,value=200,grade=1},
+        {name="Bộ tời cáp",x=2,y=1,w=2,h=2,icon=1,value=1640,grade=2}}
+    notify(s)
+    local shapes={}
+    for _,tile in ipairs(find(screen,"Grid_bag").children) do
+        if not find(tile,"Price") then continue end
+        local pixels=assert(find(tile,"ItemArt2D")).children
+        local shades={}
+        for _,pixel in ipairs(pixels) do shades[pixel.BackgroundColor3:ToHex()]=true end
+        local n=0
+        for _ in pairs(shades) do n+=1 end
+        assert(n>=4,"flat legacy material")
+        -- Compare run geometry, normalized to one pixel of each sprite.
+        local runs={}
+        local unit=pixels[1].Size.Y.Offset-.25
+        for _,pixel in ipairs(pixels) do
+            local d=pixel.Position-pixels[1].Position
+            table.insert(runs,string.format("%.0f,%.0f,%.0f",d.X.Offset/unit,d.Y.Offset/unit,
+                (pixel.Size.X.Offset-.25)/unit))
+        end
+        table.insert(shapes,table.concat(runs,"/"))
+    end
+    assert(#shapes==2 and shapes[1]~=shapes[2],"shared salvage silhouette")
+    print("PASS: price column, Vietnamese settings, display threshold and shaded salvage")
+end

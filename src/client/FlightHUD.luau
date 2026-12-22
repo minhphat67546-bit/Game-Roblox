@@ -2,13 +2,21 @@
 local FlightHUD={}
 local hex=Color3.fromHex
 FlightHUD.theme={
-    deep=hex("101D36"),card=hex("203756"),slot=hex("304B70"),
-    accent=hex("72F5D0"),white=hex("F6FCFF"),dim=hex("BBD0E7"),
-    red=hex("FF967D"),gold=hex("FFDB63"),
+    deep=hex("091326"),card=hex("142741"),slot=hex("233C5A"),
+    accent=hex("59E6F6"),white=hex("F6FCFF"),dim=hex("B6CCE5"),
+    red=hex("FF967D"),gold=hex("FFBF55"),
 }
 local T=FlightHUD.theme
-local ink=hex("081328")
-local cyan=hex("57E8FF")
+local ink=hex("070F20")
+local cyan=T.accent
+local violet=hex("B198FF")
+local function rim(f,color)
+    local stroke=Instance.new("UIStroke",f)
+    stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+    stroke.Color=color or hex("34506D")
+    stroke.Thickness=1
+    return f
+end
 local function round(o,n)
     Instance.new("UICorner",o).CornerRadius=UDim.new(0,n)
     return o
@@ -33,77 +41,11 @@ function FlightHUD.nearest(s,visited,chests,position)
     local kind=if s.cells<2 then "Outer" elseif s.active then "Core" else "Inner"
     for _,v in ipairs(chests) do
         if v.kind==kind and v.lid.Parent and not s.claimed[v.key] and not visited[v.key] then
-            local d=(v.lid.Position-position).Magnitude
+            local d=(v.baseCF.Position-position).Magnitude
             if not dist or d<dist then best,dist=v,d end
         end
     end
     return best
-end
-
--- Guide to the doorway. Each workshop has its own aisle layout beyond it.
-function FlightHUD.entrance(shop,position)
-    local across=position.Z*shop.x-position.X*shop.z
-    local along=position.X*shop.x+position.Z*shop.z
-    local function aim(r,x)
-        return Vector3.new(r*shop.x-x*shop.z,position.Y,r*shop.z+x*shop.x)
-    end
-    if along>=487 or (along>448 and math.abs(across)>=32) then
-        local side=if across>=0 then 37 else -37
-        return aim(if along>=487 and math.abs(across)<34 then 490 else 441,side),"Vòng ra mặt tiền"
-    end
-    if along<448 and math.abs(across)>7 then return aim(441,0),"Tới cửa chính" end
-    if along<453 then return aim(457,0),"Vào cửa chính" end
-    return nil
-end
-
--- Lead the player to the correct avenue before entering a workshop.
--- A player on the ring follows its corners, never a straight line through buildings.
-function FlightHUD.waypoint(isle,position)
-    local x,z=position.X,position.Z
-    local radius=math.sqrt(x*x+z*z)
-    local along=x*isle.x+z*isle.z
-    local sideways=math.abs(x*isle.z-z*isle.x)
-    local function point(r)
-        return Vector3.new(r*isle.x,position.Y,r*isle.z)
-    end
-    if along>387 and sideways<52 then return FlightHUD.entrance(isle,position) end
-    if radius>395 then
-        local step=math.pi/8
-        local a=math.atan2(x,-z)
-        local diff=math.atan2(isle.x,-isle.z)-a
-        diff=math.atan2(math.sin(diff),math.cos(diff))
-        local direction=if diff>0 then 1 else -1
-        local index=(a/step-.5)
-        local nextNode=if direction>0 then math.floor(index+.14)+1 else math.ceil(index-.14)-1
-        local angle=(nextNode+.5)*step
-        return Vector3.new(440*math.sin(angle),position.Y,-440*math.cos(angle)),"Theo đường vành đai"
-    end
-    if along>=241 and sideways<=12 then return point(401),"Theo đại lộ ra phố" end
-    local theta=math.atan2(x,-z)
-    if radius>266 then
-        -- Reach the main street from housing, or follow the next avenue outward.
-        local quarter=math.pi/2
-        local offset=theta%quarter
-        for _,gate in {math.pi/16,3*math.pi/16} do
-            if math.abs(offset-gate)<.06 then
-                local a=theta-offset+gate
-                return Vector3.new(431*math.sin(a),position.Y,-431*math.cos(a)),"Ra đường vành đai"
-            end
-        end
-        if radius<340 then
-            local step=math.pi/8
-            local a=math.round(theta/step)*step
-            return Vector3.new(246*math.sin(a),position.Y,-246*math.cos(a)),"Ra cổng khu ở"
-        end
-    end
-    -- Use short chords to follow the inner boulevard past shop fronts.
-    local delta=math.atan2(isle.x,-isle.z)-theta
-    delta=math.atan2(math.sin(delta),math.cos(delta))
-    if radius>=235 and math.abs(delta)>.27 then
-        local a=theta+math.sign(delta)*.2
-        return Vector3.new(246*math.sin(a),position.Y,-246*math.cos(a)),"Đi dọc phố chính"
-    end
-    return point(246),"Tới đại lộ "..string.format("%02d",isle.area-8)
 end
 
 function FlightHUD.distance(studs)
@@ -135,17 +77,24 @@ local function minimap(self,root,box,label,btn)
     end),14)
     map.Name="Minimap"
     local scale=Instance.new("UIScale",map)
-    local field=box(map,4,4,152,132,T.deep,11)
+    rim(map,hex("39718A"))
+    local field=box(map,4,4,152,132,hex("10263B"),9)
+    -- The rings and ticks are range references, never guessed streets.
+    for i=-3,3 do
+        box(field,75+i*19,123,2,if i==0 then 6 else 3,hex("427388"))
+    end
     for _,size in {62,110} do
         local ring=box(field,76-size/2,66-size/2,size,size,nil,size)
         local edge=Instance.new("UIStroke",ring)
-        edge.Color=T.slot
+        edge.Color=hex("22506A")
         edge.Thickness=1
     end
     box(field,8,66,136,1,T.slot)
     box(field,76,4,1,124,T.slot)
-    label(field,"North","B",2,0,16,18,14,T.dim,true)
-    local readout=label(map,"MapDistance","",1,136,158,23,17,T.gold,true)
+    label(field,"North","B",3,2,16,18,12,cyan,true)
+    local readout=label(map,"MapDistance","",4,136,152,23,16,T.gold,true)
+    readout.TextScaled=true
+    Instance.new("UITextSizeConstraint",readout).MaxTextSize=16
     local function point(name,size,color)
         local f=box(field,0,0,size,size,color,2)
         f.AnchorPoint=Vector2.new(.5,.5)
@@ -200,8 +149,9 @@ local function minimap(self,root,box,label,btn)
             updateFocus()
         end
     end
-    function self:mapState(s,cfg,chests,lockers,target,nearest,waypoint)
+    function self:mapState(s,cfg,chests,lockers,target,nearest)
         local seen={}
+        local redDistance=math.huge
         local key=target and target.chest or nearest and nearest.key
         goal,title=nil,if target then "Đã ghim" else "Toàn đảo"
         local function mark(id,pos,color,size,rotation,status)
@@ -248,11 +198,15 @@ local function minimap(self,root,box,label,btn)
                 goal=pos
                 title=if target then "Ghim" elseif v.kind=="Core" then "Lõi" elseif v.kind=="Inner" then "Máy" else "Rương"
             elseif key=="RedDrop" and s.redArea and v.kind=="Outer" and cfg.areas[math.ceil(tonumber(id:sub(-2))/2)]==s.redArea then
-                goal=if goal then (goal+pos)/2 else pos
-                title="Khu đỏ"
+                -- The signal identifies a district, not the winning chest.
+                -- Only anchor to a real lid, never the midpoint of buildings.
+                local distance=if origin then (pos-origin).Magnitude else 0
+                if distance<redDistance then
+                    redDistance=distance
+                    goal,title=pos,"Khu đỏ"
+                end
             end
         end
-        if waypoint and target and not target.done then goal,title=waypoint,"Ghim" end
         if target and target.done then title="Đã lấy đủ" end
         for id,entry in pairs(markers) do
             if not seen[id] then entry.dot:Destroy() markers[id]=nil end
@@ -277,20 +231,28 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         return f
     end
     local function panel(name,w,h)
-        local p=box(root,0,0,w,h,ink,15)
+        local p=rim(box(root,0,0,w,h,ink,9))
         p.Name=name
         local face=box(p,2,2,w-4,h-5,T.deep,13)
         return p,Instance.new("UIScale",p),face
     end
 
     local purse,purseScale=panel("Wallet",206,42)
-    box(purse,6,5,31,31,hex("B36A14"),16)
-    box(purse,6,4,31,29,T.gold,16)
-    box(purse,10,8,23,21,hex("F89B1B"),13)
-    box(purse,16,13,11,11,hex("FFF5AF"),2).Rotation=45
-    local cash=label(purse,"Coins","0 xu",43,0,106,40,16,T.gold)
+    -- Evacuation ship crest, built locally so it survives missing textures.
+    local ship=el(purse,5,5,34,32,nil)
+    ship.Name="ArkCrest"
+    box(ship,9,4,16,16,violet,8)
+    box(ship,12,6,9,4,T.white,2)
+    box(ship,4,12,26,12,hex("6360BE"),6)
+    box(ship,1,13,32,6,cyan,3)
+    box(ship,5,14,24,2,T.white,1)
+    for i=0,2 do box(ship,9+7*i,21,3,3,T.gold,2) end
+    label(purse,"ArkName","ARK CITY",44,2,100,15,11,cyan)
+    local cash=label(purse,"Coins","0 xu",43,15,105,24,16,T.gold)
+    cash.TextScaled=true
+    Instance.new("UITextSizeConstraint",cash).MaxTextSize=16
     local home=label(purse,"Home","",150,6,50,28,14,cyan,true)
-    home.BackgroundColor3=T.card
+    home.BackgroundColor3=hex("293459")
     home.BackgroundTransparency=0
     round(home,9)
     local risk=label(root,"Risk","",0,0,206,24,12,T.white,true)
@@ -298,18 +260,14 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     risk.BackgroundTransparency=.09
     round(risk,8)
 
-    local function launch(name,base,shade,rim,fn)
-        local b=round(btn(root,"",0,0,148,60,ink,T.white,fn),15)
+    local function launch(name,tone,fn)
+        local b=rim(round(btn(root,"",0,0,148,60,ink,T.white,fn),10),tone)
         b.Name=name
-        local face=box(b,3,3,142,54,shade,12)
-        box(face,0,0,142,48,base,11)
-        box(face,7,2,128,3,rim,2)
-        for i=0,5 do
-            box(face,5+22*i,30,18,15,shade,4).BackgroundTransparency=.65
-        end
+        local face=box(b,3,3,142,54,T.card,8)
+        box(face,1,7,3,40,tone,2)
         return b,face,Instance.new("UIScale",b)
     end
-    local pack,bagFace,packScale=launch("PackButton",hex("985BFF"),hex("6236BB"),hex("DBBFFF"),callbacks.bag)
+    local pack,bagFace,packScale=launch("PackButton",violet,callbacks.bag)
     -- Backpack with lift loop, front pocket, straps and clasp.
     box(bagFace,16,6,18,10,ink,5)
     box(bagFace,20,9,10,7,hex("B7A4FF"),3)
@@ -325,10 +283,10 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     local bagFont=Instance.new("UITextSizeConstraint",bagText)
     self.packLabel=bagText
     local space=label(bagFace,"Capacity","0/30",52,28,83,18,14,T.white,true)
-    space.BackgroundColor3=hex("392271")
+    space.BackgroundColor3=hex("302C56")
     space.BackgroundTransparency=.12
     round(space,8)
-    local book,bookFace,bookScale=launch("IndexButton",hex("15CEF1"),hex("0581B5"),hex("A4FCFF"),callbacks.index)
+    local book,bookFace,bookScale=launch("IndexButton",cyan,callbacks.index)
     callbacks.insignia(bookFace,el,text,6,6)
     self.index=book
     local function edge(f)
@@ -348,21 +306,24 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     alert.TextWrapped=true
     round(alert,10)
     alert.Visible=false
-    local guide=box(root,0,0,264,44,hex("31295E"),10)
-    guide.Name="Lumi"
+    local guide=rim(box(root,0,0,264,44,T.deep,9),violet)
+    guide.Name="Luna"
     guide.Visible=false
-    local advice=label(guide,"Advice","Mở rương, lấy món đầu tiên để nhận mảnh pin.",36,0,158,44,12,T.white)
+    local advice=label(guide,"Advice","Mở rương và nhặt đồ để lấy mảnh pin.",43,0,150,44,13,T.white)
     advice.TextWrapped=true
     advice.TextScaled=true
-    Instance.new("UITextSizeConstraint",advice).MaxTextSize=12
+    Instance.new("UITextSizeConstraint",advice).MaxTextSize=13
     local skip=round(btn(guide,"Bỏ qua",198,0,66,44,T.card,cyan,function()
         self.tutorial=false
         guide.Visible=false
     end),10)
     skip.Name="SkipTutorial"
-    function self:attachGuide(sprite)
-        local avatar=sprite(guide,2,2,6,32)
-        if not avatar.Visible then advice.Position=UDim2.fromOffset(8,0) end
+    function self:attachGuide()
+        -- Luna is a tutorial radio call sign, not a character or companion.
+        local moon=box(guide,11,4,19,19,violet,10)
+        box(moon,6,-2,15,15,T.deep,8)
+        box(guide,28,6,4,4,cyan,2)
+        label(guide,"LunaCallsign","LUNA",1,24,40,16,10,violet,true)
     end
 
     local debugPanel=box(root,0,0,284,174,ink,12)
@@ -458,7 +419,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     round(streakBadge,7)
     streakBadge.Visible=false
 
-    local compassW=232
+    local compassW=280
     local compassBar,compassScale,compassFace=panel("CompassBar",compassW,22)
     compassScale.Scale=1
     local compassClip=el(compassBar,6,2,compassW-12,18,nil)
@@ -470,27 +431,24 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         {0,"B"},{45,"ĐB"},{90,"Đ"},{135,"ĐN"},
         {180,"N"},{-135,"TN"},{-90,"T"},{-45,"TB"},
     }
+    for i=1,19 do
+        local tall=i%5==0
+        local mark=box(compassClip,0,0,1,if tall then 4 else 2,hex("5684A0"))
+        mark.Position=UDim2.new(i/20,0,0,0)
+    end
     local compassMarks={}
     for _,c in ipairs(cardinals) do
-        local lbl=label(compassClip,"Dir_"..c[2],c[2],0,1,26,16,10,if c[1]==0 then T.gold else T.dim,true)
+        local lbl=label(compassClip,"Dir_"..c[2],c[2],0,1,26,14,11,if c[1]==0 then T.gold else T.dim,true)
         table.insert(compassMarks,{deg=c[1],lbl=lbl})
     end
-    local function makeBlip(name,tag,color)
-        local f=label(compassClip,name,tag,0,2,16,14,10,ink,true)
-        f.BackgroundColor3=color
-        f.BackgroundTransparency=0
-        f.ZIndex=2
-        f.Visible=false
-        round(f,4)
-        return f
-    end
-    local blips={
-        home=makeBlip("HomeBlip","H",T.accent),
-    }
+    -- Keep the home bearing below the letters even when it is due north.
+    local homeBlip=box(compassClip,0,15,10,3,T.accent,1)
+    homeBlip.Name="HomeBlip"
+    homeBlip.Visible=false
     local badgeFits,touchScreen,compactHUD=false,false,false
     local hasStreak=false
     local function moveButton(name,title,callback)
-        local b=round(btn(root,title,0,0,54,44,T.card,T.white,callback),12)
+        local b=rim(round(btn(root,title,0,0,54,44,T.card,T.white,callback),8))
         b.Name=name
         b.TextSize=13
         return b
@@ -532,7 +490,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local size=if flat then math.clamp(h-174,86,120) elseif touch then math.clamp(h*.23,96,152) else math.clamp(h*.23,108,174)
         mapScale.Scale=size/160
         local row=if flat then 68 elseif compact then 118 else math.clamp(h*.32,150,260)
-        local mapY=if flat then (if touch then 68 else h-size-60) elseif touch then math.max(row+60*scale+6,h-size-174) elseif w<750 then h-size-140 else h-size-12
+        local mapY=if flat then (if touch then math.max(68,h-size-150) else h-size-60) elseif touch then math.max(row+60*scale+6,h-size-174) elseif w<750 then h-size-140 else h-size-12
         if flat then
             -- Keep the lower left clear for the thumbstick, also after rotation.
             at(map,pad,mapY)
@@ -545,7 +503,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             local horizontal=compact or mapY<row+130*scale
             at(book,if horizontal then pad+148*scale+6 else pad,if horizontal then row else row+60*scale+8)
         end
-        local stripY=if flat then (if touch then math.max(162,math.min(70+size,h-98)) else 68) elseif compact then 68 else 98
+        local stripY=if flat then (if touch then math.max(162,math.min(mapY+2+size,h-98)) else 68) elseif compact then 68 else 98
         at(guide,pad,stripY)
         at(alert,pad,stripY)
         bagFont.MaxTextSize=if touch then 20 else 17
@@ -585,7 +543,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         badgeFits=hudWidth>=620
         bodycamBadge.Visible=badgeFits and callbacks.movement.getState().bodycam
         if badgeFits then at(bodycamBadge,468,28) end
-        compassW=math.min(232,hudWidth-2*pad)
+        compassW=math.min(280,hudWidth-2*pad)
         compassBar.Size=UDim2.fromOffset(compassW,22)
         compassFace.Size=UDim2.fromOffset(compassW-4,17)
         compassClip.Size=UDim2.fromOffset(compassW-12,18)
@@ -622,7 +580,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         else at(zoomButton,right-172,y) end
     end
 
-    function self:render(s,cfg,now,inside,pin,lumi)
+    function self:render(s,cfg,now,inside,pin,luna)
         local used=0
         for _,it in ipairs(s.bag) do used+=it.w*it.h end
         local total=6*(s.packLv+4)
@@ -689,7 +647,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             alert.Text="Rương có đồ mới sau  "..clock(untilReset)
             alert.Visible=true
         end
-        guide.Visible=self.tutorial and lumi and not alert.Visible
+        guide.Visible=self.tutorial and luna and not alert.Visible
     end
     function self:updateCompass(camera,rootPart,markers)
         if not compassBar.Visible or not camera or not root.Visible then return end
@@ -710,17 +668,13 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
                 m.lbl.Position=UDim2.fromOffset(math.round(half+diff*pxPerDeg-13),1)
             end
         end
-        for key,blip in pairs(blips) do
-            local targetPos=markers and markers[key]
-            if targetPos and rootPart then
-                local delta=targetPos-rootPart.Position
-                local targetDeg=math.deg(math.atan2(delta.X,-delta.Z))
-                local offset=math.clamp(wrapDeg(targetDeg-yaw)*pxPerDeg,8-half,half-8)
-                blip.Visible=true
-                blip.Position=UDim2.fromOffset(math.round(half+offset-8),2)
-            else
-                blip.Visible=false
-            end
+        local home=markers and markers.home
+        homeBlip.Visible=home~=nil and rootPart~=nil
+        if homeBlip.Visible then
+            local delta=home-rootPart.Position
+            local bearing=math.deg(math.atan2(delta.X,-delta.Z))
+            local offset=math.clamp(wrapDeg(bearing-yaw)*pxPerDeg,5-half,half-5)
+            homeBlip.Position=UDim2.fromOffset(math.round(half+offset-5),15)
         end
     end
     function self:hitmarker(coreHit)
