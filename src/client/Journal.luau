@@ -23,7 +23,7 @@ local function insignia(parent,el,text,x,y)
     el(book,26,22,6,11,ink)
     el(book,27,22,4,9,Color3.fromHex("FFD66D"))
     local word=text(parent,"Index",x+44,y-4,91,44,24,paper,true)
-    word.Font=Enum.Font.GothamBlack
+    word.Font=Enum.Font.BuilderSansExtraBold
     local outline=Instance.new("UIStroke",word)
     outline.Color=ink
     outline.Thickness=1.8
@@ -58,6 +58,7 @@ end
 
 function Journal.new(parent,ui)
     local cfg,el,text,btn=ui.cfg,ui.el,ui.text,ui.btn
+    local style=ui.style
     local hex=Color3.fromHex
     local deep,card,slot,accent,white,dim=ui.deep,ui.card,ui.slot,ui.accent,ui.white,ui.dim
     local overlay=el(parent,0,0,0,0,deep,"TextButton")
@@ -110,12 +111,12 @@ function Journal.new(parent,ui)
     end
     round(body,13)
     local edge=Instance.new("UIStroke",shell)
-    edge.Color=hex("395677")
-    edge.Thickness=1
+    edge.Color=style.ink
+    edge.Thickness=3
     shell.BackgroundTransparency=1
     local function bold(parent,s,x,y,w,h,size,color)
         local label=text(parent,s,x,y,w,h,size,color,true)
-        label.Font=Enum.Font.GothamBold
+        label.Font=Enum.Font.BuilderSansBold
         return label
     end
     -- Use the remaining space below each district for a non-interactive
@@ -151,11 +152,13 @@ function Journal.new(parent,ui)
         local blue=accent
         local extra=self.extra
         local bar=round(el(body,8,8,width-16,54+extra,hex("172F4F")),12)
-        insignia(bar,el,text,10,9+extra/2)
-        round(el(bar,0,8,3,38+extra,blue),2)
+        style.surface(bar,"teal",12,6,true)
+        style.symbol(bar,"book",4,2+extra/2,44)
+        local name=style.letter(bold(bar,"Index",49,0,87,48+extra,24,white),2.4)
+        name.Name="IndexTitle"
         if not narrow then
-            bold(bar,"ĐÃ KHÁM PHÁ",160,3+extra/2,139,31,14,dim)
-            bold(bar,total.." / "..#cfg.collection,324,3+extra/2,110,31,18,blue)
+            style.letter(bold(bar,"ĐÃ KHÁM PHÁ",160,2+extra/2,139,31,14,white))
+            style.letter(bold(bar,total.." / "..#cfg.collection,324,2+extra/2,110,31,18,white))
             local track=round(el(bar,162,36+extra/2,272,9,deep),5)
             round(el(track,0,0,0,0,blue),5).Size=UDim2.fromScale(total/#cfg.collection,1)
         end
@@ -166,12 +169,14 @@ function Journal.new(parent,ui)
                 self:show(self.known)
             end),10)
         islands.Name="IslandGuide"
+        style.button(islands,"purple",10,20)
         islands.TextSize=if narrow then 15 else math.clamp(math.ceil(13/scale.Scale),17,28)
         islands.TextScaled=true
         Instance.new("UITextSizeConstraint",islands).MaxTextSize=islands.TextSize
         local closeWidth=if extra>0 and not narrow then 140 else 112
         local close=round(btn(bar,ui.shortcut("Đóng  [J]"),width-28-closeWidth,6,closeWidth,42+extra,card,white,ui.back),10)
         close.Name="CloseIndex"
+        style.button(close,"red",10,20)
         if ui.input.TouchEnabled then close.TextSize=math.clamp(math.ceil(13/scale.Scale),14,29) end
         if self.showIsles then
             local w=math.floor((width-38)/2)
@@ -216,13 +221,14 @@ function Journal.new(parent,ui)
                     self.page=i
                     self:show(self.known)
                 end),10)
-            bold(button,section.title,0,3,pitch-7,24,14,current and deep or white)
+            style.surface(button,if current then "yellow" else "card",10,6)
+            style.letter(bold(button,section.title,2,1,pitch-11,24,14,white),1.6)
             local fresh=false
             for _,entry in ipairs(section.items) do
                 if self.fresh[entry.code] then fresh=true break end
             end
             local amount=counts[i].." / "..#section.items..(if fresh then " • Mới" else "")
-            bold(button,amount,0,26,pitch-7,22,13,current and deep or fresh and hex("FFDC70") or accent)
+            bold(button,amount,0,23,pitch-7,21,13,current and style.ink or fresh and hex("FFDC70") or accent)
         end
         local top=(narrow and 193 or 136)+extra
         local columns=narrow and 2 or 4
@@ -234,7 +240,7 @@ function Journal.new(parent,ui)
             local tracked=self.target==entry
             local tone=hex(cfg.colors[entry.grade])
             local x,y=16+((i-1)%columns)*dx,top+math.floor((i-1)/columns)*dy
-            local tile=round(btn(body,"",x,y,w,h,found and card:Lerp(tone,.21) or hex("172943"),white,function()
+            local tile=round(btn(body,"",x,y,w,h,found and card:Lerp(tone,.21) or hex("1F1B3D"),white,function()
                 self.target=if self.target==entry then nil else entry
                 self:show(self.known)
             end),13)
@@ -243,6 +249,7 @@ function Journal.new(parent,ui)
             outline.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
             outline.Thickness=tracked and 2 or 1
             outline.Color=tracked and blue or found and tone or hex("324B66")
+            if found then style.surface(tile,"card",13,4) end
             local band=round(el(tile,3,h-56,w-6,53,deep),7)
             band.BackgroundTransparency=.22
             local pictureSize=h-62

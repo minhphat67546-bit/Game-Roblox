@@ -2,7 +2,7 @@
 -- revision, proximity checks and final balance. No local inventory mutations.
 local TradeUI={}
 local hex=Color3.fromHex
-local ink,navy,slot,paper=hex("070F20"),hex("0C192F"),hex("1C314E"),hex("F6FCFF")
+local ink,navy,slot,paper=hex("160F2B"),hex("2D2852"),hex("4A437A"),hex("FFFFFF")
 local muted,amber,mint,red=hex("B6C9E9"),hex("FFBF55"),hex("59E6F6"),hex("FF889A")
 local sources={{"bag","Ba lô"},{"vault","Kho"},{"safe","An toàn"}}
 local thresholds={[2]="xanh lá",[3]="xanh dương",[4]="tím",[5]="vàng",[6]="đỏ"}
@@ -24,10 +24,11 @@ end
 
 function TradeUI.new(parent,ui)
     local cfg,money,icon=ui.cfg,ui.money,ui.icon
-    local sprite=ui.style.sprite
+    local style=ui.style
+    local sprite=style.sprite
     local body=rounded(ui.el(parent,0,0,880,424,navy),20)
     body.Name="TradingDesk"
-    edge(body,hex("405E7C"),1)
+    edge(body,ink,3)
     body.AnchorPoint=Vector2.new(.5,.5)
     body.Position=UDim2.fromScale(.5,.5)
     body.Visible=false
@@ -42,7 +43,7 @@ function TradeUI.new(parent,ui)
     end
     local function label(p,s,x,y,w,h,n,c,center)
         local t=ui.text(p,s,x,y,w,h,n,c,center)
-        t.Font=Enum.Font.GothamBold
+        t.Font=Enum.Font.BuilderSansBold
         return t
     end
     local function button(p,id,s,x,y,w,h,color,fg,fn)
@@ -51,6 +52,11 @@ function TradeUI.new(parent,ui)
         end),11)
         b.Name=id
         b.TextSize=17
+        if id=="Storage" or id=="Weapons" or id:match("^Source_") then
+            style.button(b,if color==mint then "yellow" else "card",11,19)
+        elseif id=="BulkMode" or id=="SwordRack" then
+            style.button(b,"purple",11,19)
+        end
         return b
     end
     -- Draw at the final button size. Rounded strokes retain their silhouette
@@ -302,14 +308,15 @@ function TradeUI.new(parent,ui)
             local selected=selection==i
             local b=button(p,"Upgrade"..i,"",16,145+(i-1)*(height+gap),488,height,selected and hex("15435B") or slot,
                 paper,function() choose(i) end)
-            edge(b,if selected then mint else hex("324D68"),if selected then 1.5 else 1)
-            box(b,348,8,1,height-16,hex("375871"),1)
+            style.surface(b,if selected then "purple" else "card",11,6)
+            box(b,350,5,131,height-16,hex("1F1B3D"),9)
             local size=if compact then 42 elseif gear then 52 else 82
             image(b,o.art,14,(height-size)/2,size)
             local left=size+28
             local room=338-left
             local title=label(b,o.name,left,compact and 2 or (height/2-30),room,compact and 24 or 32,compact and 18 or 21,paper)
             local desc=label(b,o.desc,left,compact and 25 or (height/2+1),room,compact and 24 or 28,compact and 13 or 14,o.broken and red or muted)
+            style.letter(title,1.8)
             title.Name="OfferTitle"
             desc.Name="OfferDetail"
             for _,field in {title,desc} do
@@ -406,10 +413,9 @@ function TradeUI.new(parent,ui)
         local sell=mode=="sell"
         local accent=mint
         local bar=box(canvas,10,10,860,64,Color3.new(1,1,1),15)
-        gradient(bar,sell and hex("353050") or hex("173955"),sell and hex("182840") or hex("28274F"),12)
-        sprite(bar,8,0,0,605,64)
-        sprite(bar,sell and 1 or 7,12,3,58)
-        label(bar,sell and "BÁN ĐỒ" or "NÂNG CẤP",82,0,231,64,25,paper).Font=Enum.Font.GothamBlack
+        style.surface(bar,"orange",15,6,true)
+        sprite(bar,sell and 1 or 7,10,0,60)
+        style.letter(label(bar,sell and "BÁN ĐỒ" or "NÂNG CẤP",78,0,233,58,26,paper),2.6)
         if sell then
             button(bar,"BulkMode",below and "Bán từng món" or "Bán tất cả",322,7,210,50,
                 below and navy or amber,below and paper or ink,function()
@@ -422,27 +428,30 @@ function TradeUI.new(parent,ui)
             end).TextSize=19
         end
         local purse=box(bar,547,10,236,44,ink,15)
-        sprite(purse,1,5,4,36)
+        style.surface(purse,"yellow",15,4)
+        sprite(purse,1,5,2,38)
         local cash=label(purse,money(state.cash).." xu",43,0,188,44,19,amber,true)
         cash.Name="MarketCash"
+        style.letter(cash,2)
         cash.TextScaled=true
         Instance.new("UITextSizeConstraint",cash).MaxTextSize=19
         local close=rounded(ui.btn(bar,"×",794,5,56,54,hex("493052"),paper,ui.close),13)
         close.Modal=true
         close.Name="CloseMarket"
+        style.button(close,"red",13,36)
         close.TextSize=34
         if source=="swords" then rack() return end
         local offer,pages
         if sell then offer,pages=sellList(canvas) else offer=upgradeList(canvas) end
         local pane=box(canvas,520,86,344,321,ink,16)
+        style.surface(pane,"card",16,4)
         local hint=if sell then "Chọn món để xem giá bán." else "Chọn nâng cấp để xem chi phí."
         if offer then
             if below then
                 saleFilters(pane,offer)
             else
                 local hero=box(pane,9,9,326,111,Color3.new(1,1,1),13)
-                gradient(hero,navy:Lerp(offer.tone,.47),navy,25)
-                sprite(hero,8,0,21,326,58)
+                style.surface(hero,if offer.art.weapon then "orange" else "purple",13,6,true)
                 if offer.art.weapon then weaponPreview(hero,offer.art) else image(hero,offer.art,114,6,98) end
                 label(pane,offer.name,6,123,332,33,21,paper,true).Name="TradeItem"
                 label(pane,offer.desc,4,155,336,25,15,offer.tone,true)
@@ -503,6 +512,7 @@ function TradeUI.new(parent,ui)
                                 draw()
                             end)
                         end)
+                    style.button(rb,if canFix then "blue" else "card",11,14)
                     rb.TextSize=14
                     rb.AutoButtonColor=canFix and not pending
                 else
@@ -542,6 +552,7 @@ function TradeUI.new(parent,ui)
                         draw()
                     end)
                 end)
+            style.button(b,if disabled or pending then "card" elseif confirm then "orange" else "green",11,21)
             b.TextSize=21
             b.AutoButtonColor=not disabled and not pending
         else

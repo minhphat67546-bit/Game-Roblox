@@ -6,7 +6,8 @@ local luau=require("@lune/luau")
 local serde=require("@lune/serde")
 local args=require("@lune/process").args
 local packaged=args[1]=="--packaged"
-local dump=args[packaged and 2 or 1]
+local noAtlas=table.find(args,"--no-atlas")~=nil
+local dump=args[1+(packaged and 1 or 0)+(noAtlas and 1 or 0)]
 local place=r.deserializePlace(fs.readFile("LastCore.rbxlx"))
 local client=place.StarterPlayer.StarterPlayerScripts
 -- Compare the exact UI modules under review. Never write back to the place.
@@ -44,7 +45,7 @@ end
 local clickCount=0
 local screen,resize,now=nil,signal(),0
 local function new(class,parent)
-    local props={ClassName=class,Name=class,children={},Activated=signal(true),InputBegan=signal(),
+    local props={ClassName=class,Name=class,children={},Activated=signal(true),InputBegan=signal(),InputEnded=signal(),MouseLeave=signal(),
         AbsolutePosition=r.Vector2.zero,AbsoluteSize=r.Vector2.new(1120,684),Destroying=signal(),
         Visible=true,BackgroundTransparency=0,ZIndex=1}
     local t=setmetatable({},{
@@ -88,7 +89,13 @@ local function new(class,parent)
     function t:FindFirstChildOfClass(kind)
         for _,child in self.children do if child.ClassName==kind then return child end end
     end
-    function t:GetPropertyChangedSignal() return resize end
+    function t:GetPropertyChangedSignal(prop)
+        if prop=="IsLoaded" then
+            t.loaded=t.loaded or signal()
+            return t.loaded
+        end
+        return resize
+    end
     function t:Destroy() self.Activated.clear() self:ClearAllChildren() self.Parent=nil end
     function t:ClearAllChildren()
         while #self.children>0 do self.children[#self.children]:Destroy() end
@@ -141,16 +148,30 @@ local services={
 function services.SoundService:PlayLocalSound(click) assert(click.SoundId=="rbxassetid://111174530730534") end
 services.Workspace=new("Workspace")
 function services.ReplicatedStorage:GetChildren() return {} end
-local atlases=0
+-- Validate outside the production pcall so an absent checkout asset cannot
+-- masquerade as an allocation failure. Recompression must preserve every pixel.
+local decode=require("./base64")
+local function pixels(zstd)
+    local raw=serde.decompress("zstd",zstd)
+    assert(#raw==512*320*4,"Invalid PackArt RGBA dimensions")
+    assert(serde.hash("sha256",raw)=="3933d76ee31ed8c88d6d7ba6d4668eff1f9bc0f6addf44a76e5f7af62e2dbbde","PackArt pixels differ from the Ark atlas")
+    return raw
+end
+local embedded=place.ReplicatedStorage.PackArt.Value:gsub("%s","")
+local canonical=pixels(buffer.tostring(decode(nil,buffer.fromstring(embedded))))
+if fs.isFile("assets/ui/Pack.zst") then assert(pixels(fs.readFile("assets/ui/Pack.zst"))==canonical) end
+local atlases,attempts=0,0
 services.EncodingService={Base64Decode=require("./base64"),DecompressBuffer=function(_,data,method)
     assert(method==E.CompressionAlgorithm.Zstd)
     local packed=buffer.tostring(data)
-    assert(packed==fs.readFile("assets/ui/Pack.zst"))
-    return buffer.fromstring(serde.decompress("zstd",packed))
+    return buffer.fromstring(pixels(packed))
 end}
 services.AssetService={CreateEditableImage=function(_,options)
+    attempts+=1
+    if noAtlas then return nil end
     return {WritePixelsBuffer=function(_,_,size,data)
         assert(options.Size==size and buffer.len(data)==size.X*size.Y*4)
+        assert(buffer.tostring(data)==canonical)
         atlases+=1
     end}
 end}
@@ -481,8 +502,21 @@ assert(not find(screen,"Luna"))
 click("PackButton")
 frame()
 assert(find(screen,"Grid_bag") and not find(screen,"Tab1") and not find(screen,"GuideTitle"))
-local leftTab=assert(find(screen,"Tab2"))
-assert(leftTab.Size.X.Offset==174 and find(screen,"Tab3").Position.X.Offset==leftTab.Position.X.Offset+180)
+local function checkTabs(first)
+    local scale=find(screen,"Backpack"):FindFirstChildOfClass("UIScale").Scale
+    local x=assert(find(screen,"Tab"..first)).Position.X.Offset
+    local prev
+    for i=first,3 do
+        local tab=assert(find(screen,"Tab"..i))
+        if prev then
+            local gap=tab.Position.X.Offset-prev.Position.X.Offset-prev.Size.X.Offset
+            assert(math.abs(tab.Size.X.Offset-prev.Size.X.Offset)<=2 and gap*scale>=7.99)
+        end
+        prev=tab
+    end
+    assert(math.abs(prev.Position.X.Offset+prev.Size.X.Offset-x-354)<.01)
+end
+checkTabs(2)
 key("B")
 notify(first)
 assert(not find(screen,"Luna"))
@@ -509,7 +543,8 @@ local pickup=sample()
 pickup.cells=0 pickup.key="Outer_01"
 notify(pickup)
 assert(find(screen,"Kéo một món vào ba lô để lấy 1 mảnh pin."))
-assert(find(screen,"Tab1").Size.X.Offset==114 and find(screen,"Grid_loot") and find(screen,"Grid_bag"))
+checkTabs(1)
+assert(find(screen,"Grid_loot") and find(screen,"Grid_bag"))
 pickup=table.clone(pickup)
 pickup.cells=1 pickup.event="moved"
 notify(pickup)
@@ -731,7 +766,48 @@ do
     assert(not find(screen,"SearchCover") and not find(screen,"Lens"))
     net.OnClientEvent.fire(state)
 end
-assert(atlases==1 and find(screen,"PackIcon0").ImageContent)
+do
+    assert(attempts==1,"PackArt decode or allocation was not reached exactly once")
+    local fallback
+    if noAtlas then
+        assert(atlases==0)
+        fallback=assert(find(screen,"Stamp_bag"),"missing drawn backpack")
+        assert(find(fallback,"LocalArt"))
+    else
+        assert(atlases==1,"expected exactly one atlas write")
+        fallback=assert(find(screen,"PackIcon0"),"missing backpack sprite")
+        assert(fallback.ImageContent and fallback.ImageRectSize==r.Vector2.new(128,128))
+    end
+    local img=assert(find(fallback,"ArkIcon_bag"))
+    assert(img.Image=="rbxassetid://100502433134221" and not img.Active and not img.Selectable)
+    local function check(loaded)
+        img.IsLoaded=loaded
+        img.loaded.fire()
+        assert(img.ImageTransparency==(loaded and 0 or 1))
+        if noAtlas then assert((find(fallback,"LocalArt")~=nil)==not loaded)
+        else assert(fallback.ImageTransparency==(loaded and 1 or 0)) end
+    end
+    check(false) check(true) check(false)
+    local tab=assert(find(screen,"Tab1"))
+    local face=assert(find(tab,"Enamel"))
+    local start=tab.AbsolutePosition
+    local before=clickCount
+    local finger={UserInputType=E.UserInputType.Touch}
+    tab.InputBegan.fire(finger)
+    assert(face.Position.Y.Offset==4 and face.Size.Y.Offset==-6)
+    tab.InputEnded.fire(finger)
+    assert(face.Position.Y.Offset==0 and tab.AbsolutePosition==start and clickCount==before)
+    local header=assert(find(screen,"PackTitle")).Parent
+    local stripes=0
+    for _,child in ipairs(header:FindFirstChild("Enamel").children) do
+        if child.Name=="CandyStripe" then
+            stripes+=1
+            assert(child.Rotation==32 and not child.Active)
+        end
+    end
+    assert(stripes==6 and not find(find(screen,"Grid_loot"),"CandyStripe"))
+    print("PASS: Ink & Candy, press without click, icon loading and "..(noAtlas and "drawn fallback" or "verified PackArt"))
+end
 assert(line("BagSpace")=="26 / 30 ô" and line("BagValue")=="418.710 xu")
 assert(math.abs(find(screen,"CapacityMeter").Size.X.Scale-26/30)<.001)
 
@@ -909,7 +985,34 @@ end
 -- The Studio report showed GetGuiInset = (0,58), yet only 750 of 874
 -- horizontal pixels were usable. Mock the actual ScreenGui contract, keeping
 -- InputObject and AbsolutePosition coordinates relative to that safe region.
-local sizes={{874,402,62,62,58},{800,360,0,0,58},{844,390,44,0},{844,390,0,44},{1366,768},{1024,768},{812,375},{390,844},{360,740},{320,480},{320,568},{640,360},{568,320,44},{896,414,44}}
+-- Lune computes geometry, not glyphs. Inspect the opaque caption itself,
+-- not the transparent accessibility text on the button behind it.
+local function checkPackType()
+    local root=assert(find(screen,"Backpack"))
+    local scale=root:FindFirstChildOfClass("UIScale").Scale
+    local title=assert(find(root,"PackTitle"))
+    assert(title.Text=="BA LÔ" and not title.TextWrapped and not title.TextScaled)
+    assert(title.TextSize*scale>=12 and title.AbsoluteSize.X>=title.TextSize*scale*3.2)
+    local previous
+    for _,name in {"ClosePack",input.TouchEnabled and "Xếp gọn" or "Xếp gọn [G]","Tùy chọn"} do
+        local b=assert(find(root,name),name)
+        local label=assert(b:FindFirstChild("ButtonCaption"))
+        assert(b.TextTransparency==1 and label.Visible and (label.TextTransparency or 0)==0)
+        assert(label.Text==b.Text and not label.TextScaled and not label.TextWrapped)
+        assert(label.TextSize*scale>=12 and label.AbsoluteSize.Y>=label.TextSize*scale,name)
+        assert(b.AbsoluteSize.X>=44 and b.AbsoluteSize.Y>=44,name)
+        if previous then assert(b.AbsolutePosition.X-previous.AbsolutePosition.X-previous.AbsoluteSize.X>=7.99) end
+        if name~="ClosePack" then previous=b end
+    end
+    checkTabs(1)
+    for i=1,3 do
+        local tab=find(root,"Tab"..i)
+        assert(tab.AbsoluteSize.Y>=44 and tab.AbsoluteSize.X>=44)
+        assert(tab.AbsolutePosition.Y+tab.AbsoluteSize.Y<=find(root,"Grid_loot").AbsolutePosition.Y)
+    end
+end
+state.canUndo=false
+local sizes={{705,338,0,0,0},{874,402,62,62,58},{800,360,0,0,58},{844,390,44,0},{844,390,0,44},{1366,768},{1024,768},{812,375},{390,844},{360,740},{320,480},{320,568},{640,360},{568,320,44},{896,414,44}}
 for _,size in ipairs(sizes) do
     notch=size[3] or 0
     rightNotch=size[4] or notch
@@ -997,6 +1100,7 @@ for _,size in ipairs(sizes) do
         state.event="search"
         net.OnClientEvent.fire(state)
         frame(if level==4 then "bag"..size[1] elseif level==1 then "starter"..size[1] else nil)
+        if size[1]==705 or size[1]==1366 or size[1]==874 then checkPackType() end
         if size[1]==844 or size[1]==874 then
             local function checkLandscape()
                 local loot,bag=find(screen,"Grid_loot"),find(screen,"Grid_bag")
@@ -1031,7 +1135,7 @@ for _,size in ipairs(sizes) do
         local auto=assert(find(screen,"AutoPack"))
         local luna=assert(find(screen,"Lời nhắc của Luna"))
         assert(luna.TextScaled and luna.AbsoluteSize.Y>0 and utf8.len(luna.Text)==17)
-        if size[1]==874 or size[1]==800 or size[1]==568 then
+        if size[1]==705 or size[1]==874 or size[1]==800 or size[1]==568 then
             assert(auto.AbsolutePosition.X+auto.AbsoluteSize.X<motion.AbsolutePosition.X)
             assert(auto.AbsolutePosition.Y==motion.AbsolutePosition.Y)
         else
@@ -1175,7 +1279,7 @@ for _,size in ipairs(sizes) do
         state.home=false
     end
 end
-print("PASS: drag targets and control bounds on 14 configurations including left and right cutouts and 4 bag levels")
+print("PASS: drag targets, visible captions and control bounds on "..#sizes.." configurations including left and right cutouts and 4 bag levels")
 
 -- After a failed touch pickup, a suggestion must require a second, deliberate tap.
 local full=sample()
@@ -1207,7 +1311,7 @@ net.OnClientEvent.fire(full)
 assert(not find(screen,"Cất gợi ý"))
 print("PASS: explicit quick-safe suggestion after touch rejection, stale response ignored")
 
-assert(atlases==1 and line("BagSpace")=="Đầy  30/30")
+assert(attempts==1 and atlases==(noAtlas and 0 or 1) and line("BagSpace")=="Đầy  30/30")
 print("PASS: shared bag icons, wallet and capacity indicators")
 
 key("B")

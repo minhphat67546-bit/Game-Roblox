@@ -61,7 +61,7 @@ end
 local function text(p,s,x,y,w,h,sz,c,center)
     local o=el(p,x,y,w,h,nil,"TextLabel")
     o.Text=s
-    o.Font=Enum.Font.GothamMedium
+    o.Font=Enum.Font.BuilderSans
     o.TextSize=sz
     o.TextColor3=c
     o.TextXAlignment=center and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
@@ -75,7 +75,7 @@ local bindClick=Feedback.bindButtons(ui,script.Parent,function() return soundEna
 local function btn(p,t,x,y,w,h,bg,c,cb)
     local b=el(p,x,y,w,h,bg,"TextButton")
     b.Active=true -- Only action buttons opt into activation and the shared click binder.
-    b.Text=t b.Font=Enum.Font.GothamBold b.TextSize=14 b.TextColor3=c
+    b.Text=t b.Font=Enum.Font.BuilderSansBold b.TextSize=14 b.TextColor3=c
     bindClick(b,cb)
     return b
 end
@@ -374,7 +374,7 @@ playerGui:GetPropertyChangedSignal("CurrentScreenOrientation"):Connect(viewportC
 resize()
 local bar=el(main,0,0,776,48,card)
 local title=text(main,"",16,0,354,32,16,white)
-title.Font=Enum.Font.GothamBold
+title.Font=Enum.Font.BuilderSansBold
 local balance=text(bar,"",502,0,157,48,16,gold,true)
 local closeButton=btn(bar,"ĐÓNG  ×",666,7,99,34,slot,white,function() close(true) end)
 closeButton.Modal=true
@@ -399,7 +399,7 @@ local info=text(main,"",16,405,742,30,14,white)
 info.Name="PackHint"
 info.TextScaled=true
 Instance.new("UITextSizeConstraint",info).MaxTextSize=15
-local journal=Journal.new(panel,{input=input,shortcut=shortcut,cfg=cfg,el=el,text=text,btn=btn,deep=deep,card=card,slot=slot,white=white,
+local journal=Journal.new(panel,{style=PackStyle,input=input,shortcut=shortcut,cfg=cfg,el=el,text=text,btn=btn,deep=deep,card=card,slot=slot,white=white,
     dim=dim,accent=accent,art=Art,icon=icon,money=money,back=function()backJournal()end})
 local footer=el(main,0,0,354,40,nil)
 footer.Name="PackActions"
@@ -477,6 +477,7 @@ local function packHints()
 end
 local discard
 local menu=Menu.new(panel,{
+    style=PackStyle,
     discard=function() discard() end,
     shortcut=shortcut,
     el=el,text=text,btn=btn,deep=deep,card=card,slot=slot,white=white,dim=dim,accent=accent,red=red,
@@ -535,7 +536,7 @@ ghostEdge.Thickness=2
 -- Keep the mark in the first cell, even if the footprint crosses an edge.
 local dropMark=text(ghost,"",5,5,24,24,20,deep,true)
 dropMark.Name="DropMark"
-dropMark.Font=Enum.Font.GothamBold
+dropMark.Font=Enum.Font.BuilderSansBold
 dropMark.BackgroundTransparency=0
 Instance.new("UICorner",dropMark).CornerRadius=UDim.new(0,6)
 local floating=el(ui,0,0,52,52,deep)
@@ -817,15 +818,15 @@ displaySelection=function()
         flip.TextColor3=own and accent or dim
         if suggestion then PackStyle.write(flip,"Cất gợi ý") flip.TextColor3=gold end
     end
-    lock.Text=shortcut(locked and "Mở khóa [L]" or "Khóa [L]")
+    PackStyle.write(lock,shortcut(locked and "Mở khóa [L]" or "Khóa [L]"))
     lock.TextColor3=locked and gold or own and white or dim
     lock.BackgroundColor3=locked and hex("51412B") or card
     confirmation=nil
     trash.BackgroundColor3=card
     trash.TextColor3=red
-    trash.Text="Bỏ"
+    PackStyle.write(trash,"Bỏ")
     if locked then
-        trash.Text="Đã khóa"
+        PackStyle.write(trash,"Đã khóa")
         trash.BackgroundColor3=card
         trash.TextColor3=dim
     end
@@ -1006,11 +1007,11 @@ discard=function()
     local pending={selection=sel,seq=st.seq,op=op,expires=os.clock()+3.5}
     confirmation=pending
     local original=trash.Text
-    trash.Text="Bỏ hẳn?"
+    PackStyle.write(trash,"Bỏ hẳn?")
     task.delay(3.5,function()
         if confirmation==pending then
             confirmation=nil
-            trash.Text=original
+            PackStyle.write(trash,original)
         end
     end)
 end

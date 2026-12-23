@@ -2,12 +2,12 @@
 local FlightHUD={}
 local hex=Color3.fromHex
 FlightHUD.theme={
-    deep=hex("091326"),card=hex("142741"),slot=hex("233C5A"),
+    deep=hex("2D2852"),card=hex("4A437A"),slot=hex("3B3566"),
     accent=hex("59E6F6"),white=hex("F6FCFF"),dim=hex("B6CCE5"),
     red=hex("FF967D"),gold=hex("FFBF55"),
 }
 local T=FlightHUD.theme
-local ink=hex("070F20")
+local ink=hex("160F2B")
 local cyan=T.accent
 local violet=hex("B198FF")
 local function rim(f,color)
@@ -453,7 +453,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     local function label(p,name,value,x,y,w,h,size,color,center)
         local f=text(p,value,x,y,w,h,size,color,center)
         f.Name=name
-        f.Font=Enum.Font.GothamBold
+        f.Font=Enum.Font.BuilderSansBold
         return f
     end
     local function panel(name,w,h)
@@ -478,8 +478,9 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     box(ship,5,14,24,2,T.white,1)
     for i=0,2 do box(ship,9+7*i,21,3,3,T.gold,2) end
     style.letter(label(purse,"ArkName","ARK CITY",44,1,100,15,11,cyan),1.2)
-    local cash=label(purse,"Coins","0 xu",43,15,105,24,16,T.gold)
-    style.letter(cash,1.6)
+    style.symbol(purse,"coins",42,15,22)
+    local cash=label(purse,"Coins","0 xu",66,14,80,24,16,T.gold)
+    style.letter(cash,1.8)
     cash.TextScaled=true
     Instance.new("UITextSizeConstraint",cash).MaxTextSize=16
     local home=label(purse,"Home","",150,6,50,28,14,cyan,true)
@@ -511,10 +512,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     box(localBag,14,28,22,11,hex("BCADFF"),3)
     box(localBag,21,21,8,9,ink,2)
     box(localBag,23,23,4,5,T.gold,1)
-    local bagImage=style.picture(bagArt,"bag")
-    local function bagReady() localBag.Visible=not bagImage.IsLoaded end
-    bagImage:GetPropertyChangedSignal("IsLoaded"):Connect(bagReady)
-    bagReady()
+    style.picture(bagArt,"bag",localBag)
     local bagText=label(bagFace,"PackLabel","Ba lô",48,4,91,25,18,T.white,true)
     bagText.TextScaled=true
     local bagFont=Instance.new("UITextSizeConstraint",bagText)
@@ -523,15 +521,13 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     space.BackgroundColor3=hex("302C56")
     space.BackgroundTransparency=.12
     round(space,8)
-    local book,bookFace,bookScale=launch("IndexButton","blue",callbacks.index)
+    local book,bookFace,bookScale=launch("IndexButton","teal",callbacks.index)
     local localBook,word=callbacks.insignia(bookFace,el,text,6,6)
-    local cover=style.picture(el(bookFace,0,1,52,52,nil),"book")
-    local function bookReady() localBook.Visible=not cover.IsLoaded end
-    cover:GetPropertyChangedSignal("IsLoaded"):Connect(bookReady)
-    bookReady()
+    style.picture(el(bookFace,0,1,52,52,nil),"book",localBook)
     self.index=book
     style.letter(bagText,1.8)
     word.TextSize=23
+    word.Font=Enum.Font.FredokaOne
 
     local map,mapScale,showPing,refreshTimer=minimap(self,root,box,label,btn)
     local sizeFeed,tickFeed=robberyFeed(self,ui,box,label,showPing,purse,risk)
@@ -546,7 +542,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     round(alert,10)
     alert.Visible=false
     local guide=box(root,0,0,264,44,T.deep,9)
-    style.surface(guide,"purple",9,3)
+    style.surface(guide,"card",9,3)
     guide.Name="Luna"
     guide.Visible=false
     local advice=label(guide,"Advice","Mở rương và nhặt đồ để lấy mảnh pin.",43,0,150,44,13,T.white)
@@ -690,7 +686,8 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     local badgeFits,touchScreen,compactHUD=false,false,false
     local hasStreak=false
     local function moveButton(name,title,callback)
-        local b=rim(round(btn(root,title,0,0,54,44,T.card,T.white,callback),8))
+        local b=round(btn(root,title,0,0,54,44,T.card,T.white,callback),8)
+        style.button(b,"blue",8,14)
         b.Name=name
         b.TextSize=13
         return b
@@ -739,15 +736,15 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             -- Keep the lower left clear for the thumbstick, also after rotation.
             at(map,pad,mapY)
             local buttonY=if touch then row else 114
-            at(pack,pad+size+6,buttonY)
-            at(book,pad+size+6,buttonY+47)
+            at(pack,pad+size+8,buttonY)
+            at(book,pad+size+8,buttonY+53)
         else
             at(map,pad,mapY)
             at(pack,pad,row)
             local horizontal=compact or mapY<row+130*scale
-            at(book,if horizontal then pad+148*scale+6 else pad,if horizontal then row else row+60*scale+8)
+            at(book,if horizontal then pad+148*scale+8 else pad,if horizontal then row else row+60*scale+8)
         end
-        local stripY=if flat then (if touch then math.max(162,math.min(mapY+2+size,h-98)) else 68) elseif compact then 68 else 98
+        local stripY=if flat then (if touch then math.max(174,math.min(mapY+8+size,h-98)) else 68) elseif compact then 68 else 98
         at(guide,pad,stripY)
         at(alert,pad,stripY)
         bagFont.MaxTextSize=if touch then 20 else 17
@@ -818,10 +815,10 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local right=if split or tight then w-pad else w-16-actionWidth
         local y=if split then actionY+30 elseif tight then actionY+25 else actionY-22
         at(burst,right-54,y)
-        at(sprint,right-113,y)
+        at(sprint,right-116,y)
         if tight and w<480 then at(zoomButton,w-pad-54,68)
         elseif tight then at(zoomButton,w-16-actionWidth-54,actionY-22)
-        else at(zoomButton,right-172,y) end
+        else at(zoomButton,right-178,y) end
     end
 
     function self:render(s,cfg,now,inside,pin,luna)

@@ -10,6 +10,7 @@ end
 function Menu.new(panel,ui)
     local el,text,btn=ui.el,ui.text,ui.btn
     local deep,card,slot,white,accent,dim=ui.deep,ui.card,ui.slot,ui.white,ui.accent,ui.dim
+    local style=ui.style
     local self={preferences=false}
     local overlay=el(panel,0,0,0,0,Color3.fromHex("02090E"),"TextButton")
     overlay.Name="PackOptions"
@@ -24,21 +25,24 @@ function Menu.new(panel,ui)
     body.Position=UDim2.fromScale(.5,.5)
     body.AnchorPoint=Vector2.new(.5,.5)
     body.Active=true
+    body.BackgroundColor3=style.base
     local edge=Instance.new("UIStroke",body)
-    edge.Color=Color3.fromHex("466487")
-    edge.Thickness=1
+    edge.Color=style.ink edge.Thickness=3
     local scale=Instance.new("UIScale",body)
-    local heading=text(body,"Tùy chọn",18,6,245,46,19,white)
-    heading.Font=Enum.Font.GothamBold
-    radius(el(body,8,17,3,25,accent),2)
+    local header=radius(el(body,5,4,354,49,white),10)
+    header.Size=UDim2.new(1,-10,0,49)
+    style.surface(header,"blue",10,6,true)
+    style.symbol(header,"gear",4,2,42)
+    local heading=style.letter(text(header,"Tùy chọn",51,0,201,46,21,white),2)
     heading.TextScaled=true
-    Instance.new("UITextSizeConstraint",heading).MaxTextSize=19
+    Instance.new("UITextSizeConstraint",heading).MaxTextSize=22
     function self:hide()
         self.preferences=false
         overlay.Visible=false
     end
     overlay.Activated:Connect(function() self:hide() end)
     local done=radius(btn(body,"Xong",266,7,82,44,accent,deep,function() self:hide() end),8)
+    style.button(done,"red",8,18)
     local item=el(body,16,58,332,96,nil)
     self.lock=radius(btn(item,"Khóa [L]",0,0,149,42,slot,white,ui.lock),8)
     self.trash=radius(btn(item,"Bỏ",157,0,175,42,card,ui.red,ui.discard),8)
@@ -54,26 +58,33 @@ function Menu.new(panel,ui)
         self.preferences=true
         self:arrange()
     end),8)
+    style.button(self.lock,"purple",8)
+    style.button(self.trash,"red",8)
+    style.button(self.sort,"green",8)
+    style.button(self.clear,"blue",8)
+    style.button(more,"orange",8)
     local settings=el(body,16,58,332,468,nil)
     local switches,rows={},{}
+    local icons={AutoPack="bag",ShowPrices="coins",DiscoverySound="sfx",DiscoveryGlow="vfx",
+        ReduceMotion="low",LunaHints="moon",Bodycam="camera",Music="music"}
     local function toggle(id,label,y,callback)
         local row=radius(btn(settings,"",0,y,332,45,card,white,callback),8)
         row.Name=id
         table.insert(rows,row)
-        local caption=text(row,label,13,0,194,45,14,white)
+        style.surface(row,"card",8,3)
+        style.symbol(row,icons[id],7,4,36)
+        local caption=text(row,label,50,0,195,43,15,white)
+        caption.Font=Enum.Font.BuilderSansBold
         caption.TextScaled=true
-        Instance.new("UITextSizeConstraint",caption).MaxTextSize=14
-        local status=text(row,"",213,0,50,45,13,dim,true)
-        local rail=radius(el(row,271,10,48,25,slot),13)
-        local knob=radius(el(rail,3,3,19,19,white),10)
+        Instance.new("UITextSizeConstraint",caption).MaxTextSize=15
+        local chip=radius(el(row,251,5,74,34,white),8)
+        chip.Name="SwitchFace"
+        local paint=style.surface(chip,"green",8,4)
+        local status=style.letter(text(chip,"",0,0,74,30,16,white,true),1.5)
         switches[id]=function(on)
             caption.Text=ui.shortcut(label)
-            row.BackgroundColor3=if on then Color3.fromHex("16354B") else card
             status.Text=if on then "Bật" else "Tắt"
-            status.TextColor3=if on then accent else dim
-            rail.BackgroundColor3=if on then accent else Color3.fromHex("405760")
-            knob.BackgroundColor3=if on then deep else white
-            knob.Position=UDim2.fromOffset(if on then 26 else 3,3)
+            paint(if on then "green" else "red")
         end
     end
     toggle("AutoPack","Tự xếp khi nhặt nhanh",0,ui.auto)
@@ -89,9 +100,11 @@ function Menu.new(panel,ui)
         ui.journal()
     end),8)
     book.Name="OpenIndex"
-    local indexLabel=text(book,"Index   [J]",14,0,145,48,16,Color3.fromHex("57DFFF"))
-    indexLabel.Font=Enum.Font.GothamBold
+    style.surface(book,"teal",8,6,true)
+    style.symbol(book,"book",10,3,40)
+    local indexLabel=style.letter(text(book,"Index   [J]",58,0,130,44,18,white))
     local progress=text(book,"",188,0,136,48,14,white,true)
+    style.letter(progress,1.4)
     function self:resize(sz)
         self.size=sz
         -- Keep all settings above the fold in landscape without shrinking
@@ -116,6 +129,7 @@ function Menu.new(panel,ui)
         settings.Visible=not selected
         item.Visible=selected
         heading.Text=if selected then self.itemName else "Tùy chọn ba lô"
+        heading.Font=Enum.Font.BuilderSansExtraBold
         local y=if self.lock.Visible then 50 else 0
         self.sort.Position=UDim2.fromOffset(0,y)
         self.clear.Position=UDim2.fromOffset(169,y)
@@ -136,7 +150,7 @@ function Menu.new(panel,ui)
         self.itemName=selection and selection.it.name
         indexLabel.Text=ui.shortcut("Index   [J]")
         -- The options overlay consumes keyboard input. G is only active on the grid.
-        self.sort.Text=if st.canUndo then "Hoàn tác" else "Xếp gọn"
+        style.write(self.sort,if st.canUndo then "Hoàn tác" else "Xếp gọn")
         self.lock.Visible=canLock==true
         self.trash.Visible=canRemove==true
         self.lock.Size=UDim2.fromOffset(if canRemove then 149 else 332,42)

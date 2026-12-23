@@ -511,7 +511,10 @@ do
     activate(named.Hotbar1,0)
     activate(named.PackButton,1)
     net.OnClientEvent.fire(state)
-    assert(not named.Tab1.Visible and named.Tab2.Size.X.Offset==174 and named.Grid_safe)
+    assert(not named.Tab1.Visible and named.Grid_safe)
+    local a,b=named.Tab2,named.Tab3
+    local gap=b.Position.X.Offset-a.Position.X.Offset-a.Size.X.Offset
+    assert(math.abs(a.Size.X.Offset-b.Size.X.Offset)<=1 and gap>=8 and a.Size.X.Offset+b.Size.X.Offset+gap==354)
     activate(named.Tab3,1)
     activate(named.Tab2,1)
     activate(button("Tùy chọn"),1)
