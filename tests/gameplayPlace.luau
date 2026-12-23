@@ -20,6 +20,7 @@ check(server.Loot,"src/server/Loot.luau")
 check(server.LootServer,"src/server/LootServer.server.luau")
 check(server.Encounter,"src/server/Encounter.luau")
 check(client.ItemModels,"src/client/ItemModels.luau")
+check(client.Movement,"src/client/Movement.luau")
 check(client.WeaponMotion,"src/client/WeaponMotion.luau")
 check(client.WeaponFrames,"src/client/WeaponFrames.luau")
 if #changed>0 then

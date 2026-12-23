@@ -289,6 +289,11 @@ local function equipWeapon(model,hand,weapon)
     if weapon==1 then model:ScaleTo(model:GetScale()*1.42) end
     local aim=({CFrame.Angles(-.66,0,.44), CFrame.Angles(-.19,0,-.20),
         CFrame.Angles(-.10,0,-.14), CFrame.Angles(-1.07,0,-.12)})[weapon]
+    if hand.Name=="RightHand" then
+        if weapon==1 then aim=CFrame.Angles(-.78,0,.24)
+        elseif weapon==2 then aim=CFrame.Angles(-.32,0,-.27)
+        elseif weapon==4 then aim=CFrame.Angles(-.98,0,.18) end
+    end
     local socket=hand:FindFirstChild("RightGripAttachment")
     local point=if socket then socket.Position else Vector3.new(0,-hand.Size.Y*.40,-.06)
     local torso=hand.Parent:FindFirstChild("UpperTorso") or hand.Parent:FindFirstChild("Torso")
@@ -336,6 +341,11 @@ local function slashTrail(model,grip)
     return trail
 end
 
+local function drawPoint(left)
+    local socket=left:FindFirstChild("LeftGripAttachment")
+    return if socket then socket.Position else Vector3.zero
+end
+
 local function nock(model,grip,left)
     local objects,strings={},{}
     for _,part in model:GetChildren() do
@@ -363,6 +373,7 @@ local function nock(model,grip,left)
         table.insert(objects,ray)
     end
     local draw=attach(left,0,0)
+    draw.Position=drawPoint(left)
     for _,s in {-1,1} do beam(attach(grip,s*2.14,.65),draw,.036,"FFEBA6") end
     local rest=attach(grip,.24,0)
     beam(draw,rest,.074,"D3F6FF")
@@ -390,20 +401,38 @@ function Art.beginClip(char,weapon,offset)
             and joint.Parent==model and hand.Parent==char and joint.Part0==hand
             and grip.Parent==model and joint.Part1==grip
     end
-    function session:step(frame,w,showTrail)
-        joint.C0=rest:Lerp(target,w)
+    function session:step(frame,w,showTrail,gripRotation)
+        -- Use this sample's solved hand, not the previous simulation's part CFrame.
+        local pose=if gripRotation then CFrame.new(rest.Position)*gripRotation else target
+        local left
+        if weapon==3 and frame>=24 and frame<42 and not reduced then
+            left=char:FindFirstChild("LeftHand") or char:FindFirstChild("Left Arm")
+            if not gripRotation and left and left.Name=="LeftHand" then
+                -- Keep the bow vertical and turn its string (+Z) towards the
+                -- actual pull socket, including on avatars with scaled arms.
+                local pull=left.CFrame:PointToWorldSpace(drawPoint(left))
+                local span=pull-hand.CFrame:PointToWorldSpace(rest.Position)
+                local back=Vector3.new(span.X,0,span.Z)
+                if back.Magnitude>.05 then
+                    local up=Vector3.yAxis
+                    local facing=CFrame.fromMatrix(Vector3.zero,up:Cross(back.Unit),up,back.Unit)
+                    local aligned=CFrame.new(rest.Position)*hand.CFrame.Rotation:Inverse()*facing
+                    pose=target:Lerp(aligned,math.clamp(math.min(frame-24,42-frame)/3,0,1))
+                end
+            end
+        end
+        joint.C0=rest:Lerp(pose,w)
         self.lastPose=joint.C0
         if weapon==1 then
             if showTrail and not reduced and not self.trail then self.trail=slashTrail(model,grip) end
             if self.trail then self.trail.Enabled=showTrail and not reduced end
-        elseif weapon==3 and not reduced then
-            if frame>=24 and frame<42 and not self.release then
-                local left=char:FindFirstChild("LeftHand") or char:FindFirstChild("Left Arm")
-                if left then self.release=nock(model,grip,left) end
-            elseif frame>=42 and self.release then
+        elseif weapon==3 then
+            if self.release and self.left~=left then
                 self.release()
                 self.release=nil
             end
+            self.left=left
+            if left and not self.release then self.release=nock(model,grip,left) end
         end
     end
     function session:finish()
