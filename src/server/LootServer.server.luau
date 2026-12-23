@@ -93,6 +93,30 @@ local function send(plr,msg,special,inspect)
         s.disaster=disaster.kind
     end
     s.unit=p.unit
+    -- Home Sweet Home: only publish cosmetic IDs, never the vault or prices.
+    local theme=p.homeTheme
+    if theme~=2 and theme~=3 then theme=1 end
+    s.homeTheme=theme
+    s.homeShow=p.homeShow==true
+    s.homeFlip=p.homeFlip==true
+    if occupied[p.unit]==plr and not p.exiting then
+        local best
+        if s.homeShow then
+            for _,entry in ipairs(p.vault or {}) do
+                if type(entry.icon)=="number" and entry.icon>0 and
+                    (not best or (entry.grade or 0)>(best.grade or 0) or
+                    (entry.grade==best.grade and (entry.value or 0)>(best.value or 0))) then
+                    best=entry
+                end
+            end
+        end
+        local id=Gear.weapons[p.weapon] and Gear.weapons[p.weapon][3] or 0
+        local signature=table.concat({p.unit,theme,p.baseLv or 1,id,best and best.icon or 0,s.homeFlip and 1 or 0},":")
+        if signature~=p.homeSignature then
+            p.homeSignature=signature
+            plr:SetAttribute("LastCoreInterior",signature)
+        end
+    end
     s.fitness=Training.view(p)
     local _,speed=Field.fitness(p.fitness)
     plr:SetAttribute("SprintSpeed",speed)
@@ -493,6 +517,25 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     p.request=t
     if not alive(plr) then send(plr,"Hãy đợi hồi sinh.") return end
     if p.training then return end
+    if op=="interior" then
+        if p.exiting or p.dead or p.stall or p.search or seq~=p.seq or not isHome(plr)
+            or t<(p.nextInterior or 0) then return end
+        local message
+        if i=="theme" then
+            p.homeTheme=p.homeTheme==2 and 3 or p.homeTheme==3 and 1 or 2
+            message="Phong cách  •  "..({"Bắc cực","Hổ phách","Tinh vân"})[p.homeTheme]
+        elseif i=="show" then
+            p.homeShow=not (p.homeShow==true)
+            message=p.homeShow and "Trưng bày món hiếm nhất khi có đồ trong kho." or "Đã ẩn vật phẩm trong kho."
+        elseif i=="flip" then
+            p.homeFlip=not (p.homeFlip==true)
+            message="Đã đổi vị trí hai tủ."
+        else return end
+        p.nextInterior=t+.35
+        p.seq+=1
+        send(plr,message,"notice")
+        return
+    end
     if op=="act" then act(plr) return end
     if op=="sample" then
         if Run:IsStudio() and #Players:GetPlayers()==1 and not p.persist and not p.search then

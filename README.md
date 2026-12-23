@@ -15,6 +15,9 @@ Một UFO mang theo khu dân cư cuối cùng của Trái Đất. Lần đầu b
 - **Tìm đồ** bằng cách mở **Index → Khu phố**, chọn một thẻ rồi đóng Index. Theo biển số trên đại lộ, đi vào cửa chính và qua lối giữa hai quầy. Rương nằm trong kho phía sau, đến gần để **Lục tìm**. Chọn lại thẻ để bỏ ghim. Khi mang pin lõi, hướng dẫn về căn cứ được ưu tiên.
 - **Tìm Nhật ký của An** ở bốn sân ga trên cao. Đi theo bảng ↑ Nhật ký lên dốc, đến máy đọc và nhấn E hoặc chạm vào nút tương tác. Có thể đọc theo bất kỳ thứ tự nào. Tiến độ 4 trang được giữ trong phiên hiện tại.
 - **Về nhà** tại một trong 12 căn cứ A–L. Mỗi căn cứ có điểm hồi sinh, kho và hai quầy riêng.
+- **Trang trí căn cứ (1.1)** bằng cách đứng gần quầy kho nhà mình và đóng các bảng đang mở. Nhấn **H** để đổi giữa Bắc cực, Hổ phách và Tinh vân. Nhấn **N** để đổi bên hai tủ. Trên màn hình cảm ứng, chạm vào các nút tương ứng.
+- **Trưng bày bảo vật** bằng phím **K**. Khi bật, khách ghé thăm sẽ thấy mô hình món có phẩm cấp cao nhất trong kho. Nếu cùng phẩm cấp, tủ ưu tiên món có giá trị cao hơn. Nhấn K lần nữa để ẩn. Vật phẩm vẫn ở trong kho. Tủ còn lại luôn trưng bày vũ khí đã chọn.
+- **Nâng cấp nhà** để mở thêm chậu cây ở cấp 2, ghế ở cấp 3 và dải sáng ở cấp 4. Các lựa chọn trang trí được lưu theo hồ sơ khi chơi trực tuyến. Bản thử Studio không ghi vào hồ sơ thật.
 
 [Nhìn về Trái Đất](docs/ArkSun.jpg) · [Quảng trường ga Nam](docs/ArkSquare.jpg) · [Cổng vào lõi](docs/ArkGate.jpg) · [Hướng thiết kế tiếp theo và kiểm thử](docs/ArkCity.md)
 

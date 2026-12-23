@@ -148,3 +148,39 @@ assert(retry.data["p.1"].lock==newLock and #retry:pickup(collector,retry.drops[1
 retry:leave(fresh)
 assert(not retry.data["p.1"].lock and #retry.data["p.1"].bag==0)
 print("PASS: delayed release retry preserves a new profile session")
+
+-- Home Sweet Home: appearance follows the owner, not the assigned plot.
+do
+    local homes=server(false)
+    homes.data["p.71"]={version=1,cash=567,vault={
+        {name="Test",grade=2,icon=1,value=75,x=1,y=1,w=1,h=1},
+        {name="Rare",grade=4,icon=2,value=55,x=2,y=1,w=1,h=1},
+    }}
+    local owner=homes:join(71)
+    local visitor=homes:join(72)
+    local desk=homes.stores[owner.state.unit].Position
+    owner.root.Position=desk
+    visitor.root.Position=desk
+    assert(owner.state.homeTheme==1 and not owner.state.homeShow)
+    assert(owner.LastCoreInterior:match(":0:0$"))
+    homes:step(1)
+    assert(homes:request(visitor,"interior","theme").homeTheme==1)
+    local old=owner.state.seq
+    assert(homes:request(owner,"interior","theme").homeTheme==2)
+    homes:step(1.1)
+    assert(not homes:request(owner,"interior","flip").homeFlip)
+    homes:step(2)
+    assert(not homes:request(owner,"interior","flip",old).homeFlip)
+    homes:step(3)
+    assert(homes:request(owner,"interior","flip").homeFlip)
+    homes:step(4)
+    assert(homes:request(owner,"interior","show").homeShow)
+    assert(owner.LastCoreInterior:match(":2:1$"))
+    homes:leave(owner)
+    local replacement=homes:join(73)
+    assert(not replacement.state.homeShow and replacement.state.homeTheme==1)
+    local back=homes:join(71)
+    assert(back.state.homeShow and back.state.homeFlip and back.state.homeTheme==2)
+    assert(back.state.cash==567 and #homes.data["p.71"].vault==2)
+    print("PASS: home ownership, hidden vault, cooldown, stale requests and saved preferences")
+end
