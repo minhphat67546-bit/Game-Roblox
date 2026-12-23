@@ -671,11 +671,21 @@ local state=sample()
 state.event=nil
 net.OnClientEvent.fire(state)
 frame("index")
+do
+    local bag=assert(find(screen,"PackButton"))
+    local index=assert(find(screen,"IndexButton"))
+    assert(find(bag,"IconSocket") and find(index,"IconSocket"))
+    assert(find(find(screen,"Wallet"),"CoinInset"))
+    assert(math.abs(find(bag,"HudBagFill").Size.X.Scale-26/30)<.001)
+    assert(not find(find(screen,"CompassBar"),"ReflectedLight"))
+end
 assert(find(screen,"IndexButton") and not find(screen,"PackActions"))
 click("IndexButton")
 frame("standalone")
 assert(find(screen,"CollectionJournal") and not find(screen,"Grid_bag"))
 do
+    local journal=assert(find(screen,"CollectionJournal"))
+    local shadow=assert(find(journal,"DropShadow"))
     local function indexPress(label,kind,redraw)
         local b=assert(find(screen,label),label)
         if b.ClassName=="TextLabel" then b=b.Parent end
@@ -691,9 +701,11 @@ do
         assert(not find(screen,"Card_LC48"))
         indexPress("Bệnh viện",kind,true)
         indexPress("Card_LC48",kind,true)
-        assert(find(screen,"Bỏ ghim"))
+        local pinned=assert(find(journal,"Card_LC48"))
+        assert(find(pinned,"SelectedMark") and find(pinned,"IndexCaptionPlate"))
+        assert(find(journal,"DropShadow")==shadow and find(screen,"Bỏ ghim"))
         indexPress("Bỏ ghim",kind,true)
-        assert(not find(screen,"Bỏ ghim"))
+        assert(not find(screen,"Bỏ ghim") and not find(find(journal,"Card_LC48"),"SelectedMark"))
     end
     indexPress("Đóng  [J]",E.UserInputType.MouseButton1,false)
     print("PASS: Index tabs, LC48 pin, unpin and close emit one click even when redraw destroys the button")
@@ -1047,6 +1059,11 @@ local function checkPackType()
     local root=assert(find(screen,"Backpack"))
     local scale=root:FindFirstChildOfClass("UIScale").Scale
     local title=assert(find(root,"PackTitle"))
+    local hint=assert(find(root,"PackHint"))
+    local status=assert(find(root,"LootStatus"))
+    assert(hint:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize*scale>=12)
+    assert(status:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize*scale>=12)
+    assert(status.AbsolutePosition.Y+status.AbsoluteSize.Y<=find(root,"StorageTray").AbsolutePosition.Y+find(root,"StorageTray").AbsoluteSize.Y)
     assert(title.Text=="BA LÔ" and not title.TextWrapped and not title.TextScaled)
     assert(title.TextSize*scale>=12 and title.AbsoluteSize.X>=title.TextSize*scale*3.2)
     local previous
@@ -1253,6 +1270,9 @@ for _,size in ipairs(sizes) do
         assert(not net.op and not find(screen,"CollectionJournal"))
         if level==1 then
             frame("sell"..size[1])
+            local desk=assert(find(screen,"TradingDesk"))
+            assert(find(desk,"IndigoFace") and find(find(desk,"SaleTray"),"ReflectedLight"))
+            assert(find(find(desk,"Source_bag"),"SelectedMark"))
             click("Bán tất cả")
             assert(line("TradeAction")=="Bán 3 món" and find(screen,"5.910 xu") and find(screen,"379.930 xu"))
             assert(find(screen,"Preview3") and not find(screen,"Preview4") and not find(screen,"Offer1"))
@@ -1267,6 +1287,7 @@ for _,size in ipairs(sizes) do
             assert(not net.op and find(screen,"Xác nhận bán 6 món"))
             frame("gold"..size[1])
             click("Source_safe")
+            assert(find(find(desk,"Source_safe"),"SelectedMark") and not find(find(desk,"Source_bag"),"SelectedMark"))
             click("TradeAction")
             assert(not net.op and find(screen,"Không có món phù hợp"))
             click("Source_bag")
@@ -1326,6 +1347,7 @@ for _,size in ipairs(sizes) do
                 assert(find(screen,"WeaponIcon"..id).ClassName=="Frame")
                 local entry=assert(find(screen,"Upgrade"..id))
                 local amount=assert(find(entry,"OfferPrice"))
+                assert(find(entry,"PriceWell") and find(entry,"OfferDetail").TextSize>=16)
                 assert(amount.TextScaled and amount.TextXAlignment==E.TextXAlignment.Right)
                 for _,part in {"OfferTitle","OfferDetail"} do
                     local field=assert(find(entry,part))
@@ -1335,6 +1357,9 @@ for _,size in ipairs(sizes) do
                 local before=clickCount
                 click("Upgrade"..id)
                 assert(clickCount==before+1,"double click after redrawing equipment list")
+                for j=1,4 do
+                    assert((find(find(screen,"Upgrade"..j),"SelectedMark")~=nil)==(id==j))
+                end
                 local view=assert(find(screen,"WeaponPreview"))
                 assert(view.ClassName=="ViewportFrame" and view.CurrentCamera.CFrame.Position.Z>0)
                 assert(find(view,"Display"..(13+id)).pose and view.Ambient and view.LightDirection)

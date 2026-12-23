@@ -456,14 +456,15 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         f.Font=Enum.Font.BuilderSansBold
         return f
     end
+    local style=callbacks.style
     local function panel(name,w,h)
         local p=rim(box(root,0,0,w,h,ink,9))
         p.Name=name
-        local face=box(p,2,2,w-4,h-5,T.deep,13)
+        local face=box(p,2,2,w-4,h-5,T.deep,8)
+        if name~="CompassBar" then style.tray(face,"blue") end
         return p,Instance.new("UIScale",p),face
     end
 
-    local style=callbacks.style
     local purse=box(root,0,0,206,42,ink,9)
     purse.Name="Wallet"
     local purseScale=Instance.new("UIScale",purse)
@@ -477,10 +478,13 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     box(ship,1,13,32,6,cyan,3)
     box(ship,5,14,24,2,T.white,1)
     for i=0,2 do box(ship,9+7*i,21,3,3,T.gold,2) end
+    local purseInset=box(purse,40,14,108,24,hex("482E46"),9)
+    purseInset.Name="CoinInset"
     style.letter(label(purse,"ArkName","ARK CITY",44,1,100,15,11,cyan),1.2)
     style.symbol(purse,"coins",42,15,22)
     local cash=label(purse,"Coins","0 xu",66,14,80,24,16,T.gold)
     style.letter(cash,1.8)
+    cash.TextColor3=hex("FFE294")
     cash.TextScaled=true
     Instance.new("UITextSizeConstraint",cash).MaxTextSize=16
     local home=label(purse,"Home","",150,6,50,28,14,cyan,true)
@@ -497,9 +501,12 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         b.Name=name
         style.surface(b,tone,10,5,true)
         local face=el(b,3,1,142,54,nil)
+        local socket=box(face,1,1,50,50,ink,18)
+        socket.Name="IconSocket"
+        style.tray(socket,tone)
         return b,face,Instance.new("UIScale",b)
     end
-    local pack,bagFace,packScale=launch("PackButton","purple",callbacks.bag)
+    local pack,bagFace,packScale=launch("PackButton","orchid",callbacks.bag)
     local bagArt=el(bagFace,0,1,52,52,nil)
     local localBag=el(bagArt,1,0,50,50,nil)
     -- Backpack with lift loop, front pocket, straps and clasp.
@@ -518,9 +525,12 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     local bagFont=Instance.new("UITextSizeConstraint",bagText)
     self.packLabel=bagText
     local space=label(bagFace,"Capacity","0/30",52,28,83,18,14,T.white,true)
-    space.BackgroundColor3=hex("302C56")
+    space.BackgroundColor3=hex("241941")
     space.BackgroundTransparency=.12
     round(space,8)
+    local capacityTrack=box(bagFace,55,47,77,4,hex("301546"),2)
+    local capacityFill=box(capacityTrack,0,0,0,4,cyan,2)
+    capacityFill.Name="HudBagFill"
     local book,bookFace,bookScale=launch("IndexButton","teal",callbacks.index)
     local localBook,word=callbacks.insignia(bookFace,el,text,6,6)
     style.picture(el(bookFace,0,1,52,52,nil),"book",localBook)
@@ -542,14 +552,14 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     round(alert,10)
     alert.Visible=false
     local guide=box(root,0,0,264,44,T.deep,9)
-    style.surface(guide,"card",9,3)
+    style.surface(guide,"mission",9,3)
     guide.Name="Luna"
     guide.Visible=false
     local advice=label(guide,"Advice","Mở rương và nhặt đồ để lấy mảnh pin.",43,0,150,44,13,T.white)
     style.letter(advice,1.2)
     advice.TextWrapped=true
     advice.TextScaled=true
-    Instance.new("UITextSizeConstraint",advice).MaxTextSize=13
+    Instance.new("UITextSizeConstraint",advice).MaxTextSize=15
     local skip=round(btn(guide,"Bỏ qua",198,0,66,44,T.card,cyan,function()
         self.tutorial=false
         guide.Visible=false
@@ -827,6 +837,8 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local total=6*(s.packLv+4)
         space.Text=used.."/"..total..(used>=total and " !" or " ô")
         space.TextColor3=used>=total and T.gold or T.white
+        capacityFill.Size=UDim2.fromScale(math.clamp(used/total,0,1),1)
+        capacityFill.BackgroundColor3=if used>=total then T.gold else hex("87FFDF")
         cash.Text=callbacks.money(s.cash).." xu"
         cash.TextSize=if #cash.Text>13 then 11 elseif #cash.Text>10 then 13 else 16
         home.Text="Nhà "..s.unit

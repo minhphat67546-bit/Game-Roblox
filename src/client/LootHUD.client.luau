@@ -375,6 +375,8 @@ resize()
 local bar=el(main,0,0,776,48,card)
 local title=text(main,"",16,0,354,32,16,white)
 title.Font=Enum.Font.BuilderSansBold
+title.TextScaled=true
+local sectionLimit=Instance.new("UITextSizeConstraint",title)
 local balance=text(bar,"",502,0,157,48,16,gold,true)
 local closeButton=btn(bar,"ĐÓNG  ×",666,7,99,34,slot,white,function() close(true) end)
 closeButton.Modal=true
@@ -834,6 +836,7 @@ displaySelection=function()
         trash.TextColor3=dim
     end
     commands(own,locked)
+    sectionLimit.MaxTextSize=title.TextSize
     hintLimit.MaxTextSize=math.max(16,math.ceil(13/scale.Scale))
     statusLimit.MaxTextSize=math.max(15,math.ceil(12/scale.Scale))
     info.TextSize=hintLimit.MaxTextSize

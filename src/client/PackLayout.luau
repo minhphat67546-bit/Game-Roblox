@@ -82,7 +82,9 @@ function Layout.apply(v,sz,level,tab)
         place(v.leftBottom,x,y+(if portrait then 122 else bh-35),354,32)
     elseif tab=="loot" then
         place(v.title,x+4,y+240,346,28)
-        place(v.leftBottom,x+4,y+267,346,28)
+        -- Tall bags leave room for a second line under the four chest rows.
+        local statusH=if portrait then 28 else math.clamp(bh-269,28,62)
+        place(v.leftBottom,x+4,y+268,346,statusH)
     else
         place(v.title,x,y,354,34)
     end
@@ -90,7 +92,7 @@ function Layout.apply(v,sz,level,tab)
     v.main.Size=UDim2.fromOffset(w,h)
     v.scale.Scale=math.clamp(math.min((sz.X-14)/w,(sz.Y-18)/h),.1,1.23)
     local compact=v.scale.Scale<.8
-    v.title.TextSize=if tab=="safe" then 21 elseif tab=="loot" then 16 else 15
+    v.title.TextSize=math.max(if tab=="safe" then 21 elseif tab=="loot" then 16 else 15,math.ceil(12/v.scale.Scale))
     v.info.TextWrapped=true
     v.info.TextSize=if compact then 15 else 14
     v.leftBottom.TextSize=14
