@@ -34,6 +34,7 @@ for _,allowed in {true,false} do
     local art,calls=loadArt(allowed)
     local tile=r.Instance.new("Frame")
     assert(not art.thumbnail(tile,1,50,65,false))
+    for _,outside in {27,47,80} do assert(not art.thumbnail(tile,outside,50,65,false)) end
     for id=48,79 do
         for _,turn in {false,true} do
             local w,h=if turn then 143 else 48,if turn then 48 else 143
@@ -59,9 +60,26 @@ for _,allowed in {true,false} do
             end
             tile:ClearAllChildren()
         end
+        -- Both Journal layouts use the same ID as the bag. Unknown
+        -- entries must not leak the color image or tint the cached original.
+        for _,size in {69,99} do
+            assert(art.thumbnail(tile,id,size,size+15,false,true)==allowed)
+            local masked=tile:FindFirstChild("Art_LC"..id)
+            if allowed then
+                assert(masked and masked.ImageColor3==r.Color3.fromHex("091128"))
+            else
+                assert(not masked and #tile:GetChildren()==0)
+            end
+            tile:ClearAllChildren()
+            assert(art.thumbnail(tile,id,size,size+15,false,false))
+            local known=assert(tile:FindFirstChild("Art_LC"..id))
+            if allowed then assert(known.ImageColor3~=r.Color3.fromHex("091128")) end
+            assert(known.Size.X.Offset<=size-4 and known.Size.Y.Offset<=size-4)
+            tile:ClearAllChildren()
+        end
     end
     assert(#calls==32)
     assert(art.thumbnail(tile,48,52,67,false,true)==allowed)
     assert(#calls==32)
 end
-print("PASS: LC48-79 original buffers, fitted rotated previews, cache and bounded fallback")
+print("PASS: LC48-79 original buffers, rotation, both Index sizes, masks, cache and bounded fallback")
