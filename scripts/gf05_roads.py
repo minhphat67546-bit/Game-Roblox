@@ -7,12 +7,30 @@ from pathlib import Path
 import sys
 
 
+# (approach, departure) in the annotated plan. IDs are logical nodes,
+# not per-export Part indexes. Multiple legs share the exact same XYZ.
+LINKS = {
+    "01A": ("NW", "WN"), "01B": ("WN", "NW_BEND"),
+    "02": ("NE", "N_E"), "03": ("NE", "E_N"),
+    "04A": ("E_N", "E_TOP"), "04B": ("E_IN", "E_TOP"),
+    "05": ("E_TOP", "E_BOTTOM"),
+    "06": ("SE", "E_S"), "07": ("SE", "S_E"),
+    "08": ("SW", "S_W"), "09A": ("W_S", "W_SPLIT"),
+    "09B": ("W_SPLIT", "SW"),
+}
+
+
 def read_survey(path):
     rows = []
+    nodes = {}
     seen = set()
+    supplied = set()
     with path.open(encoding="utf-8-sig", newline="") as source:
         for row in csv.DictReader(source):
             name = row["id"].strip()
+            if name not in LINKS or name in supplied:
+                raise ValueError(f"Unexpected or duplicate road ID: {name}")
+            supplied.add(name)
             if not any(str(v or "").strip() for k, v in row.items() if k != "id"):
                 continue
             if not name or name in seen or not row["revision"].strip():
@@ -23,6 +41,11 @@ def read_survey(path):
             if not all(map(math.isfinite, values)):
                 raise ValueError(f"{name}: non-finite input")
             x, y, z, bx, by, bz, w, side, ta, tb = values
+            for node, xyz in zip(LINKS[name], ((x, y, z), (bx, by, bz))):
+                if nodes.setdefault(node, xyz) != xyz:
+                    raise ValueError(f"{name}: inconsistent shared node {node}: {nodes[node]} vs {xyz}")
+            if name == "05" and (bz <= z or abs(bx-x) >= bz-z):
+                raise ValueError("05 must run down the east rim from the upper to the lower junction")
             dx, dy, dz = bx-x, by-y, bz-z
             length = math.hypot(dx, dz)
             if min(w, side) <= 0 or min(ta, tb) < 0 or length <= ta+tb:
@@ -34,8 +57,9 @@ def read_survey(path):
                 raise ValueError(f"{name}: insufficient length for marked crossings")
             rows.append((name, row["revision"], (x, -z, y), (dx/length, -dz/length, dy/length),
                          w, side, ta, length-tb, flags))
-    if not rows:
-        raise ValueError("Supply measured Studio points, not pixels or empty rows")
+    missing = sorted(set(LINKS) - seen)
+    if missing:
+        raise ValueError("Missing or unmeasured roads: " + ", ".join(missing))
     if len({r[1] for r in rows}) != 1:
         raise ValueError("Use one measured revision at a time")
     return rows
