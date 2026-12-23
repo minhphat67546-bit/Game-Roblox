@@ -134,7 +134,20 @@ function Style.write(b,value)
     local caption=b.FindFirstChild and b:FindFirstChild("ButtonCaption")
     if caption then caption.Text=value caption.Font=displayFont(value) end
 end
-function Style.button(b,tone,r,size)
+-- Observe the rendered glyphs, including a late font change. TextBounds is
+-- zero until first layout. Only grow a short line, never shrink it to fit.
+local function fixedCaption(label)
+    label.TextScaled=false
+    label.TextWrapped=false
+    label:GetPropertyChangedSignal("TextBounds"):Connect(function()
+        local bounds=label.TextBounds
+        if not bounds or bounds.Y<=0 or bounds.Y>=12 then return end
+        local room=label.Parent and label.Parent.Size.Y.Offset-7 or 0
+        local target=math.min(room,math.max(12,math.ceil(label.TextSize*12/bounds.Y)))
+        if target>label.TextSize then label.TextSize=target end
+    end)
+end
+function Style.button(b,tone,r,size,fixed)
     b.AutoButtonColor=false
     local paint=Style.surface(b,tone,r,4)
     b.TextTransparency=1
@@ -146,9 +159,13 @@ function Style.button(b,tone,r,size)
     name.Text=b.Text
     name.Font=displayFont(b.Text)
     name.TextSize=size or 18
-    name.TextScaled=true
+    if fixed then
+        fixedCaption(name)
+    else
+        name.TextScaled=true
+        Instance.new("UITextSizeConstraint",name).MaxTextSize=name.TextSize
+    end
     name.Active=false
-    Instance.new("UITextSizeConstraint",name).MaxTextSize=size or 18
     name.Parent=b
     return paint
 end
@@ -402,7 +419,7 @@ function Style.new(main,bar,tabs,balance,close,el,text)
     close.BackgroundColor3=hex("473044")
     close.TextColor3=white
     close.ZIndex=3
-    Style.button(close,"red",9,34)
+    Style.button(close,"red",9,34,true)
 
     local labels={}
     for i,b in ipairs(tabs) do
@@ -413,9 +430,7 @@ function Style.new(main,bar,tabs,balance,close,el,text)
         local label=badge(text,b,"TabCaption",caption,0,0,84,22,14,white,true)
         local picture=sprite(b,3+i,0,0,34)
         Style.letter(label,1.4)
-        label.TextScaled=true
-        local limit=Instance.new("UITextSizeConstraint",label)
-        limit.MaxTextSize=17
+        fixedCaption(label)
         labels[i]={label=label,picture=picture,paint=Style.surface(b,"card",8,6)}
     end
     local head=box(main,0,0,354,60,hex("152A44"),12)
@@ -437,7 +452,6 @@ function Style.new(main,bar,tabs,balance,close,el,text)
         button.TextSize=size
         local label=button.FindFirstChild and button:FindFirstChild("ButtonCaption")
         if label then
-            label.TextScaled=false
             label.TextWrapped=wrap==true
             label.TextSize=size
         end
@@ -491,10 +505,20 @@ function Style.new(main,bar,tabs,balance,close,el,text)
             nextX+=tabW+gap
             local t=labels[i]
             local size=if tabW>120 then 44 else 34
-            place(t.picture,8,(tabH-size)/2,size,size)
-            local inset=if t.picture.Visible~=false then size+9 else 0
-            place(t.label,inset,0,tabW-inset-3,tabH)
-            t.label.TextSize=if tabW>120 then 17 else 14
+            local font=math.max(if tabW>120 then 17 else 14,math.ceil(12/scale))
+            local stacked=tabW-size-12<font*4
+            local art=atlas~=nil or i==1
+            local draw=art and (not stacked or tabH>=font*1.4+size+6)
+            t.picture.Visible=draw
+            t.label.TextSize=font
+            if stacked and draw then
+                place(t.picture,(tabW-size)/2,2,size,size)
+                place(t.label,1,size+2,tabW-2,tabH-size-6)
+            else
+                place(t.picture,8,(tabH-size)/2,size,size)
+                local inset=if draw then size+9 else 0
+                place(t.label,inset,0,tabW-inset-2,tabH-4)
+            end
         end
         local hh=if portrait then 46 else tabH
         place(head,bx,if portrait then by-hh-12 else top,354,hh)
@@ -606,6 +630,6 @@ function Style.price(el,text,tile,it,amount,w,h)
 end
 
 function Style.action(button,primary)
-    return Style.button(button,if primary then "green" else "blue",12,18)
+    return Style.button(button,if primary then "green" else "blue",12,18,true)
 end
 return Style

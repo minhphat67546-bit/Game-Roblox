@@ -41,20 +41,20 @@ function Menu.new(panel,ui)
         overlay.Visible=false
     end
     overlay.Activated:Connect(function() self:hide() end)
-    local done=radius(btn(body,"Xong",266,7,82,44,accent,deep,function() self:hide() end),8)
+    local done=radius(btn(body,"Xong",266,7,82,46,accent,deep,function() self:hide() end),8)
     style.button(done,"red",8,18)
-    local item=el(body,16,58,332,96,nil)
-    self.lock=radius(btn(item,"Khóa [L]",0,0,149,42,slot,white,ui.lock),8)
-    self.trash=radius(btn(item,"Bỏ",157,0,175,42,card,ui.red,ui.discard),8)
-    self.sort=radius(btn(item,"Xếp gọn",0,50,161,38,card,accent,function()
+    local item=el(body,16,62,332,156,nil)
+    self.lock=radius(btn(item,"Khóa [L]",0,0,149,46,slot,white,ui.lock),8)
+    self.trash=radius(btn(item,"Bỏ",158,0,174,46,card,ui.red,ui.discard),8)
+    self.sort=radius(btn(item,"Xếp gọn",0,55,160,46,card,accent,function()
         self:hide()
         ui.sort()
     end),8)
-    self.clear=radius(btn(item,"Bỏ chọn",169,50,163,38,card,white,function()
+    self.clear=radius(btn(item,"Bỏ chọn",169,55,163,46,card,white,function()
         self:hide()
         ui.clear()
     end),8)
-    local more=radius(btn(item,"Tùy chọn",0,96,332,38,card,dim,function()
+    local more=radius(btn(item,"Tùy chọn",0,110,332,46,card,dim,function()
         self.preferences=true
         self:arrange()
     end),8)
@@ -63,12 +63,12 @@ function Menu.new(panel,ui)
     style.button(self.sort,"green",8)
     style.button(self.clear,"blue",8)
     style.button(more,"orange",8)
-    local settings=el(body,16,58,332,468,nil)
+    local settings=el(body,16,62,332,488,nil)
     local switches,rows={},{}
     local icons={AutoPack="bag",ShowPrices="coins",DiscoverySound="sfx",DiscoveryGlow="vfx",
         ReduceMotion="low",LunaHints="moon",Bodycam="camera",Music="music"}
-    local function toggle(id,label,y,callback)
-        local row=radius(btn(settings,"",0,y,332,45,card,white,callback),8)
+    local function toggle(id,label,callback)
+        local row=radius(btn(settings,"",0,0,332,46,card,white,callback),8)
         row.Name=id
         table.insert(rows,row)
         style.surface(row,"card",8,3)
@@ -87,15 +87,15 @@ function Menu.new(panel,ui)
             paint(if on then "green" else "red")
         end
     end
-    toggle("AutoPack","Tự xếp khi nhặt nhanh",0,ui.auto)
-    toggle("ShowPrices","Giá mỗi ô",51,ui.price)
-    toggle("DiscoverySound","Hiệu ứng âm thanh",102,ui.sound)
-    toggle("DiscoveryGlow","Ánh sáng đồ vàng, đỏ",153,ui.light)
-    toggle("ReduceMotion","Giảm chuyển động",204,ui.motion)
-    toggle("LunaHints","Lời nhắc của Luna",255,ui.luna)
-    toggle("Bodycam","Bodycam  [V]",306,ui.camera)
-    toggle("Music","Nhạc nền",357,ui.music)
-    local book=radius(btn(settings,"",0,418,332,48,Color3.fromHex("133C4B"),white,function()
+    toggle("AutoPack","Tự xếp khi nhặt nhanh",ui.auto)
+    toggle("ShowPrices","Giá mỗi ô",ui.price)
+    toggle("DiscoverySound","Hiệu ứng âm thanh",ui.sound)
+    toggle("DiscoveryGlow","Ánh sáng đồ vàng, đỏ",ui.light)
+    toggle("ReduceMotion","Giảm chuyển động",ui.motion)
+    toggle("LunaHints","Lời nhắc của Luna",ui.luna)
+    toggle("Bodycam","Bodycam  [V]",ui.camera)
+    toggle("Music","Nhạc nền",ui.music)
+    local book=radius(btn(settings,"",0,440,332,48,Color3.fromHex("133C4B"),white,function()
         self:hide()
         ui.journal()
     end),8)
@@ -111,18 +111,20 @@ function Menu.new(panel,ui)
         -- eight rows of Vietnamese text to half size. Reuse every button.
         local wide=settings.Visible and sz.X>sz.Y*1.35 and sz.Y<560
         local w=if wide then 708 else 364
-        local h=if wide then 332 elseif settings.Visible then 540 else self.itemHeight or 208
+        local pitch=55 -- 46 + 9 leaves 44px buttons and 8px gaps at 705 × 338.
+        local bookY=(if wide then 4 else 8)*pitch
+        local h=if settings.Visible then 62+bookY+48+8 else self.itemHeight or 226
         body.Size=UDim2.fromOffset(w,h)
         done.Position=UDim2.fromOffset(w-98,7)
-        settings.Size=UDim2.fromOffset(w-32,h-66)
+        settings.Size=UDim2.fromOffset(w-32,h-70)
         for i,row in ipairs(rows) do
             local column=if wide and i>4 then 1 else 0
-            row.Position=UDim2.fromOffset(column*344,((i-1)-column*4)*51)
+            row.Position=UDim2.fromOffset(column*344,((i-1)-column*4)*pitch)
         end
-        book.Position=UDim2.fromOffset(0,if wide then 210 else 418)
+        book.Position=UDim2.fromOffset(0,bookY)
         book.Size=UDim2.fromOffset(w-32,48)
         progress.Position=UDim2.fromOffset(w-176,0)
-        scale.Scale=math.clamp(math.min((sz.X-18)/w,(sz.Y-20)/h),.1,1.25)
+        scale.Scale=math.clamp(math.min((sz.X-18)/w,(sz.Y-12)/h),.1,1.25)
     end
     function self:arrange()
         local selected=self.itemName~=nil and not self.preferences
@@ -130,11 +132,11 @@ function Menu.new(panel,ui)
         item.Visible=selected
         heading.Text=if selected then self.itemName else "Tùy chọn ba lô"
         heading.Font=Enum.Font.BuilderSansExtraBold
-        local y=if self.lock.Visible then 50 else 0
+        local y=if self.lock.Visible then 55 else 0
         self.sort.Position=UDim2.fromOffset(0,y)
         self.clear.Position=UDim2.fromOffset(169,y)
-        more.Position=UDim2.fromOffset(0,y+46)
-        self.itemHeight=y+158
+        more.Position=UDim2.fromOffset(0,y+55)
+        self.itemHeight=y+171
         if self.size then self:resize(self.size) end
     end
     function self:update(st,selection,canLock,canRemove,perCell,sound,light,count,total,reduced,luna,bodycam,music)
@@ -153,7 +155,7 @@ function Menu.new(panel,ui)
         style.write(self.sort,if st.canUndo then "Hoàn tác" else "Xếp gọn")
         self.lock.Visible=canLock==true
         self.trash.Visible=canRemove==true
-        self.lock.Size=UDim2.fromOffset(if canRemove then 149 else 332,42)
+        self.lock.Size=UDim2.fromOffset(if canRemove then 149 else 332,46)
         self:arrange()
     end
     return self

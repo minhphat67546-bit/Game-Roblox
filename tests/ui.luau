@@ -90,6 +90,10 @@ local function new(class,parent)
         for _,child in self.children do if child.ClassName==kind then return child end end
     end
     function t:GetPropertyChangedSignal(prop)
+        if prop=="TextBounds" then
+            t.measured=t.measured or signal()
+            return t.measured
+        end
         if prop=="IsLoaded" then
             t.loaded=t.loaded or signal()
             return t.loaded
@@ -695,6 +699,22 @@ do
     local grid=assert(find(screen,"Grid_loot"))
     assert(find(screen,"Xếp gọn"))
     frame()
+    -- Replay Studio samples on the child, deliberately leaving the hidden
+    -- TextButton unchanged. A zero reading during a resize is not a font.
+    for _,id in {"ClosePack","Xếp gọn","Tùy chọn"} do
+        local b=assert(find(screen,id))
+        local child=assert(b:FindFirstChild("ButtonCaption"))
+        local old,hidden=child.TextSize,b.TextSize
+        assert(child.measured.count()==1)
+        for _,height in {0,5,9,12} do
+            child.TextSize=8
+            child.TextBounds=r.Vector2.new(24,height)
+            child.measured.fire()
+            assert(child.TextSize==(if height==5 then 20 elseif height==9 then 12 else 8))
+            assert(b.TextSize==hidden)
+        end
+        child.TextSize=old
+    end
     local p=grid.AbsolutePosition+grid.AbsoluteSize*.94
     local tap={UserInputType=U.Touch,Position=r.Vector3.new(p.X,p.Y,0)}
     input.InputBegan.fire({UserInputType=U.Keyboard,KeyCode=E.KeyCode.LeftShift},false)
@@ -999,6 +1019,7 @@ local function checkPackType()
         local label=assert(b:FindFirstChild("ButtonCaption"))
         assert(b.TextTransparency==1 and label.Visible and (label.TextTransparency or 0)==0)
         assert(label.Text==b.Text and not label.TextScaled and not label.TextWrapped)
+        assert(not label:FindFirstChildOfClass("UITextSizeConstraint"))
         assert(label.TextSize*scale>=12 and label.AbsoluteSize.Y>=label.TextSize*scale,name)
         assert(b.AbsoluteSize.X>=44 and b.AbsoluteSize.Y>=44,name)
         if previous then assert(b.AbsolutePosition.X-previous.AbsolutePosition.X-previous.AbsoluteSize.X>=7.99) end
@@ -1008,6 +1029,8 @@ local function checkPackType()
     for i=1,3 do
         local tab=find(root,"Tab"..i)
         assert(tab.AbsoluteSize.Y>=44 and tab.AbsoluteSize.X>=44)
+        local caption=assert(find(tab,"TabCaption"))
+        assert(not caption.TextScaled and caption.TextSize*scale>=12 and caption.AbsoluteSize.Y>=caption.TextSize*scale)
         assert(tab.AbsolutePosition.Y+tab.AbsoluteSize.Y<=find(root,"Grid_loot").AbsolutePosition.Y)
     end
 end
@@ -1135,6 +1158,18 @@ for _,size in ipairs(sizes) do
         local auto=assert(find(screen,"AutoPack"))
         local luna=assert(find(screen,"Lời nhắc của Luna"))
         assert(luna.TextScaled and luna.AbsoluteSize.Y>0 and utf8.len(luna.Text)==17)
+        if size[1]==705 or size[1]==1366 then
+            local menu=assert(find(screen,"PackOptions"))
+            local previous
+            for _,id in {"Xong","AutoPack","ShowPrices","DiscoverySound","DiscoveryGlow","ReduceMotion","LunaHints","Bodycam","Music","OpenIndex"} do
+                local button=assert(find(menu,id),id)
+                assert(button.AbsoluteSize.Y>=44 and button.AbsoluteSize.X>=44,id)
+                if previous and (id~="ReduceMotion" or size[1]==1366) then
+                    assert(button.AbsolutePosition.Y-previous.AbsolutePosition.Y-previous.AbsoluteSize.Y>=7.99,id)
+                end
+                previous=button
+            end
+        end
         if size[1]==705 or size[1]==874 or size[1]==800 or size[1]==568 then
             assert(auto.AbsolutePosition.X+auto.AbsoluteSize.X<motion.AbsolutePosition.X)
             assert(auto.AbsolutePosition.Y==motion.AbsolutePosition.Y)
