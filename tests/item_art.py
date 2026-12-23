@@ -7,7 +7,9 @@ from hashlib import sha256
 import io
 import json
 from pathlib import Path
+import re
 import struct
+import unicodedata
 import subprocess
 import sys
 from xml.etree import ElementTree as ET
@@ -60,6 +62,19 @@ def audit():
     check(set(codes) == set(manifest) == set(buffers) == {f"LC{i}" for i in range(48, 80)},
           "Gear, CSV and ItemArt must cover LC48–79 exactly")
     icons = Counter(r["icon"] for r in rows)
+    # The numbered PNGs are delivery filenames, not LC or Roblox IDs.
+    # Match names independently of row order and of shared pixel icons.
+    source_dir = ASSETS / "items" / "extra"
+    images = {}
+    numbers = set()
+    for image in source_dir.glob("*.png"):
+        match = re.fullmatch(r"([0-9]{2})-([a-z0-9-]+)-Alpha.png", image.name)
+        check(match, f"Invalid delivery filename: {image}")
+        number, slug = match.groups()
+        check(slug not in images and number not in numbers, f"Duplicate: {image}")
+        numbers.add(number)
+        images[slug] = image
+    check(numbers == {f"{i:02}" for i in range(1, 45)}, "Expected PNGs 01–44")
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
     writer.writerow(["group", "gear_key", "lc_code", "name", "icon", "same_icon_count",
@@ -67,9 +82,7 @@ def audit():
     used, fingerprints = set(), {}
     for row in rows:
         code, icon = row.get("code"), row["icon"]
-        path, digest = "", ""
-        runtime = f"Gear.pix[{icon}]"
-        status = "NO_CATALOG_PNG"
+        label = code or row["name"]
         if code:
             meta = manifest[code]
             for key, column in [("name", "Tên"), ("w", "Rộng"), ("h", "Cao"),
@@ -79,25 +92,34 @@ def audit():
             check(Path(name).name == name and name.startswith(code + "-") and name.endswith("-Alpha.png"),
                   f"{code}: incorrect Alpha filename {name}")
             image = ASSETS / "items" / name
-            check(image.is_file() and image not in used, f"{code}: missing or reused file {name}")
-            used.add(image)
-            raw = image.read_bytes()
-            check(raw.startswith(b"\x89PNG\r\n\x1a\n") and struct.unpack(">II", raw[16:24]) == (1024, 1024),
-                  f"{code}: expected a 1024 by 1024 PNG")
-            pixels = raster(raw, 80)
-            check(len(pixels) == 80*80*4 and min(pixels[3::4]) == 0 and max(pixels[3::4]) == 255,
-                  f"{code}: invalid coverage or missing transparency")
-            check(pixels not in fingerprints, f"{code}: duplicate thumbnail of {fingerprints.get(pixels)}")
-            fingerprints[pixels] = code
+        else:
+            normalized = unicodedata.normalize("NFD", label.lower().replace("đ", "d"))
+            slug = re.sub("[^a-z0-9]+", "-", normalized.encode("ascii", "ignore").decode())
+            check(slug in images, f"Missing PNG for {label}")
+            image = images[slug]
+        check(image.is_file() and image not in used, f"{label}: missing or reused file {image.name}")
+        used.add(image)
+        raw = image.read_bytes()
+        check(raw.startswith(b"\x89PNG\r\n\x1a\n") and struct.unpack(">II", raw[16:24]) == (1024, 1024),
+              f"{label}: expected a 1024 by 1024 PNG")
+        pixels = raster(raw, 80)
+        check(len(pixels) == 80*80*4 and min(pixels[3::4]) == 0 and max(pixels[3::4]) == 255,
+              f"{label}: invalid coverage or missing transparency")
+        check(pixels not in fingerprints, f"{label}: duplicate thumbnail of {fingerprints.get(pixels)}")
+        fingerprints[pixels] = label
+        path, digest = image.relative_to(ROOT).as_posix(), sha256(raw).hexdigest()
+        if code:
             check(pixels == buffers[code], f"{code}: stale or mismatched packed pixels")
             check(fallback(raw) == row["pix"], f"{code}: wrong 8x8 fallback")
-            path, digest = image.relative_to(ROOT).as_posix(), sha256(raw).hexdigest()
             runtime, status = "ItemArt." + code, "MATCH"
+        else:
+            runtime, status = f"Gear.pix[{icon}]", "PNG_READY"
         writer.writerow([row["group"], row["key"], code, row["name"], icon, icons[icon],
                          path, "", runtime, status, digest])
-    extra = set((ASSETS / "items").glob("*.png")) - used
+    check(len(used) == len(rows) == 76, "Expected 76 distinct sources")
+    extra = set((ASSETS / "items").rglob("*.png")) - used
     check(extra <= {ASSETS / "items" / "LC79-loi-xich-nhat-White.png"}, f"Unmapped PNGs: {extra}")
-    print(f"PASS: {len(codes)} unique packed images and fallbacks, {len(rows)} catalog rows")
+    print(f"PASS: {len(codes)} packed images and fallbacks, {len(images)} PNG_READY, {len(used)} unique images")
     print("Shared icon IDs:", sorted(i for i, n in icons.items() if n > 1))
     print("Excluded:", sorted(p.name for p in extra))
     return out.getvalue()

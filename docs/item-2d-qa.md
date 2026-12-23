@@ -5,18 +5,22 @@ Mốc kiểm tra là `main` tại `2065570ee773e9ee692128050eb155ad8242509e`. [B
 | Nhóm | Số món | Ảnh trong kho mã |
 |---|---:|---|
 | Index | 32 | LC48–LC79 có PNG Alpha riêng, khớp `ItemArt` |
-| Gear.items | 22 | Biểu tượng pixel |
-| Gear.spec | 18 | Biểu tượng pixel, gồm 8 món Khu phố |
-| Gear.weapons | 4 | Biểu tượng pixel cho danh mục vũ khí |
+| Gear.items | 22 | PNG 01–22 |
+| Gear.spec | 18 | PNG 23–40, gồm 8 món Khu phố |
+| Gear.weapons | 4 | PNG 41–44 |
 
-Ba món tiêu hao đã nằm trong các nhóm trên. Mỗi mã LC có một ảnh Alpha 1024 × 1024. Đã kiểm tra trực quan 32 ảnh theo tên và không thấy cặp ảnh gán ngược rõ ràng. Ảnh `LC79-loi-xich-nhat-White.png` có nền trắng và không được chọn. Không thấy PNG riêng trong danh mục cho 44 dòng có trạng thái `NO_CATALOG_PNG`. Chưa xác nhận có bộ ảnh bổ sung ngoài repo hay không.
+[44 PNG nền trong suốt](../assets/items/extra) đã có trong nhánh này. Cả 76 dòng đều có `source_png` tương đối từ gốc repo và `png_sha256`. Ba món tiêu hao đã nằm trong các nhóm trên. Bản nền trắng của LC79 không dùng.
+
+- `MATCH` (32 dòng) là ảnh đã đối chiếu với dữ liệu trong place.
+- `PNG_READY` (44 dòng) là ảnh nguồn 1024 × 1024 chờ #34 tích hợp. Cột `runtime_2d` vẫn chỉ tới biểu tượng pixel hiện hành. Các số 01–44 chỉ dùng đặt tên tệp. Không đổi mã khám phá, không tự thêm vào Index.
+- Khi tích hợp, ghép bằng `group` và `name`, đối chiếu `gear_key` theo phiên bản Gear. Ví dụ Bộ lọc khí và Mô-tơ nhỏ cùng dùng icon 7 nhưng lần lượt cần `07-bo-loc-khi-Alpha.png` và `08-mo-to-nho-Alpha.png`. Giữ biểu tượng cũ làm dự phòng.
 
 ## Ghép dữ liệu cho Ba lô và Index
 
 - Ba lô dùng `it.icon`. Index dùng `entry.row[5]` và trạng thái `discovered[entry.code]`. Ví dụ `48` trỏ tới `ItemArt.LC48`, còn khóa khám phá là chuỗi `LC48`. Giữ nguyên mã khi xoay món trong túi.
 - Ảnh 2D nội bộ đi từ PNG qua `scripts/assets.py`, bộ đệm RGBA 80 × 80 trong `ReplicatedStorage.ItemArt` và `ItemModels.thumbnail`. Không tìm thấy Roblox image asset ID tương ứng nên cột này để trống. Không lấy ID mesh, texture 3D, âm thanh hay `Gear.displayId` để điền. Chưa xác minh quyền dùng lại hoặc tải lên ảnh ngoài dự án.
 - Khi không tạo được EditableImage, món đã biết có thể dùng các dải màu. Với món chưa khám phá, Journal dùng bóng pixel nếu không có ImageLabel. Không để lộ ảnh màu khi tái sử dụng bộ nhớ đệm.
-- Có 25 món dùng chung 8 số icon. Nếu #34 nhận thêm tranh riêng, cần phân biệt theo danh mục và tên của món khi đối chiếu. Dùng riêng số icon làm khóa cho ảnh mới sẽ khiến nhiều món đổi ảnh cùng lúc.
+- Có 25 món dùng chung 8 số icon. Dùng riêng số icon làm khóa cho ảnh mới sẽ khiến nhiều món đổi ảnh cùng lúc.
 
 | Icon | Món dùng chung |
 |---:|---|
@@ -33,6 +37,7 @@ Ba món tiêu hao đã nằm trong các nhóm trên. Mỗi mã LC có một ản
 
 | Ca | Trạng thái | Kết quả |
 |---|---|---|
+| Ảnh bổ sung | PASS | 44/44 tên khớp, đủ số 01–44, nền trong suốt, không trùng hình khi thu về 80 × 80. |
 | Danh mục và ảnh | PASS | 32/32 khóa, tên, ô, độ hiếm, rương và giá khớp CSV. Không thiếu ảnh, trùng bộ đệm hay sai byte RGBA. Cả 32 bản pixel 8 × 8 khớp. |
 | Nhận, lưu và vào lại bằng Lune | PASS | 72/72 món qua pickup, từ chối nhặt lại cùng túi, lưu và đọc lại hồ sơ JSON giả lập. 31 món tạo theo lượt rương xác định, LC79 từ RedDrop, 40 món thường và đặc trưng từ dòng Gear. Index chỉ tăng đúng mã LC. Bốn vũ khí kiểm tra riêng số icon. |
 | Tạo ảnh và che món chưa biết | PASS | Cả 32 mã khi cho phép hoặc từ chối EditableImage giả lập. Thử hai hướng xoay, hai kích thước Index, chuyển từ bóng sang màu, bộ nhớ đệm và mã ngoài phạm vi. |
