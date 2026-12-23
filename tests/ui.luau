@@ -208,6 +208,7 @@ local cache={
     end,thumbnail=function(parent,id,w,h,rotated,silhouette)
         if id<48 then return false end
         local f=new("ImageLabel",parent)
+        f.Name="Art_LC"..id
         f.icon=id
         f.silhouette=silhouette
         f.BackgroundTransparency=1
@@ -700,7 +701,13 @@ do
         indexPress("Trạm xăng",kind,true)
         assert(not find(screen,"Card_LC48"))
         indexPress("Bệnh viện",kind,true)
+        local known=assert(find(find(journal,"Card_LC48"),"IndexArt2D"))
+        local hidden=assert(find(find(journal,"Card_LC50"),"IndexArt2D"))
+        assert(not find(known,"Art_LC48").silhouette and find(hidden,"Art_LC50").silhouette)
+        indexPress("Card_LC50",kind,true)
+        assert(not find(journal,"PinnedArt2D"),"pin revealed an undiscovered image")
         indexPress("Card_LC48",kind,true)
+        assert(find(find(journal,"PinnedArt2D"),"Art_LC48"))
         local pinned=assert(find(journal,"Card_LC48"))
         assert(find(pinned,"SelectedMark") and find(pinned,"IndexCaptionPlate"))
         assert(find(journal,"DropShadow")==shadow and find(screen,"Bỏ ghim"))
@@ -816,6 +823,7 @@ do
         assert(cover.Position.X.Offset==(rect.x-1)*step+2 and cover.Position.Y.Offset==(rect.y-1)*step+2)
         assert(cover.Size.X.Offset==rect.w*step-5 and cover.Size.Y.Offset==rect.h*step-5)
         assert((find(cover,"Lens")~=nil)==(i==1))
+        assert(not find(cover,"ItemArt2D") and not find(cover,"Price"))
     end
     local done=table.clone(state)
     done.scan=nil done.shapes={} done.found=done.total done.event=nil
@@ -992,9 +1000,10 @@ assert(net.op=="lock" and net.cmd.src=="bag" and net.cmd.i==2)
 click("Thêm")
 assert(find(screen,"Mở khóa [L]") and not find(screen,"Bỏ"))
 frame("locked")
+assert(find(find(screen,"SelectionArt2D"),"Art_LC76"))
 assert(not find(screen,"AutoPack"))
 click("Tùy chọn")
-assert(find(screen,"AutoPack") and not find(screen,"Mở khóa [L]"))
+assert(find(screen,"AutoPack") and not find(screen,"Mở khóa [L]") and not find(screen,"SelectionArt2D"))
 click("Xong")
 click("Thêm")
 assert(net.op=="lock")
@@ -1055,10 +1064,31 @@ end
 -- InputObject and AbsolutePosition coordinates relative to that safe region.
 -- Lune computes geometry, not glyphs. Inspect the opaque caption itself,
 -- not the transparent accessibility text on the button behind it.
+-- Geometry only. Studio still owns CoreGui hit testing and touch delivery.
+local function checkTarget(button,points)
+    local p,s=button.AbsolutePosition,button.AbsoluteSize
+    for _,offset in points do
+        local x,y=p.X+offset[1],p.Y+offset[2]
+        assert(x>=0 and x<screen.AbsoluteSize.X and y>=0 and y<screen.AbsoluteSize.Y)
+        local function check(obj)
+            if not obj.Visible then return end
+            if obj~=button and obj.ClassName=="TextButton" and obj.Active then
+                local a,b=obj.AbsolutePosition,obj.AbsoluteSize
+                assert(x<a.X or x>=a.X+b.X or y<a.Y or y>=a.Y+b.Y,
+                    button.Name.." overlaps "..obj.Name.." "..obj.Text)
+            end
+            for _,child in obj.children do check(child) end
+        end
+        check(button.Parent.Parent)
+    end
+end
 local function checkPackType()
     local root=assert(find(screen,"Backpack"))
     local scale=root:FindFirstChildOfClass("UIScale").Scale
     local title=assert(find(root,"PackTitle"))
+    local bag,loot=assert(find(root,"Grid_bag")),assert(find(root,"Grid_loot"))
+    assert(find(bag,"Art_LC48") and find(bag,"Art_LC78") and find(loot,"Art_LC79"))
+    assert(not find(loot,"Art_LC48") and not find(bag,"Art_LC79"))
     local hint=assert(find(root,"PackHint"))
     local status=assert(find(root,"LootStatus"))
     assert(hint:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize*scale>=12)
@@ -1159,6 +1189,11 @@ for _,size in ipairs(sizes) do
         local button=assert(find(screen,"CloseIndex"))
         assert(button.AbsoluteSize.X>=44 and button.AbsoluteSize.Y>=44,"Index target too small")
         assert(button.AbsolutePosition.Y+button.AbsoluteSize.Y<=find(screen,"Bệnh viện").Parent.AbsolutePosition.Y)
+        if size[1]==705 then
+            local w,h=button.AbsoluteSize.X,button.AbsoluteSize.Y
+            checkTarget(button,{{1,1},{1,h-1},{w-1,1},{w-1,h-1}})
+            print("PASS: Galaxy A06 705x338 Index close corners clear other journal targets (geometry only)")
+        end
         click("IslandGuide")
         frame()
         for i=1,8 do
@@ -1235,6 +1270,7 @@ for _,size in ipairs(sizes) do
         frame(if level==1 then "safe"..size[1] else nil)
         key("J")
         if not find(screen,"Card_LC48") then click("Bệnh viện") end
+        assert(find(find(screen,"Card_LC48"),"Art_LC48"))
         frame(if level==4 then "journal"..size[1] else nil)
         key("J")
         state.event="sample" state.inspect=2
@@ -1273,6 +1309,7 @@ for _,size in ipairs(sizes) do
             local desk=assert(find(screen,"TradingDesk"))
             assert(find(desk,"IndigoFace") and find(find(desk,"SaleTray"),"ReflectedLight"))
             assert(find(find(desk,"Source_bag"),"SelectedMark"))
+            assert(find(find(desk,"Offer1"),"Art_LC78") and find(find(desk,"TradeDetails"),"Art_LC78"))
             click("Bán tất cả")
             assert(line("TradeAction")=="Bán 3 món" and find(screen,"5.910 xu") and find(screen,"379.930 xu"))
             assert(find(screen,"Preview3") and not find(screen,"Preview4") and not find(screen,"Offer1"))
@@ -1573,6 +1610,10 @@ for _,enabled in {false,true} do
     key("J")
     click("CloseIndex")
     assert(not listEnabled and find(screen,"ClosePack"))
+    frame()
+    local close=find(screen,"ClosePack")
+    local w,h=close.AbsoluteSize.X,close.AbsoluteSize.Y
+    checkTarget(close,{{w/2,h/4},{w/2,3*h/4}})
     click("ClosePack")
     assert(listEnabled==enabled)
     click("IndexButton")

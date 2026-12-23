@@ -30,7 +30,10 @@ function Menu.new(panel,ui)
     local header=radius(el(body,5,4,354,49,white),10)
     header.Size=UDim2.new(1,-10,0,49)
     style.surface(header,"blue",10,6,true)
-    style.symbol(header,"gear",4,2,42)
+    local gear=style.symbol(header,"gear",4,2,42)
+    local preview=el(header,4,2,42,42,nil)
+    preview.Name="SelectionArt2D"
+    local shown
     local heading=style.letter(text(header,"Tùy chọn",51,0,201,46,21,white),2)
     heading.TextScaled=true
     Instance.new("UITextSizeConstraint",heading).MaxTextSize=22
@@ -128,8 +131,20 @@ function Menu.new(panel,ui)
         progress.Position=UDim2.fromOffset(w-176,0)
         scale.Scale=math.clamp(math.min((sz.X-18)/w,(sz.Y-12)/h),.1,1.25)
     end
+    function self:show()
+        overlay.Visible=true
+        self:arrange()
+    end
     function self:arrange()
         local selected=self.itemName~=nil and not self.preferences
+        local current=if selected and overlay.Visible then self.item else nil
+        gear.Visible=current==nil
+        preview.Visible=current~=nil
+        if current~=shown then
+            preview:ClearAllChildren()
+            shown=current
+            if current then ui.drawItem(preview,current.icon,current.name,42,42,false) end
+        end
         settings.Visible=not selected
         item.Visible=selected
         heading.Text=if selected then self.itemName else "Tùy chọn ba lô"
@@ -151,7 +166,8 @@ function Menu.new(panel,ui)
         switches.Bodycam(bodycam)
         switches.Music(music)
         progress.Text=count.." / "..total.." món   ›"
-        self.itemName=selection and selection.it.name
+        self.item=selection and selection.it
+        self.itemName=self.item and self.item.name
         indexLabel.Text=ui.shortcut("Index   [J]")
         -- The options overlay consumes keyboard input. G is only active on the grid.
         style.write(self.sort,if st.canUndo then "Hoàn tác" else "Xếp gọn")

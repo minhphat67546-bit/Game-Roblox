@@ -6,11 +6,11 @@ local decode=require("./base64")
 local place=r.deserializePlace(fs.readFile("LastCore.rbxlx"))
 local rs=place.ReplicatedStorage
 local source=fs.readFile("src/client/ItemModels.luau")
-local function loadArt(allowed)
+local function loadArt(allowed,artFolder)
     local calls={}
     local services={
         Players={PlayerAdded={Connect=function() end},GetPlayers=function() return {} end},
-        ReplicatedStorage={WaitForChild=function(_,name) return rs[name] end},
+        ReplicatedStorage={WaitForChild=function(_,name) return artFolder or rs[name] end},
         EncodingService={Base64Decode=decode},
         AssetService={CreateEditableImage=function(_,options)
             assert(options.Size==r.Vector2.new(80,80))
@@ -65,3 +65,65 @@ for _,allowed in {true,false} do
     assert(#calls==32)
 end
 print("PASS: LC48-79 original buffers, fitted rotated previews, cache and bounded fallback")
+
+-- Exercise the UI adapter with the actual ItemModels implementation. Load the
+-- same Collection rows and RGBA buffers that the client would see in Studio.
+local style=luau.load(fs.readFile("src/client/PackStyle.luau"),{environment=table.clone(r)})()
+local catalog=luau.load(rs.Collection.Source)()
+local cfg={byIcon={},pix={}}
+for _,entry in catalog do
+    local id=entry.row[5]
+    assert(entry.code=="LC"..id and not cfg.byIcon[id])
+    cfg.byIcon[id]=entry
+    cfg.pix[id]=entry.pix
+end
+local host=r.Instance.new("Frame")
+for _,allowed in {true,false} do
+    local art,calls=loadArt(allowed)
+    local fallback
+    local draw=style.itemRenderer(cfg,art,function(_,source) fallback=source end)
+    for id=48,79 do
+        local entry=assert(cfg.byIcon[id])
+        for _,box in {{47,148,false},{148,47,true},{170,95,false},{52,52,true},{42,42,false}} do
+            local w,h,rotated=table.unpack(box)
+            host:ClearAllChildren()
+            draw(host,id,entry.row[1],w,h,rotated,false)
+            local sprite=assert(host:FindFirstChild("Art_"..entry.code),entry.code)
+            assert(not fallback and sprite.BackgroundTransparency==1)
+            local x,y=sprite.Size.X.Offset,sprite.Size.Y.Offset
+            assert(sprite.Rotation==(rotated and 90 or 0))
+            assert((if rotated then y<=w and x<=h else x<=w and y<=h))
+            if allowed then
+                local rect=sprite.ImageRectSize
+                assert(math.abs(x*rect.Y-y*rect.X)<=math.max(rect.X,rect.Y))
+            end
+        end
+        host:ClearAllChildren()
+        draw(host,id,entry.row[1],170,95,false,true)
+        if allowed then
+            assert(host:GetChildren()[1].ImageColor3==r.Color3.fromHex("091128"))
+        else
+            assert(#host:GetChildren()==0 and fallback==entry.pix:gsub("%a","#"))
+            fallback=nil
+        end
+    end
+    assert(#calls==32)
+end
+do
+    local partial=rs.ItemArt:Clone()
+    partial.LC48:Destroy()
+    local art=loadArt(true,partial)
+    local pixels
+    local draw=style.itemRenderer(cfg,art,function(_,src) pixels=src end)
+    host:ClearAllChildren()
+    draw(host,48,cfg.byIcon[48].row[1],52,52,false,false)
+    assert(pixels==48 and #host:GetChildren()==0)
+    draw(host,48,cfg.byIcon[48].row[1],52,52,false,true)
+    assert(pixels==cfg.pix[48]:gsub("%a","#"))
+    draw(host,49,cfg.byIcon[48].row[1],52,52,false,false)
+    assert(host:FindFirstChild("MissingItemArt") and not host:FindFirstChild("Art_LC49"))
+    host:ClearAllChildren()
+    draw(host,49,cfg.byIcon[49].row[1],52,52,false,false)
+    assert(host:FindFirstChild("Art_LC49"))
+end
+print("PASS: 32 collection IDs in UI, RGBA fit, rotation, masked, missing and mismatched art")

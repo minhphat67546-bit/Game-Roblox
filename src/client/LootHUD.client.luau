@@ -127,6 +127,7 @@ local function icon(p,id,x,y,S,turn,name)
         r=r+1
     end
 end
+local drawItem=PackStyle.itemRenderer(cfg,Art,icon)
 local function money(n)
     local s=tostring(n):reverse():gsub("(%d%d%d)","%1.")
     return (s:reverse():gsub("^%.",""))
@@ -331,7 +332,7 @@ local scale=Instance.new("UIScale",main)
 local reduced,luna=false,true
 local trade=require(script.Parent:WaitForChild("TradeUI")).new(panel,{
     orbit=require(script.Parent:WaitForChild("Inspection")).new(),reduced=function() return reduced end,
-    cfg=cfg,money=money,style=PackStyle,icon=icon,art=Art,el=el,text=text,btn=btn,
+    cfg=cfg,money=money,style=PackStyle,drawItem=drawItem,art=Art,el=el,text=text,btn=btn,
     close=function() close(true) end,
     send=function(op,cmd,seq) net:FireServer(op,cmd,seq) end,
 })
@@ -404,7 +405,7 @@ info.TextScaled=true
 local hintLimit=Instance.new("UITextSizeConstraint",info)
 info.Font=Enum.Font.BuilderSansBold
 local journal=Journal.new(panel,{style=PackStyle,input=input,shortcut=shortcut,cfg=cfg,el=el,text=text,btn=btn,deep=deep,card=card,slot=slot,white=white,
-    dim=dim,accent=accent,art=Art,icon=icon,money=money,back=function()backJournal()end})
+    dim=dim,accent=accent,drawItem=drawItem,icon=icon,money=money,back=function()backJournal()end})
 local footer=el(main,0,0,354,40,nil)
 footer.Name="PackActions"
 local function command(label,bg,fg,fn)
@@ -481,7 +482,7 @@ local function packHints()
 end
 local discard
 local menu=Menu.new(panel,{
-    style=PackStyle,
+    style=PackStyle,drawItem=drawItem,
     discard=function() discard() end,
     shortcut=shortcut,
     el=el,text=text,btn=btn,deep=deep,card=card,slot=slot,white=white,dim=dim,accent=accent,red=red,
@@ -528,7 +529,7 @@ local options=command("Tùy chọn",card,white,function()
     stopSweep()
     cancelDrag()
     displaySelection()
-    menu.overlay.Visible=true
+    menu:show()
 end)
 local tiles={}
 local focus=Instance.new("UIStroke")
@@ -730,9 +731,7 @@ local function preview(pos)
         local it=sel.it
         local rotated=(it.rotated==true)~=turn
         floatingEdge.Color=hex(cfg.colors[it.grade])
-        if not Art.thumbnail(floatingIcon,it.icon,52,67,rotated) then
-            icon(floatingIcon,it.icon,6,6,5,rotated,it.name)
-        end
+        drawItem(floatingIcon,it.icon,it.name,52,52,rotated)
         floating.Visible=true
     end
     floatingScale.Scale=math.clamp(scale.Scale,.7,1.1)
@@ -911,10 +910,7 @@ local function grid(frame,k,w,h,off)
             PackStyle.tile(el,tile,it,color,tw,th)
             local image=el(tile,3,3,tw-6,th-26,nil)
             image.Name="ItemArt2D"
-            local S=math.min(7,math.floor(math.min(tw-6,th-26)/8))
-            if not Art.thumbnail(image,it.icon,tw-6,th-11,it.rotated) then
-                icon(image,it.icon,(tw-6)/2-4*S,(th-26)/2-4*S,S,it.rotated,it.name)
-            end
+            drawItem(image,it.icon,it.name,tw-6,th-26,it.rotated)
             PackStyle.price(el,text,tile,it,money(if perCell then Grid.unitValue(it) else it.value),tw,th)
         end
     end

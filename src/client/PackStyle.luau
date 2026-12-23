@@ -226,6 +226,37 @@ function Style.button(b,tone,r,size,fixed)
     return paint
 end
 
+-- One drawing path for collection items in the bag, drag preview, Index
+-- and shop. The catalog owns LC identity. ItemModels owns the packed PNG
+-- cache, alpha bounds and the fallback for denied EditableImage allocations.
+function Style.itemRenderer(cfg,art,drawPixels)
+    return function(host,id,name,w,h,rotated,hidden)
+        local entry=cfg.byIcon[id]
+        local matches=entry and entry.code=="LC"..tostring(id) and entry.row[5]==id
+            and (not name or entry.row[1]==name)
+        -- ItemModels reserves 15 units for a price. Callers already pass the
+        -- visible art area, so restore that allowance just at this boundary.
+        if matches and art.thumbnail(host,id,w,h+15,rotated,hidden) then return end
+        local pixels=if matches then entry.pix elseif not entry and cfg.pix then cfg.pix[id] else nil
+        if not pixels then
+            local missing=Instance.new("TextLabel")
+            missing.Name="MissingItemArt"
+            missing.BackgroundTransparency=1
+            missing.Position=UDim2.fromOffset(0,0)
+            missing.Size=UDim2.fromScale(1,1)
+            missing.Text="?"
+            missing.TextScaled=true
+            missing.Active=false
+            Style.letter(missing,2)
+            missing.Parent=host
+            return
+        end
+        local step=math.max(1,math.floor(math.min(w,h)/8))
+        local source=if hidden then pixels:gsub("%a","#") else id
+        drawPixels(host,source,(w-step*8)/2,(h-step*8)/2,step,rotated,name)
+    end
+end
+
 -- Only author IDs listed for game use. Keep a local illustration or glyph
 -- visible during moderation, a failed request, or a later texture eviction.
 local images={
