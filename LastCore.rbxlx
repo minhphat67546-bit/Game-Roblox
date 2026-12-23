@@ -8355,7 +8355,7 @@ function Art.beginClip(char,weapon,offset)
         joint.C0=rest:Lerp(target,w)
         if weapon==1 and frame>=9 and not self.trail then
             self.trail=true
-            slashTrail(model,grip)
+            if model:FindFirstChild("Point") then slashTrail(model,grip) end
         elseif weapon==3 and not reduced then
             if frame>=24 and frame<42 and not self.release then
                 local left=char:FindFirstChild("LeftHand") or char:FindFirstChild("Left Arm")
@@ -8462,7 +8462,7 @@ local FlightHUD=require(script.Parent:WaitForChild("FlightHUD"))
 local theme=FlightHUD.theme
 local deep,card,slot,accent,white,dim,red,gold=theme.deep,theme.card,theme.slot,theme.accent,theme.white,theme.dim,theme.red,theme.gold
 local function shortcut(s)
-    if input.TouchEnabled then return (s:gsub("%s*%[%u%]$","")) end
+    if input.TouchEnabled then return (s:gsub("%s*%[[^%]]+%]$","")) end
     return s
 end
 local function el(parent,x,y,w,h,bg,cls)
@@ -8612,7 +8612,7 @@ local function act()
         or workspace:GetServerTimeNow()<ready then return end
     net:FireServer("act")
 end
-local action=btn(hud,shortcut("Va chạm  [F]"),0,0,145,51,card,accent,act)
+local action=btn(hud,shortcut("Va chạm  [Chuột trái]"),0,0,145,51,card,accent,act)
 action.Name="FieldAction"
 action.TextWrapped=true
 action.TextScaled=true
@@ -8647,7 +8647,7 @@ local function updateAction()
     local style=cfg.field.action(root.Position,weaponId,broken)
     local remaining=math.max(0,ready-workspace:GetServerTimeNow())
     local color=if broken and inCore then red else hex(style.color)
-    local suffix=input.TouchEnabled and "" or "   [F]"
+    local suffix=input.TouchEnabled and "" or "  [Chuột trái]"
     local labelText=if broken and inCore then "Hỏng • Đấm"
         elseif spec and inCore then style.label.." ("..curDur..")"
         else style.label
@@ -9534,9 +9534,13 @@ input.InputBegan:Connect(function(ev,used)
     end
     if not active and not used and not input:GetFocusedTextBox() then
         if ev.UserInputType==Enum.UserInputType.MouseButton1 then
-            for _,gui in playerGui:GetGuiObjectsAtPosition(ev.Position.X,ev.Position.Y) do
-                if gui:IsA("GuiButton") or gui:IsA("TextBox") or gui.Active or gui.BackgroundTransparency<1
-                    or (gui:IsA("TextLabel") and gui.Text~="") or (gui:IsA("ImageLabel") and gui.Image~="") then return end
+            if input.MouseBehavior~=Enum.MouseBehavior.LockCenter then
+                for _,gui in playerGui:GetGuiObjectsAtPosition(ev.Position.X,ev.Position.Y) do
+                    if gui.Name=="CenterDot" or gui.Name=="Hitmarker"
+                        or (gui.Parent and gui.Parent.Name=="Hitmarker") then continue end
+                    if gui:IsA("GuiButton") or gui:IsA("TextBox") or gui.Active or gui.BackgroundTransparency<1
+                        or (gui:IsA("TextLabel") and gui.Text~="") or (gui:IsA("ImageLabel") and gui.Image~="") then return end
+                end
             end
             act()
             return

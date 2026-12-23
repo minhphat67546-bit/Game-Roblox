@@ -405,7 +405,7 @@ function Art.beginClip(char,weapon,offset)
         joint.C0=rest:Lerp(target,w)
         if weapon==1 and frame>=9 and not self.trail then
             self.trail=true
-            slashTrail(model,grip)
+            if model:FindFirstChild("Point") then slashTrail(model,grip) end
         elseif weapon==3 and not reduced then
             if frame>=24 and frame<42 and not self.release then
                 local left=char:FindFirstChild("LeftHand") or char:FindFirstChild("Left Arm")

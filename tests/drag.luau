@@ -29,7 +29,7 @@ local function new(class,parent)
             if v=="Lens" then table.insert(lenses,self) end
         end
         if k=="Parent" and v and class=="TextButton" and v==named.PackActions then table.insert(buttons,self) end
-        if k=="Text" and v=="Va chạm  [F]" then actionButton=self end
+        if k=="Text" and v=="Va chạm  [Chuột trái]" then actionButton=self end
         if k=="ZIndex" and v==40 then ghost=self end
         if k=="ZIndex" and v==42 then floating=self end
         if k=="Parent" and class=="Frame" and self.Size and self.Size.X.Offset==354 then
@@ -161,14 +161,14 @@ localPlayer.Character.FindFirstChild=localPlayer.Character.WaitForChild
 localPlayer.Character.FindFirstChildOfClass=function() return nil end
 local draw=services.RunService.RenderStepped.fire
 draw(.016)
-assert(actionButton.Visible and actionButton.Text=="Va chạm   [F]")
+assert(actionButton.Visible and actionButton.Text=="Va chạm  [Chuột trái]")
 input.InputBegan.fire(key,false)
 assert(net.op=="act")
 net.op=nil
 state.weapon=2
 root.Position=r.Vector3.new(0,2,119)
 draw(.016)
-assert(actionButton.Text=="Trượng băng (35)   [F]")
+assert(actionButton.Text=="Trượng băng (35)  [Chuột trái]")
 actionButton.Activated.fire()
 assert(net.op=="act")
 net.op=nil
@@ -181,6 +181,20 @@ localPlayer.PlayerGui.GetGuiObjectsAtPosition=function()
 end
 input.InputBegan.fire(clickWorld,false)
 assert(not net.op,"attack through GUI")
+input.MouseBehavior=E.MouseBehavior.LockCenter
+input.InputBegan.fire(clickWorld,false)
+assert(net.op=="act","bodycam LockCenter must allow world click")
+net.op=nil
+input.MouseBehavior=E.MouseBehavior.Default
+localPlayer.PlayerGui.GetGuiObjectsAtPosition=function()
+    return {
+        {Name="CenterDot",BackgroundTransparency=0,IsA=function()return false end},
+        {Name="Tick",Parent={Name="Hitmarker"},BackgroundTransparency=0,IsA=function()return false end},
+    }
+end
+input.InputBegan.fire(clickWorld,false)
+assert(net.op=="act","reticle overlays must not block world click")
+net.op=nil
 localPlayer.PlayerGui.GetGuiObjectsAtPosition=function() return {} end
 input.InputBegan.fire(clickWorld,true)
 assert(not net.op,"processed input")
