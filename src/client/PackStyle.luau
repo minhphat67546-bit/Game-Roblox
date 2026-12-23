@@ -41,13 +41,17 @@ local palettes={
     sky={"8BEAFF","52B3FC","3360CF","1E3577"},
     green={"ABFA82","4BCE63","1A9A50","0F613B"},
     red={"FF8E91","FF4261","CA2047","8B1032"},
+    coral={"FFB99A","FF6764","DE3757","92243F"},
+    indigo={"7664BE","504591","332D6B","211942"},
+    orchid={"C38AFF","9550E9","6329AA","441D7C"},
+    mission={"427E9D","305575","27385F","172944"},
+    muted={"626489","46496D","353658","292645"},
     yellow={"FFEF96","FFCB42","F39323","A75111"},
     blue={"86AEFF","4F7BEA","2B4CA3","1A316C"},
     purple={"D5A0FF","A460F4","6933C2","48187E"},
     orange={"FFB54D","FF7B22","B9480A","863606"},
     teal={"79F5DF","24CDB8","098F93","095762"},
-    well={"1F1B3D","1F1B3D","1F1B3D","160F2B"},
-    card={"4A437A","433C71","3B3566","241D48"},
+    card={"766BA9","504878","3B3566","28204F"},
 }
 local paints={}
 for key,p in pairs(palettes) do
@@ -74,6 +78,56 @@ end
 local paper=Color3.new(1,1,1)
 Style.base=hex("2D2852")
 Style.ink=ink
+-- Put the shadow behind the entire face in a single passive sibling.
+-- No offsets or clipping changes on the panel that owns drag coordinates.
+function Style.shell(panel,r)
+    panel.BackgroundTransparency=1
+    local full=UDim2.fromScale(1,1)
+    local base=patch(panel,"ShellDepth",UDim2.fromOffset(0,0),full,ink,1,r)
+    patch(base,"DropShadow",UDim2.fromOffset(4,7),full,hex("0B0822"),.49,r)
+    local edge=patch(base,"BottomEdge",UDim2.fromOffset(0,0),full,hex("261958"),0,r)
+    line(edge,ink,2.5)
+    local face=patch(base,"IndigoFace",UDim2.fromOffset(0,0),UDim2.new(1,0,1,-6),paper,0,r)
+    local tint=Instance.new("UIGradient",face)
+    tint.Rotation=76
+    tint.Color=paints.indigo
+    patch(face,"TopLight",UDim2.fromOffset(r,1),UDim2.new(1,-2*r,0,3),hex("E4DDFF"),.47,2)
+end
+
+-- One recessed surface per grid. The lip catches the light at the bottom,
+-- opposite the raised cards. Empty cells need only their existing corner.
+function Style.tray(obj,tone)
+    obj.BackgroundTransparency=0
+    obj.BackgroundColor3=paper
+    local shade=Instance.new("UIGradient",obj)
+    shade.Rotation=90
+    local lip=patch(obj,"ReflectedLight",UDim2.new(0,11,1,-4),UDim2.new(1,-22,0,3),paper,.26,2)
+    local function tint(key)
+        local p=palettes[key]
+        lip.BackgroundColor3=hex(p[1])
+        shade.Color=ColorSequence.new({
+            ColorSequenceKeypoint.new(0,hex("151334")),
+            ColorSequenceKeypoint.new(.04,hex("37315D")),
+            ColorSequenceKeypoint.new(1,hex("494478"):Lerp(hex(p[2]),.22)),
+        })
+    end
+    tint(tone)
+    return tint
+end
+
+function Style.check(parent)
+    local mark=patch(parent,"SelectedMark",UDim2.new(1,-16,0,-3),UDim2.fromOffset(19,19),hex("FFF6BE"),0,10)
+    mark.ZIndex=4
+    patch(mark,"Tick",UDim2.fromOffset(3,10),UDim2.fromOffset(7,3),ink,0,1).Rotation=44
+    patch(mark,"Tick",UDim2.fromOffset(7,8),UDim2.fromOffset(10,3),ink,0,1).Rotation=-48
+    return mark
+end
+
+local reduceMotion=false
+function Style.reduceMotion(on)
+    reduceMotion=on
+end
+
 local function displayFont(value)
     return if value and value:find("[\128-\255]") then Enum.Font.BuilderSansExtraBold else Enum.Font.FredokaOne
 end
@@ -89,12 +143,12 @@ function Style.surface(obj,tone,r,depth,printed)
     local interactive=obj.ClassName=="TextButton"
     local lift=if interactive then 6 else depth or 6
     obj.BackgroundTransparency=0
-    local edge=line(obj,ink,2.5)
+    local edge=line(obj,ink,if tone=="card" or not interactive then 1.5 else 2.5)
     edge.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
     local face=patch(obj,"Enamel",UDim2.fromOffset(0,0),UDim2.new(1,0,1,-lift),paper,0,r)
     local g=Instance.new("UIGradient",face)
     g.Rotation=90
-    patch(face,"Gloss",UDim2.fromOffset(5,2),UDim2.new(1,-10,0,3),paper,.48,3)
+    patch(face,"Gloss",UDim2.fromOffset(7,2),UDim2.new(1,-14,0,2),paper,.4,2)
     if printed then
         face.ClipsDescendants=true
         for i=1,6 do
@@ -109,6 +163,7 @@ function Style.surface(obj,tone,r,depth,printed)
         local function release(ev)
             if held and (not ev or held==ev) then
                 held=nil
+                face.BackgroundColor3=paper
                 face.Position=UDim2.fromOffset(0,0)
             end
         end
@@ -116,7 +171,8 @@ function Style.surface(obj,tone,r,depth,printed)
             local k=ev.UserInputType
             if k==Enum.UserInputType.Touch or k==Enum.UserInputType.MouseButton1 or ev.KeyCode==Enum.KeyCode.ButtonA then
                 held=ev
-                face.Position=UDim2.fromOffset(0,4)
+                face.BackgroundColor3=hex("E1DAF7")
+                if not reduceMotion then face.Position=UDim2.fromOffset(0,4) end
             end
         end)
         obj.InputEnded:Connect(release)
@@ -374,8 +430,7 @@ function Style.new(main,bar,tabs,balance,close,el,text)
     end
     local self={}
     main.Name="Backpack"
-    main.BackgroundColor3=Style.base
-    line(main,ink,3)
+    Style.shell(main,16)
     local function box(p,x,y,w,h,tone,r)
         return round(el(p,x,y,w,h,tone),r or 10)
     end
@@ -383,19 +438,20 @@ function Style.new(main,bar,tabs,balance,close,el,text)
     local leftWell=box(main,0,0,374,300,hex("203758"),15)
     local rightWell=box(main,0,0,374,300,hex("203758"),15)
     local tip=box(main,0,0,374,56,hex("4A437A"),13)
-    for _,o in {leftWell,rightWell,tip} do
-        o.ZIndex=0
-        if o==tip then line(o,ink,2) end
-    end
+    leftWell.Name="StorageTray"
+    rightWell.Name="BagTray"
+    tip.Name="HintCard"
+    for _,o in {leftWell,rightWell,tip} do o.ZIndex=0 end
+    local tintStorage=Style.tray(leftWell,"teal")
+    Style.tray(rightWell,"orchid")
+    Style.surface(tip,"card",13,4)
     local manifest=badge(text,bar,"Manifest","ARK CITY   /   HÀNG SƠ TÁN",0,0,250,30,14,hex("BBD9F6"),true)
     manifest.ZIndex=2
     Style.letter(manifest,1.4)
-    Style.surface(leftWell,"well",15,4)
-    Style.surface(rightWell,"well",15,4)
     local tipSymbol=badge(text,tip,"HintMark","i",10,14,25,25,17,ink,true)
     backing(tipSymbol,hex("59E6F6"),13)
     round(bar,12)
-    Style.surface(bar,"purple",12,6,true)
+    Style.surface(bar,"orchid",12,6,true)
     local pack=sprite(bar,0,2,-5,74)
     local heading=badge(text,bar,"PackTitle","BA LÔ",83,0,122,62,34,white,true)
     heading.Font=Enum.Font.BuilderSansExtraBold
@@ -419,9 +475,10 @@ function Style.new(main,bar,tabs,balance,close,el,text)
     close.BackgroundColor3=hex("473044")
     close.TextColor3=white
     close.ZIndex=3
-    Style.button(close,"red",9,34,true)
+    Style.button(close,"coral",9,34,true)
 
     local labels={}
+    local tabTones={"orange","teal","blue"}
     for i,b in ipairs(tabs) do
         -- Retain the full accessible name on the button itself.
         local caption=b.Text
@@ -431,21 +488,27 @@ function Style.new(main,bar,tabs,balance,close,el,text)
         local picture=sprite(b,3+i,0,0,34)
         Style.letter(label,1.4)
         fixedCaption(label)
-        labels[i]={label=label,picture=picture,paint=Style.surface(b,"card",8,6)}
+        labels[i]={label=label,picture=picture,paint=Style.surface(b,tabTones[i],8,6),mark=Style.check(b)}
     end
     local head=box(main,0,0,354,60,hex("152A44"),12)
-    Style.surface(head,"card",12,4)
+    head.Name="PackSummary"
+    Style.surface(head,"orchid",12,5,true)
     local count=badge(text,head,"BagSpace","",12,3,149,26,16,white)
     Style.letter(count,1.5)
     local rail=box(head,12,34,132,11,ink,6)
     local fill=box(rail,0,0,0,11,mint,6)
     fill.Name="CapacityMeter"
-    local divider=box(head,156,10,2,38,hex("34526E"),1)
+    local divider=box(head,156,10,2,38,hex("6435A5"),1)
     local headingValue=badge(text,head,"ValueLabel","Giá trị đồ",165,3,181,21,13,hex("B6CCE5"),true)
     local value=badge(text,head,"BagValue","",165,22,181,29,18,gold,true)
 
     Style.letter(headingValue,1.3)
     Style.letter(value,1.7)
+    value.TextColor3=hex("FFE384")
+    value.TextScaled=true
+    local maxValue=Instance.new("UITextSizeConstraint",value)
+    local maxCount=Instance.new("UITextSizeConstraint",count)
+    local maxHeading=Instance.new("UITextSizeConstraint",headingValue)
     -- Button text is transparent. Set the size on the visible layer in
     -- panel units, compensating for the UIScale on the whole backpack.
     function self:caption(button,size,wrap)
@@ -465,6 +528,7 @@ function Style.new(main,bar,tabs,balance,close,el,text)
         -- A tall bag shrinks the whole landscape panel. Reserve a separate
         -- right column for the close target, clear of both title and wallet.
         local scale=v.scale.Scale
+        self.scale=scale
         local side=math.max(if portrait then 44 else 46,math.ceil(44/scale))
         place(bar,if wide then 786 else 8,8,width,height)
         manifest.Visible=not compact
@@ -522,11 +586,19 @@ function Style.new(main,bar,tabs,balance,close,el,text)
         end
         local hh=if portrait then 46 else tabH
         place(head,bx,if portrait then by-hh-12 else top,354,hh)
-        place(count,12,if portrait then 1 else 4,145,25)
+        local font=math.max(16,math.ceil(12/scale))
+        maxCount.MaxTextSize=font
+        maxHeading.MaxTextSize=math.max(14,math.ceil(12/scale))
+        count.TextSize=font
+        count.TextScaled=true
+        headingValue.TextSize=math.min(21,font)
+        headingValue.TextScaled=true
+        place(count,12,1,145,hh-22)
         place(rail,12,hh-19,132,10)
         place(divider,156,8,2,hh-16)
-        place(headingValue,164,if portrait then 0 else 4,182,20)
-        place(value,164,hh-29,182,27)
+        local split=math.floor((hh-5)*.46)
+        place(headingValue,164,0,182,split)
+        place(value,164,split,182,hh-5-split)
         local tx,ty,tw,th=v.info.Position.X.Offset,v.info.Position.Y.Offset,v.info.Size.X.Offset,v.info.Size.Y.Offset
         place(tip,tx,ty,tw,th)
         place(tipSymbol,9,(th-25)/2,25,25)
@@ -545,14 +617,17 @@ function Style.new(main,bar,tabs,balance,close,el,text)
         fill.BackgroundColor3=if used>=capacity then hex("FF4545") else hex("A2FF53")
         headingValue.Text=if perCell then "Tổng đồ • Thẻ xu/ô" else "Giá trị trong túi"
         value.Text=total.." xu"
-        value.TextSize=if #total>10 then 15 else 18
+        value.TextSize=math.max(if #total>10 then 15 else 19,math.ceil(13/self.scale))
+        maxValue.MaxTextSize=value.TextSize
         balance.Text=cash..(if self.portrait and atlas then "" else " xu")
-        balance.TextSize=if self.portrait then (if #cash>9 then 11 else 13) else 17
+        balance.TextSize=if self.portrait then (if #cash>9 then 11 else 13) else math.max(17,math.ceil(13/self.scale))
         balance.TextScaled=true
         limit.MaxTextSize=balance.TextSize
         for i,b in ipairs(v.tabs) do
             local selected=b==tab
-            labels[i].paint(if selected then "yellow" else "card")
+            labels[i].mark.Visible=selected
+            labels[i].paint(if selected then tabTones[i] else "card")
+            if selected then tintStorage(tabTones[i]) end
         end
     end
 
@@ -560,20 +635,33 @@ function Style.new(main,bar,tabs,balance,close,el,text)
         -- The safe title shares the left panel's origin. In portrait the
         -- save status starts at y=122, leaving room for one contract line.
         local descriptionY=self.titleHeight+2
-        local descriptionH=if self.portrait then 38 else 48
-        local msg=text(left,"4 ô được bảo vệ khi bị hạ. Không chứa pin lõi.",135,descriptionY,214,descriptionH,14,hex("D3E2FF"))
+        local descriptionH=if self.portrait then 38 else 80
+        local msg=text(left,"4 ô được bảo vệ khi bị hạ. Không chứa pin lõi.",135,descriptionY,214,descriptionH,math.max(16,math.ceil(12/self.scale)),hex("F6FDFF"))
+        msg.Name="SafeDescription"
+        msg.Font=Enum.Font.BuilderSansMedium
         msg.TextWrapped=true
+        msg.TextScaled=true
+        Instance.new("UITextSizeConstraint",msg).MaxTextSize=msg.TextSize
         if not contract then return end
         local goal=math.max(1,contract.goal or 1)
         local progress=math.min(goal,contract.progress or 0)
-        local titleY=descriptionY+descriptionH+2
-        local titleH=if self.portrait then 20 else 32
-        local rowY=titleY+titleH+2
-        local rowH=if self.portrait then 20 else 24
-        local title=badge(text,left,"ContractTitle",contract.title or "Hợp đồng",135,titleY,214,titleH,13,white)
-        title.TextWrapped=true
-        badge(text,left,"ContractProgress",progress.."/"..goal,135,rowY,101,rowH,13,mint)
-        badge(text,left,"ContractReward","+"..money(contract.reward or 0).." xu",236,rowY,113,rowH,13,gold,true)
+        local compact=self.portrait
+        local x,y=if compact then 128 else 4,if compact then 78 else 134
+        local w,h=if compact then 225 else 346,if compact then 42 else 88
+        local taskCard=box(left,x,y,w,h,ink,10)
+        taskCard.Name="MissionCard"
+        Style.surface(taskCard,"mission",10,4)
+        local inset=if compact then 6 else 14
+        local half=(h-4)/2
+        local font=math.max(16,math.ceil(12/self.scale))
+        local function field(name,s,dx,dy,width,tone)
+            local f=badge(text,taskCard,name,s,dx,dy,width,half,font,tone,true)
+            f.TextScaled=true
+            Instance.new("UITextSizeConstraint",f).MaxTextSize=font
+        end
+        field("ContractTitle",contract.title or "Hợp đồng",inset,0,w-inset*2,white)
+        field("ContractProgress",progress.."/"..goal,inset,half,w/2-inset,hex("8FFFF0"))
+        field("ContractReward","+"..money(contract.reward or 0).." xu",w/2,half,w/2-inset,hex("FFE482"))
     end
     return self
 end
@@ -583,12 +671,12 @@ local hues={
     {"985DDE","412365"},{"D59335","703816"},{"DD4974","752449"},
 }
 function Style.slot(el,plane,x,y,step,safe)
-    local f=round(el(plane,x+2,y+2,step-4,step-4,if safe then hex("253D55") else hex("322C55")),9)
+    local f=round(el(plane,x+2,y+2,step-4,step-4,if safe then hex("103341") else hex("15142F")),9)
+    f.Name="EmptyCell"
     if safe then
-        line(f,hex("36919F"),1)
-        local a=el(f,step/2-10,step/2-4,16,4,hex("459090"))
+        local a=el(f,step/2-10,step/2-4,16,4,hex("5EC6BA"))
         round(a,2)
-        round(el(f,step/2-4,step/2-10,4,16,hex("459090")),2)
+        round(el(f,step/2-4,step/2-10,4,16,hex("5EC6BA")),2)
     end
 end
 

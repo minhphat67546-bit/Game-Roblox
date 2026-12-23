@@ -25,9 +25,7 @@ function Menu.new(panel,ui)
     body.Position=UDim2.fromScale(.5,.5)
     body.AnchorPoint=Vector2.new(.5,.5)
     body.Active=true
-    body.BackgroundColor3=style.base
-    local edge=Instance.new("UIStroke",body)
-    edge.Color=style.ink edge.Thickness=3
+    style.shell(body,14)
     local scale=Instance.new("UIScale",body)
     local header=radius(el(body,5,4,354,49,white),10)
     header.Size=UDim2.new(1,-10,0,49)
@@ -42,7 +40,7 @@ function Menu.new(panel,ui)
     end
     overlay.Activated:Connect(function() self:hide() end)
     local done=radius(btn(body,"Xong",266,7,82,46,accent,deep,function() self:hide() end),8)
-    style.button(done,"red",8,18)
+    style.button(done,"coral",8,18)
     local item=el(body,16,62,332,156,nil)
     self.lock=radius(btn(item,"Khóa [L]",0,0,149,46,slot,white,ui.lock),8)
     self.trash=radius(btn(item,"Bỏ",158,0,174,46,card,ui.red,ui.discard),8)
@@ -62,7 +60,7 @@ function Menu.new(panel,ui)
     style.button(self.trash,"red",8)
     style.button(self.sort,"green",8)
     style.button(self.clear,"blue",8)
-    style.button(more,"orange",8)
+    style.button(more,"blue",8)
     local settings=el(body,16,62,332,488,nil)
     local switches,rows={},{}
     local icons={AutoPack="bag",ShowPrices="coins",DiscoverySound="sfx",DiscoveryGlow="vfx",
@@ -71,20 +69,24 @@ function Menu.new(panel,ui)
         local row=radius(btn(settings,"",0,0,332,46,card,white,callback),8)
         row.Name=id
         table.insert(rows,row)
-        style.surface(row,"card",8,3)
+        local paintRow=style.surface(row,"card",8,3)
         style.symbol(row,icons[id],7,4,36)
         local caption=text(row,label,50,0,195,43,15,white)
+        caption.Name="OptionDescription"
         caption.Font=Enum.Font.BuilderSansBold
         caption.TextScaled=true
-        Instance.new("UITextSizeConstraint",caption).MaxTextSize=15
+        Instance.new("UITextSizeConstraint",caption).MaxTextSize=17
         local chip=radius(el(row,251,5,74,34,white),8)
         chip.Name="SwitchFace"
-        local paint=style.surface(chip,"green",8,4)
+        local paint=style.surface(chip,"teal",8,4)
+        local mark=style.check(chip)
         local status=style.letter(text(chip,"",0,0,74,30,16,white,true),1.5)
         switches[id]=function(on)
             caption.Text=ui.shortcut(label)
             status.Text=if on then "Bật" else "Tắt"
-            paint(if on then "green" else "red")
+            mark.Visible=on
+            paintRow(if on then "mission" else "card")
+            paint(if on then "teal" else "muted")
         end
     end
     toggle("AutoPack","Tự xếp khi nhặt nhanh",ui.auto)

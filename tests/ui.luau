@@ -521,6 +521,31 @@ local function checkTabs(first)
     assert(math.abs(prev.Position.X.Offset+prev.Size.X.Offset-x-354)<.01)
 end
 checkTabs(2)
+do
+    local pack=assert(find(screen,"Backpack"))
+    local shade=assert(find(pack,"DropShadow"))
+    local face=assert(find(pack,"IndigoFace"))
+    assert(shade.Position.X.Offset>0 and shade.Position.Y.Offset>0 and not shade.Active)
+    assert(face.Size.Y.Offset==-6 and face:FindFirstChildOfClass("UIGradient"))
+    local tray=assert(find(pack,"BagTray"))
+    local rim=assert(find(tray,"ReflectedLight"))
+    local storage=assert(find(pack,"StorageTray"))
+    local safeTint=find(storage,"ReflectedLight").BackgroundColor3
+    assert(rim.BackgroundColor3~=safeTint and rim.Position.Y.Scale==1)
+    assert(find(find(pack,"Tab2"),"SelectedMark") and not find(find(pack,"Tab3"),"SelectedMark"))
+    local grid=assert(find(pack,"Grid_bag"))
+    assert(#grid.children==30 and line("BagSpace")=="0 / 30 ô")
+    for _,cell in grid.children do
+        assert(cell.Name=="EmptyCell" and #cell.children==1 and cell.children[1].ClassName=="UICorner")
+        assert(cell.BackgroundColor3.B<tray:FindFirstChildOfClass("UIGradient").Color.Keypoints[2].Value.B)
+    end
+    click("Kho")
+    assert(find(storage,"ReflectedLight").BackgroundColor3~=safeTint)
+    assert(find(find(pack,"Tab3"),"SelectedMark") and not find(find(pack,"Tab2"),"SelectedMark"))
+    click("An toàn")
+    assert(find(storage,"ReflectedLight").BackgroundColor3==safeTint)
+    print("PASS: recessed empty bag, no per-slot effects, passive shadow, safe and vault selection")
+end
 key("B")
 notify(first)
 assert(not find(screen,"Luna"))
@@ -875,6 +900,17 @@ end
 click("Giảm chuyển động")
 click("Lời nhắc của Luna")
 assert(find(find(screen,"ReduceMotion"),"Bật") and find(find(screen,"LunaHints"),"Tắt"))
+do
+    local row=find(screen,"ReduceMotion")
+    local face=assert(row:FindFirstChild("Enamel"))
+    local event={UserInputType=E.UserInputType.Touch}
+    local before,position,clicks=face.BackgroundColor3,row.Position,clickCount
+    assert(find(row,"SelectedMark") and not find(find(screen,"LunaHints"),"SelectedMark"))
+    row.InputBegan.fire(event)
+    assert(face.Position.Y.Offset==0 and face.BackgroundColor3~=before)
+    row.InputEnded.fire(event)
+    assert(face.BackgroundColor3==before and row.Position==position and clickCount==clicks)
+end
 click("Giảm chuyển động")
 click("Lời nhắc của Luna")
 click("Tự xếp khi nhặt nhanh")
@@ -1456,6 +1492,7 @@ do
         key("B")
         frame()
         assert(not find(screen,"Tab1") and not find(screen,"GuideTitle"))
+        assert(find(find(screen,"MissionCard"),"ContractReward") and find(screen,"SafeDescription").TextWrapped)
         assert(line("ContractProgress")=="1499/1500" and line("ContractReward")=="+1.000 xu")
         checkSafeLabels()
         key("B")

@@ -394,11 +394,13 @@ glints.ZIndex=6
 local leftBottom=text(main,"",17,350,350,48,13,dim)
 leftBottom.Name="LootStatus"
 leftBottom.TextScaled=true
-Instance.new("UITextSizeConstraint",leftBottom).MaxTextSize=14
+local statusLimit=Instance.new("UITextSizeConstraint",leftBottom)
+leftBottom.Font=Enum.Font.BuilderSansBold
 local info=text(main,"",16,405,742,30,14,white)
 info.Name="PackHint"
 info.TextScaled=true
-Instance.new("UITextSizeConstraint",info).MaxTextSize=15
+local hintLimit=Instance.new("UITextSizeConstraint",info)
+info.Font=Enum.Font.BuilderSansBold
 local journal=Journal.new(panel,{style=PackStyle,input=input,shortcut=shortcut,cfg=cfg,el=el,text=text,btn=btn,deep=deep,card=card,slot=slot,white=white,
     dim=dim,accent=accent,art=Art,icon=icon,money=money,back=function()backJournal()end})
 local footer=el(main,0,0,354,40,nil)
@@ -496,6 +498,7 @@ local menu=Menu.new(panel,{
     end,
     motion=function()
         reduced=not reduced
+        PackStyle.reduceMotion(reduced)
         Art.reduceMotion(reduced)
         FieldView.reduceMotion(reduced)
         Movement.reduceMotion(reduced)
@@ -831,7 +834,9 @@ displaySelection=function()
         trash.TextColor3=dim
     end
     commands(own,locked)
-    info.TextSize=if sel then 13 else 14
+    hintLimit.MaxTextSize=math.max(16,math.ceil(13/scale.Scale))
+    statusLimit.MaxTextSize=math.max(15,math.ceil(12/scale.Scale))
+    info.TextSize=hintLimit.MaxTextSize
     if sel then
         local w,h=sizeOf(sel)
         local cond=sel.it.cond or 100
@@ -942,7 +947,7 @@ render=function()
     flip.TextColor3=white
     PackStyle.write(flip,"Kho "..page.."/"..(st.baseLv+1))
     PackStyle.write(store,st.core and "Gửi + pin" or "Gửi cả ba lô")
-    title.TextColor3=tab=="safe" and accent or white
+    title.TextColor3=if tab=="safe" then hex("8FFFF0") elseif tab=="vault" then hex("ABD6FF") else hex("FFDA99")
     if tab=="loot" then
         local location=st.label:gsub("^.-/%s*","")
         title.Text=location.."  •  "..(st.scan and (st.scan.glass and "Đang soi " or "Phát hiện ") or "Đã tìm ")..st.found.."/"..st.total
