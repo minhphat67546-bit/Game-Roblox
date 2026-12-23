@@ -167,7 +167,7 @@ return function(studio)
     luau.load(place.ServerScriptService.LootServer.Source,{environment=env,debugName="LootServer"})()
     sim.field,sim.loot,sim.gear=mods.Field,mods.Loot,mods.Gear
     function sim:spawn(p)
-        local ch=mock({Humanoid={Health=100,MaxHealth=100,Died=signal(),HipHeight=2,RigType=rb.Enum.HumanoidRigType.R15},HumanoidRootPart=mock({})})
+        local ch=mock({Humanoid={Health=100,MaxHealth=100,Died=signal(),HipHeight=2,RigType=rb.Enum.HumanoidRigType.R15},HumanoidRootPart=mock({AssemblyLinearVelocity=rb.Vector3.zero})})
         ch.HumanoidRootPart.Parent=ch
         ch.HumanoidRootPart.CFrame=rb.CFrame.identity
         function ch:FindFirstChildOfClass(name) return self[name] end
