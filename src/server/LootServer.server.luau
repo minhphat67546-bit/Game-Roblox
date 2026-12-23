@@ -16,6 +16,7 @@ local rng=Random.new()
 local started=workspace:GetServerTimeNow()
 local function clock() return workspace:GetServerTimeNow()-started end
 local function random(a,b) return rng:NextInteger(a,b) end
+local cityDark=false
 local profiles,shared,homes={}, {}, {}
 local occupied,waiting={},{}
 local function reserve(plr)
@@ -375,7 +376,7 @@ local function mount(model,kind)
         local t=clock()
         refresh(t)
         local previous=shared[key]
-        local ok,msg=Loot.open(p,shared,key,kind,t,random)
+        local ok,msg=Loot.open(p,shared,key,kind,t,random,cityDark)
         if shared[key]~=previous then all(plr) end
         if ok then
             local cSlot=Loot.clock(t)
@@ -630,5 +631,188 @@ task.spawn(function()
             elseif isHome(plr)~=p.home then send(plr)
             end
         end
+    end
+end)
+
+-- LastCore 0.9 | Municipal power grid
+task.spawn(function()
+    local grid=Instance.new("Folder")
+    grid.Name="CityPower"
+    grid.Parent=workspace
+    local now=function() return workspace:GetServerTimeNow() end
+    local function phase(name,seconds)
+        grid:SetAttribute("Until",now()+seconds)
+        grid:SetAttribute("Phase",name)
+    end
+    local function part(parent,name,size,cf,color,lit)
+        local p=Instance.new("Part")
+        p.Name=name
+        p.Anchored=true
+        p.CanTouch=false
+        p.CanCollide=false
+        p.CanQuery=false
+        p.Size=size
+        p.CFrame=cf
+        p.Color=Color3.fromHex(color)
+        p.Material=lit and Enum.Material.Neon or Enum.Material.Metal
+        p.Parent=parent
+        return p
+    end
+    local v,cf=Vector3.new,CFrame.new
+    local bases={}
+    for _,base in Map["02_Outposts"]:GetChildren() do
+        if base:IsA("Model") then
+            local frame,size=base:GetBoundingBox()
+            table.insert(bases,{frame=frame,half=size*.5+v(3,3,3)})
+        end
+    end
+    local walls=RaycastParams.new()
+    walls.FilterType=Enum.RaycastFilterType.Include
+    walls.FilterDescendantsInstances={Map}
+    walls.RespectCanCollide=true
+    local function sheltered(pos)
+        for _,b in bases do
+            local q=b.frame:PointToObjectSpace(pos)
+            if math.abs(q.X)<b.half.X and math.abs(q.Z)<b.half.Z then return true end
+        end
+        return false
+    end
+    local function visible(root,pos)
+        return not workspace:Raycast(root.Position,pos-root.Position,walls)
+    end
+    local function begin()
+        local running=true
+        local holds={}
+        local hunters={}
+        local hurts={}
+        local function finish()
+            if not running then return end
+            running=false
+            cityDark=false
+            phase("Restored",5)
+            grid:ClearAllChildren()
+        end
+        for i=0,3 do
+            local frame=CFrame.Angles(0,i*math.pi/2,0)*cf(8,2.1,-204)
+            local unit=Instance.new("Model")
+            unit.Name="Generator"
+            local function panel(name,size,x,y,z,color,lit)
+                return part(unit,name,size,frame*cf(x,y,z),color,lit)
+            end
+            local body=panel("Power",v(5,3.8,2.8),0,0,0,"253447")
+            body.CanCollide=true
+            body.CanQuery=true
+            for _,x in {-2.25,2.25} do
+                panel("Guard",v(.46,4,3),x,0,0,"E99C32")
+            end
+            for _,z in {-1.43,1.43} do
+                for j=-3,3 do panel("Vent",v(1.7,.1,.09),-.92,j*.34,z,"0B1422") end
+                panel("Meter",v(1.25,1.7,.1),1,.25,z,"0B1422")
+                for j=0,2 do panel("Fuse",v(.2,.8,.16),.65+j*.35,.25,z,"FFC954",true) end
+            end
+            panel("Base",v(5.3,.32,3.2),0,-1.85,0,"101723")
+            local beacon=panel("Beacon",v(.65,.55,.65),0,2.24,0,"FFAC26",true)
+            local light=Instance.new("PointLight")
+            light.Color=beacon.Color
+            light.Range=15
+            light.Brightness=2
+            light.Parent=beacon
+            local prompt=Instance.new("ProximityPrompt")
+            prompt.ObjectText="Máy phát điện"
+            prompt.ActionText="Khôi phục điện"
+            prompt.HoldDuration=3
+            prompt.MaxActivationDistance=10
+            prompt.RequiresLineOfSight=false
+            prompt.KeyboardKeyCode=Enum.KeyCode.E
+            prompt.Parent=body
+            local function valid(p)
+                local root=alive(p)
+                return running and root and near(p,body,11) and visible(root,body.Position)
+            end
+            prompt.PromptButtonHoldBegan:Connect(function(p)
+                if valid(p) then holds[p]={part=body,start=now(),check=valid,char=p.Character} end
+            end)
+            prompt.PromptButtonHoldEnded:Connect(function(p)
+                local h=holds[p]
+                if h and h.part==body then
+                    task.delay(.2,function() if holds[p]==h then holds[p]=nil end end)
+                end
+            end)
+            prompt.Triggered:Connect(function(p)
+                local h=holds[p]
+                if h and h.part==body and p.Character==h.char and valid(p) and now()-h.start>=2.8 then finish() end
+            end)
+            unit.Parent=grid
+            local monster=Instance.new("Model")
+            monster.Name="Listener"
+            local start=frame*cf(-8,1,39)
+            local function limb(size,x,y,z,color,lit)
+                return part(monster,"Shade",size,start*cf(x,y,z),color or "0C1020",lit)
+            end
+            limb(v(2,3,1.2),0,.1,0)
+            limb(v(1.55,1.5,1.45),0,2,-.18).Shape=Enum.PartType.Ball
+            limb(v(1.29,.14,.23),0,2,-.83,"FF374A",true)
+            for _,sign in {-1,1} do
+                limb(v(.45,3.9,.55),sign*1.24,-.6,0).CFrame*=CFrame.Angles(-.18,0,sign*.15)
+                limb(v(.46,1.6,.6),sign*.51,-1.94,0)
+                limb(v(.16,1.3,.23),sign*.74,2.62,0,"EA3945",true)
+            end
+            monster.WorldPivot=start
+            monster.Parent=grid
+            table.insert(hunters,{model=monster,pos=start.Position,home=start.Position,goal=start.Position})
+        end
+        cityDark=true
+        phase("Dark",180)
+        local prev=now()
+        while running do
+            local t=now()
+            if t>=grid:GetAttribute("Until") then finish() break end
+            local dt=math.min(.25,t-prev)
+            prev=t
+            for p,h in holds do
+                if not p.Parent or not h.check(p) or t-h.start>6 then holds[p]=nil end
+            end
+            for _,hunter in hunters do
+                local best=135
+                for _,p in Players:GetPlayers() do
+                    local root=alive(p)
+                    if not root or sheltered(root.Position) then continue end
+                    local distance=(hunter.pos-root.Position).Magnitude
+                    if distance>best or math.abs(root.Position.Y-hunter.pos.Y)>6 then continue end
+                    local speed=(root.AssemblyLinearVelocity*v(1,0,1)).Magnitude
+                    if distance<4.6 and t>(hurts[p] or 0) and visible(root,hunter.pos) then
+                        hurts[p]=t+2
+                        root.Parent:FindFirstChildOfClass("Humanoid"):TakeDamage(15)
+                        hunter.goal=hunter.home
+                        hunter.retreat=t+2
+                    elseif speed>17 and (hunter.retreat or 0)<t and visible(root,hunter.pos) then
+                        best=distance
+                        hunter.goal=v(root.Position.X,3.1,root.Position.Z)
+                    end
+                end
+                local d=hunter.goal-hunter.pos
+                if d.Magnitude>.2 then
+                    local step=d.Unit*math.min(d.Magnitude,dt*19)
+                    local nextPos=hunter.pos+step
+                    if sheltered(nextPos) or workspace:Raycast(hunter.pos,step,walls) then
+                        hunter.goal=hunter.pos
+                    else
+                        hunter.pos=nextPos
+                        local pos=nextPos+v(0,.19*math.sin(5*t),0)
+                        hunter.model:PivotTo(CFrame.lookAt(pos,pos+d.Unit))
+                    end
+                end
+            end
+            task.wait(.1)
+        end
+    end
+    while true do
+        phase("Normal",random(900,1200))
+        repeat task.wait(1) until now()>=grid:GetAttribute("Until") or (Run:IsStudio() and grid:GetAttribute("TestNow"))
+        grid:SetAttribute("TestNow",nil)
+        phase("Warning",8)
+        task.wait(8)
+        begin()
+        task.wait(5)
     end
 end)
