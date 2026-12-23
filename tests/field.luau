@@ -1,9 +1,8 @@
--- Exercise the shipped encounter code. Only the engine raycast, health, time and
+-- Exercise the encounter code. Only the engine raycast, health, time and
 -- network sinks are simulated. Positions and directions use Roblox value types.
-local fs=require("@lune/fs")
 local luau=require("@lune/luau")
 local roblox=require("@lune/roblox")
-local place=roblox.deserializePlace(fs.readFile("LastCore.rbxlx"))
+local place=require("./gameplayPlace")
 local rs=place.ReplicatedStorage
 local server=place.ServerScriptService
 local v=roblox.Vector3.new
@@ -366,4 +365,37 @@ do
     check(0, 0, 16, 3)
     assert(damage[3] == 17 and sim.effect.msg:find("−1 HP", 1, true))
     print("PASS: 03-G1 act range, whiff + private miss, cooldown replay, shield spill, HP and wear per hit")
+end
+
+-- A held relic is cleared before an attack. If the resulting state callback
+-- re-enters the encounter, the accepted action must already hold cooldown.
+do
+    local attacker,ap=actor(901)
+    local target,tp,hum=actor(902)
+    local profiles={[attacker]=ap,[target]=tp}
+    ap.weapon=1
+    ap.durability={["1"]=10}
+    ap.held=item(200)
+    ap.root.Position=v(0,3,80)
+    tp.root.Position=v(0,3,75)
+    local strikes,calls,reentries=0,0,0
+    function hum:TakeDamage(amount) calls+=1 self.Health-=amount end
+    local accepted
+    accepted=Encounter(profiles,function(plr) return profiles[plr].root end,
+        {FireAllClients=function(_,event) assert(event.effect=="strike") strikes+=1 end,
+         FireClient=function() error("expected hit") end},
+        function(plr)
+            if plr==attacker then
+                reentries+=1
+                assert(ap.nextAction==now+Field.combat[1].cooldown,"cooldown not held at outbound state")
+                accepted(attacker)
+            end
+        end,
+        function() error("unexpected drop") end)
+    now+=10
+    accepted(attacker)
+    assert(reentries==2,"both held-relic and wear updates must exercise reentry")
+    assert(calls==1 and strikes==1 and hum.Health==100-Field.combat[1].damage and ap.durability["1"]==9,
+        string.format("damage calls=%d strikes=%d HP=%d durability=%d",calls,strikes,hum.Health,ap.durability["1"]))
+    print("PASS: reentrant state callback cannot duplicate an accepted hit")
 end

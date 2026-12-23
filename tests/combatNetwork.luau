@@ -37,3 +37,41 @@ for id,p in players do assert(p.effect==before[id],"unexpected second cue on hit
 sim:step(1.55);sim:request(actor,"act")
 assert(calls==1 and sim.effect==hit)
 print("PASS: 12-player miss distribution, no extra hit echo, one damage call, cooldown unchanged")
+
+-- Every equipped weapon: same authoritative hit/miss payload to the actor
+-- and observers, one damage call and one durability decrement per hit.
+for weapon=1,4 do
+    local s=require("./server")(false)
+    local key=tostring(weapon)
+    s.data["p.101"]={version=1,weapon=weapon,owned={[key]=true},durability={[key]=10}}
+    local a,b,c=s:join(101),s:join(102),s:join(103)
+    a.root.Position=V(0,4,80)
+    b.root.Position=V(0,4,85) -- behind attacker, same zone
+    c.root.Position=V(0,4,150) -- observer outside core
+    local hum=b.Character.Humanoid
+    local damageCalls=0
+    function hum:TakeDamage(n) damageCalls+=1 self.Health-=n end
+    s:step(1)
+    s:request(a,"act")
+    assert(a.effect.effect=="miss" and a.effect.swingWeapon==weapon)
+    assert(b.effect.effect=="whiff" and c.effect.effect=="whiff")
+    assert(b.effect.ready==a.effect.ready and c.effect.ready==a.effect.ready)
+    assert(b.effect.character==a.Character and c.effect.character==a.Character)
+    assert(damageCalls==0 and a.state.durability[key]==10)
+    local whiff=a.effect
+    s:step(1.2);s:request(a,"act")
+    assert(a.effect==whiff and damageCalls==0)
+    b.root.Position=V(0,4,75)
+    s:step(1.5);s:request(a,"act")
+    local hit=s.effect
+    assert(hit.effect=="strike" and hit.weapon==weapon and hit.swingWeapon==weapon)
+    assert(hit.character==a.Character and hit.actor==101 and hit.target==102)
+    assert(damageCalls==1 and hum.Health==100-s.field.combat[weapon].damage)
+    assert(a.state.durability[key]==9)
+    s:step(1.6);s:request(a,"act")
+    assert(s.effect==hit and damageCalls==1 and a.state.durability[key]==9)
+    local strikes=0
+    for _,effect in s.effects do if effect.effect=="strike" then strikes+=1 end end
+    assert(strikes==1)
+    print("PASS R15 mock:",s.field.combat[weapon].label,"miss/observer/hit/duplicate/cooldown/durability")
+end

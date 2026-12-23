@@ -34,6 +34,9 @@ return function(profiles,alive,net,send,makeDrop,robbery)
         end)
         -- The accepted action is also the single visual cue on every client.
         -- Character identity lets clients drop a late cue after a respawn.
+        -- Reserve the action before any outward effects (including inventory
+        -- updates or damage callbacks). A reentrant request cannot hit twice.
+        p.nextAction = now + (selected and action.cooldown or 0.45)
         if p.held and activeWeapon>0 then
             p.held=nil
             send(player)
@@ -57,7 +60,6 @@ return function(profiles,alive,net,send,makeDrop,robbery)
         local target = selected.player
         local position = selected.root.Position
         local feedback
-        p.nextAction = now + action.cooldown
         if action == Field.outside then
             local drop,err = Loot.jostle(selected.profile,now)
             if not drop then miss(err) return end
