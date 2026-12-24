@@ -203,7 +203,9 @@ function Journal.new(parent,ui)
                 style.surface(tile,if selected then "mission" else "card",12,6)
                 if selected then style.check(tile) end
                 local px=narrow and math.floor(w/2)-24 or 17
-                ui.icon(tile,cfg.spec[isle.area][5],px,narrow and 32 or 25,6,false)
+                local row=cfg.spec[isle.area]
+                local image=el(tile,px,narrow and 32 or 25,48,48,nil)
+                ui.drawItem(image,row[5],row[1],48,48,false)
                 local offset=narrow and 0 or 78
                 local room=w-offset
                 bold(tile,string.format("%02d  %s",i,title),offset,narrow and 0 or 6,room,30,
@@ -264,13 +266,11 @@ function Journal.new(parent,ui)
             if tracked then style.check(tile) end
             local band=round(el(tile,3,h-59,w-6,52,hex("191936")),8)
             band.Name="IndexCaptionPlate"
-            local pictureSize=h-62
-            local picture=el(tile,(w-pictureSize)/2,7,pictureSize,pictureSize,nil)
-            if not ui.art.thumbnail(picture,row[5],pictureSize,pictureSize+15,false,not found) then
-                local step=math.floor(pictureSize/8)
-                local offset=(pictureSize-step*8)/2
-                ui.icon(picture,found and row[5] or entry.pix:gsub("%a","#"),offset,offset,step,false)
-            end
+            -- Use the width for landscape art. The price and name plate
+            -- starts at h-59, never underneath the bottom of the picture.
+            local picture=el(tile,8,5,w-16,h-66,nil)
+            picture.Name="IndexArt2D"
+            ui.drawItem(picture,row[5],row[1],w-16,h-66,false,not found)
             bold(tile,entry.code,5,5,51,19,12,dim)
             local status=if tracked then "Ghim" elseif self.fresh[entry.code] then "MỚI" elseif found then "Đã có" else "?"
             local tag=readable(bold(tile,status,w-(if tracked then 69 else 55),6,48,21,12,white),14)
@@ -299,7 +299,14 @@ function Journal.new(parent,ui)
         local target=self.target
         style.surface(footer,"mission",12,4)
         if target then
-            readable(text(footer,target.row[1].."  •  "..target.source,12,0,width-174,54,16,white),16).TextWrapped=true
+            local left=12
+            if target.code and self.known[target.code] then
+                local image=el(footer,6,3,48,48,nil)
+                image.Name="PinnedArt2D"
+                ui.drawItem(image,target.row[5],target.row[1],48,48,false)
+                left=60
+            end
+            readable(text(footer,target.row[1].."  •  "..target.source,left,0,width-left-162,54,16,white),16).TextWrapped=true
             local unpin=round(btn(footer,"Bỏ ghim",width-150,5,110,46,card,white,function()
                 self.target=nil
                 self:show(self.known)

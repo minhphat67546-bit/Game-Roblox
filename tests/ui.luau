@@ -9,6 +9,7 @@ local packaged=args[1]=="--packaged"
 local noAtlas=table.find(args,"--no-atlas")~=nil
 local dump=args[1+(packaged and 1 or 0)+(noAtlas and 1 or 0)]
 local place=r.deserializePlace(fs.readFile("LastCore.rbxlx"))
+local extra=place.ReplicatedStorage:FindFirstChild("ExtraItemArt")
 local client=place.StarterPlayer.StarterPlayerScripts
 -- Compare the exact UI modules under review. Never write back to the place.
 local replaced=0
@@ -145,7 +146,7 @@ end
 local services={
     StarterGui=starter,Players={LocalPlayer=wrap({PlayerGui=playerGui})},
     UserInputService=input,ProximityPromptService={},GuiService={GetGuiInset=function()return r.Vector2.new(0,top),r.Vector2.zero end},
-    ReplicatedStorage=wrap({PackArt=place.ReplicatedStorage.PackArt,LastCoreEvents=net,Gear=place.ReplicatedStorage.Gear,SlotGrid=place.ReplicatedStorage.SlotGrid}),
+    ReplicatedStorage=wrap({ExtraItemArt=extra,PackArt=place.ReplicatedStorage.PackArt,LastCoreEvents=net,Gear=place.ReplicatedStorage.Gear,SlotGrid=place.ReplicatedStorage.SlotGrid}),
     RunService={RenderStepped=signal()},SoundService=new("SoundService"),
     TweenService={Create=function() return {Play=function()end} end},
 }
@@ -171,6 +172,13 @@ services.EncodingService={Base64Decode=require("./base64"),DecompressBuffer=func
     return buffer.fromstring(pixels(packed))
 end}
 services.AssetService={CreateEditableImage=function(_,options)
+    if options.Size==r.Vector2.new(80,80) then
+        if noAtlas then return nil end
+        return {WritePixelsBuffer=function(self,_,_,data)
+            assert(buffer.len(data)==25600)
+            self.hash=serde.hash("sha256",buffer.tostring(data))
+        end}
+    end
     attempts+=1
     if noAtlas then return nil end
     return {WritePixelsBuffer=function(_,_,size,data)
@@ -208,6 +216,7 @@ local cache={
     end,thumbnail=function(parent,id,w,h,rotated,silhouette)
         if id<48 then return false end
         local f=new("ImageLabel",parent)
+        f.Name="Art_LC"..id
         f.icon=id
         f.silhouette=silhouette
         f.BackgroundTransparency=1
@@ -628,6 +637,9 @@ do
     click("IndexButton")
     click("IslandGuide")
     for i=1,8 do assert(find(screen,"Isle"..i)) end
+    if extra and not noAtlas then
+        assert(find(find(screen,"Isle1"),"Art_Gear.spec["..isle.area.."]"))
+    end
     click("Isle1")
     click("CloseIndex")
     notify(first)
@@ -700,12 +712,48 @@ do
         indexPress("Trạm xăng",kind,true)
         assert(not find(screen,"Card_LC48"))
         indexPress("Bệnh viện",kind,true)
+        local known=assert(find(find(journal,"Card_LC48"),"IndexArt2D"))
+        local hidden=assert(find(find(journal,"Card_LC50"),"IndexArt2D"))
+        assert(not find(known,"Art_LC48").silhouette and find(hidden,"Art_LC50").silhouette)
+        indexPress("Card_LC50",kind,true)
+        assert(not find(journal,"PinnedArt2D"),"pin revealed an undiscovered image")
         indexPress("Card_LC48",kind,true)
+        assert(find(find(journal,"PinnedArt2D"),"Art_LC48"))
         local pinned=assert(find(journal,"Card_LC48"))
         assert(find(pinned,"SelectedMark") and find(pinned,"IndexCaptionPlate"))
         assert(find(journal,"DropShadow")==shadow and find(screen,"Bỏ ghim"))
         indexPress("Bỏ ghim",kind,true)
         assert(not find(screen,"Bỏ ghim") and not find(find(journal,"Card_LC48"),"SelectedMark"))
+    end
+    -- A cold account must never inherit the previously visible LC48 art.
+    local cold=table.clone(state)
+    cold.discovered={}
+    cold.seq=state.seq+1
+    notify(cold)
+    local card=assert(find(screen,"Card_LC48"))
+    assert(find(card,"Art_LC48").silhouette)
+    indexPress("Card_LC48",E.UserInputType.Touch,true)
+    assert(not find(journal,"PinnedArt2D"))
+    indexPress("Bỏ ghim",E.UserInputType.Touch,true)
+    state=table.clone(state)
+    state.seq=cold.seq+1
+    notify(state)
+    assert(not find(find(screen,"Card_LC48"),"Art_LC48").silhouette)
+    print("PASS: locked LC48 silhouette and pin, then restored known art")
+    -- Opt-in target continuity probe. Studio still owns pointer dispatch.
+    if require("@lune/process").env.CHECK_INDEX_PRESS=="1" then
+        local pressed=assert(find(screen,"Card_LC48"))
+        local close=assert(find(screen,"CloseIndex"))
+        local packet=table.clone(state)
+        packet.discovered=table.clone(state.discovered)
+        notify(packet)
+        assert(find(screen,"Card_LC48")==pressed,"same seq replaced target")
+        packet=table.clone(packet)
+        packet.seq+=1
+        notify(packet)
+        print("Index seq+1: card listeners",pressed.Activated.count(),"close listeners",close.Activated.count())
+        assert(find(screen,"Card_LC48")==pressed and find(screen,"CloseIndex")==close,
+            "unrelated revision replaced held Index targets before Activated")
     end
     indexPress("Đóng  [J]",E.UserInputType.MouseButton1,false)
     print("PASS: Index tabs, LC48 pin, unpin and close emit one click even when redraw destroys the button")
@@ -816,6 +864,7 @@ do
         assert(cover.Position.X.Offset==(rect.x-1)*step+2 and cover.Position.Y.Offset==(rect.y-1)*step+2)
         assert(cover.Size.X.Offset==rect.w*step-5 and cover.Size.Y.Offset==rect.h*step-5)
         assert((find(cover,"Lens")~=nil)==(i==1))
+        assert(not find(cover,"ItemArt2D") and not find(cover,"Price"))
     end
     local done=table.clone(state)
     done.scan=nil done.shapes={} done.found=done.total done.event=nil
@@ -892,7 +941,7 @@ assert(net.op==beforeKey)
 click("Lõi Xích Nhật")
 key("J")
 key("G")
-assert(net.op=="sort" and net.seq==1)
+assert(net.op=="sort" and net.seq==state.seq)
 state.event="moved"
 state.seq+=1
 state.canUndo=true
@@ -948,7 +997,15 @@ do
     click("Ánh sáng đồ vàng, đỏ")
     click("Ánh sáng đồ vàng, đỏ")
     assert(clickCount==before)
+    click("OpenIndex",E.UserInputType.Touch)
+    click("Trạm xăng",E.UserInputType.Touch)
+    click("Bệnh viện",E.UserInputType.Touch)
+    click("CloseIndex",E.UserInputType.Touch)
+    click("Tùy chọn",E.UserInputType.Touch)
+    assert(clickCount==before,"muted redraw emitted UIClick")
     click("Hiệu ứng âm thanh")
+    assert(clickCount==before+1,"unmute must emit exactly one click")
+    print("PASS: muted Index redraw, close, settings and one click on unmute")
     assert(find(find(screen,"DiscoverySound"),"Bật"))
 end
 key("G")
@@ -992,9 +1049,10 @@ assert(net.op=="lock" and net.cmd.src=="bag" and net.cmd.i==2)
 click("Thêm")
 assert(find(screen,"Mở khóa [L]") and not find(screen,"Bỏ"))
 frame("locked")
+assert(find(find(screen,"SelectionArt2D"),"Art_LC76"))
 assert(not find(screen,"AutoPack"))
 click("Tùy chọn")
-assert(find(screen,"AutoPack") and not find(screen,"Mở khóa [L]"))
+assert(find(screen,"AutoPack") and not find(screen,"Mở khóa [L]") and not find(screen,"SelectionArt2D"))
 click("Xong")
 click("Thêm")
 assert(net.op=="lock")
@@ -1055,10 +1113,31 @@ end
 -- InputObject and AbsolutePosition coordinates relative to that safe region.
 -- Lune computes geometry, not glyphs. Inspect the opaque caption itself,
 -- not the transparent accessibility text on the button behind it.
+-- Geometry only. Studio still owns CoreGui hit testing and touch delivery.
+local function checkTarget(button,points)
+    local p,s=button.AbsolutePosition,button.AbsoluteSize
+    for _,offset in points do
+        local x,y=p.X+offset[1],p.Y+offset[2]
+        assert(x>=0 and x<screen.AbsoluteSize.X and y>=0 and y<screen.AbsoluteSize.Y)
+        local function check(obj)
+            if not obj.Visible then return end
+            if obj~=button and obj.ClassName=="TextButton" and obj.Active then
+                local a,b=obj.AbsolutePosition,obj.AbsoluteSize
+                assert(x<a.X or x>=a.X+b.X or y<a.Y or y>=a.Y+b.Y,
+                    button.Name.." overlaps "..obj.Name.." "..obj.Text)
+            end
+            for _,child in obj.children do check(child) end
+        end
+        check(button.Parent.Parent)
+    end
+end
 local function checkPackType()
     local root=assert(find(screen,"Backpack"))
     local scale=root:FindFirstChildOfClass("UIScale").Scale
     local title=assert(find(root,"PackTitle"))
+    local bag,loot=assert(find(root,"Grid_bag")),assert(find(root,"Grid_loot"))
+    assert(find(bag,"Art_LC48") and find(bag,"Art_LC78") and find(loot,"Art_LC79"))
+    assert(not find(loot,"Art_LC48") and not find(bag,"Art_LC79"))
     local hint=assert(find(root,"PackHint"))
     local status=assert(find(root,"LootStatus"))
     assert(hint:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize*scale>=12)
@@ -1088,7 +1167,8 @@ local function checkPackType()
     end
 end
 state.canUndo=false
-local sizes={{705,338,0,0,0},{874,402,62,62,58},{800,360,0,0,58},{844,390,44,0},{844,390,0,44},{1366,768},{1024,768},{812,375},{390,844},{360,740},{320,480},{320,568},{640,360},{568,320,44},{896,414,44}}
+-- Simulated usable viewport and asymmetric cutouts, not device measurements.
+local sizes={{705,338,0,0,0},{874,402,62,62,58},{874,402,62,0,58},{874,402,0,62,58},{800,360,0,0,58},{844,390,44,0},{844,390,0,44},{1366,768},{1024,768},{812,375},{390,844},{360,740},{320,480},{320,568},{640,360},{568,320,44},{896,414,44}}
 for _,size in ipairs(sizes) do
     notch=size[3] or 0
     rightNotch=size[4] or notch
@@ -1132,13 +1212,14 @@ for _,size in ipairs(sizes) do
     notify(first)
     frame("index"..size[1])
     if size[1]==874 then
-        assert(screen.AbsoluteSize==r.Vector2.new(750,344))
+        local width=if notch==62 and rightNotch==62 then 750 else 812
+        assert(screen.AbsoluteSize==r.Vector2.new(width,344))
         local nextChest=table.clone(first)
         nextChest.cells=1
         notify(nextChest)
         frame("next874")
         local hint=find(screen,"MapDistance")
-        assert(hint.Text:find("Rương") and hint.AbsolutePosition.X+hint.AbsoluteSize.X<=750)
+        assert(hint.Text:find("Rương") and hint.AbsolutePosition.X+hint.AbsoluteSize.X<=width)
     end
     if input.TouchEnabled then
         root.Position=r.Vector3.new(0,4,-237)
@@ -1153,12 +1234,19 @@ for _,size in ipairs(sizes) do
         key("B")
         root.Position=r.Vector3.new(0,4,-305)
     end
+    local priorList=listEnabled
     click("IndexButton")
+    assert(not listEnabled)
     frame()
     if input.TouchEnabled then
         local button=assert(find(screen,"CloseIndex"))
         assert(button.AbsoluteSize.X>=44 and button.AbsoluteSize.Y>=44,"Index target too small")
         assert(button.AbsolutePosition.Y+button.AbsoluteSize.Y<=find(screen,"Bệnh viện").Parent.AbsolutePosition.Y)
+        if size[1]==705 or size[1]==874 then
+            local w,h=button.AbsoluteSize.X,button.AbsoluteSize.Y
+            checkTarget(button,{{1,1},{1,h-1},{w-1,1},{w-1,h-1}})
+            print("PASS: Index close corners (geometry only)",size[1],size[2],notch,rightNotch)
+        end
         click("IslandGuide")
         frame()
         for i=1,8 do
@@ -1168,7 +1256,8 @@ for _,size in ipairs(sizes) do
         end
         click("IslandGuide")
     end
-    click(input.TouchEnabled and "Đóng" or "Đóng  [J]")
+    click(input.TouchEnabled and "Đóng" or "Đóng  [J]",if input.TouchEnabled then E.UserInputType.Touch else E.UserInputType.MouseButton1)
+    assert(listEnabled==priorList and not find(screen,"CollectionJournal"))
     assert(not find(screen,"PackActions"))
     for level=1,4 do
         state.packLv=level
@@ -1177,7 +1266,7 @@ for _,size in ipairs(sizes) do
         net.OnClientEvent.fire(state)
         frame(if level==4 then "bag"..size[1] elseif level==1 then "starter"..size[1] else nil)
         if size[1]==705 or size[1]==1366 or size[1]==874 then checkPackType() end
-        if size[1]==844 or size[1]==874 then
+        if size[1]==705 or size[1]==844 or size[1]==874 then
             local function checkLandscape()
                 local loot,bag=find(screen,"Grid_loot"),find(screen,"Grid_bag")
                 assert(loot.AbsolutePosition.X+loot.AbsoluteSize.X<=bag.AbsolutePosition.X)
@@ -1188,6 +1277,7 @@ for _,size in ipairs(sizes) do
                 return bag.AbsolutePosition.X
             end
             local oldX=checkLandscape()
+            local priorClicks=clickCount
             local finger={UserInputType=E.UserInputType.Touch,Position=coordinate("loot",4,2,4)}
             input.InputBegan.fire(finger,false)
             finger.Position=coordinate("bag",6,level+3,level+4)
@@ -1198,7 +1288,7 @@ for _,size in ipairs(sizes) do
             assert(math.abs(checkLandscape()-oldX)<.1)
             net.op=nil
             input.InputEnded.fire(finger)
-            assert(not net.op,"turning the phone must cancel the old drag")
+            assert(not net.op and clickCount==priorClicks,"orientation change sent a move or click")
             notch,rightNotch=rightNotch,notch
             flip.fire()
             frame()
@@ -1235,6 +1325,7 @@ for _,size in ipairs(sizes) do
         frame(if level==1 then "safe"..size[1] else nil)
         key("J")
         if not find(screen,"Card_LC48") then click("Bệnh viện") end
+        assert(find(find(screen,"Card_LC48"),"Art_LC48"))
         frame(if level==4 then "journal"..size[1] else nil)
         key("J")
         state.event="sample" state.inspect=2
@@ -1273,6 +1364,7 @@ for _,size in ipairs(sizes) do
             local desk=assert(find(screen,"TradingDesk"))
             assert(find(desk,"IndigoFace") and find(find(desk,"SaleTray"),"ReflectedLight"))
             assert(find(find(desk,"Source_bag"),"SelectedMark"))
+            assert(find(find(desk,"Offer1"),"Art_LC78") and find(find(desk,"TradeDetails"),"Art_LC78"))
             click("Bán tất cả")
             assert(line("TradeAction")=="Bán 3 món" and find(screen,"5.910 xu") and find(screen,"379.930 xu"))
             assert(find(screen,"Preview3") and not find(screen,"Preview4") and not find(screen,"Offer1"))
@@ -1345,6 +1437,9 @@ for _,size in ipairs(sizes) do
             frame("arms"..size[1])
             for id=1,4 do
                 assert(find(screen,"WeaponIcon"..id).ClassName=="Frame")
+                if extra and not noAtlas then
+                    assert(find(find(screen,"WeaponIcon"..id),"Art_Gear.weapons["..id.."]"))
+                end
                 local entry=assert(find(screen,"Upgrade"..id))
                 local amount=assert(find(entry,"OfferPrice"))
                 assert(find(entry,"PriceWell") and find(entry,"OfferDetail").TextSize>=16)
@@ -1573,6 +1668,10 @@ for _,enabled in {false,true} do
     key("J")
     click("CloseIndex")
     assert(not listEnabled and find(screen,"ClosePack"))
+    frame()
+    local close=find(screen,"ClosePack")
+    local w,h=close.AbsoluteSize.X,close.AbsoluteSize.Y
+    checkTarget(close,{{w/2,h/4},{w/2,3*h/4}})
     click("ClosePack")
     assert(listEnabled==enabled)
     click("IndexButton")
@@ -1620,6 +1719,7 @@ core.vault,core.bag=core.bag,{}
 notify(core)
 assert(line("BagSpace")=="0 / 30 ô" and find(find(screen,"Grid_vault"),"Locked"))
 assert(not line("PackHint"):find("Gửi + pin",1,true))
+if extra and not noAtlas then assert(find(find(screen,"Grid_vault"),"Art_Gear.spec[1]")) end
 core.event="death"
 notify(core)
 assert(listEnabled)
@@ -1865,32 +1965,72 @@ do
         assert(not find(screen,"SearchCover") and not find(screen,"Lens"))
     end
     s.seq=bag.seq
+    -- Compare normalized runs so different slot sizes cannot hide a duplicate.
+    if noAtlas or not place.ReplicatedStorage:FindFirstChild("ExtraItemArt") then
+        local pair=sample()
+        pair.seq=s.seq+1
+        pair.bag={{name="Bộ lọc khí",icon=7,value=1640,grade=2,w=2,h=2,x=1,y=1}}
+        pair.loot={{name="Mô-tơ nhỏ",icon=7,value=1080,grade=2,w=2,h=1,x=1,y=1,order=1}}
+        pair.found=1
+        notify(pair)
+        s.seq=pair.seq
+        local function shape(grid)
+            local pixels=assert(find(find(screen,grid),"ItemArt2D")).children
+            local unit=pixels[1].Size.Y.Offset-.25
+            local runs={}
+            for _,pixel in ipairs(pixels) do
+                local delta=pixel.Position-pixels[1].Position
+                table.insert(runs,string.format("%.0f,%.0f,%.0f",delta.X.Offset/unit,delta.Y.Offset/unit,
+                    (pixel.Size.X.Offset-.25)/unit))
+            end
+            return table.concat(runs,"/")
+        end
+        assert(shape("Grid_bag")~=shape("Grid_loot"),"shared icon 7 fallback")
+        print("PASS: distinct filter and motor fallback geometry")
+    end
     -- Legacy shapes share icon numbers but need different silhouettes.
     s.inspect=nil
     s.seq+=1
     s.bag={{name="Dây đồng",x=1,y=1,w=1,h=1,icon=1,value=200,grade=1},
         {name="Bộ tời cáp",x=2,y=1,w=2,h=2,icon=1,value=1640,grade=2}}
     notify(s)
-    local shapes={}
-    for _,tile in ipairs(find(screen,"Grid_bag").children) do
-        if not find(tile,"Price") then continue end
-        local pixels=assert(find(tile,"ItemArt2D")).children
-        local shades={}
-        for _,pixel in ipairs(pixels) do shades[pixel.BackgroundColor3:ToHex()]=true end
-        local n=0
-        for _ in pairs(shades) do n+=1 end
-        assert(n>=4,"flat legacy material")
-        -- Compare run geometry, normalized to one pixel of each sprite.
-        local runs={}
-        local unit=pixels[1].Size.Y.Offset-.25
-        for _,pixel in ipairs(pixels) do
-            local d=pixel.Position-pixels[1].Position
-            table.insert(runs,string.format("%.0f,%.0f,%.0f",d.X.Offset/unit,d.Y.Offset/unit,
-                (pixel.Size.X.Offset-.25)/unit))
+    if extra and not noAtlas then
+        local grid=find(screen,"Grid_bag")
+        assert(find(grid,"Art_Gear.items[1][1]") and find(grid,"Art_Gear.spec[2]"))
+        local pair=sample()
+        pair.seq=s.seq+1
+        pair.bag={{name="Bộ lọc khí",icon=7,value=1640,grade=2,w=2,h=2,x=1,y=1}}
+        pair.loot={{name="Mô-tơ nhỏ",icon=7,value=1080,grade=2,w=2,h=1,x=1,y=1,order=1}}
+        pair.found=1
+        notify(pair)
+        local filter=assert(find(find(screen,"Grid_bag"),"Art_Gear.items[2][3]"))
+        local motor=assert(find(find(screen,"Grid_loot"),"Art_Gear.items[2][4]"))
+        assert(filter.ImageContent.hash~=motor.ImageContent.hash)
+        local cover=assert(find(screen,"SearchCover"))
+        assert(not find(cover,"ItemArt2D") and not find(cover,"Price"))
+        print("PASS: distinct icon 7 in chest/bag, vault, island guide and shop PNGs")
+    else
+        local shapes={}
+        for _,tile in ipairs(find(screen,"Grid_bag").children) do
+            if not find(tile,"Price") then continue end
+            local pixels=assert(find(tile,"ItemArt2D")).children
+            local shades={}
+            for _,pixel in ipairs(pixels) do shades[pixel.BackgroundColor3:ToHex()]=true end
+            local n=0
+            for _ in pairs(shades) do n+=1 end
+            assert(n>=4,"flat legacy material")
+            -- Compare run geometry, normalized to one pixel of each sprite.
+            local runs={}
+            local unit=pixels[1].Size.Y.Offset-.25
+            for _,pixel in ipairs(pixels) do
+                local d=pixel.Position-pixels[1].Position
+                table.insert(runs,string.format("%.0f,%.0f,%.0f",d.X.Offset/unit,d.Y.Offset/unit,
+                    (pixel.Size.X.Offset-.25)/unit))
+            end
+            table.insert(shapes,table.concat(runs,"/"))
         end
-        table.insert(shapes,table.concat(runs,"/"))
+        assert(#shapes==2 and shapes[1]~=shapes[2],"shared salvage silhouette")
     end
-    assert(#shapes==2 and shapes[1]~=shapes[2],"shared salvage silhouette")
     print("PASS: price column, Vietnamese settings, display threshold and shaded salvage")
 end
 -- Teardown disconnects live device listeners. It must be the last UI case.

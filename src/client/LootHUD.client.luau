@@ -33,7 +33,7 @@ local FlightHUD=require(script.Parent:WaitForChild("FlightHUD"))
 local theme=FlightHUD.theme
 local deep,card,slot,accent,white,dim,red,gold=theme.deep,theme.card,theme.slot,theme.accent,theme.white,theme.dim,theme.red,theme.gold
 local function shortcut(s)
-    if input.TouchEnabled then return (s:gsub("%s*%[%u%]$","")) end
+    if input.TouchEnabled then return (s:gsub("%s*%[[^%]]+%]$","")) end
     return s
 end
 -- Input capability still drives touch controls and safe layout. Only the
@@ -127,6 +127,7 @@ local function icon(p,id,x,y,S,turn,name)
         r=r+1
     end
 end
+local drawItem=PackStyle.itemRenderer(cfg,Art,icon,RS)
 local function money(n)
     local s=tostring(n):reverse():gsub("(%d%d%d)","%1.")
     return (s:reverse():gsub("^%.",""))
@@ -227,7 +228,7 @@ local function act()
         or workspace:GetServerTimeNow()<ready then return end
     net:FireServer("act")
 end
-local action=btn(hud,shortcut("Va chạm  [F]"),0,0,145,51,card,accent,act)
+local action=btn(hud,shortcut("Va chạm  [Chuột trái]"),0,0,145,51,card,accent,act)
 action.Name="FieldAction"
 local actionRim=Instance.new("UIStroke",action)
 actionRim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
@@ -271,8 +272,12 @@ local function updateAction()
     local labelText=if broken and inCore then "Hỏng • Đấm"
         elseif spec and inCore then style.label.." ("..curDur..")"
         else style.label
-    actionHint(if remaining>0 then string.format("%.1f s",remaining) else labelText,
-        remaining<=0 and keyboardHints())
+    -- Bodycam and the initial desktop prompt use #23's mouse binding.
+    -- Keep the CC0 F key after keyboard input and hide both on touch.
+    local hints=remaining<=0 and keyboardHints()
+    local mouse=hints and (keyboardOverride==nil or input.MouseBehavior==Enum.MouseBehavior.LockCenter)
+    if mouse then labelText..="  [Chuột trái]" end
+    actionHint(if remaining>0 then string.format("%.1f s",remaining) else labelText,hints and not mouse)
     action.TextColor3=remaining>0 and dim or color
     actionRim.Color=remaining>0 and slot or color
     action.BackgroundColor3=style.damage>0 and hex("542431") or card
@@ -331,7 +336,7 @@ local scale=Instance.new("UIScale",main)
 local reduced,luna=false,true
 local trade=require(script.Parent:WaitForChild("TradeUI")).new(panel,{
     orbit=require(script.Parent:WaitForChild("Inspection")).new(),reduced=function() return reduced end,
-    cfg=cfg,money=money,style=PackStyle,icon=icon,art=Art,el=el,text=text,btn=btn,
+    cfg=cfg,money=money,style=PackStyle,drawItem=drawItem,art=Art,el=el,text=text,btn=btn,
     close=function() close(true) end,
     send=function(op,cmd,seq) net:FireServer(op,cmd,seq) end,
 })
@@ -404,7 +409,7 @@ info.TextScaled=true
 local hintLimit=Instance.new("UITextSizeConstraint",info)
 info.Font=Enum.Font.BuilderSansBold
 local journal=Journal.new(panel,{style=PackStyle,input=input,shortcut=shortcut,cfg=cfg,el=el,text=text,btn=btn,deep=deep,card=card,slot=slot,white=white,
-    dim=dim,accent=accent,art=Art,icon=icon,money=money,back=function()backJournal()end})
+    dim=dim,accent=accent,drawItem=drawItem,icon=icon,money=money,back=function()backJournal()end})
 local footer=el(main,0,0,354,40,nil)
 footer.Name="PackActions"
 local function command(label,bg,fg,fn)
@@ -481,7 +486,7 @@ local function packHints()
 end
 local discard
 local menu=Menu.new(panel,{
-    style=PackStyle,
+    style=PackStyle,drawItem=drawItem,
     discard=function() discard() end,
     shortcut=shortcut,
     el=el,text=text,btn=btn,deep=deep,card=card,slot=slot,white=white,dim=dim,accent=accent,red=red,
@@ -528,7 +533,7 @@ local options=command("Tùy chọn",card,white,function()
     stopSweep()
     cancelDrag()
     displaySelection()
-    menu.overlay.Visible=true
+    menu:show()
 end)
 local tiles={}
 local focus=Instance.new("UIStroke")
@@ -730,9 +735,7 @@ local function preview(pos)
         local it=sel.it
         local rotated=(it.rotated==true)~=turn
         floatingEdge.Color=hex(cfg.colors[it.grade])
-        if not Art.thumbnail(floatingIcon,it.icon,52,67,rotated) then
-            icon(floatingIcon,it.icon,6,6,5,rotated,it.name)
-        end
+        drawItem(floatingIcon,it.icon,it.name,52,52,rotated)
         floating.Visible=true
     end
     floatingScale.Scale=math.clamp(scale.Scale,.7,1.1)
@@ -911,10 +914,7 @@ local function grid(frame,k,w,h,off)
             PackStyle.tile(el,tile,it,color,tw,th)
             local image=el(tile,3,3,tw-6,th-26,nil)
             image.Name="ItemArt2D"
-            local S=math.min(7,math.floor(math.min(tw-6,th-26)/8))
-            if not Art.thumbnail(image,it.icon,tw-6,th-11,it.rotated) then
-                icon(image,it.icon,(tw-6)/2-4*S,(th-26)/2-4*S,S,it.rotated,it.name)
-            end
+            drawItem(image,it.icon,it.name,tw-6,th-26,it.rotated)
             PackStyle.price(el,text,tile,it,money(if perCell then Grid.unitValue(it) else it.value),tw,th)
         end
     end
@@ -1214,9 +1214,13 @@ input.InputBegan:Connect(function(ev,used)
     end
     if not active and not used and not input:GetFocusedTextBox() then
         if ev.UserInputType==Enum.UserInputType.MouseButton1 then
-            for _,gui in playerGui:GetGuiObjectsAtPosition(ev.Position.X,ev.Position.Y) do
-                if gui:IsA("GuiButton") or gui:IsA("TextBox") or gui.Active or gui.BackgroundTransparency<1
-                    or (gui:IsA("TextLabel") and gui.Text~="") or (gui:IsA("ImageLabel") and gui.Image~="") then return end
+            if input.MouseBehavior~=Enum.MouseBehavior.LockCenter then
+                for _,gui in playerGui:GetGuiObjectsAtPosition(ev.Position.X,ev.Position.Y) do
+                    if gui.Name=="CenterDot" or gui.Name=="Hitmarker"
+                        or (gui.Parent and gui.Parent.Name=="Hitmarker") then continue end
+                    if gui:IsA("GuiButton") or gui:IsA("TextBox") or gui.Active or gui.BackgroundTransparency<1
+                        or (gui:IsA("TextLabel") and gui.Text~="") or (gui:IsA("ImageLabel") and gui.Image~="") then return end
+                end
             end
             act()
             return

@@ -23,7 +23,7 @@ local function gradient(o,a,b,angle)
 end
 
 function TradeUI.new(parent,ui)
-    local cfg,money,icon=ui.cfg,ui.money,ui.icon
+    local cfg,money=ui.cfg,ui.money
     local style=ui.style
     local sprite=style.sprite
     local body=rounded(ui.el(parent,0,0,880,424,navy),20)
@@ -71,6 +71,8 @@ function TradeUI.new(parent,ui)
     local function weaponIcon(p,id,x,y,side)
         local tile=ui.el(p,x,y,side,side,nil)
         tile.Name="WeaponIcon"..id
+        local row=cfg.weapons[id]
+        if row and ui.drawItem(tile,row[3],row[1],side,side,false,false,true) then return end
         local function stroke(ax,ay,bx,by,width,color)
             local dx,dy=bx-ax,by-ay
             local length=math.sqrt(dx*dx+dy*dy)
@@ -154,10 +156,8 @@ function TradeUI.new(parent,ui)
             if art.Visible then return end
         end
         local tile=ui.el(p,x,y,side,side,nil)
-        if not ui.art.thumbnail(tile,obj.icon,side,side+15,false) then
-            local unit=math.floor(side/8)
-            icon(tile,obj.icon,(side-unit*8)/2,(side-unit*8)/2,unit,false,obj.name)
-        end
+        tile.Name="TradeArt2D"
+        ui.drawItem(tile,obj.icon,obj.name,side,side,false)
     end
     local function choose(id)
         selection=id
