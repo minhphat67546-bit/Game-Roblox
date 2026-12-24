@@ -1566,3 +1566,160 @@ local packs=workspace:WaitForChild("LastCoreDrops")
 for _,o in ipairs(packs:GetChildren()) do dropped(o) end
 packs.ChildAdded:Connect(dropped)
 update()
+
+-- LastCore 0.9 | Local power and emergency lighting
+task.spawn(function()
+    local grid=workspace:WaitForChild("CityPower")
+    local lighting=game:GetService("Lighting")
+    local run=game:GetService("RunService")
+    local gui=Instance.new("ScreenGui")
+    gui.Name="PowerHUD"
+    gui.ResetOnSpawn=false
+    gui.Parent=plr.PlayerGui
+    local function label(parent,kind,size)
+        local l=Instance.new(kind)
+        l.Size=size
+        l.AnchorPoint=Vector2.new(.5,.5)
+        l.BackgroundColor3=Color3.fromRGB(10,18,33)
+        l.BackgroundTransparency=.11
+        l.Font=Enum.Font.GothamBold
+        l.TextColor3=Color3.fromRGB(255,209,94)
+        l.TextSize=14
+        l.TextWrapped=true
+        l.Visible=false
+        l.Parent=parent
+        Instance.new("UICorner",l).CornerRadius=UDim.new(0,10)
+        return l
+    end
+    local banner=label(gui,"TextLabel",UDim2.fromScale(.62,.085))
+    banner.Position=UDim2.fromScale(.5,.735)
+    local limit=Instance.new("UISizeConstraint")
+    limit.MaxSize=Vector2.new(440,54)
+    limit.MinSize=Vector2.new(205,44)
+    limit.Parent=banner
+    local button=label(gui,"TextButton",UDim2.fromOffset(94,35))
+    button.Position=UDim2.fromScale(.86,.64)
+    local marker=Instance.new("BillboardGui")
+    marker.Size=UDim2.fromOffset(142,29)
+    marker.StudsOffsetWorldSpace=Vector3.new(0,4,0)
+    marker.AlwaysOnTop=true
+    marker.Parent=gui
+    local tag=label(marker,"TextLabel",UDim2.fromScale(1,1))
+    tag.Position=UDim2.fromScale(.5,.5)
+    local mount=Instance.new("Part")
+    mount.Name="LocalTorch"
+    mount.Anchored=true
+    mount.Transparency=1
+    mount.CanCollide=false
+    mount.CanTouch=false
+    mount.CanQuery=false
+    mount.Size=Vector3.one*.1
+    mount.Parent=workspace
+    local beam=Instance.new("SpotLight")
+    beam.Enabled=false
+    beam.Angle=46
+    beam.Range=60
+    beam.Brightness=6
+    beam.Color=Color3.fromRGB(255,245,222)
+    beam.Shadows=true
+    beam.Parent=mount
+    local function toggle()
+        beam.Enabled=not beam.Enabled
+        button.Text=beam.Enabled and "Tắt đèn" or "Bật đèn"
+        Feedback.sfx("ping",soundEnabled)
+    end
+    button.Text="Bật đèn"
+    button.Activated:Connect(toggle)
+    input.InputBegan:Connect(function(ev,used)
+        if not used and not input:GetFocusedTextBox() and (ev.KeyCode==Enum.KeyCode.T or ev.KeyCode==Enum.KeyCode.DPadUp) then toggle() end
+    end)
+    run:BindToRenderStep("CityTorch",Enum.RenderPriority.Camera.Value+5,function()
+        if beam.Enabled and workspace.CurrentCamera then
+            local cam=workspace.CurrentCamera
+            local head=plr.Character and plr.Character:FindFirstChild("Head")
+            local from=head and head.Position or cam.CFrame.Position
+            mount.CFrame=CFrame.lookAt(from,cam.CFrame.Position+cam.CFrame.LookVector*38)*CFrame.new(.25,-.28,-.85)
+        end
+    end)
+    local tone=Instance.new("ColorCorrectionEffect")
+    tone.Name="Blackout"
+    tone.Enabled=false
+    tone.TintColor=Color3.fromRGB(177,202,247)
+    tone.Contrast=.09
+    tone.Brightness=-.035
+    tone.Parent=lighting
+    local saved
+    local off={}
+    local function dark(on)
+        if on and not saved then
+            saved={Brightness=lighting.Brightness,Ambient=lighting.Ambient,OutdoorAmbient=lighting.OutdoorAmbient,ExposureCompensation=lighting.ExposureCompensation}
+            lighting.Brightness=.35
+            lighting.Ambient=Color3.fromRGB(19,23,39)
+            lighting.OutdoorAmbient=Color3.fromRGB(34,41,59)
+            lighting.ExposureCompensation=-.8
+            for _,p in workspace.LastCore:GetDescendants() do
+                if p:IsA("Light") and p.Enabled then off[p]="light" p.Enabled=false
+                elseif p:IsA("BasePart") and p.Material==Enum.Material.Neon and
+                    (p.Name=="Lamp" or p.Name=="Light" or p.Name=="SideWindow" or p.Name=="Lit" or p.Name=="Strip") then
+                    off[p]="lamp"
+                    p.Material=Enum.Material.SmoothPlastic
+                end
+            end
+        elseif not on and saved then
+            for k,value in saved do lighting[k]=value end
+            for p,kind in off do
+                if p.Parent then
+                    if kind=="light" then p.Enabled=true else p.Material=Enum.Material.Neon end
+                end
+            end
+            table.clear(off)
+            saved=nil
+        end
+        tone.Enabled=on
+    end
+    local alarm=Instance.new("Sound")
+    alarm.SoundId="rbxasset://sounds/electronicpingshort.wav"
+    alarm.Volume=.45
+    alarm.Parent=gui
+    local previous,last
+    while gui.Parent do
+        local phase=grid:GetAttribute("Phase") or "Normal"
+        local seconds=math.max(0,math.ceil((grid:GetAttribute("Until") or 0)-workspace:GetServerTimeNow()))
+        if phase~=previous then
+            dark(phase=="Dark")
+            if phase=="Restored" then Feedback.sfx("reward",soundEnabled) end
+            previous=phase
+        end
+        banner.Visible=phase~="Normal"
+        button.Visible=input.TouchEnabled
+        tag.Visible=false
+        if phase=="Warning" then
+            banner.Text="⚡  CẢNH BÁO MẤT ĐIỆN  •  "..seconds.."s\nĐi chậm để tránh Kẻ Lắng Nghe"
+            if last~=seconds then
+                if soundEnabled then alarm.PlaybackSpeed=seconds%2==0 and .72 or .98 alarm:Play() end
+                last=seconds
+            end
+            dark(not reduced and lightEnabled and seconds<=4 and seconds%2==0 and seconds>0)
+        elseif phase=="Dark" then
+            local key=input.TouchEnabled and "Nút đèn" or (input.GamepadEnabled and not input.KeyboardEnabled and "↑ Đèn" or "[T] Đèn pin")
+            banner.Text=string.format("MẤT ĐIỆN   %d:%02d   •   %s\nĐi chậm  ·  Sửa 1 máy phát để bật điện",math.floor(seconds/60),seconds%60,key)
+            local root=plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+            local nearest,dist=nil,math.huge
+            if root then
+                for _,obj in grid:GetChildren() do
+                    local beacon=obj:FindFirstChild("Beacon")
+                    if beacon then
+                        local d=(beacon.Position-root.Position).Magnitude
+                        if d<dist then nearest,dist=beacon,d end
+                    end
+                end
+            end
+            marker.Adornee=nearest
+            tag.Visible=nearest~=nil and dist>10
+            if nearest then tag.Text="⚡ Máy phát  "..math.floor(dist).." stud" end
+        elseif phase=="Restored" then
+            banner.Text="⚡  Đã khôi phục điện thành phố"
+        end
+        task.wait(.2)
+    end
+end)

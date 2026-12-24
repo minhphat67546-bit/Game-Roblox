@@ -20,6 +20,7 @@ local function instance(class)
     function obj:IsDescendantOf()return self.Parent~=nil end
     function obj:Destroy() if self.Destroying.dispatch then self.Destroying.dispatch() end self.Parent=nil end
     function obj:SetAttribute(k,v)self[k]=v end
+    function obj:GetAttribute(k)return self[k] end
     if class=="ProximityPrompt" then obj.Triggered=signal() end
     return setmetatable(obj,{__newindex=function(self,k,v)
         rawset(self,k,v)
@@ -59,6 +60,9 @@ local services={
 local env=table.clone(rb)
 env.Instance={new=instance}
 env.workspace=world
+env.RaycastParams={new=function() return {} end}
+world.LastCore["02_Outposts"]={GetChildren=function() return {base} end}
+function base:GetBoundingBox() return rb.CFrame.new(0,0,-305),rb.Vector3.new(60,86,106) end
 env.game={GetService=function(_,k)return services[k]end,BindToClose=function()end}
 env.task={
     defer=function(cb) cb() end,
@@ -170,7 +174,9 @@ own.CounterUpgrade.TradeUpgrade.Triggered.dispatch(player)
 torso.Position=rb.Vector3.zero
 command("base",0)
 assert(request.event=="notice" and request.baseLv==2)
-assert(coroutine.resume(queue[existingTasks]))
+for i=1,existingTasks do
+    if coroutine.status(queue[i])=="suspended" then assert(coroutine.resume(queue[i])) end
+end
 assert(request.event=="end" and not request.stall)
 print("PASS: server enforces owner, separate counters, distance, locks, duplicate sale, fees, close and departure")
 

@@ -50,7 +50,15 @@ local function map()
                 Landing=mock({["Spawn_"..key]=m.Landing["Spawn_"..key]})}))
         end
     end
-    return {GetDescendants=function() return models end},lids,stores,markets,ports
+    local bases={}
+    for _,model in models do
+        if model.Name:match("^Base_[A-L]$") then
+            local spawn=model.Landing["Spawn_"..model.Name:sub(-1)]
+            function model:GetBoundingBox() return spawn.CFrame,rb.Vector3.new(60,86,106) end
+            table.insert(bases,model)
+        end
+    end
+    return {["02_Outposts"]={GetChildren=function() return bases end},GetDescendants=function() return models end},lids,stores,markets,ports
 end
 
 return function(studio)
@@ -71,9 +79,18 @@ return function(studio)
         function obj:IsDescendantOf() return self.Parent~=nil end
         function obj:Destroy() if self.Destroying.dispatch then self.Destroying.dispatch() end  self.Parent=nil end
         function obj:SetAttribute(k,v) self[k]=v end
-        if class=="ProximityPrompt" then obj.Triggered=signal() end
+        function obj:GetAttribute(k) return self[k] end
+        function obj:ClearAllChildren() self.children={} end
+        function obj:PivotTo(frame) self.WorldPivot=frame end
+        if class=="ProximityPrompt" then
+            obj.Triggered=signal()
+            obj.PromptButtonHoldBegan=signal()
+            obj.PromptButtonHoldEnded=signal()
+        end
         return setmetatable(obj,{__newindex=function(self,k,v)
             rawset(self,k,v)
+            if k=="Parent" and self.Name=="CityPower" then sim.grid=self self.children={} end
+            if k=="Parent" and v and v.Name=="CityPower" then table.insert(v.children,self) end
             if k=="Parent" and self.Name=="VaultArchitecture" then
                 sim.roofs[v.Name:sub(-1)]=self
             elseif k=="Parent" and v and v.Name=="VaultArchitecture" then
@@ -150,7 +167,7 @@ return function(studio)
     luau.load(place.ServerScriptService.LootServer.Source,{environment=env,debugName="LootServer"})()
     sim.field,sim.loot,sim.gear=mods.Field,mods.Loot,mods.Gear
     function sim:spawn(p)
-        local ch=mock({Humanoid={Health=100,MaxHealth=100,Died=signal(),HipHeight=2,RigType=rb.Enum.HumanoidRigType.R15},HumanoidRootPart=mock({})})
+        local ch=mock({Humanoid={Health=100,MaxHealth=100,Died=signal(),HipHeight=2,RigType=rb.Enum.HumanoidRigType.R15},HumanoidRootPart=mock({AssemblyLinearVelocity=rb.Vector3.zero})})
         ch.HumanoidRootPart.Parent=ch
         ch.HumanoidRootPart.CFrame=rb.CFrame.identity
         function ch:FindFirstChildOfClass(name) return self[name] end

@@ -183,7 +183,7 @@ function M.chestState(world,key,t)
     return {depleted=depleted,remaining=depleted and 0 or (available and #b.items or nil),
         resetAt=resetAt,remainingSeconds=resetAt and math.max(0,math.ceil(resetAt-t)) or 0}
 end
-local function create(key,kind,slot,rand)
+local function create(key,kind,slot,rand,powerCut)
     local index=tonumber(key:sub(-2))
     local district=kind=="Outer" and math.ceil(index/2) or (kind=="Inner" and cfg.innerArea or cfg.coreArea)
     local n=rand(3,5)
@@ -200,7 +200,13 @@ local function create(key,kind,slot,rand)
         local it
         if i==1 and extra then it=extra
         elseif i==special then it=item(cfg.spec[district],features,kind~="Outer",rand)
-        else it=M.draw(kind,rand,key) end
+        else
+            it=M.draw(kind,rand,key)
+            if powerCut and i==n then
+                local bonus=M.draw(kind,rand,key)
+                if bonus.grade>it.grade then it=bonus end
+            end
+        end
         it.order=i
         if not put(box.items,"loot",it,true) then
             local short=item(cfg.items[it.grade][2],it.grade,it.risk,rand)
@@ -249,7 +255,7 @@ function M.close(p)
         p.seq=p.seq+1
     end
 end
-function M.open(p,world,key,kind,t,rand)
+function M.open(p,world,key,kind,t,rand,powerCut)
     local slot,on=M.clock(t)
     if kind=="Core" and not on then return false,"Chưa tới đợt mở lõi." end
     if kind~="Outer" and p.cells<2 then return false,"Cần 2 mảnh pin. Mỗi rương ngoài cho 1 mảnh mỗi đợt." end
@@ -259,7 +265,7 @@ function M.open(p,world,key,kind,t,rand)
     local b=world[key]
     if not liveBox(b,t) then
         if b then b.retired=true end
-        b=create(key,kind,slot,rand)
+        b=create(key,kind,slot,rand,powerCut)
         world[key]=b
     end
     if #b.items==0 then
