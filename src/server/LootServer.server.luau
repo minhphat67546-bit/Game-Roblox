@@ -29,10 +29,19 @@ local packs=Instance.new("Folder")
 packs.Name="LastCoreDrops"
 packs.Parent=workspace
 local function alive(plr)
+    local p=profiles[plr]
     local ch=plr.Character
-    local hum=ch and ch:FindFirstChildOfClass("Humanoid")
-    local root=ch and ch:FindFirstChild("HumanoidRootPart")
-    if hum and hum.Health>0 and root and root:IsDescendantOf(workspace) then return root end
+    -- CharacterRemoving can precede destruction of the still-healthy root.
+    -- Prompts/remotes must not acquire or deposit anything after loss/exit.
+    if not p or p.dead or p.exiting or not ch or ch~=p.character then return end
+    local hum=ch:FindFirstChildOfClass("Humanoid")
+    local root=ch:FindFirstChild("HumanoidRootPart")
+    if hum and hum.Health>0 and root and root:IsDescendantOf(workspace) then
+        -- Record at interaction time too: the root may disappear before the
+        -- next heartbeat (e.g. disconnect immediately after acquiring a pin).
+        if root.Position.Y>0 then p.last=root.Position end
+        return root
+    end
 end
 local function near(plr,part,dist)
     local root=alive(plr)
@@ -259,6 +268,7 @@ local function makeDrop(drop,position,owner)
         send(plr,msg)
     end)
     bag.Destroying:Connect(function()
+        if drop.box then drop.box.retired=true end
         lids[dropKey]=nil
         dropExpiry[dropKey]=nil
     end)
@@ -329,10 +339,13 @@ local function bindPlayer(plr)
         p.dead=true
         p.stall=nil
         local v=root and root.Position or p.last
-        if not v then return end
-        if v.Y< -5 and p.last then v=p.last end
+        if not v or v.Y< -5 then v=p.last or spawn.Position end
         local inside=Field.inCore(v)
+        local previous=p.seq
         local drop=Loot.loss(p,inside)
+        -- A death with no dropped items still invalidates requests from the
+        -- previous life. Do not let an in-flight deposit reach the new life.
+        if p.seq==previous then p.seq+=1 end
         if drop then
             makeDrop(drop,v,p)
             if not leaving then robbery("loss",plr,v,drop.items) end
@@ -346,10 +359,11 @@ local function bindPlayer(plr)
         p.dead=false
         p.last=nil
         local hum=ch:WaitForChild("Humanoid",15)
-        if hum and profiles[plr]==p and p.character==ch then
+        if hum and profiles[plr]==p and p.character==ch and not p.dead and not p.exiting then
             local root=ch:WaitForChild("HumanoidRootPart",10)
-            if not root or profiles[plr]~=p or p.character~=ch then return end
+            if not root or profiles[plr]~=p or p.character~=ch or p.dead or p.exiting then return end
             ch:PivotTo(spawn.CFrame+Vector3.new(0,4,0))
+            p.last=root.Position
             hum.Died:Connect(function() lost(ch,false) end)
             if hum.Health<=0 then lost(ch,false) end
             send(plr)
@@ -478,7 +492,7 @@ end)
 for _,plr in ipairs(Players:GetPlayers()) do task.spawn(bindPlayer,plr) end
 net.OnServerEvent:Connect(function(plr,op,i,seq)
     local p=profiles[plr]
-    if not p or type(op)~="string" then return end
+    if not p or p.exiting or type(op)~="string" then return end
     local t=os.clock()
     if op=="sync" then
         if not p.synced or t-p.synced>0.35 then p.synced=t send(plr) end
@@ -570,20 +584,28 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
             advanceContract(plr,p,"grade2",1)
         end
         local box=p.search
-        if lootItem and box and (box.isDrop or box.kind=="Outer") then
+        if lootItem and box then
             -- A shared array shrinks on pickup. Invalidate every stale selection
             -- before a second player can take the item now at the same index.
-            local empty=#box.items==0
+            local sharedBox=box.isDrop or box.kind=="Outer"
+            local empty=sharedBox and #box.items==0
+            local notified={[plr]=true}
             for other,viewer in pairs(profiles) do
                 if viewer.search~=box then continue end
-                if empty then Loot.close(viewer) elseif other~=plr then viewer.seq+=1 end
+                local denied=empty or (box.owner and box.owner~=viewer.uid)
+                if denied then Loot.close(viewer) end
                 if other~=plr then
-                    send(other,empty and "Rương đã hết." or "Rương vừa thay đổi.",empty and "end" or "search")
+                    notified[other]=true
+                    send(other,empty and "Rương đã hết." or denied and "Rương không còn khả dụng." or "Rương vừa thay đổi.",denied and "end" or "search")
                 end
             end
             local bag=lids[box.key]
             if empty and box.isDrop and bag and bag.Parent then bag:Destroy() end
-            if box.kind=="Outer" then all(plr) end
+            if box.kind=="Outer" then
+                for other in pairs(profiles) do
+                    if not notified[other] then send(other) end
+                end
+            end
         end
         if lootItem then robbery("rare",plr,alive(plr).Position,{lootItem}) end
     end

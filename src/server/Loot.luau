@@ -232,7 +232,7 @@ function M.progress(p,t)
     local k=0
     for order=1,b.total do
         -- A competing viewer may already have removed this rectangle.
-        if b.isDrop and b.claimed[order] then
+        if (b.isDrop and b.claimed[order]) or (b.taken and b.taken[order]) then
             a.spent=math.max(a.spent,b.ends[order])
         elseif a.spent<b.ends[order] then
             break
@@ -353,7 +353,11 @@ local function transfer(p,cmd,home,t)
     end
     table.remove(arr,cmd.i)
     if b then
-        if b.isDrop then b.claimed[it.order]=true end
+        if b.isDrop then b.claimed[it.order]=true
+        elseif b.kind=="Outer" then
+            b.taken=b.taken or {}
+            b.taken[it.order]=true
+        end
         b.revision=(b.revision or 0)+1
         p.searchRevision=b.revision
         if b.kind=="Outer" and not b.red and #b.items==0 then b.resetAt=t+M.outerRespawn end
@@ -709,6 +713,13 @@ end
 
 function M.view(p,world,t,serverTime)
     local slot,on,reset,coreNext=M.clock(t)
+    local b=M.current(p,t)
+    -- A new shared array must never be advertised under the old selection
+    -- sequence, regardless of which path requested this snapshot.
+    if b and p.searchRevision~=(b.revision or 0) then
+        p.searchRevision=b.revision or 0
+        p.seq+=1
+    end
     if p.previousLayout and p.previousLayout.seq~=p.seq then p.previousLayout=nil end
     local shield=if p.shield and p.shield>0 and (p.shieldUntil or 0)>(serverTime or t) then p.shield else 0
     local s={discovered=p.discovered,autoPack=p.autoPack,canUndo=p.previousLayout~=nil,cash=p.cash,packLv=p.packLv,baseLv=p.baseLv,weapon=p.weapon,owned=p.owned,durability=p.durability,shield=shield,streak=p.streak or 0,contract=p.contract,bag=p.bag,safe=p.safe,vault=p.vault,seq=p.seq,core=p.core,cells=p.cells,delivered=p.delivered,
@@ -729,9 +740,7 @@ function M.view(p,world,t,serverTime)
         s.heldBag=table.find(p.bag,p.held)
         s.heldSafe=table.find(p.safe,p.held)
     end
-    local b=M.current(p,t)
     if b then
-        p.searchRevision=b.revision or 0
         local k,glass,lead,remaining=M.progress(p,t)
         s.shapes={}
         s.key=b.key

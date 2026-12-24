@@ -1,8 +1,7 @@
--- Boot the packaged server with a simulated solo Studio player and clock.
+-- Boot the gameplay server with a simulated solo Studio player and clock.
 local rb=require("@lune/roblox")
 local luau=require("@lune/luau")
-local fs=require("@lune/fs")
-local place=rb.deserializePlace(fs.readFile("LastCore.rbxlx"))
+local place=require("./gameplayPlace")
 local function signal()
     return {Connect=function(self,cb)self.dispatch=cb end}
 end
@@ -37,7 +36,7 @@ local torso=root()
 function players:GetPlayers()return {player} end
 local base=mock({Name="Base_A",IsA=function()return true end})
 base.Shelter=mock({Trim=place.Workspace.LastCore["02_Outposts"].Base_A.Shelter.Trim,Store=mock({Position=rb.Vector3.zero,Locker={Triggered=signal()},IsDescendantOf=function()return true end})})
-base.Landing=mock({Spawn_A={}})
+base.Landing=mock({Spawn_A={Position=rb.Vector3.zero,CFrame=rb.CFrame.identity}})
 -- Use the packaged booth geometry and native-like prompt events.
 local function market(unit)
     local model=place.Workspace.LastCore.TradeStations["Market_"..unit]
@@ -83,7 +82,13 @@ env.require=function(name)
     return mods[name]
 end
 luau.load(place.ServerScriptService.LootServer.Source,{environment=env})()
-player.Character={FindFirstChild=function()return torso end, FindFirstChildOfClass=function()return {Health=100} end}
+local humanoid={Health=100,Died=signal()}
+player.Character=mock({Humanoid=humanoid,HumanoidRootPart=torso,
+    FindFirstChild=function(self,k) return self[k] end,
+    FindFirstChildOfClass=function(self,k) return self[k] end,
+    PivotTo=function(_,cf) torso.Position=cf.Position end})
+torso.Parent=player.Character
+player.CharacterAdded.dispatch(player.Character)
 assert(request.test and not request.disaster)
 local existingTasks=#queue
 clock=1

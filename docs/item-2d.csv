@@ -1,0 +1,77 @@
+group,gear_key,lc_code,name,icon,same_icon_count,source_png,roblox_image_asset_id,runtime_2d,source_status,png_sha256
+Index,Gear.byIcon[48],LC48,Bình oxy y tế,48,1,assets/items/LC48-binh-oxy-y-te-Alpha.png,,ItemArt.LC48,MATCH,1037e1b60c5158eaffea1b6e30be8442223aca39a73bbef93a22f8f92ea4db12
+Index,Gear.byIcon[49],LC49,Băng cuộn,49,1,assets/items/LC49-bang-cuon-Alpha.png,,ItemArt.LC49,MATCH,4f7892be05236a0ebc3a96c6acf19e729f0c9ac03584cfdca477fafdb0f3ee0a
+Index,Gear.byIcon[50],LC50,Nhiệt kế điện tử,50,1,assets/items/LC50-nhiet-ke-dien-tu-Alpha.png,,ItemArt.LC50,MATCH,d6cd5e60e590d3a0c477cadfd398d263aca248c3c3e313e48cde9229431b6195
+Index,Gear.byIcon[51],LC51,Máy khử rung,51,1,assets/items/LC51-may-khu-rung-Alpha.png,,ItemArt.LC51,MATCH,e9a213a0e961c2466c9ea568403b993e86b5ad7736c6ab7b55452d237082ab9d
+Index,Gear.byIcon[52],LC52,Lọ sát khuẩn,52,1,assets/items/LC52-lo-sat-khuan-Alpha.png,,ItemArt.LC52,MATCH,936c5beeaf07e38014344a18857d55eecbe4a780d7d4ccfc7d421aacdcc7147d
+Index,Gear.byIcon[53],LC53,Hộp bảo quản mẫu,53,1,assets/items/LC53-hop-bao-quan-mau-Alpha.png,,ItemArt.LC53,MATCH,e8fcb596043fc1506bb293c1220b4016632669432c71ffaf3202f283da6d840c
+Index,Gear.byIcon[54],LC54,Kính hiển vi,54,1,assets/items/LC54-kinh-hien-vi-Alpha.png,,ItemArt.LC54,MATCH,907ada4a4b37c9db537ac74a1f2214e9579ebe75957bf8003843ea151fbaa00c
+Index,Gear.byIcon[55],LC55,Phễu châm dầu,55,1,assets/items/LC55-pheu-cham-dau-Alpha.png,,ItemArt.LC55,MATCH,ea129453740afd27b4fab7085b87b476ceac24936fa86caa8f14c528514a6d03
+Index,Gear.byIcon[56],LC56,Bơm tay,56,1,assets/items/LC56-bom-tay-Alpha.png,,ItemArt.LC56,MATCH,c96e3019f6d577e740e6e561a0deb712955e8316bba2e53b78481740456174e7
+Index,Gear.byIcon[57],LC57,Đầu bơm xăng,57,1,assets/items/LC57-dau-bom-xang-Alpha.png,,ItemArt.LC57,MATCH,17faf25e5849bfeec9b88c60c18588c26cdca5502ea1130f6c9524c01aa46ab5
+Index,Gear.byIcon[58],LC58,Bugi,58,1,assets/items/LC58-bugi-Alpha.png,,ItemArt.LC58,MATCH,a3abb5a52fe2e8bdd46b538f0deac991a62a5f7f781f1e1f8c0318b03d8bbd6d
+Index,Gear.byIcon[59],LC59,Kích nâng xe,59,1,assets/items/LC59-kich-nang-xe-Alpha.png,,ItemArt.LC59,MATCH,edf6091dadfde901295c5eb1a81e9c034f59ccc99d36e7659dc7ca1c62f07d46
+Index,Gear.byIcon[60],LC60,Máy nén khí,60,1,assets/items/LC60-may-nen-khi-Alpha.png,,ItemArt.LC60,MATCH,1fb972d95a3aafc391c95f26ffd983da926080713aa80fa1d507666bd29fb87c
+Index,Gear.byIcon[61],LC61,Đầu nối đồng trục,61,1,assets/items/LC61-dau-noi-dong-truc-Alpha.png,,ItemArt.LC61,MATCH,0a7d6aa144e7f0de3134bdf99f4990e97f212f5d783344b865b928c78737137d
+Index,Gear.byIcon[62],LC62,Tai nghe trực đài,62,1,assets/items/LC62-tai-nghe-truc-dai-Alpha.png,,ItemArt.LC62,MATCH,919b81f321b6fd8177671dbc4e62b6ca266393cdae6859e0a2f22c0ec7c2ae4e
+Index,Gear.byIcon[63],LC63,Máy mã hoá,63,1,assets/items/LC63-may-ma-hoa-Alpha.png,,ItemArt.LC63,MATCH,dd9e932bd3e336f5a0132b94fb3e7e1b93bb35664e2496a6a7194cbbfeb41b92
+Index,Gear.byIcon[64],LC64,Cuộn cáp quang,64,1,assets/items/LC64-cuon-cap-quang-Alpha.png,,ItemArt.LC64,MATCH,2fcb374e3c9d7d82dea09d1753a97c0d463ea1bc69128a477e2f0fa1a356f210
+Index,Gear.byIcon[65],LC65,Ăng-ten định hướng,65,1,assets/items/LC65-ang-ten-dinh-huong-Alpha.png,,ItemArt.LC65,MATCH,2fb11355d9f0b82fb63bf0c9fa1197fa1af28f278f2c421237f3c18682799012
+Index,Gear.byIcon[66],LC66,Bộ phát vệ tinh,66,1,assets/items/LC66-bo-phat-ve-tinh-Alpha.png,,ItemArt.LC66,MATCH,82bc5b7bee1e8133ab787d828842af7b500845ffed84f60e3ae88473cb6ce632
+Index,Gear.byIcon[67],LC67,Chổi than,67,1,assets/items/LC67-choi-than-Alpha.png,,ItemArt.LC67,MATCH,4529a094ec55cbbe0852816857499c4ff8fd289cb08c1c30a7508454dfc2cc82
+Index,Gear.byIcon[68],LC68,Cầu dao,68,1,assets/items/LC68-cau-dao-Alpha.png,,ItemArt.LC68,MATCH,6072947bfba60e11258761162ec34e114ece97af34e0d1d0d4e9dd1ce7d374d4
+Index,Gear.byIcon[69],LC69,Máy biến áp,69,1,assets/items/LC69-may-bien-ap-Alpha.png,,ItemArt.LC69,MATCH,33b3152fd400d62cb4b21c75c0408ebb66d63363310f370bf26f4c4afbedca47
+Index,Gear.byIcon[70],LC70,Đai truyền,70,1,assets/items/LC70-dai-truyen-Alpha.png,,ItemArt.LC70,MATCH,8161b452565e71eb8f75f958005ff306207541cf9bce45c3ccd2f8f671e9f1b2
+Index,Gear.byIcon[71],LC71,Rô-to điện,71,1,assets/items/LC71-ro-to-dien-Alpha.png,,ItemArt.LC71,MATCH,254f61d8b8bf64dfc7190f03a5dbbe13507f1e5023e4f9ce1a7926232159727a
+Index,Gear.byIcon[72],LC72,Máy phát xách tay,72,1,assets/items/LC72-may-phat-xach-tay-Alpha.png,,ItemArt.LC72,MATCH,cf523b74e46210c55b0970946225af57932d588f440a5d9e94a7258a3037a68a
+Index,Gear.byIcon[73],LC73,Khóa pha,73,1,assets/items/LC73-khoa-pha-Alpha.png,,ItemArt.LC73,MATCH,a3729e5e7d07575949233b6a864a0718e81ee9fefad71555956fc45e3954a301
+Index,Gear.byIcon[74],LC74,Lăng kính hư không,74,1,assets/items/LC74-lang-kinh-hu-khong-Alpha.png,,ItemArt.LC74,MATCH,179a59a414ce1d2c5b5a45f2a076d726658bdd4eae17adaf35769ddfb2dc5cbc
+Index,Gear.byIcon[75],LC75,Cuộn từ trường,75,1,assets/items/LC75-cuon-tu-truong-Alpha.png,,ItemArt.LC75,MATCH,665e0e839e93d1a1dd8070667ea60337cab00abb48186c9c3853ae521927c2ef
+Index,Gear.byIcon[76],LC76,La bàn thời gian,76,1,assets/items/LC76-la-ban-thoi-gian-Alpha.png,,ItemArt.LC76,MATCH,c43cdc15e41d84e208dd8debe1e832f62dca06d1270de05aefe59db6e05b7680
+Index,Gear.byIcon[77],LC77,Trụ nhật hoa,77,1,assets/items/LC77-tru-nhat-hoa-Alpha.png,,ItemArt.LC77,MATCH,35829fb563df5e5397f3dec81b021ee6035cdde58d5f420c0adf4461ea1688dd
+Index,Gear.byIcon[78],LC78,Lò phản ứng sao,78,1,assets/items/LC78-lo-phan-ung-sao-Alpha.png,,ItemArt.LC78,MATCH,bf1a6205ca1a1d2368310f1b80d9671847a3543bb3adc6074bc072cdc54dbd5c
+Index,Gear.byIcon[79],LC79,Lõi Xích Nhật,79,1,assets/items/LC79-loi-xich-nhat-Alpha.png,,ItemArt.LC79,MATCH,11796bcf63f9e05e877a6a3679c171626277203efab901bc9cf2de4a55106b79
+items,Gear.items[1][1],,Dây đồng,1,2,assets/items/extra/01-day-dong-Alpha.png,,Gear.pix[1],PNG_READY,d96ae4560a4d6ce607b93e4c720861186a7260503c15544a58042d31d88269dc
+items,Gear.items[1][2],,Ốc titan,2,1,assets/items/extra/02-oc-titan-Alpha.png,,Gear.pix[2],PNG_READY,e330beef8e4104964953f54362aa3944cf340937929e8293df88e7fde7679213
+items,Gear.items[1][3],,Tấm hợp kim,3,3,assets/items/extra/03-tam-hop-kim-Alpha.png,,Gear.pix[3],PNG_READY,fa85b57140340bed04874a5518e225eb0ec0929023b5b71bca50dae7cc1fd7b1
+items,Gear.items[1][4],,Vải cách nhiệt,4,1,assets/items/extra/04-vai-cach-nhiet-Alpha.png,,Gear.pix[4],PNG_READY,5ce2d7c6f0e0a712a2bee72ee40d5dee5516e9ddbd2c757267247e978b85fe7b
+items,Gear.items[2][1],,Mạch nguồn,5,2,assets/items/extra/05-mach-nguon-Alpha.png,,Gear.pix[5],PNG_READY,5844a51343a8dd98345323352227a08d24b02988e25af7b4ee91aa32263211ed
+items,Gear.items[2][2],,Cảm biến,6,3,assets/items/extra/06-cam-bien-Alpha.png,,Gear.pix[6],PNG_READY,e10c7a63fe973cb9ee6c120a69cbee497735c69440dc69058db9bae47675eb29
+items,Gear.items[2][3],,Bộ lọc khí,7,4,assets/items/extra/07-bo-loc-khi-Alpha.png,,Gear.pix[7],PNG_READY,f46829ac720e3b537ef157d3ff70cdd45e97143ec517f4eac583148379e46988
+items,Gear.items[2][4],,Mô-tơ nhỏ,7,4,assets/items/extra/08-mo-to-nho-Alpha.png,,Gear.pix[7],PNG_READY,6b13950072cd6a68a3d5c138683cb9e1f34f371da7c0349efb0f9f9ebdac7da6
+items,Gear.items[2][5],,Ống tăng lực,26,1,assets/items/extra/09-ong-tang-luc-Alpha.png,,Gear.pix[26],PNG_READY,be30e34f30bd12afd350b5e8a0f20a685bcf8a78c1f1bf424120eb4c28c7dfdd
+items,Gear.items[3][1],,Pin plasma,8,4,assets/items/extra/10-pin-plasma-Alpha.png,,Gear.pix[8],PNG_READY,2135ebdf78612f565bcfc322ac9ba0aa9d6269ff949a00aa4a74372ab21185dc
+items,Gear.items[3][2],,Máy quét,9,2,assets/items/extra/11-may-quet-Alpha.png,,Gear.pix[9],PNG_READY,7153664b1ab32cfef0628e3641313087db5eef95095454d6322c2e31d49fde0f
+items,Gear.items[3][3],,Kính quang học,6,3,assets/items/extra/12-kinh-quang-hoc-Alpha.png,,Gear.pix[6],PNG_READY,51bebb954f38f25ae94eeb301be5d747c449c52ca42f4c34ad7425ebb7c0d30f
+items,Gear.items[3][4],,Chip giải mã,5,2,assets/items/extra/13-chip-giai-ma-Alpha.png,,Gear.pix[5],PNG_READY,4e8d904b8d14396b88bc38709efc8a2cf164f2c40fc7b255253a77a9e7bb63db
+items,Gear.items[3][5],,Lõi giáp tạm,27,1,assets/items/extra/14-loi-giap-tam-Alpha.png,,Gear.pix[27],PNG_READY,05978b3c287dae29b7a42d27e94a80065f8abb51ebf313fc35d6fbc5364ab686
+items,Gear.items[4][1],,Bộ ổn áp,7,4,assets/items/extra/15-bo-on-ap-Alpha.png,,Gear.pix[7],PNG_READY,d554cfc4e6be27fb73ab2fb9ac5f5e75e744c283ba77638630928ea2459c69fb
+items,Gear.items[4][2],,Mắt bão,10,5,assets/items/extra/16-mat-bao-Alpha.png,,Gear.pix[10],PNG_READY,a258fc7b9705c842e0900990a3266b45a79c54dcc34b8627e7f9e8f51acc43c6
+items,Gear.items[4][3],,Pin phản vật chất,8,4,assets/items/extra/17-pin-phan-vat-chat-Alpha.png,,Gear.pix[8],PNG_READY,43e70d48d3d25e72a0424ceacd5c5d5cb53f4bbf714c567e30cfcbd08ea2bbe4
+items,Gear.items[4][4],,Bản đồ vệ tinh,3,3,assets/items/extra/18-ban-do-ve-tinh-Alpha.png,,Gear.pix[3],PNG_READY,d8ac712045d323f6bf2499874ab2993acf7f5f97cae30af72e66b62d847e420e
+items,Gear.items[5][1],,Tinh thể nhật thực,10,5,assets/items/extra/19-tinh-the-nhat-thuc-Alpha.png,,Gear.pix[10],PNG_READY,9810bfa9f8abb40f71f90331e1740ed204f98f04c8fc7f9fc004abc73ddbf191
+items,Gear.items[5][2],,Hạt sao băng,10,5,assets/items/extra/20-hat-sao-bang-Alpha.png,,Gear.pix[10],PNG_READY,85dc1dcd08a5c75f9dfb8902ad53628120037a12ca1d37b490d36ac1fcd4e00b
+items,Gear.items[5][3],,Di vật Mặt Trời,10,5,assets/items/extra/21-di-vat-mat-troi-Alpha.png,,Gear.pix[10],PNG_READY,ee6105f0b1914b8e8ad1afbaf634119bc7ca0ffa627174b6f21e32d7edcbd16f
+items,Gear.items[5][4],,Trái tim cực quang,10,5,assets/items/extra/22-trai-tim-cuc-quang-Alpha.png,,Gear.pix[10],PNG_READY,9cb4c6a05aec3ca1629dbbf3008a2e867f2e2867a01036bf771b5815674fb316
+spec,Gear.spec[1],,Túi cứu thương,11,1,assets/items/extra/23-tui-cuu-thuong-Alpha.png,,Gear.pix[11],PNG_READY,e26031eac66823c4da023eb1646d0aa2ab693291031d43ba00eb9c4be244ff22
+spec,Gear.spec[2],,Bộ tời cáp,1,2,assets/items/extra/24-bo-toi-cap-Alpha.png,,Gear.pix[1],PNG_READY,72ed56105cdac7382de8b8949726ac1a3e901fb659dde5f06547b3f940f1aa95
+spec,Gear.spec[3],,Hộp hạt giống,12,1,assets/items/extra/25-hop-hat-giong-Alpha.png,,Gear.pix[12],PNG_READY,c5e2fcf26d063d0001acf0bb1b2679d1e7165b2b5e9ab941abcf5e6752d802dc
+spec,Gear.spec[4],,Ắc quy công nghiệp,8,4,assets/items/extra/26-ac-quy-cong-nghiep-Alpha.png,,Gear.pix[8],PNG_READY,f0f688be492ad4963dc9bbbdbdbec200ee47340de6d15fbc6e0396f5b31a9814
+spec,Gear.spec[5],,Can nhiên liệu,13,1,assets/items/extra/27-can-nhien-lieu-Alpha.png,,Gear.pix[13],PNG_READY,24a01ab596c5d06bd59440cb648b628edf9eaf73e3ec426027942afae387164d
+spec,Gear.spec[6],,Vali chống sốc,3,3,assets/items/extra/28-vali-chong-soc-Alpha.png,,Gear.pix[3],PNG_READY,d38f2b2949a5f494106db7db32c9431f22c0139c9062b81b64b6dc1208297729
+spec,Gear.spec[7],,Máy bộ đàm,9,2,assets/items/extra/29-may-bo-dam-Alpha.png,,Gear.pix[9],PNG_READY,aad07ba2a5e4f35a86213af89038b6b2301424ae605fea428b689ffb083eb7fb
+spec,Gear.spec[8],,Quạt tản nhiệt,7,4,assets/items/extra/30-quat-tan-nhiet-Alpha.png,,Gear.pix[7],PNG_READY,6989d63cb00a47e50a551d686777c9bfed9aa8da34d3067fba51794c76b1e2fc
+spec,Gear.spec[9],,Thấu kính sao,18,1,assets/items/extra/31-thau-kinh-sao-Alpha.png,,Gear.pix[18],PNG_READY,cb26b02aa60900263cd811fe553573d75bce5d59d59113e1825fb4e10dca9f64
+spec,Gear.spec[10],,Thạch anh lam,19,1,assets/items/extra/32-thach-anh-lam-Alpha.png,,Gear.pix[19],PNG_READY,3a1e48a597801ceb66329b82da567a3fb8961a2c1381ee681c6b95687fba3847
+spec,Gear.spec[11],,Cụm đẩy ion,20,1,assets/items/extra/33-cum-day-ion-Alpha.png,,Gear.pix[20],PNG_READY,60937f94118ebc0f5b877782573baf3441966643b8196e891d3eb18525b2095f
+spec,Gear.spec[12],,Mẫu san hô,21,1,assets/items/extra/34-mau-san-ho-Alpha.png,,Gear.pix[21],PNG_READY,140c86e1e082ff254bb0eaad887353b123192cea732afb7acee102e18146e402
+spec,Gear.spec[13],,Đèn dẫn đường,22,1,assets/items/extra/35-den-dan-duong-Alpha.png,,Gear.pix[22],PNG_READY,cd28331da1b55796783deec529a15d1dadb27551a37bc27b0f98ee6483a0757b
+spec,Gear.spec[14],,Bình siêu lạnh,23,1,assets/items/extra/36-binh-sieu-lanh-Alpha.png,,Gear.pix[23],PNG_READY,f5da14233f1fe423995dee0e416d992f15749a917c7d80f50017e504bb464b23
+spec,Gear.spec[15],,Cánh quạt gió,24,1,assets/items/extra/37-canh-quat-gio-Alpha.png,,Gear.pix[24],PNG_READY,907cb2a8f081497fc4a2974b3c2f97810aa7ee7eeda8aafba00168ab4b8d7234
+spec,Gear.spec[16],,Đá dung nham,25,1,assets/items/extra/38-da-dung-nham-Alpha.png,,Gear.pix[25],PNG_READY,c14ee1fdb475d28697585d540d5636ab3203bf08838b88b3256dfe22e515b9a0
+spec,Gear.spec[17],,Bộ điều áp,6,3,assets/items/extra/39-bo-dieu-ap-Alpha.png,,Gear.pix[6],PNG_READY,4174d3fd19d4747f6b71fcc88969ca373c90b847beead9d43dc33fb27590776f
+spec,Gear.spec[18],,Ổn định lõi,8,4,assets/items/extra/40-on-dinh-loi-Alpha.png,,Gear.pix[8],PNG_READY,7856331fc4eec231a6918aa5b96b5a25e5a6f59436877a494e16ad7e2fa20abe
+weapons,Gear.weapons[1],,Kiếm sao,14,1,assets/items/extra/41-kiem-sao-Alpha.png,,Gear.pix[14],PNG_READY,0334309b378040aa1b929ed0efae139b15f32a77d6b1218e08a7df01a0737f6b
+weapons,Gear.weapons[2],,Trượng băng,15,1,assets/items/extra/42-truong-bang-Alpha.png,,Gear.pix[15],PNG_READY,126daf35f23272a1ffc9491a541c01068a7272930f3f735bbf4bcce66c0204cb
+weapons,Gear.weapons[3],,Cung nhật thực,16,1,assets/items/extra/43-cung-nhat-thuc-Alpha.png,,Gear.pix[16],PNG_READY,58140c0f232e32b1fcf7e2efb782b4fc259e5561037bd64baab733e7b6a9ac8e
+weapons,Gear.weapons[4],,Dao găm,17,1,assets/items/extra/44-dao-gam-Alpha.png,,Gear.pix[17],PNG_READY,2d9630d7dae65527df42b3e1d332455f4dc240e2087b27d560a5f8e048bcfaaf

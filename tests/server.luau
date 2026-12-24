@@ -1,9 +1,8 @@
--- Run the packaged LootServer with controllable signals and clocks. Keep the
+-- Run LootServer with controllable signals and clocks. Keep the
 -- map's actual lids, counters and spawns. Network and DataStore copy values.
 local rb=require("@lune/roblox")
 local luau=require("@lune/luau")
-local fs=require("@lune/fs")
-local place=rb.deserializePlace(fs.readFile("LastCore.rbxlx"))
+local place=require("./gameplayPlace")
 
 local function signal()
     return {Connect=function(self,cb) self.dispatch=cb end}

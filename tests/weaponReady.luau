@@ -1,9 +1,8 @@
--- Exercise the packaged Movement PreSimulation path with Roblox CFrame values.
+-- Exercise the current Movement PreSimulation path with Roblox CFrame values.
 -- Joints/signals are doubles; this is not a rendered Roblox animation test.
 local rb=require("@lune/roblox")
 local luau=require("@lune/luau")
-local fs=require("@lune/fs")
-local place=rb.deserializePlace(fs.readFile("LastCore.rbxlx"))
+local place=require("./gameplayPlace")
 local movement=place.StarterPlayer.StarterPlayerScripts.Movement.Source
 local function signal() return {Connect=function(self,fn) self.fire=fn end} end
 local function node(t)
@@ -13,7 +12,7 @@ local function node(t)
 end
 for _,layout in {"R15 motor","R15 constraint","R6 motor"} do
     local sim=signal()
-    local hum=node({})
+    local hum=node({Health=100})
     local char=node({Humanoid=hum,HumanoidRootPart=node({AssemblyLinearVelocity=rb.Vector3.zero})})
     local constraint=layout=="R15 constraint"
     local function joint()
@@ -52,6 +51,9 @@ for _,layout in {"R15 motor","R15 constraint","R6 motor"} do
     local grip={Part0=hand,C0=C.new(.09,-.2,-.1)}
     local socket=grip.C0.Position
     local aims={C.Angles(-.66,0,.44),C.Angles(-.19,0,-.20),C.Angles(-.10,0,-.14),C.Angles(-1.07,0,-.12)}
+    if char.LowerTorso then
+        aims[1],aims[2],aims[4]=C.Angles(-.78,0,.24),C.Angles(-.32,0,-.27),C.Angles(-.98,0,.18)
+    end
     for weapon=1,4 do
         char.HeldRelic=node({Swing=grip,GetAttribute=function(_,key)
             if key=="EquippedWeapon" then return weapon end
@@ -66,6 +68,10 @@ for _,layout in {"R15 motor","R15 constraint","R6 motor"} do
         assert((actual.UpVector-target.UpVector).Magnitude<1e-5 and (grip.C0.Position-socket).Magnitude<1e-6,
             "blade axis follows torso through wrist rotation, with fixed palm socket")
         local v=axis()
+        if char.LowerTorso then
+            local pitch=({62,42,60,52})[weapon]
+            assert(math.abs(v.Y-math.sin(math.rad(pitch)))<.001,"R15 guard pitch")
+        end
         for _,old in poses do assert((old-v).Magnitude>.03,layout) end
         table.insert(poses,v)
         frames()
