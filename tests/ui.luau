@@ -9,6 +9,7 @@ local packaged=args[1]=="--packaged"
 local noAtlas=table.find(args,"--no-atlas")~=nil
 local dump=args[1+(packaged and 1 or 0)+(noAtlas and 1 or 0)]
 local place=r.deserializePlace(fs.readFile("LastCore.rbxlx"))
+local extra=place.ReplicatedStorage:FindFirstChild("ExtraItemArt")
 local client=place.StarterPlayer.StarterPlayerScripts
 -- Compare the exact UI modules under review. Never write back to the place.
 local replaced=0
@@ -145,7 +146,7 @@ end
 local services={
     StarterGui=starter,Players={LocalPlayer=wrap({PlayerGui=playerGui})},
     UserInputService=input,ProximityPromptService={},GuiService={GetGuiInset=function()return r.Vector2.new(0,top),r.Vector2.zero end},
-    ReplicatedStorage=wrap({PackArt=place.ReplicatedStorage.PackArt,LastCoreEvents=net,Gear=place.ReplicatedStorage.Gear,SlotGrid=place.ReplicatedStorage.SlotGrid}),
+    ReplicatedStorage=wrap({ExtraItemArt=extra,PackArt=place.ReplicatedStorage.PackArt,LastCoreEvents=net,Gear=place.ReplicatedStorage.Gear,SlotGrid=place.ReplicatedStorage.SlotGrid}),
     RunService={RenderStepped=signal()},SoundService=new("SoundService"),
     TweenService={Create=function() return {Play=function()end} end},
 }
@@ -171,6 +172,13 @@ services.EncodingService={Base64Decode=require("./base64"),DecompressBuffer=func
     return buffer.fromstring(pixels(packed))
 end}
 services.AssetService={CreateEditableImage=function(_,options)
+    if options.Size==r.Vector2.new(80,80) then
+        if noAtlas then return nil end
+        return {WritePixelsBuffer=function(self,_,_,data)
+            assert(buffer.len(data)==25600)
+            self.hash=serde.hash("sha256",buffer.tostring(data))
+        end}
+    end
     attempts+=1
     if noAtlas then return nil end
     return {WritePixelsBuffer=function(_,_,size,data)
@@ -629,6 +637,9 @@ do
     click("IndexButton")
     click("IslandGuide")
     for i=1,8 do assert(find(screen,"Isle"..i)) end
+    if extra and not noAtlas then
+        assert(find(find(screen,"Isle1"),"Art_Gear.spec["..isle.area.."]"))
+    end
     click("Isle1")
     click("CloseIndex")
     notify(first)
@@ -1382,6 +1393,9 @@ for _,size in ipairs(sizes) do
             frame("arms"..size[1])
             for id=1,4 do
                 assert(find(screen,"WeaponIcon"..id).ClassName=="Frame")
+                if extra and not noAtlas then
+                    assert(find(find(screen,"WeaponIcon"..id),"Art_Gear.weapons["..id.."]"))
+                end
                 local entry=assert(find(screen,"Upgrade"..id))
                 local amount=assert(find(entry,"OfferPrice"))
                 assert(find(entry,"PriceWell") and find(entry,"OfferDetail").TextSize>=16)
@@ -1661,6 +1675,7 @@ core.vault,core.bag=core.bag,{}
 notify(core)
 assert(line("BagSpace")=="0 / 30 ô" and find(find(screen,"Grid_vault"),"Locked"))
 assert(not line("PackHint"):find("Gửi + pin",1,true))
+if extra and not noAtlas then assert(find(find(screen,"Grid_vault"),"Art_Gear.spec[1]")) end
 core.event="death"
 notify(core)
 assert(listEnabled)
@@ -1912,26 +1927,43 @@ do
     s.bag={{name="Dây đồng",x=1,y=1,w=1,h=1,icon=1,value=200,grade=1},
         {name="Bộ tời cáp",x=2,y=1,w=2,h=2,icon=1,value=1640,grade=2}}
     notify(s)
-    local shapes={}
-    for _,tile in ipairs(find(screen,"Grid_bag").children) do
-        if not find(tile,"Price") then continue end
-        local pixels=assert(find(tile,"ItemArt2D")).children
-        local shades={}
-        for _,pixel in ipairs(pixels) do shades[pixel.BackgroundColor3:ToHex()]=true end
-        local n=0
-        for _ in pairs(shades) do n+=1 end
-        assert(n>=4,"flat legacy material")
-        -- Compare run geometry, normalized to one pixel of each sprite.
-        local runs={}
-        local unit=pixels[1].Size.Y.Offset-.25
-        for _,pixel in ipairs(pixels) do
-            local d=pixel.Position-pixels[1].Position
-            table.insert(runs,string.format("%.0f,%.0f,%.0f",d.X.Offset/unit,d.Y.Offset/unit,
-                (pixel.Size.X.Offset-.25)/unit))
+    if extra and not noAtlas then
+        local grid=find(screen,"Grid_bag")
+        assert(find(grid,"Art_Gear.items[1][1]") and find(grid,"Art_Gear.spec[2]"))
+        local pair=sample()
+        pair.seq=s.seq+1
+        pair.bag={{name="Bộ lọc khí",icon=7,value=1640,grade=2,w=2,h=2,x=1,y=1}}
+        pair.loot={{name="Mô-tơ nhỏ",icon=7,value=1080,grade=2,w=2,h=1,x=1,y=1,order=1}}
+        pair.found=1
+        notify(pair)
+        local filter=assert(find(find(screen,"Grid_bag"),"Art_Gear.items[2][3]"))
+        local motor=assert(find(find(screen,"Grid_loot"),"Art_Gear.items[2][4]"))
+        assert(filter.ImageContent.hash~=motor.ImageContent.hash)
+        local cover=assert(find(screen,"SearchCover"))
+        assert(not find(cover,"ItemArt2D") and not find(cover,"Price"))
+        print("PASS: distinct icon 7 in chest/bag, vault, island guide and shop PNGs")
+    else
+        local shapes={}
+        for _,tile in ipairs(find(screen,"Grid_bag").children) do
+            if not find(tile,"Price") then continue end
+            local pixels=assert(find(tile,"ItemArt2D")).children
+            local shades={}
+            for _,pixel in ipairs(pixels) do shades[pixel.BackgroundColor3:ToHex()]=true end
+            local n=0
+            for _ in pairs(shades) do n+=1 end
+            assert(n>=4,"flat legacy material")
+            -- Compare run geometry, normalized to one pixel of each sprite.
+            local runs={}
+            local unit=pixels[1].Size.Y.Offset-.25
+            for _,pixel in ipairs(pixels) do
+                local d=pixel.Position-pixels[1].Position
+                table.insert(runs,string.format("%.0f,%.0f,%.0f",d.X.Offset/unit,d.Y.Offset/unit,
+                    (pixel.Size.X.Offset-.25)/unit))
+            end
+            table.insert(shapes,table.concat(runs,"/"))
         end
-        table.insert(shapes,table.concat(runs,"/"))
+        assert(#shapes==2 and shapes[1]~=shapes[2],"shared salvage silhouette")
     end
-    assert(#shapes==2 and shapes[1]~=shapes[2],"shared salvage silhouette")
     print("PASS: price column, Vietnamese settings, display threshold and shaded salvage")
 end
 -- Teardown disconnects live device listeners. It must be the last UI case.

@@ -71,6 +71,8 @@ function TradeUI.new(parent,ui)
     local function weaponIcon(p,id,x,y,side)
         local tile=ui.el(p,x,y,side,side,nil)
         tile.Name="WeaponIcon"..id
+        local row=cfg.weapons[id]
+        if row and ui.drawItem(tile,row[3],row[1],side,side,false,false,true) then return end
         local function stroke(ax,ay,bx,by,width,color)
             local dx,dy=bx-ax,by-ay
             local length=math.sqrt(dx*dx+dy*dy)
