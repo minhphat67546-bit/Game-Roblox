@@ -31,8 +31,9 @@ end
 function FlightHUD.nearest(s,visited,chests,position)
     local best,dist
     local kind=if s.cells<2 then "Outer" elseif s.active then "Core" else "Inner"
+    local closed=s.closedWorkshops
     for _,v in ipairs(chests) do
-        if v.kind==kind and v.lid.Parent and not s.claimed[v.key] and not visited[v.key] then
+        if v.kind==kind and v.lid.Parent and not s.claimed[v.key] and not (closed and closed[v.key]) and not visited[v.key] then
             local d=(v.lid.Position-position).Magnitude
             if not dist or d<dist then best,dist=v,d end
         end
@@ -239,10 +240,12 @@ local function minimap(self,root,box,label,btn)
             local color=if v.kind=="Core" then T.red elseif v.kind=="Inner" then hex("CB9BFF") else cyan
             if type(tier)=="number" and cfg.colors[tier] then color=hex(cfg.colors[tier]) end
             local status="ready"
-            if s.claimed[id] then status,color="empty",T.slot
+            if s.closedWorkshops and s.closedWorkshops[id] then status,color="closed",hex("45536B")
+            elseif s.claimed[id] then status,color="empty",T.slot
             elseif v.kind~="Outer" and (s.cells<2 or (v.kind=="Core" and not s.active)) then status,color="locked",hex("8B809F")
             elseif self.visited[id] then status,color="visited",hex("E99550") end
-            local dot=mark("Map_"..id,pos,color,if status=="ready" then 6 else 4,0,status)
+            local dotSize=if status=="closed" then 3 elseif status=="ready" then 6 else 4
+            local dot=mark("Map_"..id,pos,color,dotSize,0,status)
             dot:SetAttribute("Tier",tier)
             if key==id and not (target and target.done) then
                 goal=pos
@@ -250,6 +253,21 @@ local function minimap(self,root,box,label,btn)
             elseif key=="RedDrop" and s.redArea and v.kind=="Outer" and cfg.areas[math.ceil(tonumber(id:sub(-2))/2)]==s.redArea then
                 goal=if goal then (goal+pos)/2 else pos
                 title="Khu đỏ"
+            end
+        end
+        if s.incomingDrops and #s.incomingDrops>0 then
+            local nearestDrop,nearestDist
+            for _,d in ipairs(s.incomingDrops) do
+                local pos=Vector3.new(d.x,3,d.z)
+                local ev=d.kind and cfg.field and cfg.field.events and cfg.field.events[d.kind]
+                local tone=if ev then hex(ev.color) else cyan
+                mark("Map_Incoming_"..tostring(d.id),pos,tone,9,45,"incoming")
+                local dist=if origin then (pos-origin).Magnitude else 0
+                if not nearestDist or dist<nearestDist then nearestDrop,nearestDist=d,dist end
+            end
+            if nearestDrop and not target and not s.core then
+                goal=Vector3.new(nearestDrop.x,3,nearestDrop.z)
+                title="Drop "..(nearestDrop.siteId or "Lõi")
             end
         end
         if waypoint and target and not target.done then goal,title=waypoint,"Ghim" end
@@ -668,12 +686,32 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         end
         progress.Text=if s.core then "PIN" else math.min(2,s.cells).."/2"
         self.tutorial=FlightHUD.tutorialActive(self.tutorial,s)
+        if s.activeWorkshopNames and #s.activeWorkshopNames>=2 then
+            advice.Text="4 cụm Bắc/Đông/Nam/Tây • Xưởng mở: "..s.activeWorkshopNames[1]..", "..s.activeWorkshopNames[2]
+        end
         local event=s.disaster and cfg.field.events[s.disaster]
         local untilReset=(s.reset or now)-now
         local untilCore=(s.coreNext or now+1800)-now
+        local incoming
+        for _,d in ipairs(s.incomingDrops or {}) do
+            if d.landAt and d.landAt>now and (not incoming or d.landAt<incoming.landAt) then
+                incoming=d
+            end
+        end
         alert.Visible=false
         alert.TextColor3=cyan
-        if event then
+        if incoming then
+            local ev=incoming.kind and cfg.field.events[incoming.kind]
+            local count=#(s.incomingDrops or {})
+            if ev and count>1 then
+                alert.Text=ev.name.." • "..count.." kiện Lõi rơi sau "..clock(incoming.landAt-now)
+                alert.TextColor3=hex(ev.color)
+            else
+                alert.Text="Kiện rơi • "..(incoming.area or "Vành đai Lõi").." • "..clock(incoming.landAt-now)
+                alert.TextColor3=if ev then hex(ev.color) else cyan
+            end
+            alert.Visible=true
+        elseif event then
             alert.Text=event.name.."  •  Tiếp tế "..clock(untilReset)
             alert.TextColor3=hex(event.color)
             alert.Visible=true

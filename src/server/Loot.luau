@@ -1,5 +1,6 @@
 -- Lõi cuối cùng • toạ độ lưới bắt đầu từ 1, góc trên bên trái.
 local cfg=require(game:GetService("ReplicatedStorage"):WaitForChild("Gear"))
+local Field=cfg.field
 local Packing=require(script.Parent:WaitForChild("Packing"))
 local M={period=300,interval=1800,lifetime=120,outerRespawn=150,chances=cfg.chances}
 local outerGeneration=0
@@ -168,6 +169,8 @@ end
 local function liveBox(b,t)
     if not b or b.retired then return false end
     if b.kind=="Outer" and not b.red then
+        local workshop=Field.workshopForChest(b.key)
+        if workshop and not Field.isWorkshopActive(workshop,M.clock(t)) then return false end
         -- A depleted chest gets the full cooldown, even across a world tick.
         return t<(b.resetAt or ((b.cycle+1)*M.period))
     end
@@ -176,11 +179,16 @@ end
 
 -- Public availability contains no item identities or scan results.
 function M.chestState(world,key,t)
+    local slot=M.clock(t)
+    local workshop=Field.workshopForChest(key)
+    local cluster=Field.clusterForChest(key)
     local b=world[key]
-    local available=liveBox(b,t)
+    local closed=workshop~=nil and not Field.isWorkshopActive(workshop,slot) and not (b and b.red and liveBox(b,t))
+    local available=not closed and liveBox(b,t)
     local depleted=available and #b.items==0 or false
     local resetAt=depleted and (b.resetAt or (b.slot+1)*M.period) or nil
-    return {depleted=depleted,remaining=depleted and 0 or (available and #b.items or nil),
+    return {depleted=depleted,closed=closed,cluster=cluster and cluster.id or nil,workshop=workshop,
+        remaining=closed and 0 or (depleted and 0 or (available and #b.items or nil)),
         resetAt=resetAt,remainingSeconds=resetAt and math.max(0,math.ceil(resetAt-t)) or 0}
 end
 local function create(key,kind,slot,rand)
@@ -232,7 +240,7 @@ function M.progress(p,t)
     local k=0
     for order=1,b.total do
         -- A competing viewer may already have removed this rectangle.
-        if b.isDrop and b.claimed[order] then
+        if (b.isDrop and b.claimed[order]) or (b.taken and b.taken[order]) then
             a.spent=math.max(a.spent,b.ends[order])
         elseif a.spent<b.ends[order] then
             break
@@ -257,6 +265,12 @@ function M.open(p,world,key,kind,t,rand)
         return false,"Hãy giao pin lõi trước."
     end
     local b=world[key]
+    local workshop=kind=="Outer" and Field.workshopForChest(key) or nil
+    if workshop and not Field.isWorkshopActive(workshop,slot) and not (b and b.red and liveBox(b,t)) then
+        local pair=Field.activeWorkshops(slot)
+        local n1,n2=cfg.isles[pair[1]][1],cfg.isles[pair[2]][1]
+        return false,"Xưởng này tạm đóng đợt này. Xưởng mở: "..n1.." & "..n2.."."
+    end
     if not liveBox(b,t) then
         if b then b.retired=true end
         b=create(key,kind,slot,rand)
@@ -353,7 +367,11 @@ local function transfer(p,cmd,home,t)
     end
     table.remove(arr,cmd.i)
     if b then
-        if b.isDrop then b.claimed[it.order]=true end
+        if b.isDrop then b.claimed[it.order]=true
+        elseif b.kind=="Outer" then
+            b.taken=b.taken or {}
+            b.taken[it.order]=true
+        end
         b.revision=(b.revision or 0)+1
         p.searchRevision=b.revision
         if b.kind=="Outer" and not b.red and #b.items==0 then b.resetAt=t+M.outerRespawn end
@@ -589,35 +607,29 @@ function M.jostle(p,now)
     return {items={it},core=false}
 end
 
--- Every twelfth five-minute cycle, three different districts receive supplies.
--- Supply drop items always arrive at 100% pristine condition.
+-- Every twelfth five-minute cycle, four symmetric plazas around the Core ring
+-- receive supplies after a 35s lead warning. All drop items are 100% pristine.
 function M.disaster(slot,rand)
     if slot<=0 or slot%12~=0 then return nil end
     local kind=rand(1,#cfg.field.events)
-    local wave={kind=kind,slot=slot,sites={}}
-    local choices={}
-    for area=1,#cfg.labels/2 do table.insert(choices,area) end
-    for _=1,3 do
-        local district=table.remove(choices,rand(1,#choices))
-        local blue=cfg.items[3]
+    local wave={kind=kind,slot=slot,lead=Field.dropLead,sites={}}
+    local blue=cfg.items[3]
+    for i,site in ipairs(Field.dropRing) do
         local items={item(blue[rand(1,#blue)],3,false)}
         local grade=if rand(1,100)<=20 then 5 else rand(3,4)
         local pool=cfg.items[grade]
         table.insert(items,item(pool[rand(1,#pool)],grade,false))
-        local angle=(2*district-1)*math.pi/8
-        local isle=cfg.isles[district-8]
-        -- Land supplies on the clear crossing, away from either search bay.
-        local x,z=188*math.sin(angle),-188*math.cos(angle)
-        if isle then x,z=433*isle.x,433*isle.z end
-        table.insert(wave.sites,{district=district, x=x, z=z,
-            drop={items=items,core=false,slot=slot,kind=kind,area=cfg.areas[district]}})
+        table.insert(wave.sites,{district=i,siteIndex=i,siteId=site.id,x=site.x,z=site.z,lead=Field.dropLead,
+            drop={items=items,core=false,slot=slot,kind=kind,area=site.name,siteId=site.id}})
     end
     return wave
 end
 
--- Periodic orbital supply pod: every item inside is guaranteed 100% pristine.
+-- Periodic orbital supply pod: lands symmetrically on the Core perimeter ring
+-- after a 35s warning; every item inside is guaranteed 100% pristine.
 function M.supplyDrop(slot,rand)
-    local district=rand(1,cfg.innerArea-1)
+    local idx=rand(1,#Field.dropRing)
+    local site=Field.dropRing[idx]
     local grade=if rand(1,100)<=25 then 5 else rand(3,4)
     local pool=cfg.items[grade]
     local blue=cfg.items[3]
@@ -626,12 +638,8 @@ function M.supplyDrop(slot,rand)
         item(blue[#blue],3,false),
         item(blue[rand(1,#blue)],3,false),
     }
-    local angle=(2*district-1)*math.pi/8
-    local isle=cfg.isles[district-8]
-    local x,z=188*math.sin(angle),-188*math.cos(angle)
-    if isle then x,z=433*isle.x,433*isle.z end
-    return {district=district,x=x,z=z,
-        drop={items=items,core=false,slot=slot,orbital=true,area=cfg.areas[district]}}
+    return {district=idx,siteIndex=idx,siteId=site.id,x=site.x,z=site.z,lead=Field.dropLead,
+        drop={items=items,core=false,slot=slot,orbital=true,area=site.name,siteId=site.id}}
 end
 
 function M.loss(p,inside)
@@ -711,11 +719,30 @@ function M.view(p,world,t,serverTime)
     local slot,on,reset,coreNext=M.clock(t)
     if p.previousLayout and p.previousLayout.seq~=p.seq then p.previousLayout=nil end
     local shield=if p.shield and p.shield>0 and (p.shieldUntil or 0)>(serverTime or t) then p.shield else 0
+    local activePair=Field.activeWorkshops(slot)
+    local activeNames={cfg.isles[activePair[1]][1],cfg.isles[activePair[2]][1]}
     local s={discovered=p.discovered,autoPack=p.autoPack,canUndo=p.previousLayout~=nil,cash=p.cash,packLv=p.packLv,baseLv=p.baseLv,weapon=p.weapon,owned=p.owned,durability=p.durability,shield=shield,streak=p.streak or 0,contract=p.contract,bag=p.bag,safe=p.safe,vault=p.vault,seq=p.seq,core=p.core,cells=p.cells,delivered=p.delivered,
-        active=on,reset=reset,coreNext=coreNext,claimed={},chests={}}
+        active=on,reset=reset,coreNext=coreNext,claimed={},chests={},clusters={},
+        activeWorkshops=activePair,activeWorkshopNames=activeNames,closedWorkshops={}}
     for index=1,#cfg.labels do
         local key=string.format("Outer_%02d",index)
-        s.chests[key]=M.chestState(world,key,t)
+        local cs=M.chestState(world,key,t)
+        s.chests[key]=cs
+        if cs.closed then s.closedWorkshops[key]=true end
+    end
+    for _,cluster in ipairs(Field.clusters) do
+        local readyCount,depletedCount,nextReset=0,0,nil
+        for _,key in ipairs(cluster.chests) do
+            local cs=s.chests[key]
+            if cs and cs.depleted then
+                depletedCount+=1
+                if cs.resetAt and (not nextReset or cs.resetAt<nextReset) then nextReset=cs.resetAt end
+            else
+                readyCount+=1
+            end
+        end
+        table.insert(s.clusters,{id=cluster.id,name=cluster.name,short=cluster.short,
+            ready=readyCount,total=#cluster.chests,depleted=depletedCount,nextResetAt=nextReset})
     end
     for key,b in pairs(world) do
         if liveBox(b,t) then

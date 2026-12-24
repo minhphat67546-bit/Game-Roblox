@@ -172,8 +172,8 @@ for _,order in {"death","character","exit"} do
         p.CharacterRemoving.dispatch(ch)
         die(ch)
     end
-    assert(#s.drops==2 and s.drops[1].Orbital and s.drops[2].Parent)
-    local pack=s.drops[2]
+    assert(#s.beacons==1 and #s.drops==1 and s.drops[1].Parent)
+    local pack=s.drops[1]
     -- Only the 1x1 fits. The core and one item go to the first player,
     -- the other item to the second, even with both callbacks in one tick.
     s.data["p.20"]={version=1,bag={item("Top",6,4,1,1),item("Bottom",5,1,1,5)}}
@@ -201,9 +201,9 @@ for _,elapsed in {119.999,120,120.001} do
     local s,p=start()
     p.root.Position=s.stores.A.Position
     die(p.Character)
-    assert(#p.state.bag==6 and not p.state.core and #s.drops==2)
+    assert(#p.state.bag==6 and not p.state.core and #s.drops==1)
     local visitor=s:join(11)
-    local pack=s.drops[2]
+    local pack=s.drops[1]
     s.time+=elapsed -- trigger before the cleanup coroutine gets its next tick
     assert(s:pickup(visitor,pack).core==(elapsed<120))
     s:step(s.time)
@@ -224,8 +224,8 @@ race:step(3601)
 race:open(carrier,"Core_01")
 race:open(rival,"Core_01")
 die(donor.Character)
-assert(#race.drops==5) -- one orbital, three supplies and one player drop
-local received=race:pickup(carrier,race.drops[5])
+assert(#race.drops==2 and #race.beacons==5) -- one expired orbital, one player drop (4 disaster crates still in 35s lead)
+local received=race:pickup(carrier,race.drops[#race.drops])
 assert(received.core and received.key=="Core_01" and #received.bag==3)
 race:leave(donor)
 local rejoined=race:join(41)
@@ -249,7 +249,7 @@ close(duo,former)
 duo:step(3600)
 assert(duo:open(searcher,"Core_01").found==0)
 die(former.Character)
-local loose=duo.drops[5]
+local loose=duo.drops[#duo.drops]
 assert(duo:pickup(searcher,loose).core and not loose.Parent)
 duo:spawn(former)
 assert(duo:open(former,"Core_01").event=="search")

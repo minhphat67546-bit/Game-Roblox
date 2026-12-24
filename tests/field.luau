@@ -195,18 +195,19 @@ for i=0,36 do
 end
 for i,roll in {low,high} do
     local wave=Loot.disaster(12,roll)
-    assert(wave.kind==i and #wave.sites==3)
+    assert(wave.kind==i and #wave.sites==#Field.dropRing and wave.lead==Field.dropLead)
     local seen={}
     for _,site in wave.sites do
-        assert(not seen[site.district] and site.drop.slot==12)
-        seen[site.district]=true
-        assert(not Field.inCore(v(site.x,2,site.z)) and #site.drop.items==2)
+        assert(not seen[site.siteId] and site.drop.slot==12)
+        seen[site.siteId]=true
+        local r=math.sqrt(site.x^2+site.z^2)
+        assert(math.abs(r-Field.dropRadius)<.01 and not Field.inCore(v(site.x,2,site.z)) and #site.drop.items==2)
         local p=Loot.new()
         assert(Loot.pickup(p,site.drop) and #p.bag==2)
         assert(not Loot.pickup(p,site.drop))
     end
 end
-print("PASS: hourly slots, both events, distinct sites outside core, single-use supplies")
+print("PASS: hourly slots, both events, symmetric Core-ring sites outside core, single-use supplies")
 
 -- Build the shop weapons through the same local model cache as the client.
 local visuals=table.clone(roblox)

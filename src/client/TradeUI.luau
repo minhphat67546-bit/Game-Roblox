@@ -54,16 +54,21 @@ function TradeUI.new(parent,ui)
     end
     -- Draw at the final button size. Rounded strokes retain their silhouette
     -- on small screens without an atlas, remote texture or pixel fallback.
-    local function weaponIcon(p,id,x,y,side)
+    local function weaponIcon(p,id,x,y,side,name)
         local tile=ui.el(p,x,y,side,side,nil)
-        tile.Name="WeaponIcon"..id
+        tile.Name=name or ("WeaponIcon"..id)
+        tile.Active=false
+        pcall(function() tile.Interactable=false end)
+        local s=side/42
         local function stroke(ax,ay,bx,by,width,color)
+            ax,ay,bx,by,width=ax*s,ay*s,bx*s,by*s,width*s
             local dx,dy=bx-ax,by-ay
             local length=math.sqrt(dx*dx+dy*dy)
             local f=rounded(ui.el(tile,(ax+bx-length)/2,(ay+by-width)/2,length,width,color),width/2)
             f.Rotation=math.deg(math.atan2(dy,dx))
         end
         local function gem(cx,cy,d,color)
+            cx,cy,d=cx*s,cy*s,d*s
             rounded(ui.el(tile,cx-d/2,cy-d/2,d,d,color),2).Rotation=45
         end
         local ice=hex("65E7FF")
@@ -104,60 +109,89 @@ function TradeUI.new(parent,ui)
         view.LightColor=hex("FFF2D6")
         view.LightDirection=Vector3.new(-.45,-.65,-1)
     end
+    local thumbCache,previewCache={},{}
+    local function detachViews()
+        for _,view in pairs(thumbCache) do view.Parent=nil end
+        for _,view in pairs(previewCache) do view.Parent=nil end
+    end
+    local function destroyViews()
+        for k,view in pairs(thumbCache) do view:Destroy() thumbCache[k]=nil end
+        for k,view in pairs(previewCache) do view:Destroy() previewCache[k]=nil end
+    end
+    if body.Destroying then body.Destroying:Connect(destroyViews) end
+    local function buildWeaponViewport(name,obj,w,h,tilt,margin)
+        if not (ui.art and ui.art.model) then return nil end
+        local view
+        local ok=pcall(function()
+            local model=ui.art.model(obj.icon)
+            assert(model,"missing weapon model")
+            local bounds,size=model:GetBoundingBox()
+            assert(bounds and size and size.Magnitude>0,"empty weapon bounds")
+            view=Instance.new("ViewportFrame")
+            view.Name=name
+            view.Position=UDim2.fromOffset(0,0)
+            view.Size=UDim2.fromOffset(w,h)
+            view.BackgroundTransparency=1
+            view.BorderSizePixel=0
+            view.Active=false
+            pcall(function() view.Interactable=false end)
+            illuminate(view)
+            -- The bow curves in YZ. Turn it broadside before leaning the grip.
+            local yaw=if obj.weapon==3 then 78 else -18
+            local pose=CFrame.Angles(0,0,math.rad(tilt))*CFrame.Angles(.1,math.rad(yaw),0)
+            model:PivotTo(pose*bounds:ToObjectSpace(model:GetPivot()))
+            model.Parent=view
+            local camera=Instance.new("Camera")
+            camera.Parent=view
+            camera.FieldOfView=28
+            local half=size/2
+            local tan=math.tan(math.rad(camera.FieldOfView/2))
+            local aspect=h/math.max(w,1)
+            local distance=0
+            for sx=-1,1,2 do for sy=-1,1,2 do for sz=-1,1,2 do
+                local point=pose*Vector3.new(sx*half.X,sy*half.Y,sz*half.Z)
+                distance=math.max(distance,point.Z+math.max(math.abs(point.Y),math.abs(point.X)*aspect)/tan)
+            end end end
+            camera.CFrame=CFrame.new(0,0,math.max(distance,.5)*margin)
+            view.CurrentCamera=camera
+        end)
+        if not ok or not view then
+            if view then view:Destroy() end
+            return nil
+        end
+        return view
+    end
     local function weaponPreview(hero,obj)
-        local view=Instance.new("ViewportFrame")
-        view.Name="WeaponPreview"
-        view.Position=UDim2.fromOffset(4,3)
-        view.Size=UDim2.fromOffset(318,105)
-        view.BackgroundTransparency=1
-        illuminate(view)
-        view.Parent=hero
-        local model=ui.art.model(obj.icon)
-        local bounds,size=model:GetBoundingBox()
-        -- The bow curves in YZ. Turn it broadside before leaning the grip.
-        local yaw=if obj.weapon==3 then 78 else -18
-        local tilt=if obj.weapon==3 then -28 else -54
-        local pose=CFrame.Angles(0,0,math.rad(tilt))*CFrame.Angles(.1,math.rad(yaw),0)
-        model:PivotTo(pose*bounds:ToObjectSpace(model:GetPivot()))
-        model.Parent=view
-        local camera=Instance.new("Camera",view)
-        camera.FieldOfView=28
-        local half=size/2
-        local tan=math.tan(math.rad(camera.FieldOfView/2))
-        local distance=0
-        for x=-1,1,2 do for y=-1,1,2 do for z=-1,1,2 do
-            local point=pose*Vector3.new(x*half.X,y*half.Y,z*half.Z)
-            distance=math.max(distance,point.Z+math.max(math.abs(point.Y),math.abs(point.X)*105/318)/tan)
-        end end end
-        camera.CFrame=CFrame.new(0,0,distance*1.1)
-        view.CurrentCamera=camera
+        local key=tostring(obj.weapon)..":"..tostring(obj.icon)
+        local view=previewCache[key]
+        if not view then
+            local tilt=if obj.weapon==3 then -28 else -54
+            view=buildWeaponViewport("WeaponPreview",obj,318,105,tilt,1.1)
+            if view then previewCache[key]=view end
+        end
+        if view then
+            view.Position=UDim2.fromOffset(4,3)
+            view.Size=UDim2.fromOffset(318,105)
+            view.Parent=hero
+        else
+            weaponIcon(hero,obj.weapon,131,20,64,"WeaponPreview")
+        end
     end
     local function weaponThumb(p,obj,x,y,side)
-        local view=Instance.new("ViewportFrame")
-        view.Name="WeaponIcon"..obj.weapon
-        view.Position=UDim2.fromOffset(x,y)
-        view.Size=UDim2.fromOffset(side,side)
-        view.BackgroundTransparency=1
-        illuminate(view)
-        view.Parent=p
-        local model=ui.art.model(obj.icon)
-        local bounds,size=model:GetBoundingBox()
-        local yaw=if obj.weapon==3 then 78 else -18
-        local tilt=if obj.weapon==3 then -18 else -38
-        local pose=CFrame.Angles(0,0,math.rad(tilt))*CFrame.Angles(.1,math.rad(yaw),0)
-        model:PivotTo(pose*bounds:ToObjectSpace(model:GetPivot()))
-        model.Parent=view
-        local camera=Instance.new("Camera",view)
-        camera.FieldOfView=28
-        local half=size/2
-        local tan=math.tan(math.rad(camera.FieldOfView/2))
-        local distance=0
-        for sx=-1,1,2 do for sy=-1,1,2 do for sz=-1,1,2 do
-            local point=pose*Vector3.new(sx*half.X,sy*half.Y,sz*half.Z)
-            distance=math.max(distance,point.Z+math.max(math.abs(point.Y),math.abs(point.X))/tan)
-        end end end
-        camera.CFrame=CFrame.new(0,0,distance*1.12)
-        view.CurrentCamera=camera
+        local key=tostring(obj.weapon)..":"..tostring(obj.icon)
+        local view=thumbCache[key]
+        if not view then
+            local tilt=if obj.weapon==3 then -18 else -38
+            view=buildWeaponViewport("WeaponIcon"..obj.weapon,obj,side,side,tilt,1.12)
+            if view then thumbCache[key]=view end
+        end
+        if view then
+            view.Position=UDim2.fromOffset(x,y)
+            view.Size=UDim2.fromOffset(side,side)
+            view.Parent=p
+        else
+            weaponIcon(p,obj.weapon,x,y,side,"WeaponIcon"..obj.weapon)
+        end
     end
     local function image(p,obj,x,y,side)
         if obj.weapon then weaponThumb(p,obj,x,y,side) return end
@@ -415,6 +449,7 @@ function TradeUI.new(parent,ui)
 
     draw=function()
         preview=nil
+        detachViews()
         canvas:ClearAllChildren()
         local sell=mode=="sell"
         local accent=sell and amber or mint
@@ -569,6 +604,7 @@ function TradeUI.new(parent,ui)
     end
     function self:hide()
         preview=nil
+        detachViews()
         canvas:ClearAllChildren()
         body.Visible=false
         pending,confirm,confirmRepair,state=nil,false,false,nil

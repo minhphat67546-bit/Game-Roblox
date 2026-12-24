@@ -50,24 +50,30 @@ end
 assert(sawLens and taken>=3 and taken<=5)
 assert(users[1].state.chests.Outer_17.depleted)
 print("PASS: twelve simultaneous A-L homes and respawns, owner-only shops and lockers, shared outer pickups and full-server limit")
-for _,isle in cfg.isles do
-    for _,key in {isle.first,isle.second} do
-        local lid=sim.lids[key]
-        local pos=lid.Position
-        local index=tonumber(key:sub(-2))
-        local front=lid.CFrame:PointToWorldSpace(vector(0,0,6))
-        assert(cfg.atWorkshop(index,front,vector(0,0,6)))
-        assert(not cfg.atWorkshop(index,pos,vector(0,0,-2)))
-        assert(not cfg.atWorkshop(index,vector(isle.x*448,4,isle.z*448),vector(0,0,5)))
-        if key=="Outer_17" then
-            assert(users[1].state.chests.Outer_17.depleted)
-            continue
-        end
-        local s=sim:open(users[1],key)
-        assert(s.label==cfg.areas[isle.area].."  /  "..cfg.labels[tonumber(key:sub(-2))],key.." got "..s.label)
-        sim:step(sim.time+12)
-        local items=users[1].state.loot
-        if key~="Outer_17" then
+-- Inactive workshop in cycle 0 (e.g. workshop 2 = Outer_19) must be rejected cleanly.
+local closedTry=sim:open(users[1],"Outer_19")
+assert(closedTry.event=="notice" and closedTry.msg and closedTry.msg:find("tạm đóng") and closedTry.closedWorkshops.Outer_19)
+for slotIdx=0,3 do
+    if slotIdx>0 then sim:step(slotIdx*300+1) end
+    local pair=sim.field.activeWorkshops(slotIdx)
+    for _,isleIdx in ipairs(pair) do
+        local isle=cfg.isles[isleIdx]
+        for _,key in {isle.first,isle.second} do
+            local lid=sim.lids[key]
+            local pos=lid.Position
+            local index=tonumber(key:sub(-2))
+            local front=lid.CFrame:PointToWorldSpace(vector(0,0,6))
+            assert(cfg.atWorkshop(index,front,vector(0,0,6)))
+            assert(not cfg.atWorkshop(index,pos,vector(0,0,-2)))
+            assert(not cfg.atWorkshop(index,vector(isle.x*448,4,isle.z*448),vector(0,0,5)))
+            if slotIdx==0 and key=="Outer_17" then
+                assert(users[1].state.chests.Outer_17.depleted)
+                continue
+            end
+            local s=sim:open(users[1],key)
+            assert(s.event=="search" and s.label==cfg.areas[isle.area].."  /  "..cfg.labels[tonumber(key:sub(-2))],key.." got "..tostring(s.label))
+            sim:step(sim.time+12)
+            local items=users[1].state.loot
             local it=items[1]
             assert(it.name==cfg.spec[isle.area][1] and it.grade==2 and it.baseValue==math.round(cfg.spec[isle.area][2]*.55) and it.value==cfg.valuedPrice(it.baseValue,it.cond))
             local n=0
@@ -77,14 +83,15 @@ for _,isle in cfg.isles do
                 n+=1
             end
             assert(n==8)
+            sim:request(users[1],"close")
         end
-        sim:request(users[1],"close")
     end
 end
 local p=occupied.L
+-- Workshop 8 (Outer_31, Outer_32) is active in slotIdx=3 (current cycle).
 local startBag=#p.state.bag
 for _,key in {"Outer_31","Outer_32"} do
-    sim:open(p,key)
+    assert(sim:open(p,key).event=="search")
     sim:step(sim.time+17)
     sim:take(p)
     sim:request(p,"close")
@@ -103,7 +110,8 @@ sim:leave(replacement)
 local returned=sim:join(p.UserId)
 assert(returned.state.unit=="L" and #returned.state.vault==expectedBag)
 local wave=sim.loot.disaster(12,function(_,hi) return hi end)
+assert(#wave.sites==#sim.field.dropRing)
 for _,site in wave.sites do
-    assert(site.district>=9 and math.abs(math.sqrt(site.x^2+site.z^2)-433)<.01)
+    assert(math.abs(math.sqrt(site.x^2+site.z^2)-sim.field.dropRadius)<.01)
 end
-print("PASS: all 16 indoor chests, 8 themed items, refill ownership, profile rejoin, offshore supplies")
+print("PASS: all 16 indoor chests across 4 rotating cycles, 8 themed items, refill ownership, profile rejoin, symmetric Core-ring supplies")

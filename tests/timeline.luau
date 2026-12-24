@@ -76,8 +76,15 @@ local function visit(t)
                 assert(p.cells>=2)
                 assert(Loot.open(p,shared,"Core_01","Core",t,math.random))
             elseif phase<=2 then
-                local key=string.format("Outer_%02d",(p.uid-1)*2+phase)
-                assert(Loot.open(p,shared,key,"Outer",t,math.random))
+                local active=gear.field.activeWorkshops(slot)
+                local pool={}
+                for idx=1,16 do table.insert(pool,string.format("Outer_%02d",idx)) end
+                for _,w in ipairs(active) do
+                    table.insert(pool,string.format("Outer_%02d",16+(w-1)*2+1))
+                    table.insert(pool,string.format("Outer_%02d",16+(w-1)*2+2))
+                end
+                local pick=if phase==1 then p.uid else 13+(p.uid-1)%8
+                assert(Loot.open(p,shared,pool[pick],"Outer",t,math.random))
             elseif phase==3 then
                 if on then
                     assert(redOwner and coreOwner and not Loot.view(p,shared,t).redArea)
@@ -89,7 +96,7 @@ local function visit(t)
     end
     if phase>2 then return end
     for k=1,#players do
-        local p=players[(k+slot+phase)%#players+1]
+        local p=players[(k+slot+phase+math.floor(t*10))%#players+1]
         local b=Loot.current(p,t)
         if not b then continue end
         local n,glass=Loot.progress(p,t)
@@ -105,7 +112,7 @@ local function visit(t)
         reveals+=n-p.seen
         p.seen=n
         local it=s.loot[1]
-        if not it then continue end
+        if not it or (phase==2 and not on and p.cells>=2) then continue end
         local ok=Loot.manage(p,"move",{src="loot",dst="bag",i=1,quick=true,key=b.key,slot=b.slot},false,p.seq,t)
         if not ok then continue end
         awards+=1

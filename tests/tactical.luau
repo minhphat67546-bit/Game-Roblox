@@ -5,15 +5,15 @@ local Loot,cfg=sim.loot,sim.gear
 local players={}
 for id=1,12 do players[id]=sim:join(id) end
 local function first(lo) return lo end
-for district=1,16 do
+for siteIdx=1,#sim.field.dropRing do
     local picks=0
     local pod=Loot.supplyDrop(2,function(lo)
         picks+=1
-        return if picks==1 then district else lo
+        return if picks==1 then siteIdx else lo
     end)
-    assert(pod.drop.area==cfg.areas[district])
+    assert(pod.drop.area==sim.field.dropRing[siteIdx].name and pod.lead==sim.field.dropLead)
     local radius=math.sqrt(pod.x^2+pod.z^2)
-    assert(math.abs(radius-(district>8 and 433 or 188))<.01)
+    assert(math.abs(radius-sim.field.dropRadius)<.01)
     for _,it in pod.drop.items do assert(it.grade>=3 and it.grade<=5 and it.cond==100 and it.value==it.baseValue) end
 end
 assert(cfg.consumables["Ống tăng lực"].icon==26 and cfg.consumables["Lõi giáp tạm"].icon==27)
@@ -22,11 +22,15 @@ for i=18,27 do
     for j=i+1,27 do assert(cfg.pix[i]~=cfg.pix[j]) end
 end
 sim:step(600)
-assert(#sim.drops==1 and sim.drops[1].Orbital)
+assert(#sim.beacons==1 and #sim.drops==0 and players[1].state.incomingDrops and #players[1].state.incomingDrops==1)
+sim:step(600+sim.field.dropLead)
+assert(#sim.drops==1 and sim.drops[1].Orbital and not sim.beacons[1].Parent)
 local pack=sim.drops[1]
 local stale={}
+for _,actor in players do sim:beginHold(actor,pack) end
+sim:step(sim.time+sim.field.dropHold)
 for i,actor in players do
-    local view=sim:pickup(actor,pack)
+    local view=sim:finishHold(actor,pack)
     assert(view.event=="search" and view.found==0 and #view.loot==0 and #view.shapes==3)
     stale[i]=view.seq
 end
@@ -34,7 +38,7 @@ local actor=players[1]
 assert(#sim:take(actor).bag==0 and actor.state.event=="notice")
 local part=players[12]
 sim:request(part,"close")
-sim:step(605.16) -- deterministic low-roll first item is gold: 0.55 + 4.6 s
+sim:step(sim.time+5.16) -- deterministic low-roll first item is gold: 0.55 + 4.6 s
 assert(#actor.state.loot==1 and #actor.state.shapes==2)
 for _,rect in actor.state.shapes do
     for key in rect do assert(key=="x" or key=="y" or key=="w" or key=="h" or key=="order") end
@@ -50,7 +54,7 @@ for i=2,12 do
     local moved=sim:request(user,"move",{src="loot",dst="bag",i=1,quick=true,key=s.key,slot=s.slot},stale[i])
     assert(moved.event=="notice" and #moved.bag==0)
 end
-sim:step(616)
+sim:step(sim.time+16)
 assert(#sim:take(players[12]).bag==1)
 assert(#sim:take(players[7]).bag==1 and not pack.Parent)
 local total=0
@@ -60,12 +64,13 @@ for _,user in players do
 end
 assert(total==3)
 sim:step(1200)
+sim:step(1200+sim.field.dropLead)
 local waiting=players[4]
 local nextPack=sim.drops[2]
 assert(sim:pickup(waiting,nextPack).key)
-sim.time=1320
+sim.time=1200+sim.field.dropLead+120
 assert(not sim:take(waiting).key and #waiting.state.bag==0)
-print("PASS: 16 sites, 12 simultaneous viewers, 11 stale selections, 3 unique claims and exact cutoff")
+print("PASS: 4 symmetric Core-ring sites, 35s lead, 1.5s hold, 12 simultaneous viewers, 11 stale selections, 3 unique claims and exact cutoff")
 
 -- Reopening, moving, and depositing the same item cannot generate money again.
 local p=Loot.new()
