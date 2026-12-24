@@ -725,6 +725,36 @@ do
         indexPress("Bỏ ghim",kind,true)
         assert(not find(screen,"Bỏ ghim") and not find(find(journal,"Card_LC48"),"SelectedMark"))
     end
+    -- A cold account must never inherit the previously visible LC48 art.
+    local cold=table.clone(state)
+    cold.discovered={}
+    cold.seq=state.seq+1
+    notify(cold)
+    local card=assert(find(screen,"Card_LC48"))
+    assert(find(card,"Art_LC48").silhouette)
+    indexPress("Card_LC48",E.UserInputType.Touch,true)
+    assert(not find(journal,"PinnedArt2D"))
+    indexPress("Bỏ ghim",E.UserInputType.Touch,true)
+    state=table.clone(state)
+    state.seq=cold.seq+1
+    notify(state)
+    assert(not find(find(screen,"Card_LC48"),"Art_LC48").silhouette)
+    print("PASS: locked LC48 silhouette and pin, then restored known art")
+    -- Opt-in target continuity probe. Studio still owns pointer dispatch.
+    if require("@lune/process").env.CHECK_INDEX_PRESS=="1" then
+        local pressed=assert(find(screen,"Card_LC48"))
+        local close=assert(find(screen,"CloseIndex"))
+        local packet=table.clone(state)
+        packet.discovered=table.clone(state.discovered)
+        notify(packet)
+        assert(find(screen,"Card_LC48")==pressed,"same seq replaced target")
+        packet=table.clone(packet)
+        packet.seq+=1
+        notify(packet)
+        print("Index seq+1: card listeners",pressed.Activated.count(),"close listeners",close.Activated.count())
+        assert(find(screen,"Card_LC48")==pressed and find(screen,"CloseIndex")==close,
+            "unrelated revision replaced held Index targets before Activated")
+    end
     indexPress("Đóng  [J]",E.UserInputType.MouseButton1,false)
     print("PASS: Index tabs, LC48 pin, unpin and close emit one click even when redraw destroys the button")
 end
@@ -911,7 +941,7 @@ assert(net.op==beforeKey)
 click("Lõi Xích Nhật")
 key("J")
 key("G")
-assert(net.op=="sort" and net.seq==1)
+assert(net.op=="sort" and net.seq==state.seq)
 state.event="moved"
 state.seq+=1
 state.canUndo=true
@@ -967,7 +997,15 @@ do
     click("Ánh sáng đồ vàng, đỏ")
     click("Ánh sáng đồ vàng, đỏ")
     assert(clickCount==before)
+    click("OpenIndex",E.UserInputType.Touch)
+    click("Trạm xăng",E.UserInputType.Touch)
+    click("Bệnh viện",E.UserInputType.Touch)
+    click("CloseIndex",E.UserInputType.Touch)
+    click("Tùy chọn",E.UserInputType.Touch)
+    assert(clickCount==before,"muted redraw emitted UIClick")
     click("Hiệu ứng âm thanh")
+    assert(clickCount==before+1,"unmute must emit exactly one click")
+    print("PASS: muted Index redraw, close, settings and one click on unmute")
     assert(find(find(screen,"DiscoverySound"),"Bật"))
 end
 key("G")
@@ -1129,7 +1167,8 @@ local function checkPackType()
     end
 end
 state.canUndo=false
-local sizes={{705,338,0,0,0},{874,402,62,62,58},{800,360,0,0,58},{844,390,44,0},{844,390,0,44},{1366,768},{1024,768},{812,375},{390,844},{360,740},{320,480},{320,568},{640,360},{568,320,44},{896,414,44}}
+-- Simulated usable viewport and asymmetric cutouts, not device measurements.
+local sizes={{705,338,0,0,0},{874,402,62,62,58},{874,402,62,0,58},{874,402,0,62,58},{800,360,0,0,58},{844,390,44,0},{844,390,0,44},{1366,768},{1024,768},{812,375},{390,844},{360,740},{320,480},{320,568},{640,360},{568,320,44},{896,414,44}}
 for _,size in ipairs(sizes) do
     notch=size[3] or 0
     rightNotch=size[4] or notch
@@ -1173,13 +1212,14 @@ for _,size in ipairs(sizes) do
     notify(first)
     frame("index"..size[1])
     if size[1]==874 then
-        assert(screen.AbsoluteSize==r.Vector2.new(750,344))
+        local width=if notch==62 and rightNotch==62 then 750 else 812
+        assert(screen.AbsoluteSize==r.Vector2.new(width,344))
         local nextChest=table.clone(first)
         nextChest.cells=1
         notify(nextChest)
         frame("next874")
         local hint=find(screen,"MapDistance")
-        assert(hint.Text:find("Rương") and hint.AbsolutePosition.X+hint.AbsoluteSize.X<=750)
+        assert(hint.Text:find("Rương") and hint.AbsolutePosition.X+hint.AbsoluteSize.X<=width)
     end
     if input.TouchEnabled then
         root.Position=r.Vector3.new(0,4,-237)
@@ -1194,16 +1234,18 @@ for _,size in ipairs(sizes) do
         key("B")
         root.Position=r.Vector3.new(0,4,-305)
     end
+    local priorList=listEnabled
     click("IndexButton")
+    assert(not listEnabled)
     frame()
     if input.TouchEnabled then
         local button=assert(find(screen,"CloseIndex"))
         assert(button.AbsoluteSize.X>=44 and button.AbsoluteSize.Y>=44,"Index target too small")
         assert(button.AbsolutePosition.Y+button.AbsoluteSize.Y<=find(screen,"Bệnh viện").Parent.AbsolutePosition.Y)
-        if size[1]==705 then
+        if size[1]==705 or size[1]==874 then
             local w,h=button.AbsoluteSize.X,button.AbsoluteSize.Y
             checkTarget(button,{{1,1},{1,h-1},{w-1,1},{w-1,h-1}})
-            print("PASS: Galaxy A06 705x338 Index close corners clear other journal targets (geometry only)")
+            print("PASS: Index close corners (geometry only)",size[1],size[2],notch,rightNotch)
         end
         click("IslandGuide")
         frame()
@@ -1214,7 +1256,8 @@ for _,size in ipairs(sizes) do
         end
         click("IslandGuide")
     end
-    click(input.TouchEnabled and "Đóng" or "Đóng  [J]")
+    click(input.TouchEnabled and "Đóng" or "Đóng  [J]",if input.TouchEnabled then E.UserInputType.Touch else E.UserInputType.MouseButton1)
+    assert(listEnabled==priorList and not find(screen,"CollectionJournal"))
     assert(not find(screen,"PackActions"))
     for level=1,4 do
         state.packLv=level
@@ -1223,7 +1266,7 @@ for _,size in ipairs(sizes) do
         net.OnClientEvent.fire(state)
         frame(if level==4 then "bag"..size[1] elseif level==1 then "starter"..size[1] else nil)
         if size[1]==705 or size[1]==1366 or size[1]==874 then checkPackType() end
-        if size[1]==844 or size[1]==874 then
+        if size[1]==705 or size[1]==844 or size[1]==874 then
             local function checkLandscape()
                 local loot,bag=find(screen,"Grid_loot"),find(screen,"Grid_bag")
                 assert(loot.AbsolutePosition.X+loot.AbsoluteSize.X<=bag.AbsolutePosition.X)
@@ -1234,6 +1277,7 @@ for _,size in ipairs(sizes) do
                 return bag.AbsolutePosition.X
             end
             local oldX=checkLandscape()
+            local priorClicks=clickCount
             local finger={UserInputType=E.UserInputType.Touch,Position=coordinate("loot",4,2,4)}
             input.InputBegan.fire(finger,false)
             finger.Position=coordinate("bag",6,level+3,level+4)
@@ -1244,7 +1288,7 @@ for _,size in ipairs(sizes) do
             assert(math.abs(checkLandscape()-oldX)<.1)
             net.op=nil
             input.InputEnded.fire(finger)
-            assert(not net.op,"turning the phone must cancel the old drag")
+            assert(not net.op and clickCount==priorClicks,"orientation change sent a move or click")
             notch,rightNotch=rightNotch,notch
             flip.fire()
             frame()
@@ -1921,6 +1965,29 @@ do
         assert(not find(screen,"SearchCover") and not find(screen,"Lens"))
     end
     s.seq=bag.seq
+    -- Compare normalized runs so different slot sizes cannot hide a duplicate.
+    if noAtlas or not place.ReplicatedStorage:FindFirstChild("ExtraItemArt") then
+        local pair=sample()
+        pair.seq=s.seq+1
+        pair.bag={{name="Bộ lọc khí",icon=7,value=1640,grade=2,w=2,h=2,x=1,y=1}}
+        pair.loot={{name="Mô-tơ nhỏ",icon=7,value=1080,grade=2,w=2,h=1,x=1,y=1,order=1}}
+        pair.found=1
+        notify(pair)
+        s.seq=pair.seq
+        local function shape(grid)
+            local pixels=assert(find(find(screen,grid),"ItemArt2D")).children
+            local unit=pixels[1].Size.Y.Offset-.25
+            local runs={}
+            for _,pixel in ipairs(pixels) do
+                local delta=pixel.Position-pixels[1].Position
+                table.insert(runs,string.format("%.0f,%.0f,%.0f",delta.X.Offset/unit,delta.Y.Offset/unit,
+                    (pixel.Size.X.Offset-.25)/unit))
+            end
+            return table.concat(runs,"/")
+        end
+        assert(shape("Grid_bag")~=shape("Grid_loot"),"shared icon 7 fallback")
+        print("PASS: distinct filter and motor fallback geometry")
+    end
     -- Legacy shapes share icon numbers but need different silhouettes.
     s.inspect=nil
     s.seq+=1
