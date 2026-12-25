@@ -659,9 +659,28 @@ local inspectButton=command("Ngắm 3D",gold,deep,function()
     if sel then inspect(sel.src,sel.i) end
 end)
 
+local pending,batch,lootAll
+lootAll=command("Nhặt tất cả",accent,deep,function()
+    if batch or pending or sweeping or #queue>0 or press or sel or not active or tab~="loot"
+        or not searching or not st or not st.key or not st.loot or #st.loot==0
+        or modal.Visible or menu.overlay.Visible or journal.overlay.Visible then return end
+    local request={key=st.key,slot=st.slot,seq=st.seq}
+    batch=request
+    lootAll.Interactable=false
+    PackStyle.write(lootAll,"Đang nhặt…")
+    net:FireServer("lootAll",{key=request.key,slot=request.slot},request.seq)
+    -- Throttled requests may get no reply. Allow a manual retry only.
+    task.delay(2,function()
+        if batch~=request then return end
+        batch=nil
+        lootAll.Interactable=true
+        PackStyle.write(lootAll,"Nhặt tất cả")
+    end)
+end)
+
 layout={main=main,bar=bar,title=title,close=closeButton,balance=balance,tabs={tabs.loot,tabs.safe,tabs.vault},
     left=left,right=right,leftBottom=leftBottom,skin=skin,info=info,footer=footer,glints=glints,
-    controls={sort,rot,store,take,useButton,flip,inspectButton,options},menu=menu,
+    controls={sort,rot,store,take,lootAll,useButton,flip,inspectButton,options},menu=menu,
     scale=scale,inspectScale=inspectScale,journal=journal}
 
 local function sizeOf(a)
@@ -785,6 +804,11 @@ local function commands(own,locked)
     if personal and cfg.displayId(sel.it) then add(inspectButton) end
     PackStyle.write(options,if sel then "Thêm" else "Tùy chọn")
     add(options)
+    if not sel and tab=="loot" and searching and st.key and st.loot and #st.loot>0 then
+        lootAll.Interactable=not batch
+        PackStyle.write(lootAll,batch and "Đang nhặt…" or "Nhặt tất cả")
+        add(lootAll)
+    end
     Layout.commands(layout,layoutMode,list)
     local count=Journal.progress(cfg,st.discovered)
     local removable=own and not locked and not st.home and sel.src=="bag"
@@ -1019,7 +1043,6 @@ discard=function()
         end
     end)
 end
-local pending
 stopSweep=function()
     sweeping=false lastOrder=nil pending=nil lastClick=nil
     table.clear(queue)
@@ -1049,6 +1072,7 @@ show=function(k)
     end
 end
 close=function(tell)
+    batch=nil
     trade:hide()
     Feedback.silence()
     glints:ClearAllChildren()
@@ -1202,7 +1226,7 @@ input.InputBegan:Connect(function(ev,used)
         if ev.KeyCode==Enum.KeyCode.G then sortBag() return end
     end
     if active and ev.KeyCode==Enum.KeyCode.E and not input:GetFocusedTextBox() then
-        if press then return end
+        if press or batch then return end
         sweeping=true lastOrder=nil
         if not mouse then mouse=input:GetMouseLocation()-guiService:GetGuiInset() end
         quick(mouse)
@@ -1500,6 +1524,11 @@ net.OnClientEvent:Connect(function(data)
             say(data.msg)
         end
         return
+    end
+    -- Scan updates can arrive while the server is processing the request.
+    if batch and (batch.key~=data.key or batch.slot~=data.slot or batch.seq~=data.seq
+        or data.event=="moved" or data.event=="notice" or data.event=="search") then
+        batch=nil
     end
     local reveal=active and tab=="loot" and not journal.overlay.Visible and not menu.overlay.Visible and not modal.Visible and Feedback.discovery(st,data)
     local pickup=active and tab=="loot" and Feedback.pickup(st,data)
