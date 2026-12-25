@@ -212,7 +212,13 @@ end
 input.InputBegan.fire(clickWorld,false)
 assert(not net.op,"attack through GUI")
 input.MouseBehavior=E.MouseBehavior.LockCenter
+local cameraState=env.script.Parent.Movement.getState()
+assert(not cameraState.bodycam)
 input.InputBegan.fire(clickWorld,false)
+assert(not net.op,"stale LockCenter after Bodycam sent attack through Index")
+cameraState.bodycam=true
+input.InputBegan.fire(clickWorld,false)
+cameraState.bodycam=false
 assert(net.op=="act","bodycam LockCenter must allow world click")
 net.op=nil
 input.MouseBehavior=E.MouseBehavior.Default

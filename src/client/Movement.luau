@@ -195,6 +195,10 @@ local function finishZoomRestore()
     if restoreMin then
         plr.CameraMinZoomDistance = restoreMin
         restoreMin = nil
+        -- Release a one-frame first-person lock left by the Classic camera.
+        if not state.bodycam and UserInput.MouseBehavior == Enum.MouseBehavior.LockCenter then
+            UserInput.MouseBehavior = Enum.MouseBehavior.Default
+        end
     end
 end
 local bodyParts = setmetatable({}, {__mode="k"})
@@ -212,7 +216,8 @@ local function applyCamera()
         end
         UserInput.MouseDeltaSensitivity = oldSensitivity
         UserInput.MouseIconEnabled = if state.blocked then true else (if oldMouseIcon == nil then true else oldMouseIcon)
-        if state.blocked then
+        -- V can release the camera without opening a modal.
+        if state.blocked or oldMode == Enum.CameraMode.Classic then
             UserInput.MouseBehavior = Enum.MouseBehavior.Default
         end
         cameraOwner = nil
@@ -232,6 +237,13 @@ local function applyCamera()
         oldMouseIcon = if UserInput.MouseIconEnabled == nil then true else UserInput.MouseIconEnabled
         cameraOwner = cam
         rawCamRotation = nil
+        -- Snapshot before Roblox hides the avatar, not on its first hidden frame.
+        local character = plr.Character
+        if character and character.GetDescendants then
+            for _, part in ipairs(character:GetDescendants()) do
+                if part:IsA("BasePart") then bodyParts[part] = part.LocalTransparencyModifier end
+            end
+        end
         plr.CameraMode = Enum.CameraMode.LockFirstPerson
         UserInput.MouseIconEnabled = false
         UserInput.MouseBehavior = Enum.MouseBehavior.LockCenter

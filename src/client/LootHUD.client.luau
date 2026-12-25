@@ -1210,7 +1210,7 @@ input.InputBegan:Connect(function(ev,used)
     end
     if not active and not used and not input:GetFocusedTextBox() then
         if ev.UserInputType==Enum.UserInputType.MouseButton1 then
-            if input.MouseBehavior~=Enum.MouseBehavior.LockCenter then
+            if not Movement.getState().bodycam or input.MouseBehavior~=Enum.MouseBehavior.LockCenter then
                 for _,gui in playerGui:GetGuiObjectsAtPosition(ev.Position.X,ev.Position.Y) do
                     if gui.Name=="CenterDot" or gui.Name=="Hitmarker"
                         or (gui.Parent and gui.Parent.Name=="Hitmarker") then continue end
@@ -1523,7 +1523,17 @@ net.OnClientEvent:Connect(function(data)
         end
     end
     if not st or st.seq~=data.seq then
-        if journal.overlay.Visible then journal:show(data.discovered) end
+        -- Rebuilding destroys pressed buttons before Activated on unrelated revisions.
+        if journal.overlay.Visible then
+            local known=data.discovered or {}
+            local shown=journal.known or {}
+            for _,entry in ipairs(cfg.collection) do
+                if known[entry.code]~=shown[entry.code] then
+                    journal:show(known)
+                    break
+                end
+            end
+        end
         dismiss() cancelDrag()
         if menu.overlay.Visible and not menu.preferences and sel and data.event~="locked" then menu:hide() end
         if data.event=="locked" and sel and data[sel.src] and data[sel.src][sel.i] then
