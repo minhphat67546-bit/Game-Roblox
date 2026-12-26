@@ -259,20 +259,24 @@ voices.Music=nil
 voices.UseDefaultMusic=nil
 table.clear(score)
 fx.musicStep(.01,true)
-local ids={"134657194719256","15930255433","5409360995","1846271108","9047876673"}
-assert(player.SoundId=="rbxassetid://"..ids[1] and player.Volume==.18)
-for i=2,6 do
-    advance("rbxassetid://"..ids[(i-1)%5+1])
+local ids={"15930255433","5409360995","1846271108","9047876673"}
+assert(player.SoundId=="rbxassetid://"..ids[1] and player.Volume==.18,player.SoundId)
+for i=2,#ids+1 do
+    advance("rbxassetid://"..ids[(i-1)%#ids+1])
     assert(#score==i and player.Volume==.18 and #voices==initialSize+1)
 end
-print("PASS: owner playlist 1-2-3-4-5-1 at 0.18",table.concat(score," / "))
-voices.Music=folder({track("Copy","rbxassetid://"..ids[2],0),a})
-for i=2,5 do advance("rbxassetid://"..ids[i]) end
+print("PASS: four defaults loop at 0.18",table.concat(score," / "))
+voices.Music=folder({track("Renamed","rbxassetid://134657194719256",0),
+    track("Copy","rbxassetid://"..ids[2],0),a})
+services.Workspace.BGM=folder({track("Legacy","https://www.roblox.com/asset/?id=0134657194719256")})
+-- Existing track finishes, then the remaining defaults and the Studio list wrap.
+for i=3,4 do advance("rbxassetid://"..ids[i]) end
+advance("rbxassetid://"..ids[2])
 advance(a.SoundId)
 advance("rbxassetid://"..ids[1])
-assert(#voices==initialSize+1 and #score==12)
+assert(#voices==initialSize+1 and #score==10)
 fx.musicStep(.01,false)
-print("PASS: new distinct folder track after five defaults, duplicate skipped, single voice")
+print("PASS: Studio tracks first, blocked Earth aliases excluded, no duplicates")
 -- Only confirmed actions play a click, including replacement buttons after redraw.
 do
     local function signal()
