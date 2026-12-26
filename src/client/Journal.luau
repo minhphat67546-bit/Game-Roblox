@@ -93,7 +93,11 @@ function Journal.new(parent,ui)
         local ratio=math.min((sz.X-14)/w,(sz.Y-18)/h)
         -- Reserve 44 screen pixels for the touch target before scaling the
         -- remaining content. The header grows without covering the tabs.
-        if ui.input.TouchEnabled then ratio=math.min(ratio,(sz.Y-18-45)/(h-42)) end
+        if ui.input.TouchEnabled then
+            -- Reclaim only the outside margin for four rows of 108-unit tiles.
+            local margin=if portrait then 18 else math.clamp(sz.Y-257,1,18)
+            ratio=math.min(ratio,(sz.Y-margin-45)/(h-42))
+        end
         scale.Scale=math.clamp(ratio,.1,1.25)
         local extra=if ui.input.TouchEnabled then math.max(0,math.ceil(44/scale.Scale)-42) else 0
         self.w,self.h=w,h+extra

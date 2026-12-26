@@ -366,7 +366,7 @@ local function resize()
     toast.Size=flight.noticeSize
     toast.Position=flight.noticePosition
     actionScale.Scale=math.clamp(available.X/800,.87,1)
-    action.Position=UDim2.new(1,-10,0,flight.actionY)
+    action.Position=UDim2.new(1,-flight.actionRight,0,flight.actionY)
 end
 local function viewportChanged()
     mouse=nil lastClick=nil

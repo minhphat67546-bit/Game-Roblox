@@ -116,20 +116,26 @@ function Menu.new(panel,ui)
         -- eight rows of Vietnamese text to half size. Reuse every button.
         local wide=settings.Visible and sz.X>sz.Y*1.35 and sz.Y<560
         local w=if wide then 708 else 364
-        local pitch=55 -- 46 + 9 leaves 44px buttons and 8px gaps at 705 × 338.
+        -- On short phones put the existing Index action in the title row.
+        -- Five rows of 53 + four gaps of 10 still fit the A06 safe area.
+        local short=wide and sz.X>=600 and sz.Y<336
+        local pitch=if short then 63 else 55
         local bookY=(if wide then 4 else 8)*pitch
-        local h=if settings.Visible then 62+bookY+48+8 else self.itemHeight or 226
+        local h=if short then 306 elseif settings.Visible then 62+bookY+48+8 else self.itemHeight or 226
         body.Size=UDim2.fromOffset(w,h)
-        done.Position=UDim2.fromOffset(w-98,7)
+        done.Position=UDim2.fromOffset(w-98,if short then 0 else 7)
+        done.Size=UDim2.fromOffset(82,if short then 53 else 46)
+        settings.Position=UDim2.fromOffset(16,if short then pitch else 62)
         settings.Size=UDim2.fromOffset(w-32,h-70)
         for i,row in ipairs(rows) do
             local column=if wide and i>4 then 1 else 0
             row.Position=UDim2.fromOffset(column*344,((i-1)-column*4)*pitch)
+            row.Size=UDim2.fromOffset(332,if short then 53 else 46)
         end
-        book.Position=UDim2.fromOffset(0,bookY)
-        book.Size=UDim2.fromOffset(w-32,48)
-        progress.Position=UDim2.fromOffset(w-176,0)
-        scale.Scale=math.clamp(math.min((sz.X-18)/w,(sz.Y-12)/h),.1,1.25)
+        book.Position=if short then UDim2.fromOffset(256,-pitch) else UDim2.fromOffset(0,bookY)
+        book.Size=if short then UDim2.fromOffset(320,53) else UDim2.fromOffset(w-32,48)
+        progress.Position=UDim2.fromOffset(if short then 176 else w-176,0)
+        scale.Scale=math.clamp(math.min((sz.X-(if short then 12 else 18))/w,(sz.Y-(if short then 2 else 12))/h),.1,1.25)
     end
     function self:show()
         overlay.Visible=true

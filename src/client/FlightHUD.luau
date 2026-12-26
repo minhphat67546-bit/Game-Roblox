@@ -968,6 +968,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             actionY=math.min(actionY,limit-78)
         end
         self.actionY=actionY
+        self.actionRight=10
         local right=if split or tight then w-pad else w-16-actionWidth
         local y=if split then actionY+30 elseif tight then actionY+25 else actionY-22
         at(burst,right-54,y)
@@ -1028,6 +1029,13 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             self.noticePosition=UDim2.fromOffset(if small then 92+nw/2 else w/2,h-66)
             if small then
                 self.actionY=math.max(actionY,top+d+60)
+                if touch and h<400 then
+                    -- Leave the bottom-right corner to the Roblox jump control.
+                    self.actionRight=104
+                    self.actionY=h-32
+                    local limit=w-self.actionRight-actionWidth-8
+                    at(hotbar,math.min(w/2-104*f,limit-208*f),h-36)
+                end
                 at(debugButton,8,h-40)
                 debugButton.Size=UDim2.fromOffset(54,30)
             else

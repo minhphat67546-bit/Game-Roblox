@@ -1256,6 +1256,10 @@ local function checkHUD(testing,weather)
         if id=="FieldAction" and size.X>=480 then
             assert(pos.Y>=math.min(420,size.Y/2),"action under list"..context)
         end
+        if id=="FieldAction" and input.TouchEnabled and size.X>=600 and size.Y>=250 and size.Y<400 then
+            -- Studio phone jump target at (width - 95, height - 90), 70 x 70.
+            assert(pos.X+sz.X<=size.X-103 or pos.Y+sz.Y<=size.Y-98,"attack covers jump"..context)
+        end
         if id=="IndexButton" or id=="PackButton" or id=="FieldAction" then
             assert(sz.Y>=44 and sz.X>=44,"small "..id..context)
         end
@@ -1328,12 +1332,12 @@ local function checkPackType()
 end
 state.canUndo=false
 -- Simulated usable viewport and asymmetric cutouts, not device measurements.
-local sizes={{705,338,0,0,0},{874,402,62,62,58},{874,402,62,0,58},{874,402,0,62,58},{800,360,0,0,58},{844,390,44,0},{844,390,0,44},{1366,768},{1024,768},{812,375},{390,844},{360,740},{320,480},{320,568},{640,360},{568,320,44},{896,414,44}}
+local sizes={{705,338,48,48,58,22},{705,338,0,0,0},{874,402,62,62,58},{874,402,62,0,58},{874,402,0,62,58},{800,360,0,0,58},{844,390,44,0},{844,390,0,44},{1366,768},{1024,768},{812,375},{390,844},{360,740},{320,480},{320,568},{640,360},{568,320,44},{896,414,44}}
 for _,size in ipairs(sizes) do
     notch=size[3] or 0
     rightNotch=size[4] or notch
     top=size[5] or 36
-    screen.AbsoluteSize=r.Vector2.new(size[1]-notch-rightNotch,size[2]-top)
+    screen.AbsoluteSize=r.Vector2.new(size[1]-notch-rightNotch,size[2]-top-(size[6] or 0))
     setTouch(size[1]<900)
     resize.fire()
     key("B")
@@ -1481,7 +1485,11 @@ for _,size in ipairs(sizes) do
             for _,id in {"Xong","AutoPack","ShowPrices","DiscoverySound","DiscoveryGlow","ReduceMotion","LunaHints","Bodycam","Music","OpenIndex"} do
                 local button=assert(find(menu,id),id)
                 assert(button.AbsoluteSize.Y>=44 and button.AbsoluteSize.X>=44,id)
-                if previous and (id~="ReduceMotion" or size[1]==1366) then
+                if id=="OpenIndex" and size[6] then
+                    local done=find(menu,"Xong")
+                    assert(button.AbsolutePosition.X+button.AbsoluteSize.X+8<=done.AbsolutePosition.X)
+                    assert(button.AbsolutePosition.Y+button.AbsoluteSize.Y+7.99<=auto.AbsolutePosition.Y)
+                elseif previous and (id~="ReduceMotion" or size[1]==1366) then
                     assert(button.AbsolutePosition.Y-previous.AbsolutePosition.Y-previous.AbsoluteSize.Y>=7.99,id)
                 end
                 previous=button
@@ -2000,6 +2008,13 @@ do
     frame()
     checkHUD(true,true)
     assert(find(screen,"Hotbar") and line("Risk"):find("Giáp +30",1,true))
+    screen.AbsoluteSize=r.Vector2.new(609,258)
+    resize.fire()
+    frame()
+    checkHUD(true,true)
+    assert(find(screen,"Hotbar"))
+    screen.AbsoluteSize=r.Vector2.new(750,344)
+    resize.fire()
     assert(not find(screen,"Luna") and not find(screen,"ContractSummary"))
     mission.disaster=nil
     mission.bag={{name="Test",w=6,h=5}}

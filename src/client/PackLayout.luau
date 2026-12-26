@@ -38,6 +38,8 @@ function Layout.apply(v,sz,level,tab)
     local bagH=(level+4)*59
     local wide,portrait=mode=="wide",mode=="portrait"
     local x,y,bx,by,w,h
+    local short=wide and sz.X>=600 and sz.Y<300
+    local usableH=sz.Y-(if short then 2 else 18)
     local leftH=if tab=="safe" then 151 elseif tab=="loot" then 296 else 333
     local bh=math.max(bagH,if portrait then 0 else leftH)
     if portrait then
@@ -58,12 +60,14 @@ function Layout.apply(v,sz,level,tab)
     elseif wide then
         -- Reserve real screen pixels for the tabs and two action rows.
         -- The two grids keep their original pitch and local X coordinates.
-        w=1094
-        local ratio=math.max(.1,math.min((sz.X-14)/w,(sz.Y-18-45)/(bh+43)))
-        local gridTop=24+math.max(54,math.ceil(44/ratio))
+        -- Reclaim padding on very short landscape screens. Keep the cells
+        -- and column origins fixed, widening only the right command strip.
+        w=if short then 1150 else 1094
+        local ratio=math.max(.1,math.min((sz.X-14)/w,(usableH-45)/(bh+(if short then 29 else 43))))
+        local gridTop=(if short then 19 else 24)+math.max(54,math.ceil(44/ratio))
         x,y,bx,by=20,gridTop,405,gridTop
-        h=by+bh+19
-        local scale=math.max(.1,math.min((sz.X-14)/w,(sz.Y-18)/h,1.23))
+        h=by+bh+(if short then 10 else 19)
+        local scale=math.max(.1,math.min((sz.X-14)/w,usableH/h,1.23))
         local actions=2*math.max(57,math.ceil(44/scale))+math.ceil(8/scale)
         local footerTop=math.min(257,h-12-actions)
         place(v.info,786,128,w-794,math.min(116,footerTop-140))
@@ -90,7 +94,7 @@ function Layout.apply(v,sz,level,tab)
     end
     v.glints.Position=v.left.Position
     v.main.Size=UDim2.fromOffset(w,h)
-    v.scale.Scale=math.clamp(math.min((sz.X-14)/w,(sz.Y-18)/h),.1,1.23)
+    v.scale.Scale=math.clamp(math.min((sz.X-14)/w,usableH/h),.1,1.23)
     local compact=v.scale.Scale<.8
     v.title.TextSize=math.max(if tab=="safe" then 21 elseif tab=="loot" then 16 else 15,math.ceil(12/v.scale.Scale))
     v.info.TextWrapped=true

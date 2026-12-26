@@ -647,7 +647,7 @@ function Style.new(main,bar,tabs,balance,close,el,text)
         place(leftWell,x-10,y-10,374,if portrait then by-y-58 else bh+20)
         place(rightWell,bx-10,by-10,374,bh+20)
         local tabH=math.max(side,if wide then 54 elseif portrait then 56 else 64)
-        local top=if wide then 10 elseif portrait then height+16 else 84
+        local top=if wide then math.clamp(y-tabH-14,0,10) elseif portrait then height+16 else 84
         local gap=math.ceil(8/v.scale.Scale)
         local span=if portrait then w-44 else 354
         local tabW=math.floor(if tabs[1].Visible==false then (span-gap)/2 else (span-2*gap)/3)
