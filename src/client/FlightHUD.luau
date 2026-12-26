@@ -61,6 +61,41 @@ function FlightHUD.nearest(s,visited,chests,position)
     return best
 end
 
+-- Keep one minimap destination. A suggestion never changes a Journal pin,
+-- chooses a contract, or infers what an unopened chest contains.
+function FlightHUD.route(s,visited,chests,position,target,nearest)
+    if s.core then return nil,nil end
+    if s.tripComplete==nil then return target,nearest end -- older snapshots
+    if not s.tripComplete then
+        if not nearest and position then nearest=FlightHUD.nearest(s,visited,chests,position) end
+        return nil,nearest
+    end
+    if target and not target.done then
+        if target.chest=="RedDrop" and s.redArea then return target,nil end
+        for _,v in ipairs(chests) do
+            if v.key==target.chest and v.lid.Parent and not empty(s,v.key) and not s.claimed[v.key]
+                and (v.kind=="Outer" or (s.cells>=2 and (v.kind~="Core" or s.active))) then
+                return target,nil
+            end
+        end
+    end
+    local c=s.contract
+    local kind=type(c)=="table" and c.selected==true and type(c.progress)=="number"
+        and type(c.goal)=="number" and c.progress>=0 and c.progress<c.goal and c.kind
+    if kind=="supply" and s.supplyAvailable then return nil,nil,"Tìm kiện tiếp tế" end
+    local best,dist
+    for _,v in ipairs(chests) do
+        local state=s.chests and s.chests[v.key]
+        if v.kind~="Outer" or not v.lid.Parent or empty(s,v.key) or s.claimed[v.key] then continue end
+        if kind=="open" and state and state.opened then continue end
+        local d=if position then (v.baseCF.Position-position).Magnitude else 0
+        if not dist or d<dist then best,dist=v,d end
+    end
+    local label=if not best then "Khám phá" elseif kind=="open" then "Mở rương"
+        elseif kind=="grade2" then "Tìm hạng 2+" elseif kind=="supply" then "Chờ kiện" else "Khám phá"
+    return nil,best,label
+end
+
 function FlightHUD.distance(studs)
     return string.format("%.1f m",studs*.28)
 end
@@ -270,7 +305,7 @@ local function minimap(self,root,box,label,btn)
     box(player,5,7,6,6,cyan,3)
     focus.Visible=false
     player.Visible=false
-    local origin,ping,goal,title
+    local origin,ping,goal,title,priority
     local function place(f,pos,clamp)
         if not pos or not origin then f.Visible=false return end
         local delta=if zoom then pos-origin else pos
@@ -333,9 +368,10 @@ local function minimap(self,root,box,label,btn)
         refreshTimer()
     end
     local function updateFocus()
-        local dest=ping or goal
+        local manual=not priority and ping
+        local dest=manual or goal
         place(focus,dest,true)
-        local name=if ping then "Ghim" else title
+        local name=if manual then "Ghim" else title
         readout.Text=if dest and origin then name.." · "..FlightHUD.distance((dest-origin).Magnitude)
             else name or "Toàn đảo"
     end
@@ -376,6 +412,9 @@ local function minimap(self,root,box,label,btn)
         pinned=nil
         local seen={}
         local redDistance=math.huge
+        priority=s.core or s.tripComplete==false
+        local hint
+        target,nearest,hint=FlightHUD.route(s,self.visited,chests,origin,target,nearest)
         local key=target and target.chest or nearest and nearest.key
         goal,title=nil,if target then "Đã ghim" else "Toàn đảo"
         local function mark(id,pos,color,size,rotation,status)
@@ -435,6 +474,7 @@ local function minimap(self,root,box,label,btn)
                 end
             end
         end
+        if hint then title=hint end
         if target and target.done then title="Đã lấy đủ" end
         for id,entry in pairs(markers) do
             if not seen[id] then entry.dot:Destroy() markers[id]=nil end
