@@ -122,6 +122,32 @@ local function supplyAvailable(p)
     end
     return false
 end
+-- Read-only offer details. Loot.manage still validates the live price and seq.
+local function upgrades(p)
+    local function capacity(level,key,fees,width)
+        local cost=fees[level]
+        local slots=6*Loot.rows(p,key)
+        return {level=level,slots=slots,nextSlots=cost and slots+width,cost=cost,
+            missing=cost and math.max(0,cost-p.cash),maxed=cost==nil}
+    end
+    local weapons={}
+    for id,spec in ipairs(Gear.weapons) do
+        local owned=p.owned[tostring(id)]==true
+        local cost=owned and 0 or spec[2]
+        weapons[id]={name=spec[1],owned=owned,cost=cost,missing=math.max(0,cost-p.cash),
+            maxDur=spec[4],keepCount=spec[7]}
+    end
+    local level,speed,stamina,target=Field.fitness(p.fitness)
+    local training={level=level,speed=speed,stamina=stamina,nextXP=target,maxed=target==nil}
+    if target then
+        training.missingXP=target-p.fitness
+        local _,nextSpeed,nextStamina=Field.fitness(target)
+        training.nextSpeed,training.nextStamina=nextSpeed,nextStamina
+    end
+    return {pack=capacity(p.packLv,"bag",Gear.packFee,6),
+        base=capacity(p.baseLv,"vault",Gear.baseFee,30),weapons=weapons,training=training}
+end
+
 local function send(plr,msg,special,inspect)
     local p=profiles[plr]
     if not p or plr.Parent~=Players then return end
@@ -143,6 +169,7 @@ local function send(plr,msg,special,inspect)
     end
     s.unit=p.unit
     s.fitness=Training.view(p)
+    s.upgrades=upgrades(p)
     local _,speed=Field.fitness(p.fitness)
     plr:SetAttribute("SprintSpeed",speed)
     local tier=Gear.collectorLevel(s.discovered)
