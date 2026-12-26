@@ -165,7 +165,7 @@ Trong **Tùy chọn**, bạn có thể bật hoặc tắt tự xếp, giá mỗi
 
 ## Tranh tài nguyên và PvP
 
-Quay nhân vật về phía người chơi gần nhất rồi nhấn **F**, **R2** trên tay cầm hoặc nút hành động bên phải màn hình. Máy chủ kiểm tra khoảng cách, hướng nhìn, vật cản và vị trí của cả hai người. Đóng ba lô trước khi hành động.
+Quay nhân vật về phía người chơi gần nhất rồi nhấn **chuột trái**, **R2** trên tay cầm hoặc nút hành động bên phải màn hình. Máy chủ kiểm tra khoảng cách, hướng nhìn, vật cản và vị trí của cả hai người. Đóng ba lô trước khi hành động.
 
 **Vòng ngoài.** Va chạm trong 7 stud làm rơi một món từ ba lô đối thủ mà không trừ máu. Game chọn giá gần trung bình cộng nhất. Nếu hai mức giá cách đều, món rẻ hơn sẽ rơi. Vị trí các món khác, túi an toàn, kho và pin lõi giữ nguyên. Người ra đòn cần đợi 3 giây. Người bị rơi đồ được bảo vệ trong 10 giây trước mọi va chạm ngoài vòng. Ai cũng có thể nhặt món đó trong 120 giây nếu còn chỗ.
 
@@ -182,7 +182,7 @@ Quay nhân vật về phía người chơi gần nhất rồi nhấn **F**, **R2
 
 ## Thử trong Studio
 
-- Để thử giao tranh, chọn **Server & Clients** với hai người chơi. Cho một người lấy đồ từ rương, cất một món vào túi an toàn rồi đóng ba lô. Đứng đối mặt ở vòng ngoài và thử **F**. Đưa hai nhân vật qua vạch đỏ để thử sát thương. Có thể mua vũ khí tại quầy **Nâng cấp**.
+- Để thử giao tranh, chọn **Server & Clients** với hai người chơi. Cho một người lấy đồ từ rương, cất một món vào túi an toàn rồi đóng ba lô. Đứng đối mặt ở vòng ngoài và thử **chuột trái**. Đưa hai nhân vật qua vạch đỏ để thử sát thương. Có thể mua vũ khí tại quầy **Nâng cấp**.
 - Để thử sự kiện một mình, chọn **Thử sự kiện 1 giờ** rồi tìm cột sáng. Bấm **Tua 1 đợt** để kiểm tra việc thu hồi kiện khi sự kiện kết thúc.
 
 ### Kiểm tra vật phẩm

@@ -475,7 +475,7 @@ function Style.keyHint(target,key,asset,padding)
         or asset:match("^%s*rbxassetid://([1-9]%d*)%s*$") else nil
     local icon,originalRight
     local label,enabled="",false
-    local suffix=if key=="F" then "  [Chuột trái]" else " ["..key.."]"
+    local suffix=if key=="MouseButton1" then "  [Chuột trái]" else " ["..key.."]"
     local function paint()
         local loaded=enabled and icon and icon.IsLoaded
         Style.write(target,if enabled and not loaded then label..suffix else label)

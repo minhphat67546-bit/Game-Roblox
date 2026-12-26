@@ -250,7 +250,7 @@ do
     padding.PaddingRight=UDim.new(0,8)
     padding.PaddingTop=UDim.new(0,4)
     padding.PaddingBottom=UDim.new(0,10)
-    actionHint=keyHint(action,"F",padding)
+    actionHint=PackStyle.keyHint(action,"MouseButton1",nil,padding)
 end
 action.Visible=false
 action.AnchorPoint=Vector2.new(1,.5)
@@ -360,7 +360,8 @@ local function resize()
         layoutMode=Layout.apply(layout,available,st and st.packLv or 1,tab)
     end
     local tlInset,brInset=guiService:GetGuiInset()
-    flight:resize(available,Vector2.zero,input.TouchEnabled,tlInset,brInset)
+    local topbar=guiService.GetInsetArea and guiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
+    flight:resize(available,Vector2.zero,input.TouchEnabled,tlInset,brInset,topbar)
     bagHint("Ba lô",keyboardHints())
     toast.Size=flight.noticeSize
     toast.Position=flight.noticePosition
@@ -374,6 +375,11 @@ local function viewportChanged()
     if active and render then render() else resize() end
 end
 ui:GetPropertyChangedSignal("AbsoluteSize"):Connect(viewportChanged)
+-- Core buttons can expand without a viewport change. Never cancel a drag for this.
+if guiService.GetPropertyChangedSignal then
+    local changed=guiService:GetPropertyChangedSignal("TopbarInset"):Connect(resize)
+    ui.Destroying:Connect(function() changed:Disconnect() end)
+end
 -- LandscapeSensor can swap the cutout side without changing the pixel size.
 playerGui:GetPropertyChangedSignal("CurrentScreenOrientation"):Connect(viewportChanged)
 resize()
@@ -1326,7 +1332,7 @@ input.InputBegan:Connect(function(ev,used)
             end
             act()
             return
-        elseif ev.KeyCode==Enum.KeyCode.F or ev.KeyCode==Enum.KeyCode.ButtonR2 then
+        elseif ev.KeyCode==Enum.KeyCode.ButtonR2 then
             act()
             return
         elseif ev.KeyCode==Enum.KeyCode.One and st then

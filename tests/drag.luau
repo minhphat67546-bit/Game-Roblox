@@ -192,7 +192,11 @@ localPlayer.Character.FindFirstChildOfClass=function() return nil end
 local draw=services.RunService.RenderStepped.fire
 draw(.016)
 assert(actionButton.Visible and actionButton.Text=="Va chạm  [Chuột trái]")
+net.op=nil
 input.InputBegan.fire(key,false)
+assert(not net.op,"F must not fire an attack")
+assert(not named.KeyHintF,"attack must never use an F keycap")
+input.InputBegan.fire({KeyCode=E.KeyCode.ButtonR2},false)
 assert(net.op=="act")
 net.op=nil
 state.weapon=2
@@ -217,6 +221,8 @@ assert(not cameraState.bodycam)
 input.InputBegan.fire(clickWorld,false)
 assert(not net.op,"stale LockCenter after Bodycam sent attack through Index")
 cameraState.bodycam=true
+input.InputBegan.fire(key,false)
+assert(not net.op,"F must not attack in Bodycam")
 input.InputBegan.fire(clickWorld,false)
 cameraState.bodycam=false
 assert(net.op=="act","bodycam LockCenter must allow world click")
@@ -263,7 +269,7 @@ draw(.016)
 assert(actionButton.Text=="0.4 s")
 input.InputBegan.fire(key,false)
 assert(net.op==nil)
-print("PASS: world click, F, R2, touch button, GUI/chat/training blocks, cooldown, duplicate and stale actor cues")
+print("PASS: world click, F disabled, R2, touch button, GUI/chat/training blocks, cooldown, duplicate and stale actor cues")
 
 -- Source-level checks. A scan can reveal another item without changing seq.
 local touch=E.UserInputType.Touch
@@ -603,21 +609,21 @@ do
     draw(.016)
     assert(named.PackLabel.Text=="Ba lô [B]" and actionButton.Text:find("[Chuột trái]",1,true))
     local bagSize,fieldSize=named.PackButton.Size,actionButton.Size
-    local b,f=loaded("B",true),loaded("F",true)
+    local b=loaded("B",true)
     assert(b.Parent==named.PackLabel and b.Visible and named.PackLabel.Text=="Ba lô")
-    assert(f.Parent==actionButton and f.Visible and not actionButton.Text:find("[Chuột trái]",1,true))
+    assert(not named.KeyHintF and actionButton.Text:find("[Chuột trái]",1,true))
     loaded("B",false)
     assert(not b.Visible and named.PackLabel.Text=="Ba lô [B]")
     change(touch)
     loaded("B",true)
-    assert(not b.Visible and not f.Visible and named.PackLabel.Text=="Ba lô")
+    assert(not b.Visible and not named.KeyHintF and named.PackLabel.Text=="Ba lô")
     assert(named.PackButton.Size==bagSize and actionButton.Size==fieldSize and not net.op)
     change(E.UserInputType.MouseMovement)
-    assert(not b.Visible and not f.Visible,"mouse movement after touch restored shortcuts")
+    assert(not b.Visible and not named.KeyHintF,"mouse movement after touch restored shortcuts")
     keyboard()
-    assert(b.Visible and f.Visible)
+    assert(b.Visible and not named.KeyHintF)
     change(E.UserInputType.Gamepad1)
-    assert(not b.Visible and not f.Visible)
+    assert(not b.Visible and not named.KeyHintF)
     input.TouchEnabled=false
     input.PreferredInput=E.PreferredInput.KeyboardAndMouse
     keyboard()
@@ -671,5 +677,5 @@ do
     assert(e.Visible and button("Nhặt")==take)
     take.Activated.fire()
     assert(net.op=="move" and net.cmd.quick and clicks==before+1)
-    print("PASS: B/E/F/G load, text fallback, hybrid input, silent orientation cancel and one pickup click")
+    print("PASS: B/E/G load, text fallback, hybrid input, silent orientation cancel and one pickup click")
 end

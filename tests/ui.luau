@@ -133,6 +133,7 @@ function playerGui:GetPropertyChangedSignal(property)
     return flip
 end
 local notch,rightNotch,top=0,0,36
+local topLeft=215
 local listEnabled=true
 local starter={}
 function starter:GetCoreGuiEnabled(kind)
@@ -145,7 +146,10 @@ function starter:SetCoreGuiEnabled(kind,enabled)
 end
 local services={
     StarterGui=starter,Players={LocalPlayer=wrap({PlayerGui=playerGui})},
-    UserInputService=input,ProximityPromptService={},GuiService={GetGuiInset=function()return r.Vector2.new(0,top),r.Vector2.zero end},
+    UserInputService=input,ProximityPromptService={},GuiService={GetInsetArea=function(_,kind)
+        assert(kind==E.ScreenInsets.TopbarSafeInsets)
+        return r.Rect.new(topLeft,-top,screen.AbsoluteSize.X,0)
+    end,GetGuiInset=function()return r.Vector2.new(0,top),r.Vector2.zero end},
     ReplicatedStorage=wrap({ExtraItemArt=extra,PackArt=place.ReplicatedStorage.PackArt,LastCoreEvents=net,Gear=place.ReplicatedStorage.Gear,SlotGrid=place.ReplicatedStorage.SlotGrid}),
     RunService={RenderStepped=signal()},SoundService=new("SoundService"),
     TweenService={Create=function() return {Play=function()end} end},
@@ -1243,8 +1247,12 @@ local function checkHUD(testing,weather)
     for i,id in ipairs(controls) do
         local item=assert(find(screen,id),id..context)
         local pos,sz=item.AbsolutePosition,item.AbsoluteSize
-        assert(pos.X>=0 and pos.Y>=0 and pos.X+sz.X<=size.X+.01 and pos.Y+sz.Y<=size.Y+.01,id..context)
-        if header[id] and size.X>=480 then assert(pos.X+sz.X<=size.X-200,id.." under list"..context) end
+        local inTop=id=="CompassBar" and pos.Y<0
+        if inTop then
+            assert(pos.X>=topLeft and pos.Y+sz.Y<=0 and pos.Y==-top+2,"compass outside free top bar"..context)
+        end
+        assert(pos.X>=0 and pos.Y>=(if inTop then -top else 0) and pos.X+sz.X<=size.X+.01 and pos.Y+sz.Y<=size.Y+.01,id..context)
+        if header[id] and not inTop and size.X>=480 then assert(pos.X+sz.X<=size.X-200,id.." under list"..context) end
         if id=="FieldAction" and size.X>=480 then
             assert(pos.Y>=math.min(420,size.Y/2),"action under list"..context)
         end
@@ -1331,6 +1339,13 @@ for _,size in ipairs(sizes) do
     key("B")
     assert(find(screen,"IndexButton"))
     frame()
+    if top>=26 and screen.AbsoluteSize.X>=620 then
+        local nav=find(screen,"CompassBar")
+        assert(nav.AbsolutePosition.Y==2-top,"compass must move above field HUD")
+        local mid=(screen.AbsoluteSize.Y-top)/2
+        local goal=find(screen,"CellGoal")
+        assert(goal.AbsolutePosition.Y+goal.AbsoluteSize.Y<mid-20)
+    end
     -- Left-side shortcut must never cover the Studio controls or event banner.
     for _,testing in {false,true} do
         for _,weather in {false,true} do
@@ -1933,7 +1948,12 @@ do
         if touch then assert(mini.AbsolutePosition.Y+mini.AbsoluteSize.Y<=h-100) end
         assert(not find(screen,"Mission") and not find(screen,"Direction"))
         assert(listEnabled and line("Cells")=="0/2" and line("ShieldTag")=="Giáp +30")
-        assert(find(screen,"CompassBar").AbsolutePosition.Y==2)
+        local nav=find(screen,"CompassBar")
+        if top>=26 and w-topLeft>=160 then
+            assert(nav.AbsolutePosition.Y==2-top and nav.AbsolutePosition.X>=topLeft,"use available top strip")
+        else
+            assert(nav.AbsolutePosition.Y==2,"fall back inside the safe viewport")
+        end
         if find(screen,"CompassBar") then
             local clip=find(screen,"CompassClip")
             local home=find(clip,"HomeBlip")

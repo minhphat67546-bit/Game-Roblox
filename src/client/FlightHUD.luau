@@ -843,7 +843,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         progress.Name=if v4 then "WalletCells" else "Cells"
         goalCount.Name=if v4 then "Cells" else "GoalCount"
     end
-    function self:resize(sz,inset,touch,topInset,bottomInset)
+    function self:resize(sz,inset,touch,topInset,bottomInset,topbar)
         local w,h=sz.X,sz.Y
         local tl=topInset or Vector2.zero
         local br=bottomInset or Vector2.zero
@@ -931,12 +931,21 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         badgeFits=hudWidth>=620
         bodycamBadge.Visible=badgeFits and callbacks.movement.getState().bodycam
         if badgeFits then at(bodycamBadge,468,28) end
-        compassW=math.min(280,hudWidth-2*pad)
+        -- GetInsetArea returns coordinates relative to CoreUISafeInsets.
+        -- Keep the rim inside the free strip, even after Roblox adds a top button.
+        local left=if topbar then math.max(0,math.ceil(topbar.Min.X))+2 else 0
+        local rightEdge=if topbar then math.min(w,math.floor(topbar.Max.X))-2 else 0
+        local high=topbar and topbar.Height>=26 and rightEdge-left>=160 and topbar.Max.Y<=0
+        compassW=if high then math.min(280,rightEdge-left) else math.min(280,hudWidth-2*pad)
         compassBar.Size=UDim2.fromOffset(compassW,22)
         compassFace.Size=UDim2.fromOffset(compassW-4,17)
         compassClip.Size=UDim2.fromOffset(compassW-12,18)
         at(compassCenter,compassW/2-1,1)
-        at(compassBar,math.min((w-compassW)/2,hudWidth-pad-compassW),2)
+        if high then
+            at(compassBar,math.clamp((w-compassW)/2,left,rightEdge-compassW),math.ceil(topbar.Min.Y)+2)
+        else
+            at(compassBar,math.min((w-compassW)/2,hudWidth-pad-compassW),2)
+        end
         local m=if compact then 4 else 7
         at(corners[1][1],m,m) at(corners[1][2],m,m)
         at(corners[2][1],w-m-18,m) at(corners[2][2],w-m-2,m)
@@ -970,6 +979,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local v4=w>=620 and h>=268
         local small=h<500 or w<980
         tiles(v4,small,scale)
+        local guideWidth=264
         if v4 then
             local x=if small then 12 else 24
             local top=if small then (if tl.Y==0 and h>=318 then 46 else 30) else math.max(30,54-tl.Y)
@@ -994,9 +1004,11 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             at(bodycamBadge,w-x-104,if small then 3 else top-27)
             local g=if small then .62 else 1
             goalScale.Scale=g
-            at(goal,(w-314*g)/2,top)
-            local infoY=if w<680 then top+78 else top+math.ceil(82*g)+5
-            local infoX=math.min((w-264)/2,w-464)
+            at(goal,(w-314*g)/2,if high then 4 else top)
+            -- Keep the tutorial and event banner out of the aiming lane.
+            local infoX=x+side+10
+            guideWidth=math.min(264,math.floor(w/2)-infoX-24)
+            local infoY=if small then top+80 else top+104
             at(guide,infoX,infoY)
             at(alert,infoX,infoY)
             local vx=if small then wx else x
@@ -1019,6 +1031,10 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
                 at(debugButton,w-96,h-50)
             end
         end
+        guide.Size=UDim2.fromOffset(guideWidth,44)
+        alert.Size=guide.Size
+        advice.Size=UDim2.fromOffset(guideWidth-114,44)
+        at(skip,guideWidth-66,0)
     end
 
     function self:render(s,cfg,now,inside,pin,luna)
