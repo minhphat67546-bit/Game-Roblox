@@ -16,7 +16,7 @@ Mỗi issue/PR phải nêu **base SHA → head SHA**, chủ sở hữu, file/sym
 | Map / Studio | Place QA, source và asset đã khớp SHA; Phụng kiểm thử trong bản sao. Local map/GF05 của Phát không ghi đè. | Route/collision, 12 căn cứ, FPS, hai client; chỉ sửa map khi được Phát mở phạm vi. |
 
 ## Tích hợp lặp lại theo lô
-1. Phát chốt SHA nguồn chung; mỗi owner mở PR vào nhánh tích hợp, không vào main.
+1. Phát chốt SHA trên `main` làm mốc phát triển đồng nhất; mỗi owner tạo nhánh từ SHA đó, mở PR vào nhánh QA tích hợp mới do Astra giữ, không tự merge main. #63 đã đồng bộ source/place QA ban đầu; các thay đổi sprint #66 vẫn riêng.
 2. Reviewer chỉ xem diff, hợp đồng và test liên quan. Nếu có thể cherry-pick/merge patch trực tiếp thì làm vậy; nếu thiếu runtime code hoặc asset thì trả lại owner, không tự dựng lại. Xử lý xung đột tại đúng file, không copy cả hệ thống.
 3. Astra kiểm tra SHA, chạy `python3 scripts/check_ui_contract.py` và test chuyên biệt. Khi đóng build QA trên checkout cách ly, làm theo pipeline của #63: `python3 scripts/build.py` rồi `python3 scripts/pack_item_ui.py LastCore.rbxlx LastCore-QA.rbxlx` (Pillow hoặc ImageMagick); đưa file đã pack vào checkout QA với tên LastCore.rbxlx để full gate; không ghi đè file làm việc của Phát.
 4. Chạy `python3 scripts/check_ui_contract.py --place LastCore-QA.rbxlx` trên source đúng head (hoặc dùng tên file đã pack thực tế), `bash scripts/check.sh` và test bổ sung liên quan. Guard đối chiếu tất cả Source, không kiểm chứng gameplay/map/ảnh/thiết bị thật; ghi hash, so non-Source nếu không đổi map/asset.
