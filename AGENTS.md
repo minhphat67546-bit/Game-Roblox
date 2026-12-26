@@ -1,6 +1,6 @@
 # LastCore — hướng dẫn chung cho mọi kỹ sư
 
-Đọc tệp này trước khi làm việc. [Quy trình bàn giao](docs/TEAM-HANDOFF.md) · [UI contract](docs/ui/README.md) · [Kho tài nguyên dùng lại](docs/RESOURCE-CATALOG.md).
+Đọc tệp này trước khi làm việc. [Quy trình bàn giao](docs/TEAM-HANDOFF.md) · [UI contract](docs/ui/README.md) · [Kho tài nguyên dùng lại](docs/RESOURCE-CATALOG.md). Với nhiệm vụ tái sử dụng tài nguyên hoặc bàn giao, dùng repo-local skill [`lastcore-resource-reuse`](.agents/skills/lastcore-resource-reuse/SKILL.md) nếu môi trường hỗ trợ; AI web đọc file này và issue khi không tự phát hiện skill.
 
 ## Một nguồn thật
 - GitHub là nguồn code và asset chính thức. Phát chốt một nhánh tích hợp (hiện là `qa/music-studio-priority`, PR #63) và SHA cho mỗi đợt. Không dùng file place cũ trên main làm baseline nếu source đã tiến xa.
