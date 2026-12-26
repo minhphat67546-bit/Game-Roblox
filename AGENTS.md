@@ -1,6 +1,6 @@
 # LastCore — hướng dẫn chung cho mọi kỹ sư
 
-Đọc tệp này trước khi làm việc. [Quy trình bàn giao](docs/TEAM-HANDOFF.md) · [UI contract](docs/ui/README.md).
+Đọc tệp này trước khi làm việc. [Quy trình bàn giao](docs/TEAM-HANDOFF.md) · [UI contract](docs/ui/README.md) · [Kho tài nguyên dùng lại](docs/RESOURCE-CATALOG.md).
 
 ## Một nguồn thật
 - GitHub là nguồn code và asset chính thức. Phát chốt một nhánh tích hợp (hiện là `qa/music-studio-priority`, PR #63) và SHA cho mỗi đợt. Không dùng file place cũ trên main làm baseline nếu source đã tiến xa.
@@ -18,7 +18,7 @@
 
 ## Tiết kiệm tài nguyên
 1. Đọc issue, diff/base và 2–5 module liên quan trước; không nạp cả repo/Obsidian hay ảnh nhúng trong prompt. Lọc symbol/diff bằng git/grep; đọc tối đa 1–3 note LihFolk liên quan (ví dụ Safe Areas, Mobile Optimization, Data Loss Prevention hoặc Remote Abuse).
-2. Tái sử dụng component/hợp đồng/công cụ hiện có; thay đổi nhỏ, test tái hiện trước khi sửa lỗi. Chỉ cập nhật token thiết kế đã được Phát duyệt. Figma/Meshy không cần chạy lại nếu asset/mẫu đã có; không tự tiêu credit.
+2. Tra kho tài nguyên trước khi tạo bất kỳ asset mới; chỉ đọc đúng manifest/asset/mẫu cần dùng. Tái sử dụng component/hợp đồng/công cụ hiện có; thay đổi nhỏ, test tái hiện trước khi sửa lỗi. Chỉ cập nhật token thiết kế đã được Phát duyệt. Figma/Meshy không cần chạy lại nếu asset/mẫu đã có; không tự tiêu credit.
 3. Kiểm tra rẻ bằng Python/Lune/Luau, sau đó mới Studio theo đợt. Dùng test mô phỏng để kiểm tra logic; không coi đó là test thiết bị thật hoặc DataStore thật. Không gửi DataStore thật; rejoin chỉ trong experience thử tách biệt được Phát duyệt.
 4. Khi kết thúc: issue, base/head SHA, file thay đổi, phương pháp, lệnh/exit code, ảnh/log nếu có, PASS/FAIL/BLOCKED. Không claim PASS khi chưa chạy. Chỉ đặt một artifact chuẩn mới sau khi đối chiếu Source/place, không nhân bản build cho mỗi PR.
 
