@@ -31,6 +31,8 @@ for _,start in {600,3600} do
     sim:step(start+10)
     local c=sim:join(3)
     assert(c.state.supplyEvent.endsAt==deadline and b.state.supplyEvent.endsAt==deadline)
+    local late=sim:request(c,"sync").supplyEvent
+    assert(late.phase=="active" and late.endsAt==deadline and late.notify==false)
     sim.drops[1].prompt.Triggered.dispatch(a)
     assert(not a.state.key and a.state.cash==0)
     sim:spawn(b)
@@ -60,9 +62,37 @@ assert(b.state.supplyEvent.phase=="upcoming")
 sim:step(3600)
 local first=sim.drops[2]
 sim:pickup(b,first)
+sim:pickup(a,first)
 sim:step(3620)
+function sim.onState(_,state)
+    local event=state.supplyEvent
+    assert(not table.find(event.areas,first.District),"viewer received depleted area")
+end
 sim:request(b,"lootAll",{key=b.state.key,slot=b.state.slot})
 local rest=a.state.supplyEvent
 assert(rest.phase=="active" and #rest.areas==2 and not table.find(rest.areas,first.District))
 assert(not rest.notify and rest.endsAt==3900)
 print("PASS partial weather wave removes only the exhausted area")
+
+-- A RemoteEvent may arrive before the next scheduled cleanup tick.
+for _,start in {600,3600} do
+    local s=server(false)
+    local x,y=s:join(1),s:join(2)
+    s:step(start)
+    local deadline=x.state.supplyEvent.endsAt
+    local alerts={}
+    function s.onState(p,state)
+        local ev=state.supplyEvent
+        if not ev then return end
+        assert(ev.phase=="expired" and not ev.areas)
+        if ev.notify then alerts[p]=(alerts[p] or 0)+1 end
+    end
+    s.time=deadline
+    local event=s:request(x,"sync").supplyEvent
+    assert(event.phase=="expired" and not event.areas,"sync leaked expired guidance")
+    s:step(deadline+.1)
+    assert(y.state.supplyEvent.phase=="expired" and not y.state.supplyEvent.areas)
+    assert(not s:join(3).state.supplyEvent)
+    assert(alerts[x]==1 and alerts[y]==1)
+    print("PASS sync before cleanup, other viewer and post-expiry join",deadline)
+end

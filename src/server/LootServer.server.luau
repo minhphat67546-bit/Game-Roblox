@@ -116,8 +116,28 @@ local function advanceContract(plr,p,kind,amount)
 end
 -- One public wave per scheduled slot. Never serialize drop contents or scan state.
 local wave
+-- Sync and transfer callbacks can precede the next cleanup tick.
+-- Flag a broadcast for the remaining viewers without recursing into send.
+local function expireSites()
+    if wave and wave.phase=="active" then
+        for i=#wave.keys,1,-1 do
+            local remaining=dropExpiry[wave.keys[i]]
+            if not remaining or remaining()<=0 then
+                table.remove(wave.keys,i)
+                table.remove(wave.areas,i)
+                wave.dirty=true
+            end
+        end
+        if #wave.keys==0 then
+            wave.phase="expired"
+            wave.areas=nil
+            wave.endsAt=math.min(wave.endsAt,workspace:GetServerTimeNow())
+        end
+    end
+end
 local function publicSupply(p)
     if not wave then return end
+    expireSites()
     local phase=wave.phase
     local notify=p.supplyId~=wave.id or p.supplyPhase~=phase
     if phase=="expired" and p.supplyId~=wave.id then return end
@@ -379,22 +399,10 @@ local function trackSupply(site)
     wave.endsAt=workspace:GetServerTimeNow()+dropExpiry[key]()
 end
 local function pruneSupply()
-    if wave and wave.phase=="active" then
-        local changed=false
-        for i=#wave.keys,1,-1 do
-            local remaining=dropExpiry[wave.keys[i]]
-            if not remaining or remaining()<=0 then
-                table.remove(wave.keys,i)
-                table.remove(wave.areas,i)
-                changed=true
-            end
-        end
-        if #wave.keys==0 then
-            wave.phase="expired"
-            wave.areas=nil
-            wave.endsAt=math.min(wave.endsAt,workspace:GetServerTimeNow())
-        end
-        if changed then all(nil) end
+    expireSites()
+    if wave and wave.dirty then
+        wave.dirty=nil
+        all(nil)
     end
 end
 local function warnSupply(t,current)
