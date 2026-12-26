@@ -1573,7 +1573,31 @@ local function playAccepted(data)
     local hum=char:FindFirstChildOfClass("Humanoid")
     if not hum or hum.Health<=0 then return end
     lastSwing[char]=data.ready
-    Movement.playStrike(char,data.actor,data.swingWeapon or data.weapon or 0,Art,data.effect~="strike")
+    local id=data.swingWeapon or data.weapon or 0
+    local miss=data.effect~="strike"
+    Movement.playStrike(char,data.actor,id,Art,miss)
+    local contact=({13,24,42,10})[id] or 8
+    local rate=miss and math.max(1,(contact+3)/26) or 1
+    local delay=contact/(60*rate)
+    local localAttack=data.actor==plr.UserId
+    local function valid()
+        return ui.Parent and owner.Character==char and hum.Health>0 and lastSwing[char]==data.ready
+    end
+    task.delay(math.max(0,delay-.11),function()
+        if valid() and localAttack then Feedback.weapon(id,false,soundEnabled) end
+    end)
+    task.delay(delay,function()
+        if not valid() then return end
+        FieldView.release(char,id)
+        if miss then return end
+        FieldView.strike(data)
+        if localAttack then
+            if data.weapon==-1 then Feedback.sfx("jostle",soundEnabled)
+            else Feedback.weapon(id,true,soundEnabled) end
+            flight:hitmarker(data.weapon~=-1)
+        end
+    end)
+    return true
 end
 net.OnClientEvent:Connect(function(data)
     if data.effect then
@@ -1592,16 +1616,10 @@ net.OnClientEvent:Connect(function(data)
             say(data.msg)
             return
         end
-        if data.effect=="strike" or data.effect=="miss" or data.effect=="whiff" then playAccepted(data) end
-        if data.effect=="whiff" then return end
-        if data.effect=="miss" then Feedback.sfx("swing",soundEnabled) end
-        if data.effect=="strike" then
-            FieldView.strike(data)
-            if data.actor==plr.UserId then
-                Feedback.sfx("swing",soundEnabled)
-                Feedback.sfx(data.weapon==-1 and "jostle" or "hit",soundEnabled)
-                flight:hitmarker(data.weapon~=-1)
-            end
+        if data.effect=="strike" or data.effect=="miss" or data.effect=="whiff" then
+            -- A cooldown-only miss has no character to animate.
+            if data.actor and not playAccepted(data) then return end
+            if data.effect=="whiff" then return end
         end
         if not data.actor or data.actor==plr.UserId then
             ready=data.ready
