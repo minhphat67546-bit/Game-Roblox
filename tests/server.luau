@@ -88,7 +88,10 @@ return function(studio)
     local players={PlayerAdded=signal(),PlayerRemoving=signal(),list={}}
     function players:GetPlayers() return self.list end
     sim.effects={}
-    local remote={OnServerEvent=signal(),FireClient=function(_,p,s) if s.effect then p.effect=copy(s) else p.state=copy(s) end end}
+    local remote={OnServerEvent=signal(),FireClient=function(_,p,s) if s.effect then p.effect=copy(s) else
+        p.state=copy(s)
+        if sim.onState then sim.onState(p,p.state) end
+    end end}
     function remote:FireAllClients(s) local c=copy(s) sim.effect=c table.insert(sim.effects,c) end
     local db={}
     function db:UpdateAsync(key,update)
