@@ -1,0 +1,342 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LastCore — Ark City · Ink & Candy</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#070d16;color:#eef7ff;font:15px Arial,sans-serif}
+main {max-width:1450px;margin:auto;padding:20px}
+h1 {margin:0;font-size:23px;letter-spacing:-.5px}
+nav, header, .row, .bar {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header, .row {justify-content:space-between}
+nav {margin:14px 0}
+small, .sub {font-size:13px;color:#c0cfdf;line-height:1.45}
+button {font:inherit;font-weight:700;cursor:pointer;color:inherit;min-height:44px;min-width:44px;padding:0 14px;background:#16263b;border:1px solid #395069;border-radius:10px}
+button:hover:not(:disabled), button:focus-visible {outline:2px solid #adfff4;outline-offset:1px}
+button:active {box-shadow:inset 0 4px 8px #0009}
+button:disabled {color:#9dadc0;cursor:default;background:#243043}
+.on, .primary {background:#62efd4;color:#062830;border-color:#96ffed}
+#wrap {position:relative;margin:auto}
+#v {position:absolute;overflow:hidden;transform-origin:0 0;background:#101827 url(LastCore-Dock-A.png) center/cover;color:white;font-weight:bold;isolation:isolate}
+#v:before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#030b19b8,transparent 32%,transparent 60%,#020816bd)}
+.safe {position:absolute;inset:var(--t) var(--r) 10px var(--l)}
+.guides .safe {outline:1px dashed #ffda75}
+.guides #v:after {content:"";position:absolute;inset:0;pointer-events:none;border-style:solid;border-color:#ffbc452b;border-width:var(--t) var(--r) 10px var(--l)}
+.sys {position:absolute;top:8px;left:var(--l);border-radius:24px;background:#060a11d6;padding:8px 16px;letter-spacing:4px}
+.plate, .modal, .card, .badge, .prompt {background:#09182cef;border:1px solid #557595;border-radius:13px;box-shadow:0 4px 12px #0005}
+.left, .map, .task, .status, .prompt, .risk, .joy, .jump, .cross, .cam, .coins {position:absolute}
+.left {top:0;left:0;display:flex;gap:8px}
+.left button {box-shadow:inset 0 -4px 0 #0003;padding:0 12px;font-size:16px;border-color:#ffffff70}
+.bag {background:linear-gradient(#9860f1,#6234be)}
+.book {background:linear-gradient(#0f999b,#006776)}
+svg {width:22px;height:22px;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.coins {top:52px;left:0;padding:8px 11px;color:#ffd479;font-size:14px}
+.map {top:0;right:0;width:175px;height:148px;background:repeating-linear-gradient(90deg,#172e44 0 22px,#21435b 22px 23px);overflow:hidden}
+.map svg {width:100%;height:100%;color:#526a7e}
+.map b, .map span {position:absolute;left:9px;top:7px;font-size:12px}
+.map span {top:auto;bottom:6px;color:#c3e3ff}
+.task {top:0;left:50%;transform:translateX(-50%);width:314px;padding:12px 15px;border-top:3px solid #63efd4}
+.task strong {font-size:19px}
+.task em {font-style:normal;color:#77ffe7}
+.seg {display:flex;gap:5px;margin:7px 0}
+.seg i {height:5px;background:#465c79;flex:1;border-radius:5px}
+.seg i.y {background:#6bffde}
+.status {bottom:12px;left:0;padding:12px 15px;width:218px}
+.status b {display:block;margin-bottom:6px}
+.track {height:6px;border-radius:6px;background:#4cf4d2;margin-top:6px}
+.risk {top:158px;right:0;background:#401d2aeb;color:#ffd4bc;padding:8px 10px;font-size:13px;border-color:#ff8b6e}
+.prompt {bottom:5%;left:50%;transform:translateX(-50%);padding:5px;display:flex;gap:8px;align-items:center}
+.cam {top:0;right:195px;background:#071426dd;padding:8px 10px;font:700 12px monospace;color:#b6f9ff;border-radius:6px}
+.cross {left:50%;top:50%;transform:translate(-50%,-50%);text-shadow:0 1px 3px black;font-size:21px}
+.joy, .jump {display:none}
+.m .joy, .m .jump {display:grid;place-items:center;border:2px solid #fff7;background:#06152c80;border-radius:50%;width:76px;height:76px;bottom:4px;color:#fff;font-size:12px}
+.joy {left:4px}
+.jump {right:4px}
+.m .status {left:94px;bottom:2px;padding:6px 9px;width:108px;font-size:12px}
+.m .status b {margin-bottom:1px}
+.m .status .track {height:4px;margin-top:3px}
+.m .task {width:226px;padding:7px 10px}
+.m .task strong {font-size:15px}
+.m .map {width:120px;height:101px}
+.m .map span {display:none}
+.m .risk {top:107px;font-size:12px;padding:5px;max-width:153px}
+.m .cam {right:0;top:-36px}
+.m .left button {font-size:14px;padding:0 9px}
+.m .coins {font-size:12px;padding:6px}
+.m .prompt {bottom:0}
+.m .seg {margin:4px 0}
+.m .sub {font-size:12px}
+.shade {position:absolute;inset:0;background:#020811ad}
+.modal {position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);width:780px;padding:20px;background:linear-gradient(135deg,#193353,#101e34 60%);border-top:3px solid #5cf4dc;box-shadow:0 10px 64px #020615aa}
+.modal h2 {margin:0;font-size:22px}
+.close {font-size:22px;background:#a43748;border-color:#fe8e91;padding:0 10px}
+.cards {display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:15px 0}
+.card {padding:9px;min-width:0;position:relative;line-height:1.4}
+.card img {height:112px;width:100%;object-fit:contain;display:block}
+.card.locked img {filter:brightness(0) invert(.45)}
+.card span {display:block;font-size:12px;color:#b0c9df}
+.picked {border:2px solid #6fffe7;background:#183d51}
+.m .modal {width:min(610px,98%);padding:9px 12px;top:50%}
+.m .summary {top:-37px}
+.m .modal h2 {font-size:17px}
+.m .cards {margin:7px 0}
+.m .card {padding:5px;font-size:13px}
+.m .card img {height:58px}
+.m .modal .row {font-size:13px}
+.m .modal button {font-size:14px}
+.m .modal .close {font-size:22px}
+.summary {position:absolute;top:0;left:50%;transform:translateX(-50%);background:#08172a;padding:5px 10px;border-radius:8px;font-size:13px;white-space:nowrap}
+.wire #v {background:#172331;filter:grayscale(1)}
+.wire #v * {box-shadow:none;background-color:#152234;background-image:none}
+.wire #v img {visibility:hidden}
+.wire button, .wire .plate {color:white;border:1px dashed white}
+section {margin:14px 0;border:1px solid #263952;background:#0d1929;padding:16px;border-radius:12px}
+summary {cursor:pointer;font-weight:bold}
+li {margin:11px 0;line-height:1.45}
+code {color:#70eadc}
+.note {color:#98b6cc;font-size:13px}
+h3 {margin:14px 0 8px}
+body {font-family:Arial,sans-serif}
+body {background:#100e22;color:#fff;font-family:Nunito,Arial,sans-serif}
+main {max-width:1410px}
+header {padding:4px 0 12px}
+header h1 {font-weight:900;font-size:24px}
+header small, .note, small {color:#cbc7ea}
+nav button {background:#2d294b;border-color:#514970}
+nav .on {background:#94ffe3}
+section {background:#211c3a;border-color:#453c6a}
+#wrap {border-radius:20px;overflow:hidden;box-shadow:0 12px 32px #050311aa}
+#v {--ink:#150e2a;--mint:#68ffdf;--amber:#ffda73;--purple:#cd9aff;--s:1;--shine:inset 0 2px #ffffff32;--shade:inset 0 -5px #110b3244;font-family:Nunito,Arial,sans-serif}
+#v .shade {background:#100d2e83;backdrop-filter:blur(4px)}
+#v .plate, #v .prompt, #v .summary {background:linear-gradient(#393663f5,#211e3ff7);border:2px solid var(--ink);box-shadow:var(--shine),0 3px var(--ink),0 6px 14px #09082550}
+#v button {position:relative;border:2px solid var(--ink);border-radius:13px;background:linear-gradient(#655f98,#494679 55%,#393464);box-shadow:var(--shine),var(--shade),0 2px var(--ink);transition:filter .12s,box-shadow .12s;touch-action:manipulation}
+#v button:hover:enabled {filter:brightness(1.13)}
+#v button:active:enabled {box-shadow:inset 0 4px 6px #10082580;filter:brightness(.94)}
+#v button.primary, #v button.on {background:linear-gradient(#a8ffeb,#48ebc6 50%,#18bda7);color:#152240}
+#v button.on {background:linear-gradient(#fff6a2,#ffd34b 50%,#ff9e35)}
+#v button:disabled {filter:grayscale(.6);opacity:.68}
+#v .left .bag {background:linear-gradient(#dcacff,#ac6cf9 50%,#8140d1)}
+#v .left .book {background:linear-gradient(#8affea,#27d1c7 50%,#0582a0)}
+#v .left button, #v h2 {color:white;paint-order:stroke fill;-webkit-text-stroke:3px #200f3c;text-shadow:0 2px #201138;font-weight:900}
+#v .left button {display:flex;align-items:center;gap:6px;height:60px;padding:0 12px;font-size:19px}
+#v .left .prefs {width:56px;justify-content:center;padding:0}
+#v .coins {top:71px;color:var(--amber)}
+#v .task {border-top:3px solid #70f4e1}
+#v .map {background:repeating-linear-gradient(90deg,#282550 0 22px,#373469 22px 23px)}
+#v .map svg {color:#756ca9}
+#v .risk {background:#512644eb;color:#ffdac5}
+#v .prompt {padding:7px}
+#v .prompt button {font-size:17px;height:52px;display:flex;align-items:center;gap:8px}
+#v .art {width:44px;height:44px;overflow:visible;stroke:#1c1234;stroke-width:3;filter:drop-shadow(1px 2px 0 #1b0c2e60);transform:rotate(-8deg)}
+#v .key {width:25px;height:25px;object-fit:contain}
+#v .compass {position:absolute;left:50%;top:12px;transform:translateX(-50%);font-size:14px;text-shadow:0 2px 3px #000;letter-spacing:3px;background:#100f2899;border-radius:12px;padding:4px 16px}
+#v .compass b {color:var(--amber)}
+#v .modal {--c:#a474ff;--c2:#613cc0;background:linear-gradient(150deg,#4a437a,#30295c 52%,#292347);border:3px solid var(--ink);border-radius:24px;box-shadow:var(--shine),0 6px #211844,0 9px var(--ink),6px 20px 35px #0c082980;width:818px;padding:18px 22px}
+#v .modal[data-page=index] {--c:#26dccc;--c2:#007b9a}
+#v .modal[data-page=settings] {--c:#77b9ff;--c2:#4459cf}
+#v .modal>.row:first-child {background:repeating-linear-gradient(122deg,transparent 0 76px,#ffffff10 76px 110px),linear-gradient(var(--c),var(--c2));margin:-18px -22px 14px;padding:9px 14px;border-radius:20px 20px 0 0;box-shadow:inset 0 3px #ffffff50,0 3px var(--ink);position:relative;isolation:isolate}
+#v .modal>.row:first-child:before {content:"";position:absolute;inset:0;background:radial-gradient(#fff2 2px,transparent 3px) 0 0/15px 15px;z-index:-1}
+#v .modal h2 {display:flex;align-items:center;gap:10px;font-size:29px;letter-spacing:-.5px;line-height:1.1}
+#v h2 .art {width:56px;height:56px}
+#v button.close {background:linear-gradient(#ff9889,#ff576b,#d73459);font:900 30px Arial;color:white;padding:0;width:46px;height:46px;text-shadow:0 2px #8e183a}
+#v .picked {outline:3px solid #85fff0;outline-offset:-2px;background:#284660}
+#v .picked:after {content:'✓';position:absolute;top:3px;right:3px;border-radius:50%;background:#76ffe7;color:#15102d;width:20px}
+#v .modal>.row:last-child {background:#211b44;padding:9px 12px;border-radius:14px;flex-wrap:nowrap;min-height:62px}
+#v .modal>.row:last-child button {white-space:nowrap;font-size:17px}
+#v .modal>.row:last-child>span {flex:1}
+#v .modal .card {background:linear-gradient(#57518e,#383267)}
+#v .modal .card span {color:#e0ddff}
+#v .sub {color:#f2edff}
+#v .settings {display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0}
+#v .settings button {display:flex;justify-content:space-between;align-items:center;min-height:66px;text-align:left;padding:8px 14px;gap:6px}
+#v .settings b {background:#242041;padding:6px 11px;border-radius:30px;color:#ffaeae}
+#v .settings .yes {color:#78ffdc}
+#v .modal.enter {animation:pop .22s cubic-bezier(.23,1.32,.43,1)}
+@keyframes pop{from {opacity:.65;filter:brightness(1.25)}
+to {opacity:1;filter:brightness(1)}
+}#v.reduced * {transition:none!important;animation:none!important}
+@media(prefers-reduced-motion:reduce){#v * {animation:none!important;transition:none!important}
+}#v.m .left button {font-size:15px;height:44px;padding:0 6px;gap:3px}
+#v.m .left .prefs {width:44px}
+#v.m .art {width:27px;height:27px}
+#v.m .task {width:201px}
+#v.m .coins {top:52px}
+#v.m .prompt {padding:3px}
+#v.m .prompt button {font-size:14px;height:44px;padding:0 9px}
+#v.m .compass {font-size:12px;top:8px}
+#v.m .modal {width:min(665px,99%);padding:6px 10px;border-radius:17px;top:49%;box-shadow:0 4px #1c163c,0 6px var(--ink),4px 12px 20px #120a3780}
+#v.m .modal>.row:first-child {margin:-6px -10px 6px;padding:3px 7px;border-radius:14px 14px 0 0}
+#v.m .modal h2 {font-size:20px;gap:5px}
+#v.m h2 .art {width:36px;height:36px}
+#v.m .modal .row {flex-wrap:nowrap}
+#v.m .modal>.row:last-child {font-size:14px;padding:0;min-height:44px;background:none}
+#v.m .modal>.row:last-child button {font-size:14px}
+#v.m .settings {margin:9px 0;gap:8px}
+#v.m .settings button {min-height:50px;padding:4px 9px}
+#v.m .modal button.close {width:44px;height:44px}
+#v.m .modal .card img {height:47px}
+#v.tight .left {gap:8px}
+#v.tight .left button {font-size:14px;padding:0 5px}
+#v.tight .left .art {width:22px}
+#v.tight .task {width:182px}
+#v.tight .task strong {font-size:14px}
+#v.tight .prompt button {padding:0 6px}
+#v.tight .status {left:84px;width:101px}
+#v.tight .risk {max-width:130px}
+
+@media(max-width:940px){main {padding:5px}
+header {display:none}
+nav {margin:6px 0}
+nav button {font-size:13px;padding:0 7px}
+#wrap {border-radius:8px}
+body {display:flex;flex-direction:column}
+main {width:100%}
+}#v .modal>.row:last-child>span {line-height:1.25}
+#v .left .prefs {background:linear-gradient(#99caff,#5285e8,#3856af)}
+#v.m .modal .row:last-child {gap:8px}
+#v .safe .left button, #v .prompt button {white-space:nowrap}
+#v .prefs span {width:1px;height:1px;overflow:hidden}
+#v .safe .coins {top:0}
+#v .safe .left {flex-direction:column;top:50px;gap:12px}
+#v .safe .left button {display:flex;flex-direction:column;justify-content:center;gap:2px;width:92px;height:88px;padding:3px 0 7px;font-size:17px;line-height:20px;border-radius:17px}
+#v .safe .left button .art {width:47px;height:47px}
+#v .safe .left .key {position:absolute;top:1px;right:1px;width:23px;height:23px}
+#v.m .safe .left {top:40px;gap:9px}
+#v.m .safe .left button {width:119px;height:44px;flex-direction:row;justify-content:start;padding:0 6px 3px 7px;gap:7px;font-size:15px;border-radius:12px}
+#v.m .safe .left button .art {width:30px;height:30px}
+#v .indexBody {display:grid;grid-template-columns:164px minmax(0,1fr);gap:14px;margin:21px 0 16px}
+#v .locations {display:flex;flex-direction:column;gap:10px;background:#211c41;border-radius:14px;padding:8px;box-shadow:inset 0 3px 6px #140c28,0 1px #756ba5}
+#v .locations button {display:flex;align-items:center;gap:9px;font-size:16px;min-height:54px;padding:0 10px 3px}
+#v .locations svg {stroke:#221936;stroke-width:2;filter:drop-shadow(0 1px #24143260);flex-shrink:0}
+#v .locations button.on:after {content:'';position:absolute;right:5px;border:solid var(--ink);border-width:2px 2px 0 0;transform:rotate(45deg);width:6px;height:6px;background:transparent}
+#v .indexBody .cards {margin:0;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#v .indexBody .card {font-size:15px;padding:8px 4px}
+#v .indexBody .card img {height:103px;margin-bottom:4px}
+#v .found {display:flex;align-items:center;gap:10px;padding:5px 13px;background:#132339;border-radius:40px;border:2px solid #140e2a;font-size:14px}
+#v .found i {width:100px;height:9px;background:linear-gradient(90deg,#ffde63 var(--progress),#3a4f62 var(--progress));border-radius:8px}
+#v.m .indexBody {grid-template-columns:121px minmax(0,1fr);gap:10px;margin:11px 0 9px}
+#v.m .locations {padding:5px;gap:8px}
+#v.m .locations button {min-height:46px;gap:5px;font-size:14px;padding:0 5px 3px}
+#v.m .locations svg {width:18px;height:18px}
+#v.m .indexBody .card {font-size:13px;padding:4px 1px 7px;line-height:1.22}
+#v.m .indexBody .card img {height:49px}
+#v.m .indexBody .card span {font-size:12px;margin-top:4px}
+#v.m .found {font-size:13px;gap:7px;padding:4px 9px}
+#v.m .found i {width:56px}
+#v.m .safe .left {top:0;gap:8px}
+#v.m .safe .left button {width:44px;height:44px;padding:0 0 3px;justify-content:center;font-size:0;gap:0;line-height:0;border-radius:12px}
+#v.m .safe .left button .art {width:32px;height:32px}
+#v.m .safe .coins, #v.m .safe .status {left:52px;width:141px;pointer-events:none;box-shadow:none;border:1px solid #9e97da60;background:#171533db;font-size:12px}
+#v.m .safe .coins {display:flex;justify-content:space-between;align-items:center;top:0;height:28px;white-space:nowrap;padding:0 7px;border-radius:10px}
+#v.m .safe .coins span+span {color:white;border-left:1px solid #ffffff33;padding-left:6px}
+#v.m .safe .status {top:31px;bottom:auto;display:grid;grid-template-columns:16px 1fr 34px;gap:1px 3px;align-items:center;padding:3px 6px;border-radius:10px}
+#v.m .safe .status .track {height:5px;margin:0}
+#v.m .status svg {width:15px;height:15px;fill:currentColor;stroke:none}
+#v.m .status span {text-align:right}
+#v.m .moveZone {position:absolute;bottom:0;left:0;width:33%;height:calc(100% - 158px);touch-action:none;user-select:none;cursor:grab}
+#v.m .moveZone .joy {bottom:12px;left:21px;width:88px;height:88px;box-shadow:inset 0 0 0 8px #0a0c2433;background:#13163059;pointer-events:none}
+#v.m .moveZone .joy:before {content:'';width:46px;height:46px;border-radius:50%;border:2px solid #ffffffad;background:linear-gradient(#e0edffc2,#aeb1dec2);box-shadow:0 3px 8px #0d122666;transform:translate(var(--dx,0px),var(--dy,0px))}
+#v.m .moveZone:active {cursor:grabbing}
+.guides #v.m .moveZone {outline:1px dashed #75ffdf;background:#72ffe212}
+.guides #v.m .moveZone:after {content:"Vùng di chuyển";position:absolute;right:3px;top:2px;color:#82ffde;font-size:12px}
+
+@media(max-width:940px){main {padding:0}
+}
+
+#v .key {display:inline-grid;place-items:center;background:#fff;color:#221845;border-radius:6px;font:700 15px Arial;text-shadow:none;-webkit-text-stroke:0;box-shadow:0 2px 0 #221845}
+#v button[aria-disabled=true] {cursor:default;opacity:1;filter:none}
+
+</style>
+<main><header><h1>LASTCORE <span style="color:#68eddb">/</span> ARK CITY <small>INK & CANDY　04</small></h1><small>Đánh giá nội bộ · Dữ liệu mẫu · Không kết nối game</small></header>
+<nav id="nav"></nav><div id="wrap"><div id="v"></div></div><section><div class="row"><b>Luồng thử</b><small id="msg"></small></div><nav id="flow"></nav>
+<span class="note">J mở Index · Esc đóng · V đổi Bodycam. Thử kéo ở góc trái dưới trên điện thoại. Ba lô, rương và kho chỉ minh họa vị trí nút HUD. Các công tắc âm thanh chỉ mô phỏng trạng thái.</span>
+</section></main><script>
+const $=id=>document.getElementById(id),devices=[['PC',1366,768],['iPhone',874,402],['Galaxy',800,360],['A06',705,338]];
+const art={
+  "48": "../assets/items/LC48-binh-oxy-y-te-Alpha.png",
+  "49": "../assets/items/LC49-bang-cuon-Alpha.png",
+  "50": "../assets/items/LC50-nhiet-ke-dien-tu-Alpha.png",
+  "51": "../assets/items/LC51-may-khu-rung-Alpha.png",
+  "55": "../assets/items/LC55-pheu-cham-dau-Alpha.png",
+  "56": "../assets/items/LC56-bom-tay-Alpha.png",
+  "57": "../assets/items/LC57-dau-bom-xang-Alpha.png",
+  "58": "../assets/items/LC58-bugi-Alpha.png"
+};
+const names={48:'Bình oxy y tế',49:'Băng cuộn',50:'Nhiệt kế điện tử',51:'Máy khử rung',55:'Phễu châm dầu',56:'Bơm tay',57:'Đầu bơm xăng',58:'Bugi'};
+let danger=false,d=0,flip=false,guide=false,wire=false,cam=true,page='',pin=0,tab=0,chosen=0,cells=0;
+const placeholder=(label,cls)=>'<button disabled aria-disabled="true" class="'+cls+'">'+label+'</button>'
+const btn=(label,cmd,cls='',off=false)=>'<button class="'+cls+'" data-act="'+cmd+'" '+(off?'disabled':'')+'>'+label+'</button>';
+const artIcon=k=>{
+ const path={
+ bag:'<path fill="#8044c8" d="M23 16V8Q32 1 41 8V16H35V11H29V16Z"/><rect x="9" y="14" width="46" height="44" rx="12" fill="#b069ff"/><path fill="#dbadff" d="M13 24Q14 13 26 13H40Q51 13 52 24L41 31H23Z"/><rect x="16" y="35" width="32" height="18" rx="5" fill="#8954d7"/><path stroke="#ffe997" d="M22 42H42"/><rect x="27" y="24" width="10" height="10" rx="2" fill="#ffcb4e"/>',
+ book:'<path fill="#31c3b7" d="M5 13Q16 6 32 17Q45 7 59 13V53Q43 50 32 57Q19 49 5 53Z"/><path fill="#fff1bb" d="M10 8Q20 5 32 13Q44 5 54 8V45Q45 43 32 51Q17 43 10 45Z"/><path d="M32 14V49M16 21L25 24M16 29L24 32"/><path fill="#fc7e56" d="M38 10L47 7V30L42 25L38 30Z"/>',
+ chest:'<rect x="5" y="13" width="54" height="41" rx="8" fill="#b46a36"/><path fill="#fcac37" d="M5 29V22Q5 11 16 11H48Q59 11 59 22V29Z"/><path fill="#ffe382" d="M12 12H19V53H12ZM45 12H52V53H45Z"/><path fill="#ffdb56" d="M4 27H60V34H4Z"/><rect x="25" y="24" width="14" height="16" rx="3" fill="#fff09a"/><path d="M32 30V34"/>',
+ prefs:'<path fill="#a8d8ff" d="M25 5H39L41 13L48 17L55 15L61 27L54 32V38L59 45L49 55L42 51L37 54L35 60H23L21 52L15 48L8 50L3 37L10 31V26L5 20L14 10L21 14Z"/><circle cx="32" cy="32" r="13" fill="#446eb4"/><circle cx="32" cy="32" r="7" fill="#edeaff"/>',
+ };return '<svg aria-hidden="true" class="art" viewBox="0 0 64 64">'+path[k]+'</svg>'
+}
+let prior='',opts=[true,true,false,true]
+const keyimg=k=>d?'':'<kbd class="key">'+k.toUpperCase()+'</kbd>'
+function draw(){
+ let [device,w,h]=devices[d],l=d?(flip?12:d===1?62:44):24,r=d?(flip?(d===1?62:44):12):24,t=d===1?58:d?46:54;
+ $('nav').innerHTML=devices.map(([name,x,y],i)=>btn(name+' '+x+'×'+y,'dev'+i,d===i?'on':'')).join('')+btn('⇄ Đảo chiều','flip','',!d)+btn('Safe area','guide',guide?'on':'')+btn('Wireframe','wire',wire?'on':'')+btn('Đặt lại','reset');
+ $('flow').innerHTML=[['HUD',''],['Index','index'],['Tùy chọn','settings']].map(([n,k])=>btn(n,'open'+k,page===k?'on':'')).join('')+btn('Mảnh pin '+cells+'/2','cells')+btn('PvP / Lõi','danger',danger?'on':'')+btn('Bodycam '+(cam?'ON':'OFF'),'cam');
+ $('msg').textContent='Mô phỏng · Trái '+l+' / phải '+r+' / trên '+t+' px';
+ $('wrap').className=(wire?'wire ':'')+(guide?'guides':'');let v=$('v');v.className=(d?'m ':'')+(d===3?'tight ':'')+(opts[2]?'reduced':'');v.style.cssText='width:'+w+'px;height:'+h+'px;--l:'+l+'px;--r:'+r+'px;--t:'+t+'px';
+ let used=0,goal=pin?'⚑ '+names[pin]:cells===2?'Đến rương trong':'Tìm mảnh pin',hint=pin?(pin<55?'Bệnh viện':'Trạm xăng'):cells===2?'Đã đủ hai mảnh':cells?'Tìm rương khác':'Cách rương 65 stud';
+ let hud='<div class="compass">TB　·　<b>▼ B</b>　·　ĐB</div><div class="sys">◈　☰　◌</div><div class="safe"><div class="left">'+placeholder(artIcon('bag')+' Ba lô'+keyimg('b'),'bag')+btn(artIcon('book')+' Index'+keyimg('j'),'openindex','book')+btn(artIcon('prefs')+' Tùy chọn','opensettings','prefs')+'</div><div class="coins plate">◉ 0 xu　·　'+used+'/30 ô　·　Nhà A</div><div class="task plate"><div class="row"><strong>'+goal+'</strong><em>'+cells+'/2</em></div><div class="seg"><i class="'+(cells?'y':'')+'"></i><i class="'+(cells>1?'y':'')+'"></i></div><div class="sub">↑ '+hint+'</div></div><div class="cam">◉ BODYCAM '+(cam?'ON':'OFF')+'</div><div class="map plate"><svg viewBox="0 0 120 104"><path stroke-width="8" d="M15 73L35 32H85L104 73H15M60 32V75M25 54H93"/><path stroke="#78efdc" stroke-dasharray="3 4" d="M58 65L58 38H87"/><path fill="#71fff2" stroke="white" d="M59 53L51 69L59 65L67 69Z"/><rect x="81" y="31" width="12" height="10" rx="2" fill="#ffc664" stroke="#fff1c9"/><text x="18" y="82" fill="#fff" stroke="none" font-size="13">A</text></svg><b>↑ BẮC</b><span>Căn cứ A</span></div><div class="risk plate">'+(danger?'⚠ PvP · Có thể mất máu<br>◆ Lõi đang mở':'⚠ Ngoài · Có thể rơi đồ')+'</div><div class="status plate"><b>♥ Sức khỏe</b><div class="track"></div><div class="track" style="background:#8ec6ff"></div><div class="sub">Thể lực 100%</div></div><div class="joy">Di chuyển</div><div class="jump">Nhảy</div><div class="prompt">'+placeholder(artIcon('chest')+' Mở rương'+keyimg('e'),'primary')+placeholder('Kho','')+'</div></div>'+(cam?'<div class="cross">⊕</div>':'');
+ if(page){
+ let title='',body='',footer='';
+ if(page==='settings'){
+ title='Tùy chọn';body='<div class="settings">'+['Âm thanh','Nhạc nền','Giảm chuyển động','Hiện hướng dẫn'].map((x,i)=>btn(x+'<b class="'+(opts[i]?'yes':'')+'">'+(opts[i]?'Bật':'Tắt')+'</b>','opt'+i)).join('')+'</div>'
+ footer='<span>Chỉ áp dụng trong bản mẫu</span>'+btn('Xong','open','primary')
+ }else if(page==='index'){
+ title='Index'
+ const locations=['Bệnh viện','Trạm xăng']
+ const signs=['<path fill="#ff6476" d="M8 2H16V8H22V16H16V22H8V16H2V8H8Z"/>','<path fill="#73dcff" d="M3 21V4Q3 2 5 2H13Q15 2 15 4V21Z"/><path fill="white" d="M6 5H12V11H6Z"/><path d="M2 21H16M15 13H17V17Q20 21 21 17V8L17 4"/>']
+ const rail='<div class="locations" role="group" aria-label="Khu vực">'+locations.map((label,i)=>'<button aria-pressed="'+(i===tab)+'" data-act="tab'+i+'" class="'+(i===tab?'on':'')+'"><svg aria-hidden="true" viewBox="0 0 24 24">'+signs[i]+'</svg>'+label+'</button>').join('')+'</div>'
+ body='<div class="indexBody">'+rail+'<div class="cards">'+(tab?[55,56,57,58]:[48,49,50,51]).map(id=>{let known=[48,49,55].includes(id);return btn('<img alt="" src="'+art[id]+'">'+names[id]+'<span>'+(pin===id?'⚑ Đã ghim':known?'✓ Đã khám phá':'▣ Chưa khám phá')+'</span>','item'+id,'card '+(known?'':'locked ')+(chosen===id?'picked':''))}).join('')+'</div></div>';
+ footer='<span>'+(chosen?names[chosen]:'Chọn thẻ để theo dõi')+'</span>'+btn(pin===chosen&&pin?'Bỏ ghim':'⚑ Ghim','pin','primary',!chosen);
+ }
+ hud='<div class="shade"></div><div class="safe"><div class="summary">Nhà A　·　◉ 0 xu　·　Pin '+cells+'/2　·　'+(danger?'⚠ PvP':'⚠ Ngoài')+'　·　'+(cam?'Bodycam tạm dừng':'Bodycam tắt')+'</div><div data-page="'+page+'" class="modal"><div class="row"><h2>'+artIcon(page==='index'?'book':'prefs')+title+'</h2>'+(page==='index'?'<div class="found"><i style="--progress:'+(tab?25:50)+'%"></i>'+(tab?1:2)+' / 4 đã khám phá</div>':'')+btn('×','open','close')+'</div>'+body+'<div class="row">'+footer+'</div></div></div>';
+ }
+ v.innerHTML=hud;
+ if(page&&prior!==page)v.querySelector('.modal').classList.add('enter')
+ if(d&&!page){
+   const get=q=>v.querySelector(q)
+   for(const b of v.querySelectorAll('.left button')){b.title=b.textContent.trim();b.setAttribute('aria-label',b.title)}
+   let coins=get('.coins')
+   coins.innerHTML=coins.textContent.split('·').map(x=>'<span>'+x.trim()+'</span>').join('')
+   const status=get('.status')
+   status.innerHTML=['M12 21L3 12C-3 3 8 0 12 6C16 0 27 3 21 12Z','M13 1L3 14H10L9 23L21 9H14L16 1Z'].map((path,i)=>{const color=i?'#8ec6ff':'#4cf4d2';return '<svg style="color:'+color+'" viewBox="0 0 24 24"><path d="'+path+'"/></svg><div class="track" style="background:'+color+'"></div><span aria-label="'+(i?'Thể lực':'Sức khỏe')+' 100%">100%</span>'}).join('')
+   const joy=get('.joy'),zone=document.createElement('div')
+   zone.className='moveZone';joy.replaceWith(zone);zone.append(joy);joy.textContent='';zone.setAttribute('aria-label','Thử kéo để di chuyển')
+   let held=null
+   function move(e){
+     if(held!==e.pointerId)return
+     const r=joy.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,k=Math.min(88/r.width,23/(Math.hypot(x,y)||1))
+     joy.style.setProperty('--dx',x*k+'px');joy.style.setProperty('--dy',y*k+'px')
+   }
+   zone.onpointerdown=e=>{if(held!==null)return;held=e.pointerId;zone.setPointerCapture(held);move(e)}
+   zone.onpointermove=move
+   zone.onlostpointercapture=zone.onpointercancel=zone.onpointerup=e=>{if(held===e.pointerId){held=null;joy.style.cssText=''}}
+ }
+ prior=page;
+ if(!opts[3]&&!page)v.querySelector('.task .sub').hidden=true;
+ for(let c of v.querySelectorAll('.close'))c.setAttribute('aria-label','Đóng')
+ fit()
+}
+function fit(){let w=devices[d][1],h=devices[d][2],s=Math.min(1,(document.querySelector('main').clientWidth-(innerWidth<=940?0:40))/w);$('wrap').style.width=w*s+'px';$('wrap').style.height=h*s+'px';$('v').style.transform='scale('+s+')'}
+function act(a){
+ if(a.startsWith('opt')){let i=+a.slice(-1);opts[i]=!opts[i]}
+ if(a.startsWith('dev')) d=Number(a.slice(-1));
+ if(['open','openindex','opensettings'].includes(a))page=a.slice(4)
+ if(a==='danger')danger=!danger;if(a==='flip')flip=!flip;if(a==='guide')guide=!guide;if(a==='wire')wire=!wire;if(a==='cam')cam=!cam;
+ if(a.startsWith('tab')){tab=Number(a.slice(-1));chosen=0}
+ if(a.startsWith('item'))chosen=Number(a.slice(4));
+ if(a==='pin'&&chosen)pin=pin===chosen?0:chosen;
+ if(a==='cells')cells=(cells+1)%3;
+ if(a==='reset'){
+   opts=[true,true,false,true];page='';danger=guide=wire=flip=false;cam=true;pin=chosen=tab=cells=0
+ }
+ draw()
+}
+document.onclick=e=>{let b=e.target.closest('[data-act]');if(b)act(b.dataset.act)};
+document.onkeydown=e=>{let a={Escape:'open',j:'openindex',v:'cam'}[e.key];if(a)act(a)};onresize=fit;if(innerWidth<950)d=innerWidth<760?3:innerWidth<874?2:1;draw()
+</script></html>
