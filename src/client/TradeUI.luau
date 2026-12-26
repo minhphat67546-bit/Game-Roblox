@@ -2,8 +2,8 @@
 -- revision, proximity checks and final balance. No local inventory mutations.
 local TradeUI={}
 local hex=Color3.fromHex
-local ink,navy,slot,paper=hex("0C132C"),hex("151F40"),hex("27375F"),hex("F6FCFF")
-local muted,amber,mint,red=hex("B6C9E9"),hex("FFDA66"),hex("68F6DF"),hex("FF889A")
+local ink,navy,slot,paper=hex("160F2B"),hex("2D2852"),hex("4A437A"),hex("FFFFFF")
+local muted,amber,mint,red=hex("E0E9FF"),hex("FFCF63"),hex("59E6F6"),hex("FF889A")
 local sources={{"bag","Ba lô"},{"vault","Kho"},{"safe","An toàn"}}
 local thresholds={[2]="xanh lá",[3]="xanh dương",[4]="tím",[5]="vàng",[6]="đỏ"}
 local function rounded(o,r)
@@ -23,10 +23,12 @@ local function gradient(o,a,b,angle)
 end
 
 function TradeUI.new(parent,ui)
-    local cfg,money,icon=ui.cfg,ui.money,ui.icon
-    local sprite=ui.style.sprite
+    local cfg,money=ui.cfg,ui.money
+    local style=ui.style
+    local sprite=style.sprite
     local body=rounded(ui.el(parent,0,0,880,424,navy),20)
     body.Name="TradingDesk"
+    style.shell(body,20)
     body.AnchorPoint=Vector2.new(.5,.5)
     body.Position=UDim2.fromScale(.5,.5)
     body.Visible=false
@@ -36,20 +38,34 @@ function TradeUI.new(parent,ui)
     local self={body=body}
     local state,mode,selection,source,page,confirm,confirmRepair,pending,notice
     local below,draw
+    local generation=0
     local function box(p,x,y,w,h,c,r)
         return rounded(ui.el(p,x,y,w,h,c),r or 12)
     end
     local function label(p,s,x,y,w,h,n,c,center)
         local t=ui.text(p,s,x,y,w,h,n,c,center)
-        t.Font=Enum.Font.GothamBold
+        t.Font=Enum.Font.BuilderSansBold
         return t
     end
+    local tabColor={Source_bag="orchid",Source_vault="blue",Source_safe="teal",Storage="blue",Weapons="orange"}
     local function button(p,id,s,x,y,w,h,color,fg,fn)
+        local built=generation
         local b=rounded(ui.btn(p,s,x,y,w,h,color,fg,function()
-            if body.Visible and not pending then fn() end
+            if built==generation and body.Visible and not pending then fn() end
         end),11)
         b.Name=id
         b.TextSize=17
+        if tabColor[id] then
+            local selected=color==mint
+            style.button(b,if selected then tabColor[id] else "card",11,19)
+            if selected then style.check(b) end
+        elseif id=="PrevPage" or id=="NextPage" or id=="ZoomIn" or id=="ZoomOut" then
+            style.button(b,"blue",11,26)
+        elseif id=="ResetSword" then
+            style.button(b,"blue",11,17)
+        elseif id=="BulkMode" or id=="SwordRack" then
+            style.button(b,"purple",11,19)
+        end
         return b
     end
     -- Draw at the final button size. Rounded strokes retain their silhouette
@@ -57,6 +73,8 @@ function TradeUI.new(parent,ui)
     local function weaponIcon(p,id,x,y,side)
         local tile=ui.el(p,x,y,side,side,nil)
         tile.Name="WeaponIcon"..id
+        local row=cfg.weapons[id]
+        if row and ui.drawItem(tile,row[3],row[1],side,side,false,false,true) then return end
         local function stroke(ax,ay,bx,by,width,color)
             local dx,dy=bx-ax,by-ay
             local length=math.sqrt(dx*dx+dy*dy)
@@ -132,44 +150,20 @@ function TradeUI.new(parent,ui)
         camera.CFrame=CFrame.new(0,0,distance*1.1)
         view.CurrentCamera=camera
     end
-    local function weaponThumb(p,obj,x,y,side)
-        local view=Instance.new("ViewportFrame")
-        view.Name="WeaponIcon"..obj.weapon
-        view.Position=UDim2.fromOffset(x,y)
-        view.Size=UDim2.fromOffset(side,side)
-        view.BackgroundTransparency=1
-        illuminate(view)
-        view.Parent=p
-        local model=ui.art.model(obj.icon)
-        local bounds,size=model:GetBoundingBox()
-        local yaw=if obj.weapon==3 then 78 else -18
-        local tilt=if obj.weapon==3 then -18 else -38
-        local pose=CFrame.Angles(0,0,math.rad(tilt))*CFrame.Angles(.1,math.rad(yaw),0)
-        model:PivotTo(pose*bounds:ToObjectSpace(model:GetPivot()))
-        model.Parent=view
-        local camera=Instance.new("Camera",view)
-        camera.FieldOfView=28
-        local half=size/2
-        local tan=math.tan(math.rad(camera.FieldOfView/2))
-        local distance=0
-        for sx=-1,1,2 do for sy=-1,1,2 do for sz=-1,1,2 do
-            local point=pose*Vector3.new(sx*half.X,sy*half.Y,sz*half.Z)
-            distance=math.max(distance,point.Z+math.max(math.abs(point.Y),math.abs(point.X))/tan)
-        end end end
-        camera.CFrame=CFrame.new(0,0,distance*1.12)
-        view.CurrentCamera=camera
-    end
     local function image(p,obj,x,y,side)
-        if obj.weapon then weaponThumb(p,obj,x,y,side) return end
+        -- Only the selected model needs a viewport. Keep list icons flat.
+        if obj.training then
+            style.letter(label(p,"XP",x,y,side,side,math.floor(side*.45),amber,true),2)
+            return
+        end
+        if obj.weapon then weaponIcon(p,obj.weapon,x,y,side) return end
         if obj.sprite then
             local art=sprite(p,obj.sprite,x,y,side)
             if art.Visible then return end
         end
         local tile=ui.el(p,x,y,side,side,nil)
-        if not ui.art.thumbnail(tile,obj.icon,side,side+15,false) then
-            local unit=math.floor(side/8)
-            icon(tile,obj.icon,(side-unit*8)/2,(side-unit*8)/2,unit,false)
-        end
+        tile.Name="TradeArt2D"
+        ui.drawItem(tile,obj.icon,obj.name,side,side,false)
     end
     local function choose(id)
         selection=id
@@ -197,8 +191,11 @@ function TradeUI.new(parent,ui)
             local selected=source==id
             if selected then compartment=pair[2] end
             button(p,"Source_"..id,pair[2].."  "..#state[id],16+(i-1)*166,86,158,47,
-                selected and amber or slot,selected and ink or paper,function() switch(id) end)
+                selected and mint or slot,selected and ink or paper,function() switch(id) end)
         end
+        local tray=box(p,10,138,500,217,ink,13)
+        tray.Name="SaleTray"
+        style.tray(tray,tabColor["Source_"..source])
         for j=0,7 do
             local i=first+j
             local it=items[i]
@@ -216,9 +213,10 @@ function TradeUI.new(parent,ui)
                 end
                 b.BackgroundColor3=Color3.new(1,1,1)
                 gradient(b,navy:Lerp(tone,.47),ink:Lerp(tone,.12),70)
-                edge(b,i==selection and amber or tone,i==selection and 3 or 1)
+                edge(b,i==selection and amber or tone,i==selection and 2 or 1)
+                if i==selection and not plan then style.check(b).Position=UDim2.fromOffset(4,32) end
                 image(b,it,26,4,64)
-                label(b,money(it.value),4,69,108,25,16,paper,true)
+                label(b,money(it.value),4,69,108,25,16,amber,true)
                 if it.locked then
                     local badge=box(b,4,5,52,22,ink,7)
                     label(badge,"Khóa",0,0,52,22,13,amber,true)
@@ -269,7 +267,7 @@ function TradeUI.new(parent,ui)
             local pick=button(pane,"Below"..grade,"Dưới "..thresholds[grade],x,firstRow and 40 or 98,w,52,
                 active and tone or navy,active and ink or tone:Lerp(paper,.22),function() filter(grade) end)
             pick.TextSize=15
-            if active then edge(pick,paper,2) end
+            if active then style.check(pick) end
         end
         local summary=if offer.gold>0 then "Sẽ bán cả "..offer.gold.." món vàng!" else "Giữ từ "..thresholds[below].." trở lên"
         label(pane,summary,4,154,336,26,16,offer.gold>0 and amber or mint,true)
@@ -280,61 +278,99 @@ function TradeUI.new(parent,ui)
         button(p,"Storage","Sức chứa",16,86,240,47,gear and slot or mint,gear and paper or ink,function() switch("storage") end)
         button(p,"Weapons","Vũ khí",264,86,240,47,gear and mint or slot,gear and ink or paper,function() switch("weapons") end)
         local offers={}
+        local u=state.upgrades or {}
+        local unknown="Chưa ghi nhận"
+        local ready=state.stall=="upgrade" and type(state.cash)=="number" and type(state.seq)=="number"
         if gear then
             for i,row in ipairs(cfg.weapons) do
                 local key=tostring(i)
-                local owned=state.owned[key] or state.weapon==i
-                local maxDur=row[4]
+                local quote=u.weapons and u.weapons[i]
+                if not (ready and quote and quote.name and quote.maxDur and quote.keepCount
+                    and type(quote.owned)=="boolean" and quote.cost and quote.missing) then
+                    table.insert(offers,{name=row[1],art={icon=row[3],weapon=i},tone=muted,desc=unknown,
+                        disabled=unknown,amount=0,unavailable=true})
+                    continue
+                end
+                local owned=quote.owned
+                local maxDur=quote.maxDur
                 local curDur=if state.durability and type(state.durability[key])=="number"
                     then math.clamp(math.floor(state.durability[key]),0,maxDur) else maxDur
                 local plan=owned and cfg.repairPlan(i,curDur,state.bag,state.vault) or nil
                 local equipped=state.weapon==i
                 local broken=curDur<=0
-                local keep=row[7] or 0
+                local keep=quote.keepCount
                 local damage=cfg.field.combat[i].damage
                 local keepText=if keep>0 then ("  •  Giữ "..keep.." món") else ""
                 local desc=damage.." ST"..keepText.."  •  Bền "..curDur.."/"..maxDur
                 local badge=if equipped then (broken and "Hỏng!" or "Đang dùng")
                     elseif owned then (broken and "Hỏng!" or "Đã có")
-                    else money(row[2]).." xu"
+                    else money(quote.cost).." xu"
                 if equipped and plan and plan.needed then
-                    table.insert(offers,{name=row[1],art={icon=row[3],weapon=i},tone=broken and red or mint,desc=desc,
+                    table.insert(offers,{name=quote.name,art={icon=row[3],weapon=i},tone=broken and red or mint,desc=desc,
                         badge=badge,broken=broken,amount=plan.cash,repair=plan,op="repair",cmd=i})
                 else
-                    table.insert(offers,{name=row[1],art={icon=row[3],weapon=i},tone=broken and owned and red or mint,desc=desc,
-                        badge=badge,broken=broken,amount=owned and 0 or row[2],repair=plan,
+                    table.insert(offers,{name=quote.name,art={icon=row[3],weapon=i},tone=broken and owned and red or mint,desc=desc,
+                        badge=badge,broken=broken,amount=quote.cost,missing=quote.missing,repair=plan,
                         disabled=equipped and "Đang dùng" or nil,op="weapon",cmd=i})
                 end
             end
         else
             for i,k in ipairs({"pack","base"}) do
-                local lv=state[k.."Lv"]
-                local cost=cfg[k.."Fee"][lv]
-                local capacity=if i==1 then (lv+4)*6 else (lv+1)*30
-                local gain=if i==1 then 6 else 30
-                local nextCap=cost and "  →  "..(capacity+gain) or ""
+                local q=u[k]
+                local valid=ready and q and q.level and q.slots and (q.maxed==true
+                    or (q.maxed==false and q.cost and q.cost>0 and q.nextSlots and q.missing))
+                local desc=unknown
+                if valid then
+                    local nextCap=q.maxed and "" or "  →  "..q.nextSlots
+                    desc="Cấp "..q.level.."    •    "..q.slots..nextCap.." ô"
+                end
                 table.insert(offers,{name=i==1 and "Ba lô" or "Kho căn cứ",op=k,cmd=0,
                     art={sprite=i==1 and 0 or 6,icon=i==1 and 12 or 3},tone=i==1 and hex("BB96FF") or mint,
-                    desc="Cấp "..lv.."    •    "..capacity..nextCap.." ô",amount=cost or 0,
-                    disabled=not cost and "Đã tối đa" or nil})
+                    desc=desc,amount=valid and q.cost or 0,missing=valid and q.missing,
+                    unavailable=not valid,maxed=valid and q.maxed,
+                    disabled=not valid and unknown or valid and q.maxed and "Đã tối đa" or nil})
             end
+            local t=u.training
+            local xp=state.fitness and state.fitness.xp
+            local valid=xp and t and t.level and t.speed and t.stamina and (t.maxed==true
+                or (t.maxed==false and t.nextXP and t.missingXP and t.nextSpeed and t.nextStamina))
+            local progress=valid and (xp..(t.maxed and "" or " / "..t.nextXP).." XP") or unknown
+            table.insert(offers,{name="Tập luyện",art={training=true},tone=mint,amount=0,
+                training=valid and t,unavailable=not valid,desc=progress,
+                disabled=not valid and unknown or t.maxed and "Đã tối đa" or "Tập tại máy chạy",
+                badge=valid and (t.maxed and "Đã tối đa" or "Còn "..t.missingXP.." XP")})
         end
         selection=selection or 1
         local compact=gear and #offers>3
         for i,o in ipairs(offers) do
-            local height=if compact then 51 elseif gear then 64 else 100
-            local gap=compact and 4 or 8
+            local height=if compact then 51 else 70
+            local gap=compact and 4 or 3
             local selected=selection==i
-            local b=button(p,"Upgrade"..i,"",16,145+(i-1)*(height+gap),488,height,selected and hex("22495B") or slot,
+            local b=button(p,"Upgrade"..i,"",16,142+(i-1)*(height+gap),488,height,selected and hex("15435B") or slot,
                 paper,function() choose(i) end)
-            if selected then edge(b,mint,2.5) end
-            local size=if compact then 42 elseif gear then 52 else 82
+            style.surface(b,if selected then "mission" else "card",11,6)
+            if selected then style.check(b).Position=UDim2.fromOffset(-3,0) end
+            local priceWell=box(b,350,5,131,height-16,hex("181735"),9)
+            priceWell.Name="PriceWell"
+            local size=if compact then 42 else 52
             image(b,o.art,14,(height-size)/2,size)
             local left=size+28
-            label(b,o.name,left,compact and 3 or (height/2-30),225,compact and 24 or 32,compact and 18 or 21,paper)
-            label(b,o.desc,left,compact and 27 or (height/2+1),286,compact and 22 or 27,compact and 13 or 14,o.broken and red or muted)
+            local room=338-left
+            local title=label(b,o.name,left,compact and 2 or (height/2-30),room,compact and 22 or 32,compact and 18 or 21,paper)
+            local desc=label(b,o.desc,left,compact and 23 or (height/2+1),room,compact and 22 or 28,17,o.broken and hex("FFBCA9") or paper)
+            style.letter(title,1.8)
+            title.Name="OfferTitle"
+            desc.Name="OfferDetail"
+            for _,field in {title,desc} do
+                field.TextScaled=true
+                Instance.new("UITextSizeConstraint",field).MaxTextSize=field.TextSize
+            end
             local price=o.badge or o.disabled or (o.amount==0 and "Đã có" or money(o.amount).." xu")
-            label(b,price,356,0,122,height,16,o.broken and red or ((o.disabled or o.badge=="Đang dùng" or o.badge=="Đã có") and muted or amber),true)
+            local amount=label(b,price,355,0,122,height-6,18,o.broken and red or ((o.disabled or o.badge=="Đang dùng" or o.badge=="Đã có") and muted or amber),true)
+            amount.Name="OfferPrice"
+            amount.TextXAlignment=Enum.TextXAlignment.Right
+            amount.TextScaled=true
+            Instance.new("UITextSizeConstraint",amount).MaxTextSize=18
         end
         return offers[selection]
     end
@@ -381,13 +417,15 @@ function TradeUI.new(parent,ui)
         end)
         label(stage,"Kéo để xoay",12,269,130,30,15,muted,true)
         local card=box(canvas,436,86,428,322,ink,16)
+        style.surface(card,"card",16,5)
         label(card,"BỘ KIẾM    /    CẤP "..level.." TRÊN 6",20,9,388,28,15,muted)
         label(card,info[1],20,37,388,42,30,tone).Name="SwordName"
         for i=1,6 do
             local color=hex(cfg.colors[i])
             local pick=button(card,"Tier"..i,tostring(i),20+(i-1)*66,88,56,54,i==level and color or navy,
                 i==level and ink or color,function() choose(i) end)
-            edge(pick,color,i==level and 3 or 1)
+            edge(pick,color,i==level and 2 or 1)
+            if i==level then style.check(pick) end
             pick.TextSize=21
         end
         local count=0
@@ -414,15 +452,15 @@ function TradeUI.new(parent,ui)
     end
 
     draw=function()
+        generation+=1
         preview=nil
         canvas:ClearAllChildren()
         local sell=mode=="sell"
-        local accent=sell and amber or mint
+        local accent=mint
         local bar=box(canvas,10,10,860,64,Color3.new(1,1,1),15)
-        gradient(bar,sell and hex("B54E26") or hex("167684"),sell and hex("67324A") or hex("314194"),12)
-        sprite(bar,8,0,0,605,64)
-        sprite(bar,sell and 1 or 7,12,3,58)
-        label(bar,sell and "BÁN ĐỒ" or "NÂNG CẤP",82,0,286,64,30,paper).Font=Enum.Font.GothamBlack
+        style.surface(bar,"orange",15,6,true)
+        sprite(bar,sell and 1 or 7,10,0,60)
+        style.letter(label(bar,sell and "BÁN ĐỒ" or "NÂNG CẤP",78,0,233,58,26,paper),2.6)
         if sell then
             button(bar,"BulkMode",below and "Bán từng món" or "Bán tất cả",322,7,210,50,
                 below and navy or amber,below and paper or ink,function()
@@ -435,44 +473,68 @@ function TradeUI.new(parent,ui)
             end).TextSize=19
         end
         local purse=box(bar,547,10,236,44,ink,15)
-        sprite(purse,1,5,4,36)
-        local cash=label(purse,money(state.cash).." xu",43,0,188,44,19,amber,true)
+        style.surface(purse,"yellow",15,4)
+        sprite(purse,1,5,2,38)
+        local cash=label(purse,state.cash and money(state.cash).." xu" or "Chưa ghi nhận",43,0,188,44,19,amber,true)
         cash.Name="MarketCash"
+        style.letter(cash,2)
         cash.TextScaled=true
         Instance.new("UITextSizeConstraint",cash).MaxTextSize=19
-        local close=rounded(ui.btn(bar,"×",794,5,56,54,hex("ED5369"),paper,ui.close),13)
+        local close=rounded(ui.btn(bar,"×",794,5,56,54,hex("493052"),paper,ui.close),13)
         close.Modal=true
         close.Name="CloseMarket"
+        style.button(close,"coral",13,36)
         close.TextSize=34
         if source=="swords" then rack() return end
         local offer,pages
         if sell then offer,pages=sellList(canvas) else offer=upgradeList(canvas) end
         local pane=box(canvas,520,86,344,321,ink,16)
+        pane.Name="TradeDetails"
+        style.surface(pane,"card",16,4)
         local hint=if sell then "Chọn món để xem giá bán." else "Chọn nâng cấp để xem chi phí."
         if offer then
             if below then
                 saleFilters(pane,offer)
             else
                 local hero=box(pane,9,9,326,111,Color3.new(1,1,1),13)
-                gradient(hero,navy:Lerp(offer.tone,.47),navy,25)
-                sprite(hero,8,0,21,326,58)
+                style.surface(hero,if offer.art.weapon then "orange" else "purple",13,6,true)
                 if offer.art.weapon then weaponPreview(hero,offer.art) else image(hero,offer.art,114,6,98) end
                 label(pane,offer.name,6,123,332,33,21,paper,true).Name="TradeItem"
-                label(pane,offer.desc,4,155,336,25,15,offer.tone,true)
+                local detail=label(pane,offer.desc,6,155,332,26,17,offer.tone,true)
+                detail.TextScaled=true
+                Instance.new("UITextSizeConstraint",detail).MaxTextSize=17
             end
             local amount=offer.amount
-            local after=state.cash+(sell and amount or -amount)
+            local after=(state.cash or 0)+(sell and amount or -amount)
             local positive=after>=0
             local repairing=offer.op=="repair" and offer.repair
             local altRepair=offer.op=="weapon" and offer.repair and offer.repair.needed and offer.repair
             local revision=state.seq
             local function row(y,caption,s,color)
                 label(pane,caption,18,y,143,29,15,muted)
-                label(pane,s,160,y,166,29,16,color,true)
+                local amount=label(pane,s,160,y,166,29,16,color,true)
+                amount.TextXAlignment=Enum.TextXAlignment.Right
+                amount.TextScaled=true
+                Instance.new("UITextSizeConstraint",amount).MaxTextSize=18
             end
             local disabled
             local verb
-            if repairing then
+            if offer.unavailable then
+                disabled=offer.disabled
+                hint="Chưa ghi nhận dữ liệu từ máy chủ."
+            elseif offer.training then
+                local t=offer.training
+                local function benefit(current,target)
+                    return tostring(current)..(target and " → "..target or "")
+                end
+                row(187,"Tốc độ (stud/s)",benefit(t.speed,t.nextSpeed),mint)
+                row(218,"Thể lực",benefit(t.stamina,t.nextStamina),mint)
+                disabled=offer.disabled
+                hint="Cấp "..t.level.."  •  Tập tại máy chạy ở nhà để tăng XP."
+            elseif offer.maxed then
+                disabled=offer.disabled
+                hint="Đã đạt sức chứa tối đa."
+            elseif repairing then
                 local haveMats=repairing.have>=repairing.mats
                 row(187,"Chi phí sửa",money(amount).." xu + "..repairing.mats.." VL",amber)
                 row(218,"Vật liệu",repairing.have.." / "..repairing.mats.." có sẵn",haveMats and mint or red)
@@ -513,6 +575,7 @@ function TradeUI.new(parent,ui)
                                 draw()
                             end)
                         end)
+                    style.button(rb,if canFix then "blue" else "card",11,14)
                     rb.TextSize=14
                     rb.AutoButtonColor=canFix and not pending
                 else
@@ -525,15 +588,20 @@ function TradeUI.new(parent,ui)
                     hint=if altRepair then "Có thể trang bị ngay hoặc sửa bằng xu và vật liệu." else "Khi bị hạ, bạn giữ các món đắt nhất."
                 end
             end
+            if not sell and offer.missing and offer.missing>0 then
+                disabled="Chưa đủ xu"
+                hint="Còn thiếu "..money(offer.missing).." xu."
+            end
             if sell and offer.disabled then hint="Mở khóa trong ba lô trước khi bán." end
             if confirm then hint="Kiểm tra lại món và số xu trước khi xác nhận." end
             if confirmRepair then hint="Sẽ trừ xu và vật liệu chưa khóa trong Ba lô hoặc Kho." end
             if below then hint="Bán trên mọi trang của ngăn này. Giữ đồ khóa." end
             local action=if pending then "Đang xử lý…" elseif disabled then disabled elseif confirm then
                 (if below then "Xác nhận bán "..offer.count.." món" elseif sell then "Xác nhận bán" elseif repairing then "Xác nhận sửa" else "Xác nhận mua") else verb
-            local b=button(pane,"TradeAction",action,12,254,320,56,disabled and slot or confirm and hex("FF996E") or accent,
+            local capacity=source=="storage"
+            local b=button(pane,"TradeAction",action,12,capacity and 247 or 254,320,capacity and 70 or 56,disabled and slot or confirm and hex("FF996E") or accent,
                 disabled and muted or ink,function()
-                    if disabled or revision~=state.seq then return end
+                    if disabled or revision~=state.seq or state.stall~=mode then return end
                     if not confirm and (sell or amount>0) then
                         confirm=true
                         confirmRepair=false
@@ -552,6 +620,7 @@ function TradeUI.new(parent,ui)
                         draw()
                     end)
                 end)
+            style.button(b,if disabled or pending then "card" elseif confirm then "orange" else "green",11,21)
             b.TextSize=21
             b.AutoButtonColor=not disabled and not pending
         else
@@ -560,8 +629,12 @@ function TradeUI.new(parent,ui)
             hint="Chọn ngăn khác để bán đồ."
         end
         local x=if sell and pages>1 then 215 else 18
-        local note=label(canvas,notice or hint,x,362,503-x,46,15,notice and accent or muted)
+        local guide=box(canvas,x,362,503-x,46,ink,10)
+        style.surface(guide,"mission",10,3)
+        local note=label(guide,notice or hint,8,0,487-x,43,17,notice and hex("99F9EB") or paper)
         note.TextWrapped=true
+        note.TextScaled=true
+        Instance.new("UITextSizeConstraint",note).MaxTextSize=17
         note.Name="TradeHint"
     end
     function self:resize(sz)

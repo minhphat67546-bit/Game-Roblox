@@ -1,9 +1,13 @@
--- Exercise the packaged UI modules without a sound device or renderer.
+-- Run directly on client sources, or pass --packaged to check a synced place.
 local fs=require("@lune/fs")
 local r=require("@lune/roblox")
 local luau=require("@lune/luau")
-local scripts=r.deserializePlace(fs.readFile("LastCore.rbxlx")).StarterPlayer.StarterPlayerScripts
-local orbit=luau.load(scripts.Inspection.Source)().new()
+local packaged=require("@lune/process").args[1]=="--packaged"
+local scripts=packaged and r.deserializePlace(fs.readFile("LastCore.rbxlx")).StarterPlayer.StarterPlayerScripts
+local function source(name)
+    return if scripts then scripts[name].Source else fs.readFile("src/client/"..name..".luau")
+end
+local orbit=luau.load(source("Inspection"))().new()
 local function near(a,b) return math.abs(a-b)<.001 end
 for _,width in {166,386,564} do
     orbit:reset()
@@ -109,7 +113,7 @@ env.Instance={new=object}
 env.task={spawn=function()end,delay=function(delay,fn)table.insert(pending,{delay=delay,fn=fn}) end}
 env.TweenInfo={new=function()return {}end}
 env.os={clock=function()return now end}
-local fx=luau.load(scripts.LootFeedback.Source,{debugName="LootFeedback",environment=env})()
+local fx=luau.load(source("LootFeedback"),{debugName="LootFeedback",environment=env})()
 local motifs={}
 for grade=1,6 do
     local it={order=3,grade=grade}
@@ -255,20 +259,24 @@ voices.Music=nil
 voices.UseDefaultMusic=nil
 table.clear(score)
 fx.musicStep(.01,true)
-local ids={"134657194719256","15930255433","5409360995","1846271108","9047876673"}
-assert(player.SoundId=="rbxassetid://"..ids[1] and player.Volume==.18)
-for i=2,6 do
-    advance("rbxassetid://"..ids[(i-1)%5+1])
+local ids={"15930255433","5409360995","1846271108","9047876673"}
+assert(player.SoundId=="rbxassetid://"..ids[1] and player.Volume==.18,player.SoundId)
+for i=2,#ids+1 do
+    advance("rbxassetid://"..ids[(i-1)%#ids+1])
     assert(#score==i and player.Volume==.18 and #voices==initialSize+1)
 end
-print("PASS: owner playlist 1-2-3-4-5-1 at 0.18",table.concat(score," / "))
-voices.Music=folder({track("Copy","rbxassetid://"..ids[2],0),a})
-for i=2,5 do advance("rbxassetid://"..ids[i]) end
+print("PASS: four defaults loop at 0.18",table.concat(score," / "))
+voices.Music=folder({track("Renamed","rbxassetid://134657194719256",0),
+    track("Copy","rbxassetid://"..ids[2],0),a})
+services.Workspace.BGM=folder({track("Legacy","https://www.roblox.com/asset/?id=0134657194719256")})
+-- Existing track finishes, then the remaining defaults and the Studio list wrap.
+for i=3,4 do advance("rbxassetid://"..ids[i]) end
+advance("rbxassetid://"..ids[2])
 advance(a.SoundId)
 advance("rbxassetid://"..ids[1])
-assert(#voices==initialSize+1 and #score==12)
+assert(#voices==initialSize+1 and #score==10)
 fx.musicStep(.01,false)
-print("PASS: new distinct folder track after five defaults, duplicate skipped, single voice")
+print("PASS: Studio tracks first, blocked Earth aliases excluded, no duplicates")
 -- Only confirmed actions play a click, including replacement buttons after redraw.
 do
     local function signal()
@@ -337,6 +345,7 @@ do
     local function expect(delta,fn)
         local n=#clicks
         fn()
+        assert(#clicks==n+delta,"click must belong to the activation, before the next input")
         finish()
         assert(#clicks==n+delta,"expected "..delta.." click(s), got "..(#clicks-n))
     end
@@ -345,12 +354,20 @@ do
         assert(clicks[#clicks]==custom)
     end
     expect(2,function() activate() activate() end)
+    for _,key in {"Active","Interactable","Visible"} do
+        button[key]=false
+        expect(0,activate)
+        button[key]=true
+    end
+    -- A raw modal background can receive Activated, but has no action binding.
+    local backdrop=action("TextButton","PackOptions")
+    expect(0,function() backdrop.Activated.fire() end)
     for _,class in {"TextButton","ImageButton"} do
         for i=1,3 do
             local dynamic=action(class,"Upgrade1")
             local calls=0
             local function redraw(ev,count)
-                assert(#deferred==1 and ev.UserInputType==U.Touch and count==1)
+                assert(ev.UserInputType==U.Touch and count==1)
                 calls+=1
                 dynamic:Destroy()
             end
@@ -370,6 +387,11 @@ do
     expect(0,activate)
     expect(1,function() toggle.Activated.fire() end)
     assert(enabled)
+    expect(1,function()
+        toggle.Activated.fire()
+        activate()
+        toggle.Activated.fire()
+    end)
     custom.IsLoaded=false
     expect(1,activate)
     assert(clicks[#clicks]==fallback and fallback.SoundId==default)

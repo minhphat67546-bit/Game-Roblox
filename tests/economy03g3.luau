@@ -10,6 +10,8 @@
 -- Rates are total net / total minutes, not the mean of personal rates. Core starts
 -- at an open window; no initial unlock cost. Contracts start fresh on each trip.
 local args = require("@lune/process").args
+-- Optional fourth argument "r2" models shared Outer chests and progression kits.
+local progression=args[4]=="r2"
 local fs = require("@lune/fs")
 local seed = tonumber(args[1] or "8311")
 local runs = tonumber(args[2] or "250")
@@ -70,7 +72,7 @@ end
 local function action(r,world,kind)
     local p,key=r.p,r.key
     if not p.search then
-        -- Each physical chest (or personal Outer chest) has a paired loot roll.
+        -- Each physical chest (shared across runners) has a paired loot roll.
         math.randomseed(r.chestSeed + tonumber(key:sub(-2)))
         if not Loot.open(p,world,key,kind,r.time,math.random) then travel(r) return end
         -- Routes visit each key once in this window, like the server's key/slot gate.
@@ -78,9 +80,15 @@ local function action(r,world,kind)
         r.opened=r.time
     else
         local box=Loot.current(p,r.time)
-        if not box then
+        if not box or #box.items==0 then
             Loot.close(p)
             travel(r)
+            return
+        end
+        if p.searchRevision~=(box.revision or 0) then Loot.view(p,world,r.time) end
+        if Loot.progress(p,r.time)<box.items[1].order then
+            -- Another runner took the previously targeted rectangle mid-scan.
+            r.time=r.opened+box.ends[box.items[1].order]+0.001
             return
         end
         local cmd={src="loot",dst="bag",key=key,slot=box.slot,i=1,quick=true}
@@ -116,10 +124,11 @@ local function race(kind, n, kit, start, raceSeed, totals)
         p.autoPack=true -- matches the baseline benchmark for all four kits
         if kind~="Outer" then p.cells=2 end
         if kit.bag then p.packLv=4 end
-        if kit.bow then
-            p.weapon=3
-            p.owned["3"]=true
-            p.durability["3"]=gear.weapons[3][4]
+        if kit.bow or kit.id then
+            p.weapon=kit.id or 3
+            local id=tostring(p.weapon)
+            p.owned[id]=true
+            p.durability[id]=gear.weapons[p.weapon][4]
         end
         local personalSeed=math.random(1,1000000000)
         local contractSeed=math.random(1,1000000000)
@@ -131,7 +140,7 @@ local function race(kind, n, kit, start, raceSeed, totals)
         local departure=start+4*math.random()
         local r={p=p,route=routes[unit][kind],index=0,home=pos,pos=pos,time=departure,
             departure=departure,hit=math.random()<1-0.9^(n-1), reward=0,
-            contractRandom=contractRandom,chestSeed=if kind=="Outer" then personalSeed else sharedSeed}
+            contractRandom=contractRandom,chestSeed=if not progression and kind=="Outer" then personalSeed else sharedSeed}
         travel(r)
         table.insert(group,r)
     end
@@ -149,9 +158,17 @@ local function race(kind, n, kit, start, raceSeed, totals)
         local p=r.p
         assert(r.time-start<Loot.period)
         if p.core then cores+=1 end
+        local value,lost,count=0,0,#p.bag
+        for _,item in p.bag do value+=item.value end
         if r.hit then
-            if kind=="Outer" then Loot.jostle(p,r.time) else Loot.loss(p,true) end
+            local drop=if kind=="Outer" then Loot.jostle(p,r.time) else Loot.loss(p,true)
+            if drop then
+                for _,item in drop.items do lost+=item.value end
+                assert(count==#p.bag+#drop.items)
+            end
         end
+        totals.lost+=lost
+        if r.full then totals.full+=1 end
         if #p.bag==0 and not p.core then totals.empty+=1 end
         local sales=0
         while #p.bag>0 do
@@ -164,6 +181,7 @@ local function race(kind, n, kit, start, raceSeed, totals)
         local before=p.cash
         if p.core then assert(Loot.manage(p,"all",0,true,p.seq,r.time)) end
         local delivery=p.cash-before
+        assert(value==sales+lost and p.cash>=0)
         assert(p.cash==sales+r.reward+delivery)
         if p.cash==0 then totals.zero+=1 end
         totals.sales+=sales
@@ -179,14 +197,21 @@ end
 
 local rows={"seed,group_runs,route,players,kit,player_trips,sales_coins,contract_coins,core_delivery_coins,net_coins,empty_bag_and_no_pin_pct,zero_net_pct,active_s,start_delay_s,wait_to_next_window_s,total_wait_s,cycle_s,net_per_active_min,net_per_cycle_min"}
 local kits={{name="default"},{name="bow_only",bow=true},{name="bag4_only",bag=true},{name="bow_bag4",bow=true,bag=true}}
-for index,kind in {"Outer","Inner","Core"} do
+if progression then
+    kits={{name="starter"},{name="bag4",bag=true},{name="sword",id=1},
+        {name="staff",id=2},{name="bow",id=3},{name="bow_bag4",id=3,bag=true}}
+    rows[1]..=",full_pct,lost_value"
+end
+local groups=if progression then {2,4,8,12} else {8,12}
+local routesToRun=if progression then {"Outer","Inner"} else {"Outer","Inner","Core"}
+for index,kind in routesToRun do
     local start=if kind=="Core" then Loot.interval else 0
     local cycle=if kind=="Core" then Loot.interval else Loot.period
-    for _,n in {8,12} do
+    for _,n in groups do
         for _,kit in kits do
-            local t={count=0,empty=0,zero=0,sales=0,contract=0,delivery=0,net=0,active=0,lag=0}
+            local t={full=0,lost=0,count=0,empty=0,zero=0,sales=0,contract=0,delivery=0,net=0,active=0,lag=0}
             for run=1,runs do
-                race(kind,n,kit,start,seed+1000000*index+100000*n+run,t)
+                race(kind,n,kit,start,seed+1000000*index+(if progression then 0 else 100000*n)+run,t)
             end
             local count=t.count
             assert(count==n*runs and t.active>0 and t.zero<=t.empty)
@@ -196,10 +221,11 @@ for index,kind in {"Outer","Inner","Core"} do
             table.insert(rows,string.format("%d,%d,%s,%d,%s,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%.4f,%.4f",
                 seed,runs,kind,n,kit.name,count,t.sales/count,t.contract/count,t.delivery/count,t.net/count,
                 100*t.empty/count,100*t.zero/count,active,lag,idle,idle+lag,cycle,60*t.net/t.active,60*t.net/count/cycle))
+            if progression then rows[#rows]..=string.format(",%.4f,%.4f",100*t.full/count,t.lost/count) end
         end
         print(kind,n,"complete")
     end
 end
-assert(#rows==25)
+assert(#rows==1+#groups*#kits*#routesToRun)
 fs.writeFile(output,table.concat(rows,"\n").."\n")
 print("Wrote "..output)

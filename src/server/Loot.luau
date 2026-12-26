@@ -232,7 +232,7 @@ function M.progress(p,t)
     local k=0
     for order=1,b.total do
         -- A competing viewer may already have removed this rectangle.
-        if b.isDrop and b.claimed[order] then
+        if (b.isDrop and b.claimed[order]) or (b.taken and b.taken[order]) then
             a.spent=math.max(a.spent,b.ends[order])
         elseif a.spent<b.ends[order] then
             break
@@ -352,8 +352,13 @@ local function transfer(p,cmd,home,t)
         table.insert(p[dst],it)
     end
     table.remove(arr,cmd.i)
+    if src=="bag" and dst=="vault" then p.tripComplete=true end
     if b then
-        if b.isDrop then b.claimed[it.order]=true end
+        if b.isDrop then b.claimed[it.order]=true
+        elseif b.kind=="Outer" then
+            b.taken=b.taken or {}
+            b.taken[it.order]=true
+        end
         b.revision=(b.revision or 0)+1
         p.searchRevision=b.revision
         if b.kind=="Outer" and not b.red and #b.items==0 then b.resetAt=t+M.outerRespawn end
@@ -376,6 +381,43 @@ local function transfer(p,cmd,home,t)
     local event=first and (b.red and "red" or (b.kind~="Outer" and b.kind~="Drop") and b.kind) or nil
     return true,msg,event,b and cfg.displayId(it) and #p.bag or nil
 end
+-- Freeze the revealed prefix at request time. Each successful quick move
+-- removes its own slot, so only advance the index when an item stays behind.
+-- No yields or client-supplied item data between validation and completion.
+local function lootAll(p,cmd,home,t)
+    local box=M.current(p,t)
+    if not box or cmd.key~=box.key or cmd.slot~=box.slot then
+        return false,"Rương không còn khả dụng."
+    end
+    if p.searchRevision~=(box.revision or 0) then
+        return false,"Rương vừa thay đổi, hãy chọn lại."
+    end
+    if box.kind=="Core" and not box.claimed and p.core then
+        return false,"Hãy giao pin lõi trước."
+    end
+    local found=M.progress(p,t)
+    local taken,remaining={},0
+    local event,inspect
+    local move={src="loot",dst="bag",quick=true,key=box.key,slot=box.slot,i=1}
+    while move.i<=#box.items do
+        local item=box.items[move.i]
+        if item.order>found then break end
+        local ok,_,effect,preview=transfer(p,move,home,t)
+        if ok then
+            table.insert(taken,item)
+            event=event or effect
+            inspect=preview or inspect
+        else
+            remaining+=1
+            move.i+=1
+        end
+    end
+    if #taken+remaining==0 then return false,"Chưa có món đã soi để nhặt." end
+    local msg="Đã nhặt "..#taken.." món."
+    if remaining>0 then msg=msg.." Ba lô không đủ chỗ cho "..remaining.." món đã soi." end
+    return #taken>0,msg,event,inspect,taken
+end
+
 function M.sortBag(p)
     if #p.bag==0 then return false,"Balo đang trống." end
     local plan=Packing.plan(p.bag,M.rows(p,"bag"))
@@ -429,6 +471,7 @@ function M.manage(p,op,cmd,home,seq,t)
         if p.held==it then p.held=nil else p.held=it end
         return true,p.held and "Đang cầm "..it.name or "Đã cất vật phẩm."
     end
+    if op=="lootAll" and type(cmd)=="table" then return lootAll(p,cmd,home,t) end
     if op=="move" and type(cmd)=="table" then return transfer(p,cmd,home,t) end
     if home and op=="sellAll" and type(cmd)=="table" then
         local k=cmd.src
@@ -437,6 +480,7 @@ function M.manage(p,op,cmd,home,seq,t)
         if not plan or #plan.sell==0 then return false,"Không có món phù hợp." end
         -- Commit the entire filtered sale at the checked inventory revision.
         p[k]=plan.keep
+        p.tripComplete=true
         p.cash+=plan.total
         p.seq+=1
         return true,"Đã bán "..#plan.sell.." món   •   +"..plan.total.." xu."
@@ -448,6 +492,7 @@ function M.manage(p,op,cmd,home,seq,t)
         end
         if p[k][cmd.i].locked then return false,"Mở khóa trước khi bán." end
         local it=table.remove(p[k],cmd.i)
+        p.tripComplete=true
         p.cash=p.cash+it.value
         p.seq=p.seq+1
         return true,"Đã bán "..it.name.."   •   +"..it.value.." xu."
@@ -550,6 +595,7 @@ function M.manage(p,op,cmd,home,seq,t)
             else table.insert(keep,it) end
         end
         p.bag=keep
+        if n>0 then p.tripComplete=true end
         local pin=p.core
         if pin then p.core=false p.delivered=p.delivered+1 end
         local bonus=0
@@ -684,6 +730,40 @@ local contractPool={
     {kind="use",title="Dùng 1 vật phẩm tiêu hao",goal=1,reward=650},
     {kind="sell",title="Bán đồ kiếm 1.500 xu",goal=1500,reward=1000},
 }
+-- Only these three templates are selectable. Rewards and goals always come
+-- from the same pool as the automatic contracts.
+local risks={open="An toàn",grade2="Khám phá",supply="Tranh chấp"}
+local options={}
+for _,spec in ipairs(contractPool) do
+    if risks[spec.kind] then
+        table.insert(options,{kind=spec.kind,risk=risks[spec.kind],goal=spec.goal,reward=spec.reward,
+            title=if spec.kind=="open" then "Mở 3 rương ngoài" else spec.title})
+    end
+end
+local contractGeneration=0
+local function activate(p,spec,selected)
+    contractGeneration+=1
+    p.contract={kind=spec.kind,title=spec.title,goal=spec.goal,progress=0,reward=spec.reward,
+        generation=contractGeneration,selected=selected,risk=spec.risk,choices=options}
+    return p.contract
+end
+
+function M.chooseContract(p,cmd,seq)
+    local c=p.contract
+    if type(cmd)~="table" or not c or seq~=p.seq or cmd.generation~=c.generation then
+        return false,"Hợp đồng đã thay đổi."
+    end
+    if c.progress>0 then return false,"Hãy hoàn thành hợp đồng đang làm." end
+    for _,option in ipairs(options) do
+        if option.kind==cmd.kind then
+            if c.selected and c.kind==cmd.kind then return false,"Đã chọn hợp đồng này." end
+            activate(p,option,true)
+            return true,option.title
+        end
+    end
+    return false,"Lựa chọn không hợp lệ."
+end
+
 function M.contractEnsure(p,rand,avoidKind)
     if p.contract then return p.contract end
     local r=rand or math.random
@@ -692,8 +772,7 @@ function M.contractEnsure(p,rand,avoidKind)
         if spec.kind~=avoidKind then table.insert(choices,spec) end
     end
     local pick=choices[r(1,#choices)]
-    p.contract={kind=pick.kind,title=pick.title,goal=pick.goal,progress=0,reward=pick.reward}
-    return p.contract
+    return activate(p,pick,false)
 end
 function M.contractProgress(p,kind,amount,rand)
     local c=M.contractEnsure(p,rand)
@@ -709,13 +788,22 @@ end
 
 function M.view(p,world,t,serverTime)
     local slot,on,reset,coreNext=M.clock(t)
+    local b=M.current(p,t)
+    -- A new shared array must never be advertised under the old selection
+    -- sequence, regardless of which path requested this snapshot.
+    if b and p.searchRevision~=(b.revision or 0) then
+        p.searchRevision=b.revision or 0
+        p.seq+=1
+    end
     if p.previousLayout and p.previousLayout.seq~=p.seq then p.previousLayout=nil end
     local shield=if p.shield and p.shield>0 and (p.shieldUntil or 0)>(serverTime or t) then p.shield else 0
     local s={discovered=p.discovered,autoPack=p.autoPack,canUndo=p.previousLayout~=nil,cash=p.cash,packLv=p.packLv,baseLv=p.baseLv,weapon=p.weapon,owned=p.owned,durability=p.durability,shield=shield,streak=p.streak or 0,contract=p.contract,bag=p.bag,safe=p.safe,vault=p.vault,seq=p.seq,core=p.core,cells=p.cells,delivered=p.delivered,
         active=on,reset=reset,coreNext=coreNext,claimed={},chests={}}
+    s.tripComplete=p.tripComplete==true or (p.delivered or 0)>0
     for index=1,#cfg.labels do
         local key=string.format("Outer_%02d",index)
         s.chests[key]=M.chestState(world,key,t)
+        if p.openedContract and p.openedContract[key]==slot then s.chests[key].opened=true end
     end
     for key,b in pairs(world) do
         if liveBox(b,t) then
@@ -729,9 +817,7 @@ function M.view(p,world,t,serverTime)
         s.heldBag=table.find(p.bag,p.held)
         s.heldSafe=table.find(p.safe,p.held)
     end
-    local b=M.current(p,t)
     if b then
-        p.searchRevision=b.revision or 0
         local k,glass,lead,remaining=M.progress(p,t)
         s.shapes={}
         s.key=b.key

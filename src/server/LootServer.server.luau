@@ -29,10 +29,19 @@ local packs=Instance.new("Folder")
 packs.Name="LastCoreDrops"
 packs.Parent=workspace
 local function alive(plr)
+    local p=profiles[plr]
     local ch=plr.Character
-    local hum=ch and ch:FindFirstChildOfClass("Humanoid")
-    local root=ch and ch:FindFirstChild("HumanoidRootPart")
-    if hum and hum.Health>0 and root and root:IsDescendantOf(workspace) then return root end
+    -- CharacterRemoving can precede destruction of the still-healthy root.
+    -- Prompts/remotes must not acquire or deposit anything after loss/exit.
+    if not p or p.dead or p.exiting or not ch or ch~=p.character then return end
+    local hum=ch:FindFirstChildOfClass("Humanoid")
+    local root=ch:FindFirstChild("HumanoidRootPart")
+    if hum and hum.Health>0 and root and root:IsDescendantOf(workspace) then
+        -- Record at interaction time too: the root may disappear before the
+        -- next heartbeat (e.g. disconnect immediately after acquiring a pin).
+        if root.Position.Y>0 then p.last=root.Position end
+        return root
+    end
 end
 local function near(plr,part,dist)
     local root=alive(plr)
@@ -69,13 +78,108 @@ local function reachable(plr,key)
     end
     return true
 end
+-- Session-only receipt. Never replay transactions or read earnings from the client.
+-- Later sales amend the same return until the next confirmed field interaction.
+local tripSerial=0
+local function trip(p,depart)
+    if not p.trip or (depart and p.trip.revision>0) then
+        tripSerial+=1
+        p.trip={id=tripSerial,revision=0,stored={},sold={},lost={},pins=0,
+            sales=0,bonus=0,contractCoins=0,contracts=0}
+        p.tripStored={}
+        p.tripSummary=nil
+    end
+    return p.trip
+end
+local function detail(it)
+    return {name=it.name,icon=it.icon,cond=it.cond,value=it.value}
+end
+local function receipt(p,r,outcome)
+    r.revision+=1
+    r.remaining=#p.bag
+    r.earned=r.sales+r.bonus+r.contractCoins
+    r.streak=p.streak or 0
+    local any=#r.stored>0 or #r.sold>0 or r.pins>0
+    r.status=if outcome then outcome elseif r.remaining>0 then (if any then "partial" else "full")
+        elseif any then "success" else "empty"
+    p.tripSummary=r
+end
 local function advanceContract(plr,p,kind,amount)
-    local cmsg=Loot.contractProgress(p,kind,amount,random)
+    local cmsg,reward=Loot.contractProgress(p,kind,amount,random)
     if cmsg then
+        local r=trip(p,kind~="sell")
+        r.contractCoins+=reward
+        r.contracts+=1
         net:FireClient(plr,{effect="reward",msg=cmsg})
         return cmsg
     end
 end
+-- One public wave per scheduled slot. Never serialize drop contents or scan state.
+local wave
+-- Sync and transfer callbacks can precede the next cleanup tick.
+-- Flag a broadcast for the remaining viewers without recursing into send.
+local function expireSites()
+    if wave and wave.phase=="active" then
+        for i=#wave.keys,1,-1 do
+            local remaining=dropExpiry[wave.keys[i]]
+            if not remaining or remaining()<=0 then
+                table.remove(wave.keys,i)
+                table.remove(wave.areas,i)
+                wave.dirty=true
+            end
+        end
+        if #wave.keys==0 then
+            wave.phase="expired"
+            wave.areas=nil
+            wave.endsAt=math.min(wave.endsAt,workspace:GetServerTimeNow())
+        end
+    end
+end
+local function publicSupply(p)
+    if not wave then return end
+    expireSites()
+    local phase=wave.phase
+    local notify=p.supplyId~=wave.id or p.supplyPhase~=phase
+    if phase=="expired" and p.supplyId~=wave.id then return end
+    p.supplyId,p.supplyPhase=wave.id,phase
+    return {id=wave.id,phase=phase,startsAt=wave.startsAt,endsAt=wave.endsAt,
+        areas=wave.areas,notify=notify}
+end
+
+local function supplyAvailable(p)
+    if p.contract and p.contract.selected and p.contract.kind=="supply" then
+        for _,remaining in pairs(dropExpiry) do
+            if remaining(p.uid)>0 then return true end
+        end
+    end
+    return false
+end
+-- Read-only offer details. Loot.manage still validates the live price and seq.
+local function upgrades(p)
+    local function capacity(level,key,fees,width)
+        local cost=fees[level]
+        local slots=6*Loot.rows(p,key)
+        return {level=level,slots=slots,nextSlots=cost and slots+width,cost=cost,
+            missing=cost and math.max(0,cost-p.cash),maxed=cost==nil}
+    end
+    local weapons={}
+    for id,spec in ipairs(Gear.weapons) do
+        local owned=p.owned[tostring(id)]==true
+        local cost=owned and 0 or spec[2]
+        weapons[id]={name=spec[1],owned=owned,cost=cost,missing=math.max(0,cost-p.cash),
+            maxDur=spec[4],keepCount=spec[7]}
+    end
+    local level,speed,stamina,target=Field.fitness(p.fitness)
+    local training={level=level,speed=speed,stamina=stamina,nextXP=target,maxed=target==nil}
+    if target then
+        training.missingXP=target-p.fitness
+        local _,nextSpeed,nextStamina=Field.fitness(target)
+        training.nextSpeed,training.nextStamina=nextSpeed,nextStamina
+    end
+    return {pack=capacity(p.packLv,"bag",Gear.packFee,6),
+        base=capacity(p.baseLv,"vault",Gear.baseFee,30),weapons=weapons,training=training}
+end
+
 local function send(plr,msg,special,inspect)
     local p=profiles[plr]
     if not p or plr.Parent~=Players then return end
@@ -87,6 +191,10 @@ local function send(plr,msg,special,inspect)
         if state.resetAt then state.resetAt+=started end
     end
     s.home=isHome(plr)
+    s.tripSummary=p.tripSummary
+    s.supplyEvent=publicSupply(p)
+    s.supplyAvailable=supplyAvailable(p)
+    p.supplyAvailable=s.supplyAvailable
     s.stall=p.stall
     s.protectedUntil=p.protectedUntil
     if disaster and disaster.slot==Loot.clock(clock()) then
@@ -94,6 +202,7 @@ local function send(plr,msg,special,inspect)
     end
     s.unit=p.unit
     s.fitness=Training.view(p)
+    s.upgrades=upgrades(p)
     local _,speed=Field.fitness(p.fitness)
     plr:SetAttribute("SprintSpeed",speed)
     local tier=Gear.collectorLevel(s.discovered)
@@ -151,6 +260,12 @@ local function robbery(reason,actor,position,items,target)
         target=target,at=workspace:GetServerTimeNow(),duration=5,msg=msg})
 end
 local function makeDrop(drop,position,owner)
+    if owner then
+        local r=trip(owner,true)
+        for _,it in ipairs(drop.items) do table.insert(r.lost,detail(it)) end
+        if drop.core then r.lostPin=true end
+        if owner.dead then receipt(owner,r,"loss") end
+    end
     local event=drop.kind and Field.events[drop.kind]
     local orbital=drop.orbital==true
     local color=if event then Color3.fromHex(event.color) elseif orbital then Color3.fromRGB(94,240,224) else Color3.fromRGB(255,175,76)
@@ -206,7 +321,9 @@ local function makeDrop(drop,position,owner)
     local dropKey="Drop_"..dropSeq
     -- Vòng đời đồ rơi dùng đồng hồ thực, độc lập với nút tua thử rương.
     local deadline=os.clock()+Loot.lifetime
-    local function remaining()
+    local function remaining(uid)
+        if #drop.items==0 and (event or orbital) then return 0 end
+        if uid and drop.contracted and drop.contracted[uid] then return 0 end
         if event then return (drop.slot+1)*Loot.period-clock() end
         return deadline-os.clock()
     end
@@ -239,9 +356,10 @@ local function makeDrop(drop,position,owner)
             p.stall=nil
             local ok,msg=Loot.openDrop(p,drop,dropKey,clock())
             if ok then
+                trip(p,true)
                 drop.contracted=drop.contracted or {}
-                if not drop.contracted[plr] then
-                    drop.contracted[plr]=true
+                if not drop.contracted[p.uid] then
+                    drop.contracted[p.uid]=true
                     advanceContract(plr,p,"supply",1)
                 end
             end
@@ -251,6 +369,7 @@ local function makeDrop(drop,position,owner)
         local before=#p.bag
         local ok,msg=Loot.pickup(p,drop)
         if ok then
+            trip(p,true)
             local acquired={}
             for index=before+1,#p.bag do table.insert(acquired,p.bag[index]) end
             robbery(owner and owner.uid~=plr.UserId and "stolen" or "rare",plr,bag.Position,acquired,owner and owner.uid)
@@ -259,6 +378,7 @@ local function makeDrop(drop,position,owner)
         send(plr,msg)
     end)
     bag.Destroying:Connect(function()
+        if drop.box then drop.box.retired=true end
         lids[dropKey]=nil
         dropExpiry[dropKey]=nil
     end)
@@ -267,22 +387,49 @@ local function makeDrop(drop,position,owner)
         while bag.Parent and remaining()>0 and (#drop.items>0 or drop.core) do update() task.wait(1) end
         if bag.Parent then bag:Destroy() end
     end)
+    return dropKey
 end
 -- Prompts and joins can arrive at a slot boundary before the next timer tick.
 local slot=0
 local warned=-1
+local function trackSupply(site)
+    local key=makeDrop(site.drop,Vector3.new(site.x,3,site.z))
+    table.insert(wave.keys,key)
+    table.insert(wave.areas,site.drop.area)
+    wave.endsAt=workspace:GetServerTimeNow()+dropExpiry[key]()
+end
+local function pruneSupply()
+    expireSites()
+    if wave and wave.dirty then
+        wave.dirty=nil
+        all(nil)
+    end
+end
+local function warnSupply(t,current)
+    -- #30 lead time, anchored before the existing landing. No advance RNG draw.
+    local upcoming=current+1
+    local landing=upcoming*Loot.period
+    if upcoming%2==0 and landing-t<=35 and (not wave or wave.id~=upcoming) then
+        wave={id=upcoming,phase="upcoming",startsAt=started+landing}
+        all(nil)
+    end
+end
 local function refresh(t)
     local current,on,_,nextCore=Loot.clock(t)
+    pruneSupply()
     if current~=slot then
         slot=current
         disaster=Loot.disaster(current,random)
+        if current>0 and current%2==0 then
+            wave={id=current,phase="active",startsAt=started+current*Loot.period,keys={},areas={}}
+        end
         if disaster then
             for _,site in ipairs(disaster.sites) do
-                makeDrop(site.drop,Vector3.new(site.x,3,site.z))
+                trackSupply(site)
             end
         elseif current>0 and current%2==0 then
             local pod=Loot.supplyDrop(current,random)
-            makeDrop(pod.drop,Vector3.new(pod.x,3,pod.z))
+            trackSupply(pod)
             all(nil,"Kiện hàng quỹ đạo (100% nguyên bản) đang rơi tại "..pod.drop.area.."!")
         end
         local district=Loot.redDrop(shared,current,random)
@@ -291,6 +438,7 @@ local function refresh(t)
         warned=nextCore
         all(nil,"Còn 1 phút tới đợt mở lõi.")
     end
+    warnSupply(t,current)
 end
 local act=Encounter(profiles,alive,net,send,makeDrop,robbery)
 local function bindPlayer(plr)
@@ -329,15 +477,21 @@ local function bindPlayer(plr)
         p.dead=true
         p.stall=nil
         local v=root and root.Position or p.last
-        if not v then return end
-        if v.Y< -5 and p.last then v=p.last end
+        if not v or v.Y< -5 then v=p.last or spawn.Position end
         local inside=Field.inCore(v)
+        local previous=p.seq
         local drop=Loot.loss(p,inside)
+        -- A death with no dropped items still invalidates requests from the
+        -- previous life. Do not let an in-flight deposit reach the new life.
+        if p.seq==previous then p.seq+=1 end
         if drop then
             makeDrop(drop,v,p)
             if not leaving then robbery("loss",plr,v,drop.items) end
             if not leaving then send(plr,"Rơi "..#drop.items.." món"..(drop.core and " và pin lõi" or "")..". Có 120 giây để nhặt lại.","death") end
-        elseif not leaving then send(plr,"Đồ trong túi và kho vẫn an toàn.","death") end
+        elseif not leaving then
+            if p.trip and p.trip.revision==0 then receipt(p,p.trip,"empty") end
+            send(plr,"Đồ trong túi và kho vẫn an toàn.","death")
+        end
     end
     local function attach(ch)
         if p.character==ch then return end
@@ -346,10 +500,11 @@ local function bindPlayer(plr)
         p.dead=false
         p.last=nil
         local hum=ch:WaitForChild("Humanoid",15)
-        if hum and profiles[plr]==p and p.character==ch then
+        if hum and profiles[plr]==p and p.character==ch and not p.dead and not p.exiting then
             local root=ch:WaitForChild("HumanoidRootPart",10)
-            if not root or profiles[plr]~=p or p.character~=ch then return end
+            if not root or profiles[plr]~=p or p.character~=ch or p.dead or p.exiting then return end
             ch:PivotTo(spawn.CFrame+Vector3.new(0,4,0))
+            p.last=root.Position
             hum.Died:Connect(function() lost(ch,false) end)
             if hum.Health<=0 then lost(ch,false) end
             send(plr)
@@ -378,11 +533,14 @@ local function mount(model,kind)
         local ok,msg=Loot.open(p,shared,key,kind,t,random)
         if shared[key]~=previous then all(plr) end
         if ok then
+            trip(p,true)
             local cSlot=Loot.clock(t)
             p.openedContract=p.openedContract or {}
             if p.openedContract[key]~=cSlot then
                 p.openedContract[key]=cSlot
-                advanceContract(plr,p,"open",1)
+                if kind=="Outer" or not (p.contract and p.contract.selected) then
+                    advanceContract(plr,p,"open",1)
+                end
             end
         end
         send(plr,msg,ok and "search" or "notice")
@@ -478,7 +636,7 @@ end)
 for _,plr in ipairs(Players:GetPlayers()) do task.spawn(bindPlayer,plr) end
 net.OnServerEvent:Connect(function(plr,op,i,seq)
     local p=profiles[plr]
-    if not p or type(op)~="string" then return end
+    if not p or p.exiting or type(op)~="string" then return end
     local t=os.clock()
     if op=="sync" then
         if not p.synced or t-p.synced>0.35 then p.synced=t send(plr) end
@@ -493,6 +651,13 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     p.request=t
     if not alive(plr) then send(plr,"Hãy đợi hồi sinh.") return end
     if p.training then return end
+    if op=="chooseContract" then
+        if p.nextChoice and t<p.nextChoice then return end
+        p.nextChoice=t+.35
+        local ok,msg=Loot.chooseContract(p,i,seq)
+        send(plr,msg,ok and "contract" or "notice")
+        return
+    end
     if op=="act" then act(plr) return end
     if op=="sample" then
         if Run:IsStudio() and #Players:GetPlayers()==1 and not p.persist and not p.search then
@@ -560,32 +725,77 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     -- Only matching trade operations may borrow the commerce flag.
     -- A booth never authorizes vault transfers, deposits or deliveries.
     local cashBefore=p.cash or 0
+    local vaultBefore,pinsBefore=#p.vault,p.delivered
+    local sale=op=="sell" or op=="sellAll"
+    local previous
+    if sale and type(i)=="table" and (i.src=="vault" or i.src=="safe" or i.src=="bag") then
+        previous=table.clone(p[i.src])
+    end
     local lootItem=(op=="move" and type(i)=="table" and type(i.i)=="number" and i.src=="loot" and p.search and p.search.items) and p.search.items[i.i] or nil
-    local ok,msg,event,inspect=Loot.manage(p,op,i,required~=nil or isHome(plr),seq,clock())
+    local ok,msg,event,inspect,taken=Loot.manage(p,op,i,required~=nil or isHome(plr),seq,clock())
     if ok then
+        if lootItem then taken={lootItem} end
         if op=="base" and occupied[p.unit]==plr then homes[p.unit].dress(p.baseLv) end
-        if (op=="sell" or op=="sellAll") and (p.cash or 0)>cashBefore then
-            advanceContract(plr,p,"sell",(p.cash or 0)-cashBefore)
-        elseif lootItem and (lootItem.grade or 1)>=2 then
-            advanceContract(plr,p,"grade2",1)
+        if sale then
+            local r=trip(p)
+            local proceeds=p.cash-cashBefore
+            r.sales+=proceeds
+            local kept={}
+            for _,it in ipairs(p[i.src]) do kept[it]=true end
+            for _,it in ipairs(previous) do
+                if not kept[it] then table.insert(r.sold,detail(it)) end
+            end
+            if proceeds>0 then advanceContract(plr,p,"sell",proceeds) end
+            receipt(p,r)
+        elseif op=="all" or #p.vault>vaultBefore then
+            local r=trip(p)
+            local changed=r.revision==0 or p.delivered~=pinsBefore
+            for index=vaultBefore+1,#p.vault do
+                local it=p.vault[index]
+                if not p.tripStored[it] then
+                    p.tripStored[it]=true
+                    table.insert(r.stored,detail(it))
+                    changed=true
+                end
+            end
+            r.pins+=p.delivered-pinsBefore
+            r.bonus+=p.cash-cashBefore
+            if changed then receipt(p,r) end
+        elseif taken then
+            local count=0
+            for _,item in ipairs(taken) do
+                if (item.grade or 1)>=2 then count+=1 end
+            end
+            if count>0 then advanceContract(plr,p,"grade2",count) end
         end
         local box=p.search
-        if lootItem and box and (box.isDrop or box.kind=="Outer") then
+        if taken and box then
             -- A shared array shrinks on pickup. Invalidate every stale selection
             -- before a second player can take the item now at the same index.
-            local empty=#box.items==0
+            local sharedBox=box.isDrop or box.kind=="Outer"
+            local empty=sharedBox and #box.items==0
+            local notified={[plr]=true}
             for other,viewer in pairs(profiles) do
                 if viewer.search~=box then continue end
-                if empty then Loot.close(viewer) elseif other~=plr then viewer.seq+=1 end
+                local denied=empty or (box.owner and box.owner~=viewer.uid)
+                if denied then Loot.close(viewer) end
                 if other~=plr then
-                    send(other,empty and "Rương đã hết." or "Rương vừa thay đổi.",empty and "end" or "search")
+                    notified[other]=true
+                    send(other,empty and "Rương đã hết." or denied and "Rương không còn khả dụng." or "Rương vừa thay đổi.",denied and "end" or "search")
                 end
             end
             local bag=lids[box.key]
-            if empty and box.isDrop and bag and bag.Parent then bag:Destroy() end
-            if box.kind=="Outer" then all(plr) end
+            if empty and box.isDrop then
+                if bag and bag.Parent then bag:Destroy() end
+                pruneSupply()
+            end
+            if box.kind=="Outer" then
+                for other in pairs(profiles) do
+                    if not notified[other] then send(other) end
+                end
+            end
         end
-        if lootItem then robbery("rare",plr,alive(plr).Position,{lootItem}) end
+        if taken then robbery("rare",plr,alive(plr).Position,taken) end
     end
     send(plr,msg,ok and (op=="lock" and "locked" or "moved") or "notice",inspect)
     if event=="extracted" or event=="delivered" then
@@ -610,6 +820,7 @@ task.spawn(function()
         for plr,p in pairs(profiles) do
             local root=alive(plr)
             if root and root.Position.Y>0 then p.last=root.Position end
+            if p.supplyAvailable and not supplyAvailable(p) then send(plr) end
             if p.shieldUntil and p.shieldUntil<=workspace:GetServerTimeNow() then
                 p.shield,p.shieldUntil=nil,nil
                 send(plr)

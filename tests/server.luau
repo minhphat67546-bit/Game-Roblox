@@ -1,9 +1,8 @@
--- Run the packaged LootServer with controllable signals and clocks. Keep the
+-- Run LootServer with controllable signals and clocks. Keep the
 -- map's actual lids, counters and spawns. Network and DataStore copy values.
 local rb=require("@lune/roblox")
 local luau=require("@lune/luau")
-local fs=require("@lune/fs")
-local place=rb.deserializePlace(fs.readFile("LastCore.rbxlx"))
+local place=require("./gameplayPlace")
 
 local function signal()
     return {Connect=function(self,cb) self.dispatch=cb end}
@@ -89,7 +88,10 @@ return function(studio)
     local players={PlayerAdded=signal(),PlayerRemoving=signal(),list={}}
     function players:GetPlayers() return self.list end
     sim.effects={}
-    local remote={OnServerEvent=signal(),FireClient=function(_,p,s) if s.effect then p.effect=copy(s) else p.state=copy(s) end end}
+    local remote={OnServerEvent=signal(),FireClient=function(_,p,s) if s.effect then p.effect=copy(s) else
+        p.state=copy(s)
+        if sim.onState then sim.onState(p,p.state) end
+    end end}
     function remote:FireAllClients(s) local c=copy(s) sim.effect=c table.insert(sim.effects,c) end
     local db={}
     function db:UpdateAsync(key,update)

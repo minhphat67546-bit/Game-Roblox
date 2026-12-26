@@ -293,3 +293,113 @@ local sent=partial:request(client,"all",0)
 assert(#sent.vault==4 and sent.vault[4].locked and sent.vault[4].x==6 and sent.vault[4].y==10)
 assert(#sent.bag==1 and sent.bag[1].name=="Big" and sent.bag[1].x==1 and sent.bag[1].y==1)
 print("PASS: partial vault keeps oversized item in place and stores the locked item on page two")
+
+-- A snapshot itself must invalidate the old array index, even before the
+-- normal LootServer viewer broadcast. A failed quick take consumes nothing.
+do
+    local Loot=sim.loot
+    local world={}
+    local a,b=Loot.new(),Loot.new()
+    a.uid,b.uid=601,602
+    local low=function(lo) return lo end
+    assert(Loot.open(a,world,"Outer_01","Outer",1,low))
+    assert(Loot.open(b,world,"Outer_01","Outer",1,low))
+    local sa,sb=Loot.view(a,world,25),Loot.view(b,world,25)
+    local command={src="loot",dst="bag",i=1,quick=true,key=sa.key,slot=sa.slot}
+    local first,second=world.Outer_01.items[1],world.Outer_01.items[2]
+    assert(Loot.manage(a,"move",command,false,sa.seq,25))
+    local updated=Loot.view(b,world,25)
+    assert(updated.seq==sb.seq+1 and #updated.loot==#sb.loot-1,
+        string.format("shared snapshot seq %d -> %d, loot %d -> %d",sb.seq,updated.seq,#sb.loot,#updated.loot))
+    assert(Loot.view(b,world,25).seq==updated.seq,"same revision must not consume a second seq")
+    assert(not Loot.manage(b,"move",command,false,sb.seq,25))
+    assert(#b.bag==0 and b.cells==0 and world.Outer_01.items[1]==second)
+    assert(Loot.manage(b,"move",command,false,updated.seq,25))
+    assert(a.bag[1]==first and b.bag[1]==second and a.cells==1 and b.cells==1)
+    print("PASS: refreshed shared snapshot rejects stale tile, conserves distinct items and fragments")
+end
+
+-- CharacterRemoving may fire while Roblox still reports Health > 0 and the
+-- root at a home locker. Reject both the old-life remote and its replay
+-- after respawn, even when no pin or risky item was dropped.
+do
+    local s=server(false)
+    s.data["p.61"]={version=1,bag={item("Keep",1,1,1,1)}}
+    local p=s:join(61)
+    p.root.Position=s.stores.A.Position
+    local old=p.state.seq
+    p.CharacterRemoving.dispatch(p.Character)
+    assert(p.state.seq>old and not p.state.home)
+    s:step(1)
+    assert(#s:request(p,"all",0,p.state.seq).bag==1 and #p.state.vault==0)
+    s:spawn(p)
+    p.root.Position=s.stores.A.Position
+    s:step(2)
+    assert(#s:request(p,"all",0,old).bag==1 and #p.state.vault==0)
+    s:step(3)
+    assert(#s:request(p,"all",0).vault==1 and #p.state.bag==0)
+    print("PASS: healthy retiring avatar and stale pre-respawn deposit cannot mutate inventory")
+end
+
+-- A new carrier picks up a loose pin and immediately loses the root before
+-- any heartbeat. The server remembers the acquisition position; one new
+-- pack owns the pin, and repeated removal/exit callbacks cannot duplicate it.
+do
+    local s,donor=start()
+    die(donor.Character)
+    local loose=s.drops[2]
+    local carrier,observer=s:join(71),s:join(72)
+    assert(s:pickup(carrier,loose).core)
+    local position=carrier.root.Position
+    local old=carrier.Character
+    old.HumanoidRootPart=nil
+    carrier.CharacterRemoving.dispatch(old)
+    assert(#s.drops==3 and not carrier.state.core)
+    local pack=s.drops[3]
+    assert(pack.Parent and (pack.Position-position).Magnitude<=2)
+    carrier.CharacterRemoving.dispatch(old)
+    s:leave(carrier)
+    assert(#s.drops==3)
+    assert(s:pickup(observer,pack).core and not pack.Parent)
+    local rejoined=s:join(71)
+    assert(not rejoined.state.core and not s:pickup(rejoined,pack).core)
+    observer.root.Position=s.stores[observer.state.unit].Position
+    s:step(s.time+1)
+    assert(s:request(observer,"all",0).delivered==1 and not observer.state.core)
+    s:step(s.time+1)
+    assert(s:request(observer,"all",0).delivered==1)
+    print("PASS: pickup then missing root/removal/exit transfers exactly one pin at its last interaction location")
+end
+
+-- A15: three clients select the same tile. Reopening a chest in the same
+-- generation and reconnecting with the same user ID must not revive requests.
+do
+    local s=server(false)
+    local a,b,c=s:join(801),s:join(802),s:join(803)
+    for _,p in {a,b,c} do assert(s:open(p,"Outer_01").event=="search") end
+    s:step(25)
+    local staleB,staleC=b.state.seq,c.state.seq
+    local slot=a.state.slot
+    local cmd={src="loot",dst="bag",key="Outer_01",slot=slot,i=1,quick=true}
+    assert(#a.state.loot==3 and #b.state.loot==3 and #c.state.loot==3)
+    close(s,b)
+    assert(s:open(b,"Outer_01").slot==slot and b.state.seq>staleB)
+    assert(s:request(b,"move",cmd,staleB).event=="notice" and #b.state.bag==0)
+    assert(s:take(a).cells==1 and a.state.bag[1].order==1)
+    assert(s:request(c,"move",cmd,staleC).event=="notice" and c.state.cells==0)
+    assert(#b.state.loot==2 and #c.state.loot==2 and c.state.loot[1].order==2)
+    local latest=c.state.seq
+    s:leave(c)
+    local replacement=s:join(803)
+    s:request(c,"move",cmd,latest)
+    assert(#replacement.state.bag==0 and replacement.state.cells==0)
+    assert(#s:open(replacement,"Outer_01").shapes==2)
+    s:step(50)
+    assert(s:take(b).bag[1].order==2 and #replacement.state.loot==1)
+    assert(s:take(replacement).bag[1].order==3)
+    for _,p in {a,b,replacement} do
+        assert(p.state.cells==1 and #p.state.bag==1 and not p.state.key)
+        assert(p.state.chests.Outer_01.depleted)
+    end
+    print("PASS A15: close/reopen, contested tile, disconnect, old endpoint rejected, orders 1/2/3 conserved")
+end

@@ -126,12 +126,11 @@ function Feedback.bindButtons(gui,scripts,enabled)
         if bound[button] or not button:IsA("GuiButton") then return end
         bound[button]=true
         button.Activated:Connect(function(...)
-            -- A redraw may destroy this button and disconnect other listeners.
-            -- Queue first, then read the SFX toggle after the action runs.
-            task.defer(function()
-                if owners[gui]==bind and enabled() then click() end
-            end)
-            return action(...)
+            local audible=button.Active~=false and button.Interactable~=false and button.Visible~=false
+            -- Redraw can destroy the button. Keep both steps in this listener,
+            -- sampling mute after this action and before the next activation.
+            action(...)
+            if audible and owners[gui]==bind and enabled() then click() end
         end)
     end
     owners[gui]=bind
@@ -168,7 +167,6 @@ end
 
 -- Owner-supplied order. Keep IDs as strings, including on mobile.
 local defaults={
-    "134657194719256", -- Tender earth
     "15930255433",     -- Roblox_RetroFluteMusic_01
     "5409360995",      -- Dion Timmer - Shiawase
     "1846271108",      -- Waltzing Flutes
@@ -195,7 +193,7 @@ local function collect()
             local id=uri:match("^rbxassetid://(%d+)$") or uri:match("[?&]id=(%d+)") or uri:match("^(%d+)$")
             if not id then continue end
             id=id:gsub("^0+","")
-            if id=="" or id=="111174530730534" then continue end
+            if id=="" or id=="111174530730534" or id=="134657194719256" then continue end
             external=external or item.IsPlaying
             local order=tonumber(item:GetAttribute("PlaylistOrder")) or tonumber(item:GetAttribute("Order"))
                 or tonumber(item:GetAttribute("TrackNumber")) or tonumber(item:GetAttribute("LayoutOrder"))
@@ -212,16 +210,19 @@ local function collect()
         return a.order<b.order
     end)
     local tracks,byId={},{}
-    if sounds:GetAttribute("UseDefaultMusic")~=false then
-        for i,id in ipairs(defaults) do
-            tracks[i]={id=id,volume=musicVolume,speed=1}
-            byId[id]=i
-        end
-    end
     for _,track in ipairs(list) do
         if not byId[track.id] then
             table.insert(tracks,track)
             byId[track.id]=#tracks
+        end
+    end
+    -- Studio order and playback settings win when a default is also in a folder.
+    if sounds:GetAttribute("UseDefaultMusic")~=false then
+        for _,id in ipairs(defaults) do
+            if not byId[id] then
+                table.insert(tracks,{id=id,volume=musicVolume,speed=1})
+                byId[id]=#tracks
+            end
         end
     end
     return tracks,byId,external

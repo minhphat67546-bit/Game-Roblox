@@ -195,6 +195,10 @@ local function finishZoomRestore()
     if restoreMin then
         plr.CameraMinZoomDistance = restoreMin
         restoreMin = nil
+        -- Release a one-frame first-person lock left by the Classic camera.
+        if not state.bodycam and UserInput.MouseBehavior == Enum.MouseBehavior.LockCenter then
+            UserInput.MouseBehavior = Enum.MouseBehavior.Default
+        end
     end
 end
 local bodyParts = setmetatable({}, {__mode="k"})
@@ -212,7 +216,8 @@ local function applyCamera()
         end
         UserInput.MouseDeltaSensitivity = oldSensitivity
         UserInput.MouseIconEnabled = if state.blocked then true else (if oldMouseIcon == nil then true else oldMouseIcon)
-        if state.blocked then
+        -- V can release the camera without opening a modal.
+        if state.blocked or oldMode == Enum.CameraMode.Classic then
             UserInput.MouseBehavior = Enum.MouseBehavior.Default
         end
         cameraOwner = nil
@@ -232,6 +237,13 @@ local function applyCamera()
         oldMouseIcon = if UserInput.MouseIconEnabled == nil then true else UserInput.MouseIconEnabled
         cameraOwner = cam
         rawCamRotation = nil
+        -- Snapshot before Roblox hides the avatar, not on its first hidden frame.
+        local character = plr.Character
+        if character and character.GetDescendants then
+            for _, part in ipairs(character:GetDescendants()) do
+                if part:IsA("BasePart") then bodyParts[part] = part.LocalTransparencyModifier end
+            end
+        end
         plr.CameraMode = Enum.CameraMode.LockFirstPerson
         UserInput.MouseIconEnabled = false
         UserInput.MouseBehavior = Enum.MouseBehavior.LockCenter
@@ -345,6 +357,18 @@ local readyArms={
     [3]={66,50,8,18,57}, [4]={38,22,19,36,30},
 }
 
+-- R15 has separate elbows and wrists. Keep the grip forward of the thigh
+-- and bring the free arm up for the bow draw and the short dagger guard.
+local readyR15={
+    [1]={62,21,13,42,25}, [2]={42,13,20,39,19},
+    [3]={60,55,7,22,60}, [4]={52,34,10,54,40},
+}
+
+local runningR15={
+    [1]={49,27,21,58,32}, [2]={35,20,27,48,28},
+    [3]={48,40,15,34,74}, [4]={40,29,18,62,48},
+}
+
 local function animateCharacter(char, mode, speed, dt, actorId, looting)
     local rig = inspectRig(char)
     if not rig then return end
@@ -357,7 +381,9 @@ local function animateCharacter(char, mode, speed, dt, actorId, looting)
     rig.blend += (overrideGoal - rig.blend) * alpha
     local cf, ang = CFrame.new, CFrame.Angles
     local held=char:FindFirstChild("HeldRelic")
-    local ready=held and readyArms[held:GetAttribute("EquippedWeapon")]
+    local running=mode=="sprint" or speed>8
+    local poses=if not rig.r15 then readyArms elseif running then runningR15 else readyR15
+    local ready=held and poses[held:GetAttribute("EquippedWeapon")]
     if looting or swinging then ready=nil end
     local function arm(key,delta)
         local j=rig.joints[key]
@@ -386,7 +412,7 @@ local function animateCharacter(char, mode, speed, dt, actorId, looting)
         local weld=held:FindFirstChild("Swing")
         local aim=held:GetAttribute("ReadyAim")
         local torso=char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
-        if weld and aim and torso and not held:GetAttribute("ClipActive") then
+        if weld and weld.Part0 and aim and torso and not held:GetAttribute("ClipActive") then
             local rot=weld.Part0.CFrame.Rotation:Inverse()*torso.CFrame.Rotation*aim
             weld.C0=rot+(held:GetAttribute("ReadySocket") or weld.C0.Position)
         end
@@ -652,9 +678,21 @@ end
 
 function M.playStrike(char,actorId,weapon,art,miss)
     if weapon and weapon>0 then
-        if not motion then motion=require(script.Parent:WaitForChild("WeaponMotion")).new(os.clock) end
-        if motion:play(char,inspectRig(char),weapon,art,miss) then return end
+        -- Never wait on an optional visual module inside an accepted cue.
+        -- A partial client sync must still show the procedural swing.
+        if not motion then
+            local module=script.Parent:FindFirstChild("WeaponMotion")
+            if module and script.Parent:FindFirstChild("WeaponFrames") then
+                local ok,result=pcall(function() return require(module).new(os.clock,inspectRig) end)
+                if ok then motion=result else warn("WeaponMotion unavailable",result) end
+            end
+        end
+        if motion and motion:play(char,inspectRig(char),weapon,art,miss) then
+            if actorId then swings[actorId]=nil end
+            return
+        end
     end
+    if motion then motion:stop(char) end
     M.triggerSwing(actorId,weapon)
 end
 
@@ -887,7 +925,8 @@ if RunService.PreSimulation then
     RunService.PreSimulation:Connect(function(dt)
         if not RunService.PreAnimation then restoreArms() end
         local char = plr and plr.Character
-        if char then
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if hum and hum.Health > 0 then
             local root = char:FindFirstChild("HumanoidRootPart")
             local vel = (root and root.AssemblyLinearVelocity) or Vector3.zero
             animateCharacter(char, state.training and "sprint" or state.mode, state.training and state.sprintSpeed or Vector3.new(vel.X, 0, vel.Z).Magnitude, dt, plr and plr.UserId, state.looting)
