@@ -114,6 +114,18 @@ local function advanceContract(plr,p,kind,amount)
         return cmsg
     end
 end
+-- One public wave per scheduled slot. Never serialize drop contents or scan state.
+local wave
+local function publicSupply(p)
+    if not wave then return end
+    local phase=wave.phase
+    local notify=p.supplyId~=wave.id or p.supplyPhase~=phase
+    if phase=="expired" and p.supplyId~=wave.id then return end
+    p.supplyId,p.supplyPhase=wave.id,phase
+    return {id=wave.id,phase=phase,startsAt=wave.startsAt,endsAt=wave.endsAt,
+        areas=wave.areas,notify=notify}
+end
+
 local function supplyAvailable(p)
     if p.contract and p.contract.selected and p.contract.kind=="supply" then
         for _,remaining in pairs(dropExpiry) do
@@ -160,6 +172,7 @@ local function send(plr,msg,special,inspect)
     end
     s.home=isHome(plr)
     s.tripSummary=p.tripSummary
+    s.supplyEvent=publicSupply(p)
     s.supplyAvailable=supplyAvailable(p)
     p.supplyAvailable=s.supplyAvailable
     s.stall=p.stall
@@ -289,6 +302,7 @@ local function makeDrop(drop,position,owner)
     -- Vòng đời đồ rơi dùng đồng hồ thực, độc lập với nút tua thử rương.
     local deadline=os.clock()+Loot.lifetime
     local function remaining(uid)
+        if #drop.items==0 and (event or orbital) then return 0 end
         if uid and drop.contracted and drop.contracted[uid] then return 0 end
         if event then return (drop.slot+1)*Loot.period-clock() end
         return deadline-os.clock()
@@ -353,22 +367,61 @@ local function makeDrop(drop,position,owner)
         while bag.Parent and remaining()>0 and (#drop.items>0 or drop.core) do update() task.wait(1) end
         if bag.Parent then bag:Destroy() end
     end)
+    return dropKey
 end
 -- Prompts and joins can arrive at a slot boundary before the next timer tick.
 local slot=0
 local warned=-1
+local function trackSupply(site)
+    local key=makeDrop(site.drop,Vector3.new(site.x,3,site.z))
+    table.insert(wave.keys,key)
+    table.insert(wave.areas,site.drop.area)
+    wave.endsAt=workspace:GetServerTimeNow()+dropExpiry[key]()
+end
+local function pruneSupply()
+    if wave and wave.phase=="active" then
+        local changed=false
+        for i=#wave.keys,1,-1 do
+            local remaining=dropExpiry[wave.keys[i]]
+            if not remaining or remaining()<=0 then
+                table.remove(wave.keys,i)
+                table.remove(wave.areas,i)
+                changed=true
+            end
+        end
+        if #wave.keys==0 then
+            wave.phase="expired"
+            wave.areas=nil
+            wave.endsAt=math.min(wave.endsAt,workspace:GetServerTimeNow())
+        end
+        if changed then all(nil) end
+    end
+end
+local function warnSupply(t,current)
+    -- #30 lead time, anchored before the existing landing. No advance RNG draw.
+    local upcoming=current+1
+    local landing=upcoming*Loot.period
+    if upcoming%2==0 and landing-t<=35 and (not wave or wave.id~=upcoming) then
+        wave={id=upcoming,phase="upcoming",startsAt=started+landing}
+        all(nil)
+    end
+end
 local function refresh(t)
     local current,on,_,nextCore=Loot.clock(t)
+    pruneSupply()
     if current~=slot then
         slot=current
         disaster=Loot.disaster(current,random)
+        if current>0 and current%2==0 then
+            wave={id=current,phase="active",startsAt=started+current*Loot.period,keys={},areas={}}
+        end
         if disaster then
             for _,site in ipairs(disaster.sites) do
-                makeDrop(site.drop,Vector3.new(site.x,3,site.z))
+                trackSupply(site)
             end
         elseif current>0 and current%2==0 then
             local pod=Loot.supplyDrop(current,random)
-            makeDrop(pod.drop,Vector3.new(pod.x,3,pod.z))
+            trackSupply(pod)
             all(nil,"Kiện hàng quỹ đạo (100% nguyên bản) đang rơi tại "..pod.drop.area.."!")
         end
         local district=Loot.redDrop(shared,current,random)
@@ -377,6 +430,7 @@ local function refresh(t)
         warned=nextCore
         all(nil,"Còn 1 phút tới đợt mở lõi.")
     end
+    warnSupply(t,current)
 end
 local act=Encounter(profiles,alive,net,send,makeDrop,robbery)
 local function bindPlayer(plr)
@@ -723,7 +777,10 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
                 end
             end
             local bag=lids[box.key]
-            if empty and box.isDrop and bag and bag.Parent then bag:Destroy() end
+            if empty and box.isDrop then
+                if bag and bag.Parent then bag:Destroy() end
+                pruneSupply()
+            end
             if box.kind=="Outer" then
                 for other in pairs(profiles) do
                     if not notified[other] then send(other) end
