@@ -249,8 +249,8 @@ local function makeDrop(drop,position,owner)
             local ok,msg=Loot.openDrop(p,drop,dropKey,clock())
             if ok then
                 drop.contracted=drop.contracted or {}
-                if not drop.contracted[plr] then
-                    drop.contracted[plr]=true
+                if not drop.contracted[p.uid] then
+                    drop.contracted[p.uid]=true
                     advanceContract(plr,p,"supply",1)
                 end
             end
@@ -396,7 +396,9 @@ local function mount(model,kind)
             p.openedContract=p.openedContract or {}
             if p.openedContract[key]~=cSlot then
                 p.openedContract[key]=cSlot
-                advanceContract(plr,p,"open",1)
+                if kind=="Outer" or not (p.contract and p.contract.selected) then
+                    advanceContract(plr,p,"open",1)
+                end
             end
         end
         send(plr,msg,ok and "search" or "notice")
@@ -507,6 +509,13 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     p.request=t
     if not alive(plr) then send(plr,"Hãy đợi hồi sinh.") return end
     if p.training then return end
+    if op=="chooseContract" then
+        if p.nextChoice and t<p.nextChoice then return end
+        p.nextChoice=t+.35
+        local ok,msg=Loot.chooseContract(p,i,seq)
+        send(plr,msg,ok and "contract" or "notice")
+        return
+    end
     if op=="act" then act(plr) return end
     if op=="sample" then
         if Run:IsStudio() and #Players:GetPlayers()==1 and not p.persist and not p.search then

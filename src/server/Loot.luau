@@ -726,6 +726,40 @@ local contractPool={
     {kind="use",title="Dùng 1 vật phẩm tiêu hao",goal=1,reward=650},
     {kind="sell",title="Bán đồ kiếm 1.500 xu",goal=1500,reward=1000},
 }
+-- Only these three templates are selectable. Rewards and goals always come
+-- from the same pool as the automatic contracts.
+local risks={open="An toàn",grade2="Khám phá",supply="Tranh chấp"}
+local options={}
+for _,spec in ipairs(contractPool) do
+    if risks[spec.kind] then
+        table.insert(options,{kind=spec.kind,risk=risks[spec.kind],goal=spec.goal,reward=spec.reward,
+            title=if spec.kind=="open" then "Mở 3 rương ngoài" else spec.title})
+    end
+end
+local contractGeneration=0
+local function activate(p,spec,selected)
+    contractGeneration+=1
+    p.contract={kind=spec.kind,title=spec.title,goal=spec.goal,progress=0,reward=spec.reward,
+        generation=contractGeneration,selected=selected,risk=spec.risk,choices=options}
+    return p.contract
+end
+
+function M.chooseContract(p,cmd,seq)
+    local c=p.contract
+    if type(cmd)~="table" or not c or seq~=p.seq or cmd.generation~=c.generation then
+        return false,"Hợp đồng đã thay đổi."
+    end
+    if c.progress>0 then return false,"Hãy hoàn thành hợp đồng đang làm." end
+    for _,option in ipairs(options) do
+        if option.kind==cmd.kind then
+            if c.selected and c.kind==cmd.kind then return false,"Đã chọn hợp đồng này." end
+            activate(p,option,true)
+            return true,option.title
+        end
+    end
+    return false,"Lựa chọn không hợp lệ."
+end
+
 function M.contractEnsure(p,rand,avoidKind)
     if p.contract then return p.contract end
     local r=rand or math.random
@@ -734,8 +768,7 @@ function M.contractEnsure(p,rand,avoidKind)
         if spec.kind~=avoidKind then table.insert(choices,spec) end
     end
     local pick=choices[r(1,#choices)]
-    p.contract={kind=pick.kind,title=pick.title,goal=pick.goal,progress=0,reward=pick.reward}
-    return p.contract
+    return activate(p,pick,false)
 end
 function M.contractProgress(p,kind,amount,rand)
     local c=M.contractEnsure(p,rand)
