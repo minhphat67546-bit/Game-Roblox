@@ -562,10 +562,16 @@ local function abortPress()
     cancelDrag()
     displaySelection()
 end
+local contracts={}
 local serial=0
 local function say(s)
     s=FlightHUD.metric(s)
-    if active then info.Text=s return end
+    if active then
+        -- Never leave a confirmation active under an unrelated message.
+        if contracts.preview then contracts.preview=nil displaySelection() end
+        info.Text=s
+        return
+    end
     serial=serial+1
     local code=serial
     toast.Text=s toast.Visible=true
@@ -678,9 +684,55 @@ lootAll=command("Nhặt tất cả",accent,deep,function()
     end)
 end)
 
+-- A preview belongs to the exact pair (inventory revision, contract generation).
+-- Only the server can replace the active card, even when inventory seq is unchanged.
+function contracts.available()
+    local c=st and st.contract
+    if active and tab=="safe" and not sel and c and c.progress==0 and c.generation
+        and c.choices and #c.choices>0 then return c end
+end
+function contracts.option()
+    local c=contracts.available()
+    local p=contracts.preview
+    if c and p and p.seq==st.seq and p.generation==c.generation then return c.choices[p.index] end
+end
+contracts.open=command("Hợp đồng",card,white,function()
+    local c=contracts.available()
+    if not c or contracts.pending or press or not contracts.open.Visible then return end
+    contracts.preview={generation=c.generation,seq=st.seq,index=1}
+    displaySelection()
+end)
+contracts.next=command("Tiếp",card,white,function()
+    if not contracts.option() then return end
+    local p=contracts.preview
+    p.index=p.index%#st.contract.choices+1
+    displaySelection()
+end)
+contracts.cancel=command("Hủy",card,white,function()
+    contracts.preview=nil
+    displaySelection()
+end)
+contracts.confirm=command("Chọn",accent,deep,function()
+    local option=contracts.option()
+    if not option or contracts.pending or press or not contracts.confirm.Interactable
+        or menu.overlay.Visible or journal.overlay.Visible or modal.Visible then return end
+    local request=contracts.preview
+    contracts.preview=nil
+    contracts.pending=request
+    displaySelection()
+    net:FireServer("chooseContract",{kind=option.kind,generation=request.generation},request.seq)
+    -- Throttled requests may be silent. Never resend automatically.
+    task.delay(2,function()
+        if contracts.pending~=request then return end
+        contracts.pending=nil
+        if contracts.available() then displaySelection() end
+    end)
+end)
+
 layout={main=main,bar=bar,title=title,close=closeButton,balance=balance,tabs={tabs.loot,tabs.safe,tabs.vault},
     left=left,right=right,leftBottom=leftBottom,skin=skin,info=info,footer=footer,glints=glints,
-    controls={sort,rot,store,take,lootAll,useButton,flip,inspectButton,options},menu=menu,
+    controls={sort,rot,store,take,lootAll,useButton,flip,inspectButton,options,
+        contracts.open,contracts.next,contracts.confirm,contracts.cancel},menu=menu,
     scale=scale,inspectScale=inspectScale,journal=journal}
 
 local function sizeOf(a)
@@ -809,6 +861,24 @@ local function commands(own,locked)
         PackStyle.write(lootAll,batch and "Đang nhặt…" or "Nhặt tất cả")
         add(lootAll)
     end
+    local c=contracts.available()
+    local option=contracts.option()
+    if option then
+        table.clear(list)
+        add(contracts.next)
+        add(contracts.cancel)
+        local current=c.selected and c.kind==option.kind
+        contracts.confirm.Interactable=not current
+        PackStyle.write(contracts.confirm,current and "Đã chọn" or "Chọn")
+        add(contracts.confirm)
+    else
+        contracts.preview=nil
+        if c then
+            contracts.open.Interactable=not contracts.pending
+            PackStyle.write(contracts.open,contracts.pending and "Đang gửi…" or "Hợp đồng")
+            add(contracts.open)
+        end
+    end
     Layout.commands(layout,layoutMode,list)
     local count=Journal.progress(cfg,st.discovered)
     local removable=own and not locked and not st.home and sel.src=="bag"
@@ -885,7 +955,10 @@ displaySelection=function()
                 help=if input.TouchEnabled then "Chạm vào món vừa soi để lấy 1 mảnh pin." else "Kéo một món vào ba lô để lấy 1 mảnh pin."
             end
         end
-        if st.core and st.home then info.Text="Bấm Gửi + pin để giao pin và cất đồ."
+        local option=contracts.option()
+        if option then
+            info.Text=option.risk.."  •  +"..money(option.reward).." xu\n"..option.title
+        elseif st.core and st.home then info.Text="Bấm Gửi + pin để giao pin và cất đồ."
         elseif st.core then info.Text="Đang giữ pin lõi. Về kho để giao."
         elseif st.home then info.Text="Bán đồ và nâng cấp tại gian hàng bên sàn đáp."
         else info.Text=help end
@@ -1048,6 +1121,7 @@ stopSweep=function()
     table.clear(queue)
 end
 show=function(k)
+    contracts.preview=nil
     trade:hide()
     stopSweep()
     coveredOrder=nil
@@ -1072,6 +1146,7 @@ show=function(k)
     end
 end
 close=function(tell)
+    contracts.preview=nil
     batch=nil
     trade:hide()
     Feedback.silence()
@@ -1221,6 +1296,8 @@ input.InputBegan:Connect(function(ev,used)
         sel=nil cancelDrag() render() return
     end
     if active and not press and not input:GetFocusedTextBox() then
+        if contracts.preview and (ev.KeyCode==Enum.KeyCode.Q or ev.KeyCode==Enum.KeyCode.L
+            or ev.KeyCode==Enum.KeyCode.G) then return end
         if ev.KeyCode==Enum.KeyCode.Q then secure() return end
         if ev.KeyCode==Enum.KeyCode.L then toggleLock() return end
         if ev.KeyCode==Enum.KeyCode.G then sortBag() return end
@@ -1525,6 +1602,9 @@ net.OnClientEvent:Connect(function(data)
         end
         return
     end
+    local request=contracts.pending
+    if request and (not data.contract or data.contract.generation~=request.generation
+        or data.event=="contract" or data.event=="notice") then contracts.pending=nil end
     -- Scan updates can arrive while the server is processing the request.
     if batch and (batch.key~=data.key or batch.slot~=data.slot or batch.seq~=data.seq
         or data.event=="moved" or data.event=="notice" or data.event=="search") then
