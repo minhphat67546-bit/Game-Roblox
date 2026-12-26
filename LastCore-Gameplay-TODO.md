@@ -112,11 +112,11 @@ Ghi người phụ trách, mã bản dựng, máy thử, bước tái hiện, mo
 - [ ] **24 · Vũ khí** — Thử đấm, kiếm, trượng, cung và dao găm khi chạy hoặc trượt. Đối chiếu tầm, độ bền, sửa chữa và che khuất.
   _main có hệ vũ khí · cần hai người._
 
-- [ ] **25 · Kinh tế** — Chạy lại 3 tuyến với 2, 4, 8 người cùng hạt giống. Tách kẹt do hình dạng với hết ô và thêm lượt có chạy nhanh.
-  _So sánh main, P1, PR 13 bên trên._
+- [x] **25 · Kinh tế** — Đã mô phỏng 3 tuyến với 2, 4, 8 người, đi bộ và chạy nhanh, tách kẹt hình dạng và thiếu ô.
+  _[Kết quả và cách chạy lại](docs/Economy25.md) · seed 8311, 250 lượt mỗi cấu hình, so sánh main cũ, P1, PR 13 và bản hiện tại._
 
 - [ ] **26 · Cửa hàng** — Chọn duy nhất một bộ giá thử. Tính cả tình trạng vật phẩm và phí sửa. Đo số chuyến đến kiếm đầu tiên và ba lô cấp 2.
-  _Chờ 25 · tránh giảm giá hai lần._
+  _Dùng số liệu mục 25 làm mốc, tránh giảm giá hai lần._
 
 - [ ] **27 · Chốt nhịp chơi** — So sánh chuyến đầu, phút 5 và lần quay lại. Ghi lựa chọn giữ hoặc bỏ từng điều chỉnh và dữ liệu đi kèm.
   _Chờ 18, 25, 26._
