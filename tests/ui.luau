@@ -670,6 +670,20 @@ do
         assert(not find(a,"LocationTag") and not find(screen,"Direction"))
     end
     checkAnchor()
+    local trip=table.clone(first)
+    trip.contract={kind="grade2",selected=true,goal=2,progress=1,title="Nhặt 2 món Hạng 2+",reward=900}
+    trip.tripComplete=false
+    notify(trip)
+    assert(line("MapDistance"):find("Rương"))
+    trip.tripComplete=true
+    notify(trip)
+    checkAnchor()
+    trip.core=true
+    notify(trip)
+    assert(line("MapDistance"):find("Nhà A"))
+    trip.core=false
+    notify(trip)
+    checkAnchor()
     for _,pos in {r.Vector3.new(isle.x*300,4,isle.z*300),
         r.Vector3.new(cfg.isles[6].x*440,4,cfg.isles[6].z*440),
         r.Vector3.new(isle.x*410,4,isle.z*410)} do
@@ -698,6 +712,16 @@ do
     notify(first)
     assert(not find(one,"LocationTag"))
     assert(line("MapDistance")=="Rương · "..hud.distance((one.Position-root.Position).Magnitude))
+    local touch=input.TouchEnabled
+    for _,mobile in {false,true} do
+        setTouch(mobile)
+        notify(trip)
+        assert(line("MapDistance"):find("Tìm hạng 2+",1,true))
+        assert(not find(screen,"Mission"))
+    end
+    setTouch(touch)
+    notify(first)
+    print("PASS: GP05 first trip, pin, carrier and unpin resume one contract hint on PC/touch")
     print("PASS: eight shop pins, live anchors, rotated chest, HUD-only guidance, second chest and delivery priority")
 end
 local state=sample()
