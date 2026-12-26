@@ -78,9 +78,38 @@ local function reachable(plr,key)
     end
     return true
 end
+-- Session-only receipt. Never replay transactions or read earnings from the client.
+-- Later sales amend the same return until the next confirmed field interaction.
+local tripSerial=0
+local function trip(p,depart)
+    if not p.trip or (depart and p.trip.revision>0) then
+        tripSerial+=1
+        p.trip={id=tripSerial,revision=0,stored={},sold={},lost={},pins=0,
+            sales=0,bonus=0,contractCoins=0,contracts=0}
+        p.tripStored={}
+        p.tripSummary=nil
+    end
+    return p.trip
+end
+local function detail(it)
+    return {name=it.name,icon=it.icon,cond=it.cond,value=it.value}
+end
+local function receipt(p,r,outcome)
+    r.revision+=1
+    r.remaining=#p.bag
+    r.earned=r.sales+r.bonus+r.contractCoins
+    r.streak=p.streak or 0
+    local any=#r.stored>0 or #r.sold>0 or r.pins>0
+    r.status=if outcome then outcome elseif r.remaining>0 then (if any then "partial" else "full")
+        elseif any then "success" else "empty"
+    p.tripSummary=r
+end
 local function advanceContract(plr,p,kind,amount)
-    local cmsg=Loot.contractProgress(p,kind,amount,random)
+    local cmsg,reward=Loot.contractProgress(p,kind,amount,random)
     if cmsg then
+        local r=trip(p,kind~="sell")
+        r.contractCoins+=reward
+        r.contracts+=1
         net:FireClient(plr,{effect="reward",msg=cmsg})
         return cmsg
     end
@@ -104,6 +133,7 @@ local function send(plr,msg,special,inspect)
         if state.resetAt then state.resetAt+=started end
     end
     s.home=isHome(plr)
+    s.tripSummary=p.tripSummary
     s.supplyAvailable=supplyAvailable(p)
     p.supplyAvailable=s.supplyAvailable
     s.stall=p.stall
@@ -170,6 +200,12 @@ local function robbery(reason,actor,position,items,target)
         target=target,at=workspace:GetServerTimeNow(),duration=5,msg=msg})
 end
 local function makeDrop(drop,position,owner)
+    if owner then
+        local r=trip(owner,true)
+        for _,it in ipairs(drop.items) do table.insert(r.lost,detail(it)) end
+        if drop.core then r.lostPin=true end
+        if owner.dead then receipt(owner,r,"loss") end
+    end
     local event=drop.kind and Field.events[drop.kind]
     local orbital=drop.orbital==true
     local color=if event then Color3.fromHex(event.color) elseif orbital then Color3.fromRGB(94,240,224) else Color3.fromRGB(255,175,76)
@@ -259,6 +295,7 @@ local function makeDrop(drop,position,owner)
             p.stall=nil
             local ok,msg=Loot.openDrop(p,drop,dropKey,clock())
             if ok then
+                trip(p,true)
                 drop.contracted=drop.contracted or {}
                 if not drop.contracted[p.uid] then
                     drop.contracted[p.uid]=true
@@ -271,6 +308,7 @@ local function makeDrop(drop,position,owner)
         local before=#p.bag
         local ok,msg=Loot.pickup(p,drop)
         if ok then
+            trip(p,true)
             local acquired={}
             for index=before+1,#p.bag do table.insert(acquired,p.bag[index]) end
             robbery(owner and owner.uid~=plr.UserId and "stolen" or "rare",plr,bag.Position,acquired,owner and owner.uid)
@@ -361,7 +399,10 @@ local function bindPlayer(plr)
             makeDrop(drop,v,p)
             if not leaving then robbery("loss",plr,v,drop.items) end
             if not leaving then send(plr,"Rơi "..#drop.items.." món"..(drop.core and " và pin lõi" or "")..". Có 120 giây để nhặt lại.","death") end
-        elseif not leaving then send(plr,"Đồ trong túi và kho vẫn an toàn.","death") end
+        elseif not leaving then
+            if p.trip and p.trip.revision==0 then receipt(p,p.trip,"empty") end
+            send(plr,"Đồ trong túi và kho vẫn an toàn.","death")
+        end
     end
     local function attach(ch)
         if p.character==ch then return end
@@ -403,6 +444,7 @@ local function mount(model,kind)
         local ok,msg=Loot.open(p,shared,key,kind,t,random)
         if shared[key]~=previous then all(plr) end
         if ok then
+            trip(p,true)
             local cSlot=Loot.clock(t)
             p.openedContract=p.openedContract or {}
             if p.openedContract[key]~=cSlot then
@@ -594,13 +636,42 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     -- Only matching trade operations may borrow the commerce flag.
     -- A booth never authorizes vault transfers, deposits or deliveries.
     local cashBefore=p.cash or 0
+    local vaultBefore,pinsBefore=#p.vault,p.delivered
+    local sale=op=="sell" or op=="sellAll"
+    local previous
+    if sale and type(i)=="table" and (i.src=="vault" or i.src=="safe" or i.src=="bag") then
+        previous=table.clone(p[i.src])
+    end
     local lootItem=(op=="move" and type(i)=="table" and type(i.i)=="number" and i.src=="loot" and p.search and p.search.items) and p.search.items[i.i] or nil
     local ok,msg,event,inspect,taken=Loot.manage(p,op,i,required~=nil or isHome(plr),seq,clock())
     if ok then
         if lootItem then taken={lootItem} end
         if op=="base" and occupied[p.unit]==plr then homes[p.unit].dress(p.baseLv) end
-        if (op=="sell" or op=="sellAll") and (p.cash or 0)>cashBefore then
-            advanceContract(plr,p,"sell",(p.cash or 0)-cashBefore)
+        if sale then
+            local r=trip(p)
+            local proceeds=p.cash-cashBefore
+            r.sales+=proceeds
+            local kept={}
+            for _,it in ipairs(p[i.src]) do kept[it]=true end
+            for _,it in ipairs(previous) do
+                if not kept[it] then table.insert(r.sold,detail(it)) end
+            end
+            if proceeds>0 then advanceContract(plr,p,"sell",proceeds) end
+            receipt(p,r)
+        elseif op=="all" or #p.vault>vaultBefore then
+            local r=trip(p)
+            local changed=r.revision==0 or p.delivered~=pinsBefore
+            for index=vaultBefore+1,#p.vault do
+                local it=p.vault[index]
+                if not p.tripStored[it] then
+                    p.tripStored[it]=true
+                    table.insert(r.stored,detail(it))
+                    changed=true
+                end
+            end
+            r.pins+=p.delivered-pinsBefore
+            r.bonus+=p.cash-cashBefore
+            if changed then receipt(p,r) end
         elseif taken then
             local count=0
             for _,item in ipairs(taken) do
