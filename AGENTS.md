@@ -3,7 +3,7 @@
 Đọc tệp này trước khi làm việc. [Quy trình bàn giao](docs/TEAM-HANDOFF.md) · [UI contract](docs/ui/README.md) · [Kho tài nguyên dùng lại](docs/RESOURCE-CATALOG.md). Với nhiệm vụ tái sử dụng tài nguyên hoặc bàn giao, dùng repo-local skill [`lastcore-resource-reuse`](.agents/skills/lastcore-resource-reuse/SKILL.md) nếu môi trường hỗ trợ; AI web đọc file này và issue khi không tự phát hiện skill.
 
 ## Một nguồn thật
-- GitHub là nguồn code và asset chính thức. Phát chốt một nhánh tích hợp (hiện là `qa/music-studio-priority`, PR #63) và SHA cho mỗi đợt. Không dùng file place cũ trên main làm baseline nếu source đã tiến xa.
+- GitHub là nguồn code và asset chính thức. Phát chốt một SHA trên `main` làm baseline phát triển; #63 là đợt đồng bộ đầu, runtime Astra đã kiểm thử tại `2e2daf7` cùng place đã khớp. `main` là mốc phát triển, không phải xác nhận release. Mỗi đợt mới, kỹ sư fork từ SHA main đã chốt; Astra đặt tên nhánh QA tích hợp riêng. Không dùng file place cũ trên main làm baseline nếu source đã tiến xa.
 - Mỗi issue có một chủ sở hữu, base SHA, phạm vi file và tiêu chí đạt. Tạo nhánh riêng đúng base, PR diff nhỏ; nếu base thay đổi, cập nhật/rebase có kiểm soát và chạy test delta. Không force-push nhánh chung, merge main, publish hay sửa map/GF05 khi chưa có lệnh riêng.
 - Luau ở `src/` là runtime. HTML/Figma chỉ là tài liệu duyệt thiết kế; asset gốc, ID, tên và thông số công khai trong repo là dữ liệu dùng chung. Không chép lại code hay tạo song song một hệ thống đã có.
 - Place QA được đóng gói riêng từ exact source; ghi SHA commit, SHA256 file và kết quả test. Không commit place dung lượng lớn hay chia file riêng tư ngoài người được phép.
