@@ -599,9 +599,40 @@ root.Position=r.Vector3.new(0,4,45)
 enough.active=true
 notify(enough)
 assert(line("MapDistance"):find("Lõi") and line("Risk"):find("PvP"))
+local contested=table.clone(enough)
+contested.claimed={Core_01=true}
+notify(contested)
+assert(line("MapDistance"):find("Máy") and line("Risk"):find("PvP"))
 enough.core=true
 notify(enough)
 assert(line("MapDistance"):find("Nhà C"))
+-- GP-01: bind each real locker prompt and verify the actual HUD destination.
+do
+    local homes={}
+    local touch=input.TouchEnabled
+    for _,model in place.Workspace.LastCore:GetDescendants() do
+        local unit=model.Name:match("^Base_([A-L])$")
+        if unit and model:IsA("Model") then
+            local part={Position=model.Shelter.Store.CFrame.Position,Parent={Parent=model}}
+            local locker={Name="Locker",Parent=part,IsA=function(_,k) return k=="ProximityPrompt" end}
+            mockMap.DescendantAdded.fire(locker)
+            homes[unit]=locker
+        end
+    end
+    for i=1,12 do
+        local s=sample()
+        s.event=nil s.key=nil s.core=true s.unit=string.char(64+i)
+        s.seq=10000+i
+        setTouch(i%2==0)
+        notify(s)
+        local dest=homes[s.unit].Parent.Position
+        assert(line("MapDistance")=="Nhà "..s.unit.." · "..hud.distance((dest-root.Position).Magnitude),s.unit)
+        for key,prompt in homes do assert(prompt.Enabled==(key==s.unit),key) end
+    end
+    setTouch(touch)
+    mockMap.DescendantAdded.fire({Name="Locker",Parent=homePart,IsA=function(_,k) return k=="ProximityPrompt" end})
+    print("PASS: A-L Core carrier sees only their own locker as the destination")
+end
 first.reset=600
 notify(first)
 assert(not find(one,"LocationTag"))
@@ -666,6 +697,7 @@ do
     root.Position=r.Vector3.new(0,4,-305)
     notify(first)
     assert(not find(one,"LocationTag"))
+    assert(line("MapDistance")=="Rương · "..hud.distance((one.Position-root.Position).Magnitude))
     print("PASS: eight shop pins, live anchors, rotated chest, HUD-only guidance, second chest and delivery priority")
 end
 local state=sample()
@@ -762,11 +794,78 @@ key("J")
 assert(find(screen,"CollectionJournal"))
 key("B")
 assert(find(screen,"IndexButton") and services.ProximityPromptService.Enabled)
+-- GP-02: dispatch only one operation for the revealed portion of this chest.
+do
+    local s=sample()
+    s.seq=205
+    s.shapes={{x=1,y=3,w=2,h=2,order=3}}
+    notify(s)
+    local before=clickCount
+    local bulk=assert(find(screen,"Nhặt tất cả"),"missing bulk pickup")
+    local oldDelay=env.task.delay
+    local timeout
+    env.task.delay=function(seconds,fn)
+        if seconds==2 then timeout=fn end
+    end
+    local oldFire=net.FireServer
+    local calls=0
+    function net:FireServer(op,...)
+        if op=="lootAll" then calls+=1 end
+        return oldFire(self,op,...)
+    end
+    click("Nhặt tất cả",E.UserInputType.Touch)
+    assert(net.op=="lootAll" and net.seq==205 and net.cmd.key==s.key and net.cmd.slot==s.slot)
+    for k in net.cmd do assert(k=="key" or k=="slot") end
+    assert(calls==1 and clickCount==before+1 and #s.loot==2)
+    local scan=table.clone(s)
+    scan.event=nil
+    notify(scan)
+    bulk.Activated.fire({UserInputType=E.UserInputType.Touch})
+    assert(calls==1 and clickCount==before+1,"pending batch repeated")
+    assert(timeout,"missing recovery after throttled request")()
+    assert(calls==1 and bulk.Interactable and find(screen,"Nhặt tất cả"))
+    local expired=timeout
+    click("Nhặt tất cả")
+    expired()
+    assert(calls==2 and not bulk.Interactable)
+    env.task.delay=oldDelay
+    local full=table.clone(s)
+    full.event="notice"
+    full.msg="Đã nhặt 0 món. Ba lô không đủ chỗ cho 2 món đã soi."
+    notify(full)
+    assert(line("PackHint")==full.msg)
+    click("Nhặt tất cả",E.UserInputType.MouseButton1)
+    assert(calls==3)
+    local partial=table.clone(s)
+    partial.seq=209
+    partial.event="moved"
+    partial.loot={s.loot[2]}
+    partial.msg="Đã nhặt 1 món. Ba lô không đủ chỗ cho 1 món đã soi."
+    notify(partial)
+    assert(line("PackHint")==partial.msg and find(screen,"Nhặt tất cả"))
+    local hidden=table.clone(partial)
+    hidden.loot={} hidden.event=nil hidden.msg=nil
+    notify(hidden)
+    assert(not find(screen,"Nhặt tất cả") and find(screen,"SearchCover"))
+    notify(s)
+    click("Kho")
+    assert(not find(screen,"Nhặt tất cả"))
+    click("Rương")
+    click("Nhặt tất cả")
+    assert(calls==4)
+    local empty=table.clone(s)
+    empty.key=nil empty.event="moved" empty.loot={} empty.seq=213
+    notify(empty)
+    assert(not find(screen,"Nhặt tất cả"))
+    net.FireServer=oldFire
+    key("B")
+    print("PASS: lootAll snapshot, partial scan, repeated activation, full, partial fit, tabs and depletion")
+end
 state.event="search"
 net.OnClientEvent.fire(state)
-assert(commands(2)==2 and not find(screen,"IndexButton"))
+assert(commands(3)==3 and not find(screen,"IndexButton"))
 assert(not find(screen,"Tự xếp khi nhặt nhanh") and not find(screen,"Kho C ở xa"))
-print("PASS: two default actions, standalone Index button and J return directly to island")
+print("PASS: three chest actions, standalone Index button and J return directly to island")
 services.RunService.RenderStepped.fire(.016)
 frame("loot")
 do
@@ -1293,7 +1392,12 @@ for _,size in ipairs(sizes) do
             frame()
             checkLandscape()
         end
-        assert(commands(2)==2)
+        assert(commands(3)==3)
+        local bulk=assert(find(screen,"Nhặt tất cả"))
+        local x,y=bulk.AbsolutePosition,bulk.AbsoluteSize
+        assert(y.X>=44 and y.Y>=44 and x.X>=0 and x.Y>=0)
+        assert(x.X+y.X<=screen.AbsoluteSize.X+.1 and x.Y+y.Y<=screen.AbsoluteSize.Y+.1)
+        checkTarget(bulk,{{1,1},{y.X-1,y.Y-1}})
         click("Tùy chọn")
         frame(if level==1 then "settings"..size[1] else nil)
         local motion=assert(find(screen,"ReduceMotion"))

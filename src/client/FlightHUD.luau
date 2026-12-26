@@ -49,7 +49,9 @@ end
 
 function FlightHUD.nearest(s,visited,chests,position)
     local best,dist
-    local kind=if s.cells<2 then "Outer" elseif s.active then "Core" else "Inner"
+    -- The Core window stays open for everyone even after another player
+    -- claims the only Core chest. Keep pointing to an accessible room.
+    local kind=if s.cells<2 then "Outer" elseif s.active and not s.claimed.Core_01 then "Core" else "Inner"
     for _,v in ipairs(chests) do
         if v.kind==kind and v.lid.Parent and not s.claimed[v.key] and not empty(s,v.key) and not visited[v.key] then
             local d=(v.baseCF.Position-position).Magnitude

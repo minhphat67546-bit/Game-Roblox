@@ -575,16 +575,21 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     -- A booth never authorizes vault transfers, deposits or deliveries.
     local cashBefore=p.cash or 0
     local lootItem=(op=="move" and type(i)=="table" and type(i.i)=="number" and i.src=="loot" and p.search and p.search.items) and p.search.items[i.i] or nil
-    local ok,msg,event,inspect=Loot.manage(p,op,i,required~=nil or isHome(plr),seq,clock())
+    local ok,msg,event,inspect,taken=Loot.manage(p,op,i,required~=nil or isHome(plr),seq,clock())
     if ok then
+        if lootItem then taken={lootItem} end
         if op=="base" and occupied[p.unit]==plr then homes[p.unit].dress(p.baseLv) end
         if (op=="sell" or op=="sellAll") and (p.cash or 0)>cashBefore then
             advanceContract(plr,p,"sell",(p.cash or 0)-cashBefore)
-        elseif lootItem and (lootItem.grade or 1)>=2 then
-            advanceContract(plr,p,"grade2",1)
+        elseif taken then
+            local count=0
+            for _,item in ipairs(taken) do
+                if (item.grade or 1)>=2 then count+=1 end
+            end
+            if count>0 then advanceContract(plr,p,"grade2",count) end
         end
         local box=p.search
-        if lootItem and box then
+        if taken and box then
             -- A shared array shrinks on pickup. Invalidate every stale selection
             -- before a second player can take the item now at the same index.
             local sharedBox=box.isDrop or box.kind=="Outer"
@@ -607,7 +612,7 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
                 end
             end
         end
-        if lootItem then robbery("rare",plr,alive(plr).Position,{lootItem}) end
+        if taken then robbery("rare",plr,alive(plr).Position,taken) end
     end
     send(plr,msg,ok and (op=="lock" and "locked" or "moved") or "notice",inspect)
     if event=="extracted" or event=="delivered" then

@@ -380,6 +380,43 @@ local function transfer(p,cmd,home,t)
     local event=first and (b.red and "red" or (b.kind~="Outer" and b.kind~="Drop") and b.kind) or nil
     return true,msg,event,b and cfg.displayId(it) and #p.bag or nil
 end
+-- Freeze the revealed prefix at request time. Each successful quick move
+-- removes its own slot, so only advance the index when an item stays behind.
+-- No yields or client-supplied item data between validation and completion.
+local function lootAll(p,cmd,home,t)
+    local box=M.current(p,t)
+    if not box or cmd.key~=box.key or cmd.slot~=box.slot then
+        return false,"Rương không còn khả dụng."
+    end
+    if p.searchRevision~=(box.revision or 0) then
+        return false,"Rương vừa thay đổi, hãy chọn lại."
+    end
+    if box.kind=="Core" and not box.claimed and p.core then
+        return false,"Hãy giao pin lõi trước."
+    end
+    local found=M.progress(p,t)
+    local taken,remaining={},0
+    local event,inspect
+    local move={src="loot",dst="bag",quick=true,key=box.key,slot=box.slot,i=1}
+    while move.i<=#box.items do
+        local item=box.items[move.i]
+        if item.order>found then break end
+        local ok,_,effect,preview=transfer(p,move,home,t)
+        if ok then
+            table.insert(taken,item)
+            event=event or effect
+            inspect=preview or inspect
+        else
+            remaining+=1
+            move.i+=1
+        end
+    end
+    if #taken+remaining==0 then return false,"Chưa có món đã soi để nhặt." end
+    local msg="Đã nhặt "..#taken.." món."
+    if remaining>0 then msg=msg.." Ba lô không đủ chỗ cho "..remaining.." món đã soi." end
+    return #taken>0,msg,event,inspect,taken
+end
+
 function M.sortBag(p)
     if #p.bag==0 then return false,"Balo đang trống." end
     local plan=Packing.plan(p.bag,M.rows(p,"bag"))
@@ -433,6 +470,7 @@ function M.manage(p,op,cmd,home,seq,t)
         if p.held==it then p.held=nil else p.held=it end
         return true,p.held and "Đang cầm "..it.name or "Đã cất vật phẩm."
     end
+    if op=="lootAll" and type(cmd)=="table" then return lootAll(p,cmd,home,t) end
     if op=="move" and type(cmd)=="table" then return transfer(p,cmd,home,t) end
     if home and op=="sellAll" and type(cmd)=="table" then
         local k=cmd.src
