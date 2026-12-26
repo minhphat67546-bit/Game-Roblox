@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ark City · Mục tiêu nâng cấp</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#fff;background:#100e22;font:600 16px/1.25 "Nunito","Segoe UI",Arial,sans-serif}
+main{max-width:1398px;margin:auto;padding:16px}
+h1{font-size:23px;margin:4px 0 12px}
+nav,header,footer,.line{display:flex;align-items:center;gap:8px}
+nav{flex-wrap:wrap;margin:10px 0}
+button{font:inherit;color:inherit;background:#343054;border:2px solid #160f2b;border-radius:12px;min-width:44px;min-height:44px;padding:0 13px;cursor:pointer;box-shadow:inset 0 2px #fff2,inset 0 -4px #150b394f}
+button:hover:enabled{filter:brightness(1.12)}
+button:active:enabled{box-shadow:inset 0 4px #0f0f324d}
+button:focus-visible{outline:3px solid #fff}
+button:disabled{background:#454364;color:#e3deef;cursor:default}
+button[aria-pressed=true],.cta:enabled{background:linear-gradient(#a8ffeb,#58ecd0,#24c2ae);color:#161531}
+nav button{font-size:14px}
+p{font-size:14px;color:#d5d0f2;line-height:1.5;margin:10px 0}
+#wrap{margin:auto;position:relative}
+#game{position:absolute;overflow:hidden;isolation:isolate;transform-origin:0 0;background:radial-gradient(ellipse at 48% 75%,#a475ac 0%,#494778 25%,#21284e 54%,#11152d 86%)}
+#game:before{content:"";position:absolute;inset:0;background:radial-gradient(#fffe 1px,transparent 1.4px) 0 0/117px 93px,radial-gradient(#ffffff8c .8px,transparent 1px) 0 0/61px 81px;opacity:.56}
+#game:after{content:"";position:absolute;inset:74% 0 0;z-index:-1;background:linear-gradient(#191c3d,#0f142b);border-top:2px solid #9f9add}
+.city{position:absolute;inset:0 0 26%;display:flex;align-items:end;z-index:-1;gap:4px}
+.city i{flex:1;background:repeating-linear-gradient(90deg,#171b34 0 6px,transparent 6px 9px),repeating-linear-gradient(0deg,#171b34 0 10px,#e9bf8a80 10px 13px);border-top:2px solid #788bba}
+#safe{position:absolute;inset:var(--t) var(--r) 10px var(--l)}
+.guides #safe{outline:2px dashed #ffc755}
+#aim{position:absolute;top:50%;left:50%;translate:-50% -50%;width:18px;height:18px;border:2px solid white;border-radius:50%;box-shadow:0 1px 5px #1a1029}
+#aim:after{content:"";position:absolute;inset:5px;background:white;border-radius:50%}
+#rec,#sample{position:absolute;top:10px;left:var(--l);font:700 13px/1.2 monospace;background:#0a1023ca;color:#f2eeff;padding:6px 9px;border-radius:8px}
+#rec b{color:#ff7284}
+#sample{left:auto;right:var(--r);color:#a4ffeb}
+#panel{position:absolute;border-radius:22px;background:linear-gradient(145deg,#504780,#2d2852 75%);box-shadow:0 5px #160f2b,4px 16px 36px #06061875,inset 0 2px #fff3;border:3px solid #160f2b;overflow:hidden}
+header{padding:8px 12px;justify-content:space-between;background:repeating-linear-gradient(122deg,transparent 0 52px,#ffffff13 52px 74px),linear-gradient(var(--top),var(--end));border-bottom:3px solid #160f2b}
+h2{font-size:23px;letter-spacing:-.4px;margin:0;text-shadow:0 2px #1c153b;paint-order:stroke fill;-webkit-text-stroke:3px #21183e}
+#close{font:900 28px/1 Arial;background:linear-gradient(#ff998e,#f65872,#d53658);width:44px;height:44px;padding:0}
+.line{justify-content:space-between}
+.gold{color:#ffda79}.mint{color:#84ffe0}.warn{color:#ffbda8}
+.box{background:#211d42;box-shadow:inset 0 2px #0b0a22,0 1px #817bb1;border-radius:13px}
+#panel[hidden]{display:none}
+.m #panel{border-radius:16px;font-size:14px}
+.m header{padding:3px 7px}
+.m h2{font-size:19px}
+.m #panel button:not(#close){font-size:14px}
+.m .line{gap:4px}
+@media(max-width:930px){main{padding:0}h1,p,nav{margin:8px}nav button{padding:0 8px}}
+#panel{--top:#ffa852;--end:#d05820;width:min(740px,98%);left:50%;top:50%;translate:-50% -50%}
+#game:has(#panel:not([hidden])) #aim,#game:has(#panel:not([hidden])) #rec{visibility:hidden}
+#body{display:grid;grid-template-columns:33% 1fr;gap:14px;padding:16px}
+.menu,.detail{display:grid;gap:9px}
+.menu{align-content:start}
+.menu button{display:flex;align-items:center;text-align:left;gap:10px;padding:0 10px 3px;height:66px;background:linear-gradient(#5a5593,#383268)}
+.menu button[aria-pressed=true]{background:linear-gradient(#fff293,#ffca50,#ffa342)}
+.menu svg{width:34px;height:34px;stroke:#180f2b;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.detail{padding:15px}
+.detail strong{font-size:23px}
+.detail .line span:last-child{color:#ffdc87}
+.track{height:12px;background:#0f0c2a;border-radius:15px;overflow:hidden}
+.track i{display:block;height:100%;background:linear-gradient(90deg,#468af9,#56ffe2);border-radius:15px}
+.explain{color:#e5e1ff;font-size:15px}
+.detail .cta{min-height:50px}
+.m #body{padding:9px;gap:10px}
+.m .menu button{height:53px}
+.m .detail{padding:9px;gap:6px}
+.m .detail strong{font-size:18px}
+.m .detail .cta{min-height:44px}
+.m .track{height:8px}
+.m .explain{font-size:13px}
+</style>
+<main>
+<h1>Ark City　/　Mục tiêu nâng cấp</h1>
+<nav id="sizes" aria-label="Kích thước"></nav>
+<div id="wrap"><div id="game">
+<div class="city" aria-hidden="true"></div><div id="aim"></div>
+<div id="rec"><b>●</b> REC　1.0×</div><div id="sample">DỮ LIỆU MẪU</div>
+<div id="safe"><div id="panel" role="dialog" aria-labelledby="name">
+<header><h2 id="name">Nâng cấp</h2><button id="close" aria-label="Đóng">×</button></header>
+<div id="body" aria-live="polite"></div></div></div></div></div>
+<nav id="cases" aria-label="Tình huống mẫu"></nav>
+<p>Bản mẫu tại quầy. Chỉ mô phỏng phản hồi khi xác nhận. Tập luyện tích lũy XP trên máy chạy, không mua bằng xu.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const devices=[['PC',1366,768,24,24,54],['Galaxy A06',705,338,44,12,46],['iPhone',874,402,62,12,58]]
+let device=innerWidth<800?1:innerWidth<1000?2:0,flip=false,scene=0
+document.querySelector('.city').innerHTML=[38,56,43,39,22,27,45,19,13,29,37,26,51,37,20,47,32,46,38].map(h=>'<i style="height:'+h+'%"></i>').join('')
+function button(id,label,pressed=false){
+ return '<button id="'+id+'" aria-pressed="'+pressed+'">'+label+'</button>'
+}
+function layout(){
+ const [,w,h,l,r,t]=devices[device]
+ const scale=Math.min(1,document.querySelector('main').clientWidth/w)
+ $('wrap').style.cssText='width:'+w*scale+'px;height:'+h*scale+'px'
+ $('game').style.cssText='width:'+w+'px;height:'+h+'px;transform:scale('+scale+');--l:'+(flip?r:l)+'px;--r:'+(flip?l:r)+'px;--t:'+t+'px'
+ $('game').classList.toggle('m',!!device)
+ $('sizes').innerHTML=devices.map(([s,x,y],i)=>button('d'+i,s+' '+x+'×'+y,i===device)).join('')+button('flip','Đảo chiều',flip)+button('guides','Vùng an toàn',$('game').classList.contains('guides'))
+ $('flip').disabled=!device
+}
+function openPanel(){
+ $('panel').hidden=false
+ $('cases').innerHTML=labels.map((s,i)=>button('c'+i,s,scene===i)).join('')+button('reopen','Mở lại')
+ draw()
+}
+function dismiss(){
+ $('panel').hidden=true
+ $('reopen').focus({preventScroll:true})
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button')
+ if(!b||b.disabled)return
+ const id=b.id
+ if(/^d\d$/.test(id)){device=+id[1];flip=false;layout()}
+ else if(id==='flip'){flip=!flip;layout()}
+ else if(id==='guides'){$('game').classList.toggle('guides');layout()}
+ else if(/^c\d$/.test(id)){scene=+id[1];reset();openPanel()}
+ else if(id==='reopen'){openPanel()}
+ else if(!$('panel').hidden){
+  if(id==='close'||id==='next'){cancel();dismiss()}
+  else action(id)
+ }
+})
+document.onkeydown=e=>{if(e.key==='Escape'){cancel();dismiss()}}
+window.onresize=layout
+// Standalone examples. No wallet, persistence or network requests.
+const labels=['Thiếu xu','Đủ xu','Đã tối đa','Bị từ chối','Đổi phiên bản','Thiếu dữ liệu']
+const names=['Ba lô','Kho căn cứ','Tập luyện']
+const keys=['pack','base','fitness']
+const symbols=[
+ '<rect x="6" y="7" width="24" height="25" rx="6" fill="#ce95ff"/><path d="M13 7V4H23V7M10 16H26M14 12H22"/><rect x="11" y="20" width="14" height="8" rx="2" fill="#9060cf"/>',
+ '<rect x="3" y="6" width="30" height="25" rx="4" fill="#6ba9ff"/><rect x="7" y="10" width="21" height="17" rx="2" fill="#bae1ff"/><circle cx="17" cy="18" r="5" fill="#ffd96e"/><path d="M17 14V22M13 18H21"/>',
+ '<path d="M20 2L5 21H15L12 34L31 13H21L25 2Z" fill="#65ebce"/>'
+]
+// Each tuple is an illustrative snapshot: level, current, next, fee, gap, ratio.
+const initial=[[1,30,36,6500,2300,65],[1,60,90,1800,0,100]]
+const full=[[4,48],[4,150]]
+const confirmed=[[2,36,42,20000,20000,0],[2,90,120,7000,2300,67]]
+let selected,confirm,revision,replies,notice,dirty
+function cancel(){confirm=null}
+function reset(){selected=0;revision=1;replies=null;notice='';dirty=false;cancel()}
+function action(id){
+ if(keys.includes(id)){selected=keys.indexOf(id);cancel();notice='';draw();return}
+ if(id!=='buy'||dirty||selected===2)return
+ if(!confirm){confirm={revision,selected};draw();return}
+ if(scene===4)revision++
+ if(confirm.revision!==revision){dirty=true;notice='Dữ liệu đã thay đổi. Xem lại tại quầy.'}
+ else if(scene===3){dirty=true;notice='Máy chủ từ chối. Kiểm tra lại tại quầy.'}
+ else if(scene===1){replies=selected;revision++;notice='Đã xác nhận nâng cấp.'}
+ cancel();draw()
+}
+function draw(){
+ const max=scene===2,missing=scene===5,done=replies!==null
+ const cash=missing?'Chưa ghi nhận':done?(replies===0?'0 xu':'4.700 xu'):scene===0?'4.200 xu':'6.500 xu'
+ const fmt=n=>n.toLocaleString('vi-VN')
+ const menu=keys.map((k,i)=>button(k,'<svg viewBox="0 0 36 36" aria-hidden="true">'+symbols[i]+'</svg>'+names[i],i===selected)).join('')
+ const bar=n=>'<div class="track"><i style="width:'+n+'%"></i></div>'
+ let detail=''
+ if(selected===2){
+  detail='<strong>Tập luyện</strong><div class="line"><span>Máy chạy</span><span>'+(missing?'XP · Chưa ghi nhận':max?'825 XP':'10 / 15 XP')+'</span></div>'+bar(missing?0:max?100:67)+
+   '<div class="mint">'+(missing?'Chưa ghi nhận':max?'Cấp 10 · Đã tối đa':'Còn 5 XP đến cấp 1')+'</div>'+
+   '<div>'+(missing?'Thể lực và tốc độ chưa ghi nhận':max?'200 thể lực · 40 stud/s':'100 → 110 thể lực · 25 → 26,5 stud/s')+'</div>'+
+   '<div class="explain">Đóng bảng rồi đứng trên máy chạy. Không tốn xu.</div>'
+ }else{
+  const at=done&&selected===replies?confirmed[selected]:max?full[selected]:initial[selected]
+  const [level,now,next,fee,gap,ratio]=at
+  const short=scene===0&&gap>0
+  const locked=missing||max||short||dirty||done
+  const state=missing?'Chưa ghi nhận':max?'Đã tối đa':short?'Thiếu '+fmt(gap)+' xu':done?(selected===replies?'Đã nâng cấp':'Mở lại quầy để cập nhật'):dirty?'Cần cập nhật':confirm?'Xác nhận mua':'Nâng cấp'
+  detail='<div class="line"><strong>'+names[selected]+'</strong><span>'+(missing?'Chưa ghi nhận':'Cấp '+level)+'</span></div>'+
+   '<div class="mint">'+(missing?'Dung lượng chưa ghi nhận':now+' ô'+(next?' → '+next+' ô':' · Đã tối đa'))+'</div>'+
+   '<div class="line"><span>Ví '+cash+'</span><span>'+(missing?'':max?'':'Giá '+fmt(fee)+' xu')+'</span></div>'+
+   bar(missing?0:max?100:done&&selected!==replies?0:scene===0||done?ratio:100)+
+   '<div class="explain">'+(notice||(confirm?'Xác nhận trừ '+fmt(fee)+' xu cho '+names[selected]+'?':max?'Đã sở hữu cấp cao nhất.':missing?'Chờ dữ liệu từ máy chủ.':'Nâng tại quầy căn cứ của bạn.'))+'</div>'+
+   '<button id="buy" class="cta" '+(locked?'disabled':'')+'>'+state+'</button>'
+ }
+ $('body').innerHTML='<div class="menu">'+menu+'</div><div class="detail box">'+detail+'</div>'
+}
+layout()
+reset()
+openPanel()
+</script>
+</html>
