@@ -226,12 +226,71 @@ function Style.button(b,tone,r,size,fixed)
     return paint
 end
 
+-- Non-LC items share icon numbers. Resolve the replicated name and icon
+-- through this version of Gear before looking up a verified #37 buffer.
+local function extraRenderer(cfg,storage)
+    local lookup,cache={},{}
+    local function register(group,key,row,column)
+        local name,id=row[1],row[column]
+        local entries=lookup[id] or {}
+        lookup[id]=entries
+        -- Ambiguous packets must never select an arbitrary sprite.
+        if entries[name]~=nil then entries[name]=false return end
+        entries[name]={key=key,prefix=group.."|"..name.."|"..id.."|"}
+    end
+    for grade,rows in cfg.items or {} do
+        for i,row in rows do register("items","Gear.items["..grade.."]["..i.."]",row,5) end
+    end
+    for i,row in cfg.spec or {} do register("spec","Gear.spec["..i.."]",row,5) end
+    for i,row in cfg.weapons or {} do register("weapons","Gear.weapons["..i.."]",row,3) end
+    local size=Vector2.new(80,80)
+    local function allocate(encoded)
+        local bytes=game:GetService("EncodingService"):Base64Decode(buffer.fromstring(encoded))
+        if buffer.len(bytes)~=80*80*4 then return nil end
+        local image=game:GetService("AssetService"):CreateEditableImage({Size=size})
+        if not image then return nil end
+        image:WritePixelsBuffer(Vector2.zero,size,bytes)
+        return Content.fromObject(image)
+    end
+    return function(host,id,name,w,h,rotated)
+        local entry=lookup[id] and lookup[id][name]
+        if not entry or not storage or not storage.FindFirstChild then return false end
+        local key=entry.key
+        if cache[key]==nil then
+            -- Replication can finish after the first draw. Cache allocation
+            -- failures, but retry a missing folder or child on the next draw.
+            local folder=storage:FindFirstChild("ExtraItemArt")
+            local packed=folder and folder:FindFirstChild(key)
+            if not packed or not packed:IsA("StringValue") then return false end
+            local value=packed.Value
+            if value:sub(1,#entry.prefix)~=entry.prefix then return false end
+            local ok,content=pcall(allocate,value:sub(#entry.prefix+1))
+            cache[key]=ok and content or false
+        end
+        if not cache[key] then return false end
+        local side=math.max(1,math.min(w,h))
+        local label=Instance.new("ImageLabel")
+        label.Name="Art_"..key
+        label.BackgroundTransparency=1
+        label.Active=false
+        label.Size=UDim2.fromOffset(side,side)
+        label.Position=UDim2.fromOffset((w-side)/2,(h-side)/2)
+        label.Rotation=rotated and 90 or 0
+        label.ImageContent=cache[key]
+        label.Parent=host
+        return true
+    end
+end
+
 -- One drawing path for collection items in the bag, drag preview, Index
 -- and shop. The catalog owns LC identity. ItemModels owns the packed PNG
 -- cache, alpha bounds and the fallback for denied EditableImage allocations.
-function Style.itemRenderer(cfg,art,drawPixels)
-    return function(host,id,name,w,h,rotated,hidden)
+function Style.itemRenderer(cfg,art,drawPixels,storage)
+    local extra=extraRenderer(cfg,storage)
+    return function(host,id,name,w,h,rotated,hidden,extraOnly)
         local entry=cfg.byIcon[id]
+        if not entry and not hidden and extra(host,id,name,w,h,rotated) then return true end
+        if extraOnly then return false end
         local matches=entry and entry.code=="LC"..tostring(id) and entry.row[5]==id
             and (not name or entry.row[1]==name)
         -- ItemModels reserves 15 units for a price. Callers already pass the

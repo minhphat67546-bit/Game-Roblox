@@ -203,7 +203,9 @@ function Journal.new(parent,ui)
                 style.surface(tile,if selected then "mission" else "card",12,6)
                 if selected then style.check(tile) end
                 local px=narrow and math.floor(w/2)-24 or 17
-                ui.icon(tile,cfg.spec[isle.area][5],px,narrow and 32 or 25,6,false)
+                local row=cfg.spec[isle.area]
+                local image=el(tile,px,narrow and 32 or 25,48,48,nil)
+                ui.drawItem(image,row[5],row[1],48,48,false)
                 local offset=narrow and 0 or 78
                 local room=w-offset
                 bold(tile,string.format("%02d  %s",i,title),offset,narrow and 0 or 6,room,30,

@@ -127,7 +127,7 @@ local function icon(p,id,x,y,S,turn,name)
         r=r+1
     end
 end
-local drawItem=PackStyle.itemRenderer(cfg,Art,icon)
+local drawItem=PackStyle.itemRenderer(cfg,Art,icon,RS)
 local function money(n)
     local s=tostring(n):reverse():gsub("(%d%d%d)","%1.")
     return (s:reverse():gsub("^%.",""))

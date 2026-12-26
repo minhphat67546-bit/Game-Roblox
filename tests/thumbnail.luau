@@ -28,7 +28,7 @@ local function loadArt(allowed,artFolder)
     env.script={Parent={WaitForChild=function() end}}
     env.require=function() return {} end
     env.Content={fromObject=function() return r.Content.fromObject(r.Instance.new("EditableImage")) end}
-    return luau.load(source,{environment=env,debugName="ItemModels"})(),calls
+    return luau.load(source,{environment=env,debugName="ItemModels"})(),calls,env
 end
 for _,allowed in {true,false} do
     local art,calls=loadArt(allowed)
@@ -145,3 +145,57 @@ do
     assert(host:FindFirstChild("Art_LC49"))
 end
 print("PASS: 32 collection IDs in UI, RGBA fit, rotation, masked, missing and mismatched art")
+
+-- Run against the private copy produced by scripts/pack_item_ui.py.
+local extra=rs:FindFirstChild("ExtraItemArt")
+if table.find(require("@lune/process").args,"--extra") then assert(extra,"missing 44 PNG pack") end
+if extra then
+    local gear=luau.load(rs.Gear.Source,{environment={
+        script={Parent={WaitForChild=function(_,name) return rs[name] end}},require=function(module) return if module==rs.Collection then catalog else {} end,
+    }})()
+    local _,calls,env=loadArt(true)
+    local adapter=luau.load(fs.readFile("src/client/PackStyle.luau"),{environment=env})()
+    local failed
+    local function fallback(_,id) failed=id end
+    local draw=adapter.itemRenderer(gear,{},fallback,rs)
+    local seen={}
+    local function verify(key,row,id)
+        local packed=assert(extra:FindFirstChild(key))
+        local encoded=assert(packed.Value:match("|([^|]+)$"))
+        local raw=buffer.tostring(decode(nil,buffer.fromstring(encoded)))
+        assert(not seen[raw],key)
+        seen[raw]=key
+        local before=#calls
+        for _,turn in {false,true} do
+            host:ClearAllChildren()
+            draw(host,id,row[1],84,46,turn)
+            local label=assert(host:FindFirstChild("Art_"..key),key)
+            assert(label.ImageContent~=r.Content.none and label.Rotation==(if turn then 90 else 0))
+            assert(label.Size.X.Offset==label.Size.Y.Offset and label.Size.X.Offset<=46)
+            assert(#calls==before+1 and calls[#calls]==raw)
+        end
+    end
+    for grade,rows in gear.items do
+        for i,row in rows do verify("Gear.items["..grade.."]["..i.."]",row,row[5]) end
+    end
+    for i,row in gear.spec do verify("Gear.spec["..i.."]",row,row[5]) end
+    for i,row in gear.weapons do verify("Gear.weapons["..i.."]",row,row[3]) end
+    assert(#calls==44 and not failed)
+    host:ClearAllChildren()
+    draw(host,7,"Bộ lọc khí",52,52,false,true)
+    assert(type(failed)=="string" and not failed:find("%a") and #host:GetChildren()==0)
+    local copy=rs:Clone()
+    copy.ExtraItemArt["Gear.items[2][3]"].Value=extra["Gear.items[2][4]"].Value
+    failed=nil
+    adapter.itemRenderer(gear,{},fallback,copy)(host,7,"Bộ lọc khí",52,52,false)
+    assert(failed==7 and #calls==44)
+    local _,denied,limited=loadArt(false)
+    local low=luau.load(fs.readFile("src/client/PackStyle.luau"),{environment=limited})()
+    local retry=low.itemRenderer(gear,{},fallback,rs)
+    for _=1,2 do
+        failed=nil
+        retry(host,7,"Mô-tơ nhỏ",52,52,false)
+        assert(failed==7 and #denied==1 and #host:GetChildren()==0)
+    end
+    print("PASS: 44 unique Gear images, icon 7, rotation, cache, hidden, swapped and denied")
+end
