@@ -510,7 +510,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     local purse=box(root,0,0,206,42,ink,9)
     purse.Name="Wallet"
     local purseScale=Instance.new("UIScale",purse)
-    style.surface(purse,"yellow",9,3,true)
+    style.surface(purse,"mission",9,3)
     -- Evacuation ship crest, built locally so it survives missing textures.
     local ship=el(purse,5,5,34,32,nil)
     ship.Name="ArkCrest"
@@ -522,8 +522,9 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     for i=0,2 do box(ship,9+7*i,21,3,3,T.gold,2) end
     local purseInset=box(purse,40,14,108,24,hex("482E46"),9)
     purseInset.Name="CoinInset"
-    style.letter(label(purse,"ArkName","ARK CITY",44,1,100,15,11,cyan),1.2)
-    style.symbol(purse,"coins",42,15,22)
+    local brand=label(purse,"ArkName","ARK CITY",44,1,100,15,11,cyan)
+    style.letter(brand,1.2)
+    local coinIcon=style.symbol(purse,"coins",42,15,22)
     local cash=label(purse,"Coins","0 xu",66,14,80,24,16,T.gold)
     style.letter(cash,1.8)
     cash.TextColor3=hex("FFE294")
@@ -538,12 +539,14 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     risk.BackgroundTransparency=.09
     round(risk,8)
 
+    local sockets={}
     local function launch(name,tone,fn)
         local b=round(btn(root,"",0,0,148,60,ink,T.white,fn),10)
         b.Name=name
         style.surface(b,tone,10,5,true)
         local face=el(b,3,1,142,54,nil)
         local socket=box(face,1,1,50,50,ink,18)
+        sockets[face]=socket
         socket.Name="IconSocket"
         style.tray(socket,tone)
         return b,face,Instance.new("UIScale",b)
@@ -575,7 +578,8 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     capacityFill.Name="HudBagFill"
     local book,bookFace,bookScale=launch("IndexButton","teal",callbacks.index)
     local localBook,word=callbacks.insignia(bookFace,el,text,6,6)
-    style.picture(el(bookFace,0,1,52,52,nil),"book",localBook)
+    local bookArt=el(bookFace,0,1,52,52,nil)
+    style.picture(bookArt,"book",localBook)
     self.index=book
     style.letter(bagText,1.8)
     word.TextSize=23
@@ -748,6 +752,97 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     local burst=moveButton("BurstButton","Lướt",callbacks.movement.burst)
     local zoomButton=moveButton("ZoomButton","Zoom",callbacks.movement.toggleZoom)
 
+    -- V4 uses the ScreenGui safe rectangle. Keep the narrow portrait layout.
+    local prefs,prefsFace,prefsScale=launch("HudOptions","blue",callbacks.settings)
+    local cog=style.symbol(prefsFace,"gear",16,1,52)
+    local prefText=label(prefsFace,"OptionsLabel","Tùy chọn",0,54,86,22,16,T.white,true)
+    local goal=box(root,0,0,314,82,ink,12)
+    goal.Name="CellGoal"
+    style.surface(goal,"mission",12,3)
+    local goalCount=label(goal,"GoalCount","",248,6,50,24,18,T.gold,true)
+    local goalScale=Instance.new("UIScale",goal)
+    box(goal,8,0,298,3,hex("70F4E1"),2)
+    local goalTitle=label(goal,"GoalTitle","",14,6,224,24,18,T.white)
+    local goalHint=label(goal,"GoalHint","",14,49,286,23,15,cyan)
+    local segments={}
+    for i=1,2 do
+        segments[i]=box(goal,14+(i-1)*145,35,140,8,ink,4)
+    end
+    local vitals=box(root,0,0,236,44,ink,10)
+    vitals.Name="Vitals"
+    style.surface(vitals,"mission",10,3)
+    local hpScale=Instance.new("UIScale",vitals)
+    local hpText=label(vitals,"HealthLabel","♥  Sức khỏe",10,1,216,22,15,T.white)
+    local hpFill=box(box(vitals,10,25,216,9,ink,5),0,0,0,9,hex("FA719A"),5)
+    function self:health(hum)
+        if not hum or not hum.MaxHealth or hum.MaxHealth<=0 then return end
+        local ratio=math.clamp(hum.Health/hum.MaxHealth,0,1)
+        if self.healthRatio==ratio then return end
+        self.healthRatio=ratio
+        hpFill.Size=UDim2.fromScale(ratio,1)
+        hpText.Text="♥  Sức khỏe   "..math.round(ratio*100).."%"
+    end
+    local walletSpace=label(purse,"WalletCapacity","",40,1,108,14,12,T.white,true)
+    local function tiles(v4,small,scale)
+        local k=if small then .5 else 1
+        for _,row in {{pack,bagFace,packScale,bagText},{book,bookFace,bookScale,word},{prefs,prefsFace,prefsScale,prefText}} do
+            local b,face,sc,caption=table.unpack(row)
+            sc.Scale=if v4 then k else scale
+            b.Size=if v4 then UDim2.fromOffset(if small then 88 else 92,88) else UDim2.fromOffset(148,60)
+            face.Size=if v4 then UDim2.fromOffset(86,80) else UDim2.fromOffset(142,54)
+            sockets[face].Position=UDim2.fromOffset(if v4 then 17 else 1,1)
+            caption.Visible=not (v4 and small)
+            if v4 then
+                caption.Position=UDim2.fromOffset(0,54)
+                caption.Size=UDim2.fromOffset(86,23)
+            elseif b==pack then
+                caption.Position=UDim2.fromOffset(48,4)
+                caption.Size=UDim2.fromOffset(91,25)
+            else
+                caption.Position=UDim2.fromOffset(50,2)
+                caption.Size=UDim2.fromOffset(91,44)
+            end
+        end
+        bagArt.Position=UDim2.fromOffset(if v4 then 16 else 0,1)
+        bookArt.Position=bagArt.Position
+        localBook.Position=UDim2.fromOffset(if v4 then 22 else 6,6)
+        cog.Position=UDim2.fromOffset(16,1)
+        capacityTrack.Position=UDim2.fromOffset(if v4 then 4 else 55,if v4 then 78 else 47)
+        space.Name=if v4 then "BagCapacity" else "Capacity"
+        space.Visible=not v4
+        walletSpace.Name=if v4 then "Capacity" else "WalletCapacity"
+        walletSpace.Visible=v4
+        brand.Visible=not v4
+        if v4 then
+            ship.Position=UDim2.fromOffset(5,5)
+            purseInset.Position=UDim2.fromOffset(41,7)
+            purseInset.Size=UDim2.fromOffset(74,26)
+            coinIcon.Position=UDim2.fromOffset(42,9)
+            cash.Position=UDim2.fromOffset(64,8)
+            cash.Size=UDim2.fromOffset(50,24)
+            walletSpace.Position=UDim2.fromOffset(115,6)
+            walletSpace.Size=UDim2.fromOffset(49,28)
+            walletSpace.TextScaled=true
+            home.Position=UDim2.fromOffset(165,6)
+            home.Size=UDim2.fromOffset(39,28)
+            home.TextScaled=true
+        else
+            purseInset.Position=UDim2.fromOffset(40,14)
+            purseInset.Size=UDim2.fromOffset(108,24)
+            coinIcon.Position=UDim2.fromOffset(42,15)
+            cash.Position=UDim2.fromOffset(66,14)
+            cash.Size=UDim2.fromOffset(80,24)
+            home.Position=UDim2.fromOffset(150,3)
+            home.Size=UDim2.fromOffset(50,19)
+            home.TextScaled=false
+        end
+        goal.Visible=v4
+        prefs.Visible=v4
+        vitals.Visible=v4
+        progress.Visible=not v4
+        progress.Name=if v4 then "WalletCells" else "Cells"
+        goalCount.Name=if v4 then "Cells" else "GoalCount"
+    end
     function self:resize(sz,inset,touch,topInset,bottomInset)
         local w,h=sz.X,sz.Y
         local tl=topInset or Vector2.zero
@@ -871,6 +966,59 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         if tight and w<480 then at(zoomButton,w-pad-54,68)
         elseif tight then at(zoomButton,w-16-actionWidth-54,actionY-22)
         else at(zoomButton,right-178,y) end
+
+        local v4=w>=620 and h>=268
+        local small=h<500 or w<980
+        tiles(v4,small,scale)
+        if v4 then
+            local x=if small then 12 else 24
+            local top=if small then (if tl.Y==0 and h>=318 then 46 else 30) else math.max(30,54-tl.Y)
+            local side=if small then 44 else 92
+            local step=if small then 52 else 100
+            local first=if small then top else top+50
+            local wx=if small then x+side+8 else x
+            local k=if small then .68 else 1
+            purseScale.Scale=k
+            at(purse,wx,top)
+            at(pack,x,first)
+            at(book,x,first+step)
+            at(prefs,x,first+step*2)
+            local d=if small then (if h>=318 then 100 else 96) else 158
+            mapScale.Scale=d/160
+            at(map,w-x-d,top)
+            local rw=if small then 130 else 168
+            risk.Size=UDim2.fromOffset(rw,if small then 28 else 37)
+            at(risk,w-x-rw,top+d+5)
+            badgeFits=true
+            bodycamScale.Scale=.71
+            at(bodycamBadge,w-x-104,if small then 3 else top-27)
+            local g=if small then .62 else 1
+            goalScale.Scale=g
+            at(goal,(w-314*g)/2,top)
+            local infoY=if w<680 then top+78 else top+math.ceil(82*g)+5
+            local infoX=math.min((w-264)/2,w-464)
+            at(guide,infoX,infoY)
+            at(alert,infoX,infoY)
+            local vx=if small then wx else x
+            local vy=if small then top+32 else h-100
+            hpScale.Scale=if small then .60 else .92
+            staminaScale.Scale=hpScale.Scale
+            at(vitals,vx,vy)
+            at(staminaBar,vx,vy+math.ceil(44*hpScale.Scale)+2)
+            at(streakBadge,if small then wx else x+104,if small then 114 else 105)
+            at(hotbar,w/2-104*f,h-36)
+            at(shieldBadge,w/2-52,h-34)
+            local nw=if small then 162 else 386
+            self.noticeSize=UDim2.fromOffset(nw,48)
+            self.noticePosition=UDim2.fromOffset(if small then 92+nw/2 else w/2,h-66)
+            if small then
+                self.actionY=math.max(actionY,top+d+60)
+                at(debugButton,8,h-40)
+                debugButton.Size=UDim2.fromOffset(54,30)
+            else
+                at(debugButton,w-96,h-50)
+            end
+        end
     end
 
     function self:render(s,cfg,now,inside,pin,luna)
@@ -878,6 +1026,11 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         for _,it in ipairs(s.bag) do used+=it.w*it.h end
         local total=6*(s.packLv+4)
         space.Text=used.."/"..total..(used>=total and " !" or " ô")
+        walletSpace.Text=space.Text
+        local cells=math.clamp(s.cells or 0,0,2)
+        goalTitle.Text=if s.core then "Giao pin lõi" elseif cells==2 then "Đến vùng lõi" else "Tìm mảnh pin"
+        goalHint.Text=if s.core then "↑ Về căn cứ của bạn" elseif cells==2 then "↑ Theo dõi vùng lõi trên bản đồ" else "↑ Tìm rương trên bản đồ"
+        for i,seg in ipairs(segments) do seg.BackgroundColor3=if cells>=i then cyan else ink end
         space.TextColor3=used>=total and T.gold or T.white
         capacityFill.Size=UDim2.fromScale(math.clamp(used/total,0,1),1)
         capacityFill.BackgroundColor3=if used>=total then T.gold else hex("87FFDF")
@@ -925,6 +1078,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             risk.TextColor3=T.gold
         end
         progress.Text=if s.core then "PIN" else math.min(2,s.cells).."/2"
+        goalCount.Text=progress.Text
         self.tutorial=FlightHUD.tutorialActive(self.tutorial,s)
         local event=s.disaster and cfg.field.events[s.disaster]
         local untilReset=(s.reset or now)-now
@@ -1026,7 +1180,12 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             camLabel.Text="REC • 1.0×"
             camLabel.TextColor3=T.dim
         end
-        bodycamBadge.Visible=mov.bodycam and badgeFits
+        bodycamBadge.Visible=badgeFits and (mov.bodycam or goal.Visible)
+        if goal.Visible and not mov.bodycam then
+            camLabel.Text="BODYCAM OFF"
+            camLabel.TextColor3=T.dim
+        end
+        recDot.BackgroundColor3=if mov.bodycam then T.red else T.dim
         centerDot.Visible=mov.reticle==true
         for _,corner in ipairs(corners) do
             corner[1].Visible=mov.bodycam

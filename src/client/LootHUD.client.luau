@@ -142,9 +142,13 @@ local page=1
 local grids={}
 local bagPlane,bagRevision,bagPrices
 local render,close,show,selectTab,rotate,displaySelection,stopSweep,toggleJournal,backJournal,cancelDrag,drain
-local flight=FlightHUD.new(ui,el,text,btn,{
+local flight
+flight=FlightHUD.new(ui,el,text,btn,{
     movement=Movement,style=PackStyle,
     bag=function() show("safe") end,
+    settings=function()
+        if st and not active then show("safe") flight.openSettings() end
+    end,
     index=function() toggleJournal() end,
     test=function(op) net:FireServer(op) end,
     use=function(slotNum)
@@ -525,12 +529,13 @@ local menu=Menu.new(panel,{
 })
 local lock,trash=menu.lock,menu.trash
 local confirmation
-local options=command("Tùy chọn",card,white,function()
+flight.openSettings=function()
     stopSweep()
     cancelDrag()
     displaySelection()
     menu:show()
-end)
+end
+local options=command("Tùy chọn",card,white,flight.openSettings)
 local tiles={}
 local focus=Instance.new("UIStroke")
 focus.Color=accent
@@ -1721,6 +1726,7 @@ game:GetService("RunService").RenderStepped:Connect(function(dt)
     local ch=plr.Character
     local rp=ch and ch:FindFirstChild("HumanoidRootPart")
     if rp and st then
+        flight:health(ch:FindFirstChildOfClass("Humanoid"))
         local homeLocker=st.unit and lockers[st.unit]
         local homePos=homeLocker and homeLocker.prompt and homeLocker.prompt.Parent and homeLocker.prompt.Parent.Position
         local pingPos=if activePing and os.clock()<activePing.untilTime then activePing.pos else nil

@@ -1211,6 +1211,9 @@ local function checkHUD(testing,weather)
     local size=screen.AbsoluteSize
     local context=string.format(" (%dx%d)",size.X,size.Y)
     local controls={"PackButton","IndexButton","Wallet","Minimap","Risk","StaminaBar","FieldAction"}
+    if size.X>=620 and size.Y>=268 then
+        for _,id in {"HudOptions","Vitals","CellGoal"} do table.insert(controls,id) end
+    end
     if input.TouchEnabled then
         table.insert(controls,"SprintButton")
         table.insert(controls,"BurstButton")
@@ -1325,7 +1328,9 @@ for _,size in ipairs(sizes) do
             if idle.msg then
                 local notice=assert(find(screen,"FieldNotice"))
                 assert(notice.Text==idle.msg)
-                if screen.AbsoluteSize.Y>=450 or screen.AbsoluteSize.X<480 then
+                if screen.AbsoluteSize.X>=620 and screen.AbsoluteSize.Y>=268 then
+                    assert(notice.AbsoluteSize.X>=150)
+                elseif screen.AbsoluteSize.Y>=450 or screen.AbsoluteSize.X<480 then
                     assert(notice.AbsoluteSize.X==math.min(386,screen.AbsoluteSize.X-16))
                     assert(notice.AbsolutePosition.Y+notice.AbsoluteSize.Y<=find(screen,"StaminaBar").AbsolutePosition.Y)
                 else
@@ -1895,7 +1900,12 @@ do
         checkHUD(true,false)
         assert((find(screen,"ZoomButton")~=nil)==touch)
         local mini=assert(find(screen,"Minimap"))
-        assert(mini.AbsoluteSize.X>=85 and mini.AbsolutePosition.X<=16)
+        assert(mini.AbsoluteSize.X>=85)
+        if w>=620 and h>=268 then
+            assert(mini.AbsolutePosition.X>w*.65,"V4 map on right")
+        else
+            assert(mini.AbsolutePosition.X<=16)
+        end
         if touch then assert(mini.AbsolutePosition.Y+mini.AbsoluteSize.Y<=h-100) end
         assert(not find(screen,"Mission") and not find(screen,"Direction"))
         assert(listEnabled and line("Cells")=="0/2" and line("ShieldTag")=="Giáp +30")
@@ -2200,7 +2210,8 @@ input.MouseDeltaSensitivity=.85
 input.MouseIconEnabled=true
 local testHead={Parent=player.Character,LocalTransparencyModifier=.2,IsA=function(_,kind) return kind=="BasePart" end}
 player.Character.GetDescendants=function() return {testHead} end
-assert(not live.bodycam and not find(screen,"BodycamBadge") and not find(screen,"CenterDot"))
+assert(not live.bodycam and not find(screen,"CenterDot"))
+if find(screen,"BodycamBadge") then assert(line("BodycamText")=="BODYCAM OFF") end
 setTouch(false)
 screen.AbsoluteSize=r.Vector2.new(1200,680)
 resize.fire()
