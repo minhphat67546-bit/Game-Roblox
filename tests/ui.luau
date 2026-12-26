@@ -361,6 +361,22 @@ local two=chest("Outer_02",86,-240)
 chest("Inner_01",0,-104)
 chest("Core_01",0,0)
 env.workspace.CurrentCamera={CFrame=r.CFrame.identity}
+local function mockUpgrades(s)
+    local weapons={}
+    for id,spec in cfg.weapons do
+        local owned=s.weapon==id or s.owned[tostring(id)]==true
+        local cost=owned and 0 or spec[2]
+        weapons[id]={owned=owned,name=spec[1],cost=cost,missing=math.max(0,cost-s.cash),maxDur=spec[4],keepCount=spec[7]}
+    end
+    s.fitness={xp=0}
+    s.upgrades={
+        pack=if s.packLv==4 then {level=4,slots=48,maxed=true}
+            else {level=1,slots=30,nextSlots=36,cost=6500,missing=math.max(0,6500-s.cash),maxed=false},
+        base={level=2,slots=90,nextSlots=120,cost=7000,missing=math.max(0,7000-s.cash),maxed=false},
+        training={level=0,speed=25,stamina=100,nextXP=15,missingXP=15,nextSpeed=26.5,nextStamina=110,maxed=false},
+        weapons=weapons,
+    }
+end
 local function notify(s)
     net.OnClientEvent.fire(s)
     services.RunService.RenderStepped.fire(.016)
@@ -1532,11 +1548,19 @@ for _,size in ipairs(sizes) do
         end
         click("CloseMarket")
         assert(net.op=="close" and not find(screen,"TradingDesk"))
+        mockUpgrades(offer)
         offer.stall="upgrade"
         notify(offer)
         frame(if level==1 then "shop"..size[1] else nil)
         assert(not find(screen,"Source_bag") and not find(screen,"BulkMode"))
         net.op=nil
+        for _,id in {"Upgrade1","Upgrade2","Upgrade3","TradeAction"} do
+            assert(find(screen,id).Size.Y.Offset*(282-14)/424>=44,"small R2 touch target")
+        end
+        click("Upgrade3")
+        assert(find(screen,"Tập luyện") and find(screen,"0 / 15 XP") and find(screen,"100 → 110"))
+        click("TradeAction")
+        assert(not net.op)
         click("SwordRack")
         for i=1,6 do
             click("Tier"..i)
@@ -2031,6 +2055,36 @@ fresh.seq+=1
 notify(fresh)
 net.op=nil
 click("TradeAction")
+assert(not net.op and find(screen,"Chưa ghi nhận"))
+mockUpgrades(fresh)
+do
+    local quote=table.clone(fresh)
+    quote.cash=8000
+    mockUpgrades(quote)
+    quote.upgrades.pack.cost=7900
+    quote.upgrades.pack.nextSlots=39
+    notify(quote)
+    assert(find(screen,"7.900 xu") and find(screen,"Cấp 1    •    30  →  39 ô"))
+    click("TradeAction")
+    assert(not net.op and find(screen,"Xác nhận mua"))
+    local changed=table.clone(quote)
+    changed.seq+=1
+    changed.event=nil
+    notify(changed)
+    click("TradeAction")
+    assert(not net.op and find(screen,"Xác nhận mua"))
+    click("TradeAction")
+    assert(net.op=="pack" and net.seq==changed.seq)
+    net.op=nil
+    local refused=table.clone(changed)
+    refused.event="notice"
+    refused.msg="Giao dịch bị từ chối"
+    notify(refused)
+    assert(not net.op and line("TradeHint")==refused.msg and not find(screen,"Xác nhận mua"))
+    fresh.seq=changed.seq+1
+end
+notify(fresh)
+click("TradeAction")
 assert(not net.op and find(screen,"Chưa đủ xu") and find(screen,"6.400 xu"))
 click("Weapons")
 click("TradeAction")
@@ -2047,6 +2101,7 @@ repairState.bag={
 }
 repairState.vault={}
 repairState.event=nil
+mockUpgrades(repairState)
 notify(repairState)
 click("Upgrade4")
 net.op,net.cmd=nil,nil
@@ -2061,6 +2116,7 @@ repaired.cash-=50
 repaired.bag={repairState.bag[1]}
 repaired.durability={["1"]=20,["4"]=20}
 repaired.event="moved"
+mockUpgrades(repaired)
 notify(repaired)
 click("Upgrade1")
 net.op,net.cmd=nil,nil
