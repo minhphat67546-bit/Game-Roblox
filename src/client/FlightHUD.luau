@@ -976,7 +976,8 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         elseif tight then at(zoomButton,w-16-actionWidth-54,actionY-22)
         else at(zoomButton,right-178,y) end
 
-        local v4=w>=620 and h>=268
+        -- 705 x 338 can leave only 609 x 258 after device and core insets.
+        local v4=w>=600 and h>=250
         local small=h<500 or w<980
         tiles(v4,small,scale)
         local guideWidth=264
@@ -985,11 +986,11 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             local top=if small then (if tl.Y==0 and h>=318 then 46 else 30) else math.max(30,54-tl.Y)
             local side=if small then 44 else 92
             local step=if small then 52 else 100
-            local first=if small then top else top+50
+            local first=if small then (if high then 6 else top) else top+50
             local wx=if small then x+side+8 else x
             local k=if small then .68 else 1
             purseScale.Scale=k
-            at(purse,wx,top)
+            at(purse,wx,if small then first else top)
             at(pack,x,first)
             at(book,x,first+step)
             at(prefs,x,first+step*2)
@@ -1004,15 +1005,17 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             at(bodycamBadge,w-x-104,if small then 3 else top-27)
             local g=if small then .62 else 1
             goalScale.Scale=g
-            at(goal,(w-314*g)/2,if high then 4 else top)
+            local goalX=(w-314*g)/2
+            if small then goalX=math.max(goalX,wx+146) end
+            at(goal,goalX,if high then 4 else top)
             -- Keep the tutorial and event banner out of the aiming lane.
             local infoX=x+side+10
             guideWidth=math.min(264,math.floor(w/2)-infoX-24)
-            local infoY=if small then top+80 else top+104
+            local infoY=if small then first+80 else top+104
             at(guide,infoX,infoY)
             at(alert,infoX,infoY)
             local vx=if small then wx else x
-            local vy=if small then top+32 else h-100
+            local vy=if small then first+32 else h-100
             hpScale.Scale=if small then .60 else .92
             staminaScale.Scale=hpScale.Scale
             at(vitals,vx,vy)

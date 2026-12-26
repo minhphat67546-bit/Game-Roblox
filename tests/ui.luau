@@ -1231,7 +1231,7 @@ local function checkHUD(testing,weather)
     local size=screen.AbsoluteSize
     local context=string.format(" (%dx%d)",size.X,size.Y)
     local controls={"PackButton","IndexButton","Wallet","Minimap","Risk","StaminaBar","FieldAction"}
-    if size.X>=620 and size.Y>=268 then
+    if size.X>=600 and size.Y>=250 then
         for _,id in {"HudOptions","Vitals","CellGoal"} do table.insert(controls,id) end
     end
     if input.TouchEnabled then
@@ -1339,11 +1339,11 @@ for _,size in ipairs(sizes) do
     key("B")
     assert(find(screen,"IndexButton"))
     frame()
-    if top>=26 and screen.AbsoluteSize.X>=620 then
+    if top>=26 and screen.AbsoluteSize.X>=600 then
         local nav=find(screen,"CompassBar")
         assert(nav.AbsolutePosition.Y==2-top,"compass must move above field HUD")
         local mid=(screen.AbsoluteSize.Y-top)/2
-        local goal=find(screen,"CellGoal")
+        local goal=assert(find(screen,"CellGoal"),"safe area must retain V4")
         assert(goal.AbsolutePosition.Y+goal.AbsoluteSize.Y<mid-20)
     end
     -- Left-side shortcut must never cover the Studio controls or event banner.
@@ -1359,7 +1359,7 @@ for _,size in ipairs(sizes) do
             if idle.msg then
                 local notice=assert(find(screen,"FieldNotice"))
                 assert(notice.Text==idle.msg)
-                if screen.AbsoluteSize.X>=620 and screen.AbsoluteSize.Y>=268 then
+                if screen.AbsoluteSize.X>=600 and screen.AbsoluteSize.Y>=250 then
                     assert(notice.AbsoluteSize.X>=150)
                 elseif screen.AbsoluteSize.Y>=450 or screen.AbsoluteSize.X<480 then
                     assert(notice.AbsoluteSize.X==math.min(386,screen.AbsoluteSize.X-16))
@@ -1924,9 +1924,23 @@ do
     end
     local movement=env.require(client.Movement).getState()
     movement.bodycam=true
+    -- Studio Galaxy A06 at 705 x 338 leaves 609 x 258 for field controls.
+    do
+        local savedTop, left, right = top, notch, rightNotch
+        top, notch, rightNotch = 58, 48, 48
+        setTouch(true)
+        screen.AbsoluteSize=r.Vector2.new(609,258)
+        resize.fire()
+        frame()
+        checkHUD(true,false)
+        assert(find(screen,"CompassBar").AbsolutePosition.Y==-56)
+        assert(find(screen,"PackButton").AbsolutePosition.Y<=8)
+        assert(find(screen,"HudOptions").AbsolutePosition.Y+44<=158)
+        top, notch, rightNotch = savedTop, left, right
+    end
     -- Rotate with no new server state or guidance update between sizes.
     for _,case in {
-        {1094,565,false},{390,786,true},{750,344,true},{480,284,true},{568,320,true},
+        {609,258,true},{1094,565,false},{390,786,true},{750,344,true},{480,284,true},{568,320,true},
         {444,262,true},{480,262,true},{600,300,true},{640,324,true},{656,449,false},{657,450,false},{759,600,false},
         {760,600,false},{763,450,true},{764,450,true},{800,302,true},{2560,1024,false},
     } do
@@ -1940,7 +1954,7 @@ do
         assert((find(screen,"ZoomButton")~=nil)==touch)
         local mini=assert(find(screen,"Minimap"))
         assert(mini.AbsoluteSize.X>=85)
-        if w>=620 and h>=268 then
+        if w>=600 and h>=250 then
             assert(mini.AbsolutePosition.X>w*.65,"V4 map on right")
         else
             assert(mini.AbsolutePosition.X<=16)
