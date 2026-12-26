@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ark City · Tiếp tế · R3</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#fff;background:#100e22;font:600 16px/1.25 "Nunito","Segoe UI",Arial,sans-serif}
+main{max-width:1398px;margin:auto;padding:16px}
+h1{font-size:23px;margin:4px 0 12px}
+nav,header,footer,.line{display:flex;align-items:center;gap:8px}
+nav{flex-wrap:wrap;margin:10px 0}
+button{font:inherit;color:inherit;background:#343054;border:2px solid #160f2b;border-radius:12px;min-width:44px;min-height:44px;padding:0 13px;cursor:pointer;box-shadow:inset 0 2px #fff2,inset 0 -4px #150b394f}
+button:hover:enabled{filter:brightness(1.12)}
+button:active:enabled{box-shadow:inset 0 4px #0f0f324d}
+button:focus-visible{outline:3px solid #fff}
+button:disabled{background:#454364;color:#e3deef;cursor:default}
+button[aria-pressed=true],.cta:enabled{background:linear-gradient(#a8ffeb,#58ecd0,#24c2ae);color:#161531}
+nav button{font-size:14px}
+p{font-size:14px;color:#d5d0f2;line-height:1.5;margin:10px 0}
+#wrap{margin:auto;position:relative}
+#game{position:absolute;overflow:hidden;isolation:isolate;transform-origin:0 0;background:radial-gradient(ellipse at 48% 75%,#a475ac 0%,#494778 25%,#21284e 54%,#11152d 86%)}
+#game:before{content:"";position:absolute;inset:0;background:radial-gradient(#fffe 1px,transparent 1.4px) 0 0/117px 93px,radial-gradient(#ffffff8c .8px,transparent 1px) 0 0/61px 81px;opacity:.56}
+#game:after{content:"";position:absolute;inset:74% 0 0;z-index:-1;background:linear-gradient(#191c3d,#0f142b);border-top:2px solid #9f9add}
+.city{position:absolute;inset:0 0 26%;display:flex;align-items:end;z-index:-1;gap:4px}
+.city i{flex:1;background:repeating-linear-gradient(90deg,#171b34 0 6px,transparent 6px 9px),repeating-linear-gradient(0deg,#171b34 0 10px,#e9bf8a80 10px 13px);border-top:2px solid #788bba}
+#safe{position:absolute;inset:var(--t) var(--r) 10px var(--l)}
+.guides #safe{outline:2px dashed #ffc755}
+#aim{position:absolute;top:50%;left:50%;translate:-50% -50%;width:18px;height:18px;border:2px solid white;border-radius:50%;box-shadow:0 1px 5px #1a1029}
+#aim:after{content:"";position:absolute;inset:5px;background:white;border-radius:50%}
+#rec,#sample{position:absolute;top:10px;left:var(--l);font:700 13px/1.2 monospace;background:#0a1023ca;color:#f2eeff;padding:6px 9px;border-radius:8px}
+#rec b{color:#ff7284}
+#sample{left:auto;right:var(--r);color:#a4ffeb}
+
+@media(max-width:930px){main{padding:0}h1,p,nav{margin:8px}}
+#card{position:absolute;pointer-events:none;left:50%;transform:translateX(-50%);width:max-content;max-width:60%;background:linear-gradient(#4a437a,#29244c);border:2px solid #160f2b;border-radius:15px;box-shadow:0 4px #160f2b,inset 0 1px #ffffff4a;overflow:hidden;--accent:#ffcd68}
+#card.live{--accent:#77ffe0}
+#card strong{display:flex;align-items:center;gap:10px;padding:6px 14px;background:repeating-linear-gradient(122deg,#ffffff09 0 14px,transparent 14px 50px);font-size:18px;text-shadow:0 2px #160f2b}
+#card svg{width:26px;height:26px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round}
+#card time{margin-left:auto;color:var(--accent);background:#191634;border-radius:8px;padding:4px 8px;font-variant-numeric:tabular-nums}
+#card small{display:block;text-align:center;padding:5px 12px 8px;color:#e9e6ff;background:#211c41;font-size:15px}
+.m #card strong{font-size:15px;padding:4px 9px}
+.m #card small{font-size:14px;padding:4px 8px}
+#rail{position:absolute;display:flex;gap:6px}
+#rail b{display:grid;place-items:center;background:linear-gradient(#b694ff,#7554c1);text-shadow:0 1px 3px #140e29;box-shadow:0 3px #160f2b;border:2px solid #160f2b;border-radius:12px;width:74px;height:46px}
+#rail b+b{background:linear-gradient(#47e0d2,#127798)}
+#rail b:last-child{width:46px;background:linear-gradient(#86aeff,#365bbc);font-size:23px}
+.m #rail{flex-direction:column;font-size:13px}
+.m #rail b{width:52px;height:44px}
+#map,#stick{position:absolute;border-radius:50%;bottom:10px;display:grid;place-items:center;background:#0a183999;border:2px solid #a09dcf;width:88px;height:88px}
+#map{background:linear-gradient(30deg,transparent 45%,#7778ae 45% 52%,transparent 52%),linear-gradient(110deg,#252755 48%,#7778ae 48% 55%,#252755 55%);color:#82ffdf;text-shadow:0 2px 4px #111;box-shadow:0 0 0 3px #171631}
+.m #map{left:124px;width:74px;height:74px}
+#stick{display:none;font-size:13px}
+.m #stick{display:grid}
+#stats{color:#8af5dc}
+</style>
+<main>
+<h1>Ark City　/　Tiếp tế · R3</h1>
+<nav id="sizes" aria-label="Kích thước"></nav>
+<div id="wrap"><div id="game">
+<div class="city" aria-hidden="true"></div><div id="aim"></div>
+<div id="rec"><b>●</b> REC　1.0×</div><div id="sample">DỮ LIỆU MẪU</div>
+<div id="safe">
+<div id="rail"><b>Ba lô</b><b>Index</b><b>⚙</b></div>
+<div id="stick">Di chuyển</div><div id="map" aria-label="Minimap mẫu">▲</div>
+<div id="card" hidden></div>
+</div></div></div>
+<nav id="cases" aria-label="Tình huống"></nav>
+<nav id="tools"></nav>
+<p id="stats"></p>
+<p>R3 · Bản mẫu độc lập, đồng hồ máy chủ mô phỏng. Chọn tình huống để bắt đầu phiên mới. Đồng bộ và xoay máy giữ nguyên phiên. Các nút thử nằm ngoài HUD.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const devices=[['PC',1366,768,24,24,54],['Galaxy A06',705,338,44,12,46],['iPhone',874,402,62,12,58]]
+let device=innerWidth<800?1:innerWidth<1000?2:0,flip=false,scene=0
+document.querySelector('.city').innerHTML=[38,56,43,39,22,27,45,19,13,29,37,26,51,37,20,47,32,46,38].map(h=>'<i style="height:'+h+'%"></i>').join('')
+function button(id,label,pressed=false){
+ return '<button id="'+id+'" aria-pressed="'+pressed+'">'+label+'</button>'
+}
+function layout(){
+ const [,w,h,l,r,t]=devices[device]
+ const scale=Math.min(1,document.querySelector('main').clientWidth/w)
+ $('wrap').style.cssText='width:'+w*scale+'px;height:'+h*scale+'px'
+ $('game').style.cssText='width:'+w+'px;height:'+h+'px;transform:scale('+scale+');--l:'+(flip?r:l)+'px;--r:'+(flip?l:r)+'px;--t:'+t+'px'
+ $('game').classList.toggle('m',!!device)
+ $('sizes').innerHTML=devices.map(([s,x,y],i)=>button('d'+i,s+' '+x+'×'+y,i===device)).join('')+button('flip','Đảo chiều',flip)+button('guides','Vùng an toàn',$('game').classList.contains('guides'))
+ $('flip').disabled=!device
+}
+
+const card=$('card'), labels=['Sắp đến','Đang có','Ba khu vực','Đã hết','Vào muộn']
+let stamp,anchor,wave,count,seen
+function now(){return stamp+(performance.now()-anchor)/1000}
+function jump(delta){stamp=now()+delta;anchor=performance.now();tick()}
+function clearCard(){card.hidden=true;card.replaceChildren()}
+function tick(){
+ const pre=wave?.phase==='upcoming',left=Math.ceil((pre?wave?.startsAt:wave?.endsAt)-now())
+ if(!(left>0)||!wave||(!pre&&(wave.phase!=='active'||!wave.areas?.length))){clearCard();return}
+ const time=card.querySelector('time')
+ if(time) time.textContent=[Math.floor(left/60),left%60].map(n=>String(n).padStart(2,'0')).join(':')
+}
+function receive(snapshot){
+ wave=snapshot
+ clearCard()
+ if(!wave)return
+ const pre=wave.phase==='upcoming'
+ if(!pre&&wave.phase!=='active')return
+ card.classList.toggle('live',!pre)
+ const path=pre?'M12 2a10 10 0 1 1-.01 0 M12 6v6l4 2':'M2 7l10-5 10 5v10l-10 5-10-5z M2 7l10 5 10-5 M12 12v10 M7 5l10 5v5'
+ card.innerHTML='<strong><svg viewBox="0 0 24 24"><path d="'+path+'"/></svg>'+(pre?'Sắp có tiếp tế':'Tiếp tế còn hàng')+'<time></time></strong><small></small>'
+ card.querySelector('small').textContent=pre?'Chưa công bố khu vực':(wave.areas||[]).join('  •  ')
+ card.hidden=false
+ tick()
+ const key=wave.id+'/'+wave.phase
+ if(!card.hidden&&wave.notify&&!seen.has(key)){
+  seen.add(key);count++
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)card.animate([{opacity:.5},{opacity:1}],240)
+ }
+}
+function sync(){receive(wave)}
+function demo(i){
+ scene=i;seen=new Set();count=0
+ stamp=[565,600,3600,720,648][i];anchor=performance.now()
+ receive(i===0?{id:2,phase:'upcoming',notify:true,startsAt:600}:
+ i===3?{id:2,phase:'expired',endsAt:720}:
+ {id:i===2?12:2,phase:'active',notify:i!==4,endsAt:i===2?3900:720,areas:i===2?['Bệnh viện','Nhà máy điện','Bãi phế liệu']:['Cảng hàng']})
+ $('cases').innerHTML=labels.map((s,j)=>button('c'+j,s,j===i)).join('')
+ report()
+}
+function report(){
+ $('stats').textContent='Giây máy chủ '+Math.floor(now())+'　·　Thông báo trong phiên '+count+'　·　'+(card.hidden?'Đã dọn chỉ dẫn':'HUD thụ động')
+ $('take').disabled=card.hidden||wave?.phase!=='active'
+}
+$('tools').innerHTML=button('sync','Đồng bộ lại')+button('take','Lấy hết một khu')+button('end','Tới hạn')
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button')
+ if(!b||b.disabled)return
+ const id=b.id
+ if(/^d\d$/.test(id)){device=+id[1];flip=false;layout()}
+ else if(id==='flip'){flip=!flip;layout()}
+ else if(id==='guides'){$('game').classList.toggle('guides');layout()}
+
+ else if(/^c[0-4]$/.test(id))demo(+id[1])
+ else if(id==='sync')sync()
+ else if(id==='take'){
+  const areas=wave.areas.slice(1)
+  receive(areas.length?{...wave,areas,notify:false}:{id:wave.id,phase:'expired'})
+ }else if(id==='end'&&!card.hidden)jump((wave.phase==='upcoming'?wave.startsAt:wave.endsAt)-now()+.01)
+ report()
+})
+window.onresize=layout
+layout()
+demo(0)
+setInterval(()=>{tick();report()},200)
+</script></html>
