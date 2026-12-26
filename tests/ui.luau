@@ -170,12 +170,26 @@ local embedded=place.ReplicatedStorage.PackArt.Value:gsub("%s","")
 local canonical=pixels(buffer.tostring(decode(nil,buffer.fromstring(embedded))))
 if fs.isFile("assets/ui/Pack.zst") then assert(pixels(fs.readFile("assets/ui/Pack.zst"))==canonical) end
 local atlases,attempts=0,0
+local ptptWrites=0
+local ptptHash="9b8fc9264eb511a294c2a7fcffb6bac97bd642afbc9cf583a5b47316cb015d56"
 services.EncodingService={Base64Decode=require("./base64"),DecompressBuffer=function(_,data,method)
     assert(method==E.CompressionAlgorithm.Zstd)
     local packed=buffer.tostring(data)
+    local raw=serde.decompress("zstd",packed)
+    if #raw==357*414*4 then
+        assert(serde.hash("sha256",raw)==ptptHash)
+        return buffer.fromstring(raw)
+    end
     return buffer.fromstring(pixels(packed))
 end}
 services.AssetService={CreateEditableImage=function(_,options)
+    if options.Size==r.Vector2.new(357,414) then
+        if noAtlas then return nil end
+        return {WritePixelsBuffer=function(_,_,size,data)
+            assert(options.Size==size and serde.hash("sha256",buffer.tostring(data))==ptptHash)
+            ptptWrites+=1
+        end}
+    end
     if options.Size==r.Vector2.new(80,80) then
         if noAtlas then return nil end
         return {WritePixelsBuffer=function(self,_,_,data)
@@ -414,7 +428,7 @@ notify(first)
 assert(line("Capacity")=="0/30 ô" and line("Cells")=="0/2")
 assert(line("MapDistance")=="Rương · 18.2 m" and not find(one,"LocationTag"))
 assert(find(screen,"Luna") and line("Advice"):find("mảnh pin"))
-assert(line("LunaCallsign")=="LUNA" and find(screen,"ArkCrest"))
+assert(line("LunaCallsign")=="LUNA" and find(screen,"CoinGlyph") and not find(screen,"ArkCrest"))
 assert(not find(screen,"ChestBlip") and not find(screen,"CoreBlip"))
 assert(not find(screen,"Direction") and not find(screen,"Mission") and not find(screen,"CoreBlip"))
 assert(find(screen,"Base_A"))
@@ -487,6 +501,21 @@ do
         position=two.Position,at=now,duration=5,msg="PRIVATE"})
     assert(line("RobberyArea")=="Cướp đồ  •  Bệnh viện" and line("RobberyItem")=="Đồng")
     assert(not find(screen,"PRIVATE") and find(map,"RobberyPing"))
+    do
+        local prior=screen.AbsoluteSize
+        for _,size in {{609,258},{750,343},{1366,710}} do
+            screen.AbsoluteSize=r.Vector2.new(size[1],size[2])
+            resize.fire()
+            frame()
+            local banner=find(screen,"RobberyBanner")
+            assert(banner.AbsolutePosition.Y+banner.AbsoluteSize.Y<=find(screen,"PackButton").AbsolutePosition.Y,
+                "loot alert must not cover Ptpt buttons")
+            assert(banner.AbsolutePosition.X+banner.AbsoluteSize.X<=find(screen,"CellGoal").AbsolutePosition.X)
+        end
+        screen.AbsoluteSize=prior
+        resize.fire()
+        frame()
+    end
     for _,name in {"RobberyBanner","RobberyPing","ResetMarker","ChestReset"} do
         local obj=assert(find(screen,name))
         assert(not obj:IsA("GuiButton") and obj.Activated.count()==0)
@@ -762,9 +791,21 @@ frame("index")
 do
     local bag=assert(find(screen,"PackButton"))
     local index=assert(find(screen,"IndexButton"))
-    assert(find(bag,"IconSocket") and find(index,"IconSocket"))
-    assert(find(find(screen,"Wallet"),"CoinInset"))
-    assert(math.abs(find(bag,"HudBagFill").Size.X.Scale-26/30)<.001)
+    assert(ptptWrites==(if noAtlas then 0 else 1),"missing Ptpt V4 button sheet")
+    for slot,b in {bag,index,assert(find(screen,"HudOptions"))} do
+        local art=find(b,"PtptSkin")
+        if noAtlas then
+            assert(not art and find(b,"PtptIcon"))
+        else
+            assert(art and art.ImageContent and not art.Active and not art.Selectable)
+            assert(art.ImageRectOffset==r.Vector2.new(0,138*(slot-1)) and art.ImageRectSize==r.Vector2.new(357,138))
+        end
+    end
+    assert(find(screen,"StaminaBar").ZIndex>find(screen,"Vitals").ZIndex,"meter must render above shared plate")
+    assert(not find(bag,"IconSocket") and not find(index,"IconSocket"))
+    assert(not find(find(screen,"Wallet"),"CoinInset"))
+    assert(line("Capacity")=="26/30 ô" and line("Home")=="Nhà "..state.unit)
+    assert(line("PackLabel")=="Ba lô" and line("IndexLabel")=="Index" and line("OptionsLabel")=="Tùy chọn")
     assert(not find(find(screen,"CompassBar"),"ReflectedLight"))
 end
 assert(find(screen,"IndexButton") and not find(screen,"PackActions"))
@@ -1233,6 +1274,18 @@ local function checkHUD(testing,weather)
     local controls={"PackButton","IndexButton","Wallet","Minimap","Risk","StaminaBar","FieldAction"}
     if size.X>=600 and size.Y>=250 then
         for _,id in {"HudOptions","Vitals","CellGoal"} do table.insert(controls,id) end
+        local last=find(screen,"Wallet")
+        for i,id in {"PackButton","IndexButton","HudOptions"} do
+            local b=find(screen,id)
+            local title=assert(find(b,({"PackLabel","IndexLabel","OptionsLabel"})[i]))
+            assert(title.Text==({"Ba lô","Index","Tùy chọn"})[i])
+            assert(b.AbsoluteSize.X>=119 and b.AbsoluteSize.X>2.5*b.AbsoluteSize.Y,"Ptpt labelled rail"..context)
+            assert(b.AbsolutePosition.Y>=last.AbsolutePosition.Y+last.AbsoluteSize.Y,"rail order"..context)
+            assert(math.abs(b.AbsolutePosition.X-last.AbsolutePosition.X)<1)
+            last=b
+        end
+        assert(find(screen,"Vitals").AbsolutePosition.Y>size.Y*.55)
+        assert(find(screen,"StaminaBar").AbsolutePosition.X==find(screen,"Vitals").AbsolutePosition.X)
     end
     if input.TouchEnabled then
         table.insert(controls,"SprintButton")
@@ -1942,8 +1995,8 @@ do
         frame()
         checkHUD(true,false)
         assert(find(screen,"CompassBar").AbsolutePosition.Y==-56)
-        assert(find(screen,"PackButton").AbsolutePosition.Y<=8)
-        assert(find(screen,"HudOptions").AbsolutePosition.Y+44<=158)
+        assert(find(screen,"Wallet").AbsolutePosition.Y<find(screen,"PackButton").AbsolutePosition.Y)
+        assert(find(screen,"HudOptions").AbsolutePosition.Y+44<=170)
         top, notch, rightNotch = savedTop, left, right
     end
     -- Rotate with no new server state or guidance update between sizes.
@@ -2029,6 +2082,8 @@ do
     resize.fire()
     notify(fresh)
     assert(not find(screen,"ContractCard") and not find(screen,"ContractSummary"))
+    assert(ptptWrites==(if noAtlas then 0 else 1),"rotating must not reallocate the toolbar")
+    print("PASS: Ptpt horizontal toolbar, wallet, meter layering and three labelled actions")
     print("PASS: reserved player list column, contract, compass, priority messages and live rotation")
 end
 click("IndexButton")

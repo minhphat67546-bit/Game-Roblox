@@ -607,23 +607,15 @@ do
     input.TouchEnabled=true
     keyboard()
     draw(.016)
-    assert(named.PackLabel.Text=="Ba lô [B]" and actionButton.Text:find("[Chuột trái]",1,true))
+    -- Ptpt's labelled buttons keep their names across input modes.
     local bagSize,fieldSize=named.PackButton.Size,actionButton.Size
-    local b=loaded("B",true)
-    assert(b.Parent==named.PackLabel and b.Visible and named.PackLabel.Text=="Ba lô")
-    assert(not named.KeyHintF and actionButton.Text:find("[Chuột trái]",1,true))
-    loaded("B",false)
-    assert(not b.Visible and named.PackLabel.Text=="Ba lô [B]")
-    change(touch)
-    loaded("B",true)
-    assert(not b.Visible and not named.KeyHintF and named.PackLabel.Text=="Ba lô")
-    assert(named.PackButton.Size==bagSize and actionButton.Size==fieldSize and not net.op)
-    change(E.UserInputType.MouseMovement)
-    assert(not b.Visible and not named.KeyHintF,"mouse movement after touch restored shortcuts")
-    keyboard()
-    assert(b.Visible and not named.KeyHintF)
-    change(E.UserInputType.Gamepad1)
-    assert(not b.Visible and not named.KeyHintF)
+    assert(actionButton.Text:find("[Chuột trái]",1,true))
+    for _,kind in {touch,E.UserInputType.MouseMovement,E.UserInputType.Keyboard,E.UserInputType.Gamepad1} do
+        change(kind)
+        assert(named.PackLabel.Text=="Ba lô" and named.IndexLabel.Text=="Index" and named.OptionsLabel.Text=="Tùy chọn")
+        assert(not named.KeyHintF and not named.KeyHintB)
+        assert(named.PackButton.Size==bagSize and actionButton.Size==fieldSize and not net.op)
+    end
     input.TouchEnabled=false
     input.PreferredInput=E.PreferredInput.KeyboardAndMouse
     keyboard()

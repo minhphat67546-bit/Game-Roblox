@@ -157,7 +157,6 @@ flight=FlightHUD.new(ui,el,text,btn,{
     insignia=Journal.insignia,money=money,
 })
 local hud,index=flight.root,flight.index
-local bagHint=keyHint(flight.packLabel,"B")
 -- Local story fragments. Reading them has no inventory or persistence side effects.
 local function makeArchive()
     local lines={
@@ -362,7 +361,6 @@ local function resize()
     local tlInset,brInset=guiService:GetGuiInset()
     local topbar=guiService.GetInsetArea and guiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
     flight:resize(available,Vector2.zero,input.TouchEnabled,tlInset,brInset,topbar)
-    bagHint("Ba lô",keyboardHints())
     toast.Size=flight.noticeSize
     toast.Position=flight.noticePosition
     actionScale.Scale=math.clamp(available.X/800,.87,1)
@@ -1268,7 +1266,6 @@ local function hintInput(kind,keyDown)
     if keyboardOverride==keyboard then return end
     keyboardOverride=keyboard
     -- Never rebuild a grid, move a hit target or fire an action here.
-    bagHint("Ba lô",keyboard)
     packHints()
     updateAction()
 end
