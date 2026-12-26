@@ -599,9 +599,40 @@ root.Position=r.Vector3.new(0,4,45)
 enough.active=true
 notify(enough)
 assert(line("MapDistance"):find("Lõi") and line("Risk"):find("PvP"))
+local contested=table.clone(enough)
+contested.claimed={Core_01=true}
+notify(contested)
+assert(line("MapDistance"):find("Máy") and line("Risk"):find("PvP"))
 enough.core=true
 notify(enough)
 assert(line("MapDistance"):find("Nhà C"))
+-- GP-01: bind each real locker prompt and verify the actual HUD destination.
+do
+    local homes={}
+    local touch=input.TouchEnabled
+    for _,model in place.Workspace.LastCore:GetDescendants() do
+        local unit=model.Name:match("^Base_([A-L])$")
+        if unit and model:IsA("Model") then
+            local part={Position=model.Shelter.Store.CFrame.Position,Parent={Parent=model}}
+            local locker={Name="Locker",Parent=part,IsA=function(_,k) return k=="ProximityPrompt" end}
+            mockMap.DescendantAdded.fire(locker)
+            homes[unit]=locker
+        end
+    end
+    for i=1,12 do
+        local s=sample()
+        s.event=nil s.key=nil s.core=true s.unit=string.char(64+i)
+        s.seq=10000+i
+        setTouch(i%2==0)
+        notify(s)
+        local dest=homes[s.unit].Parent.Position
+        assert(line("MapDistance")=="Nhà "..s.unit.." · "..hud.distance((dest-root.Position).Magnitude),s.unit)
+        for key,prompt in homes do assert(prompt.Enabled==(key==s.unit),key) end
+    end
+    setTouch(touch)
+    mockMap.DescendantAdded.fire({Name="Locker",Parent=homePart,IsA=function(_,k) return k=="ProximityPrompt" end})
+    print("PASS: A-L Core carrier sees only their own locker as the destination")
+end
 first.reset=600
 notify(first)
 assert(not find(one,"LocationTag"))
@@ -666,6 +697,7 @@ do
     root.Position=r.Vector3.new(0,4,-305)
     notify(first)
     assert(not find(one,"LocationTag"))
+    assert(line("MapDistance")=="Rương · "..hud.distance((one.Position-root.Position).Magnitude))
     print("PASS: eight shop pins, live anchors, rotated chest, HUD-only guidance, second chest and delivery priority")
 end
 local state=sample()
