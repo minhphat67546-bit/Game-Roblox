@@ -9,6 +9,7 @@ Before any new design/model/animation, search this index and the team's private 
 | UI atlas / pack | Existing menu style and 2D fallbacks | `assets/ui/Pack.zst`, `src/client/PackStyle.luau`, `scripts/pack_item_ui.py`; follow approved asset source, preserve mapping. |
 | Weapon motion | Existing animation clips/feedback | `src/client/WeaponMotion.luau`; existing runtime modules and clip tests; check `tests/combatClips.luau`, `tests/combatNetwork.luau`. |
 | Game mechanics | Item definitions, pricing, rules | `src/shared/Gear.luau` + relevant server modules; update only approved delta. |
+| **UIverse Blender Creature (MIT)** | Reuse/clean an approved GLB; create a necessary Roblox 3D model from supplied reference only after approval | [LastCore skill](../.agents/skills/lastcore-blender-creature/SKILL.md), [vendored upstream scripts and license](../tools/vendor/uiverse-blender-creature/LICENSE), [pinned source](https://github.com/VynoxGames/claude-roblox-blender-skill-uiverse/tree/cbead152ab562d0f43813ef72c809673f41239ed/skills/blender-creature). Local Hunyuan model requires separate terms/GPU; no auto-execution or downloads. |
 | Reference notes/skill packs | UI/UX, animation, map, icons, optimization, models | See private gameroblox resource catalog. Search by keyword; select only relevant entry, follow license and verify access. Knowledge references are not automatically runtime assets. |
 
 ## Asset registry contract for new reuse
