@@ -1696,6 +1696,174 @@ do
     key("B")
     top=oldTop
     print("PASS: safe pocket title, description, contract and footer at 1450x586 with 58px inset")
+    -- GP-04: passive snapshots must never request, advance or pay a contract.
+    do
+        local fire=net.FireServer
+        local calls=0
+        function net:FireServer(op,...)
+            calls+=1
+            return fire(self,op,...)
+        end
+        local s=table.clone(mission)
+        s.msg=nil
+        local oldSize=screen.AbsoluteSize
+        local oldTouch=input.TouchEnabled
+        local oldLeft,oldRight=notch,rightNotch
+        key("B")
+        for _,row in ipairs({
+            {"open","Mở 3 rương đồ",3,700,"+700 xu"},
+            {"grade2","Nhặt 2 món Hạng 2+",2,900,"+900 xu"},
+            {"supply","Mở 1 Kiện hàng rơi",1,1200,"+1.200 xu"},
+            {"use","Dùng 1 vật phẩm tiêu hao",1,650,"+650 xu"},
+            {"sell","Bán đồ kiếm 1.500 xu",1500,1000,"+1.000 xu"},
+        }) do
+            local kind,title,goal,reward,expected=table.unpack(row)
+            s.seq+=1
+            s.contract={kind=kind,title=title,progress=0,goal=goal,reward=reward}
+            notify(s)
+            assert(line("ContractProgress")=="0/"..goal)
+            s=table.clone(s)
+            s.contract=table.clone(s.contract)
+            s.contract.progress=goal-1
+            notify(s)
+            for _,size in ipairs({{1366,768},{705,338},{874,402,62,0,58},{874,402,0,62,58}}) do
+                setTouch(size[1]~=1366)
+                notch,rightNotch,top=size[3] or 0,size[4] or 0,size[5] or 0
+                screen.AbsoluteSize=r.Vector2.new(size[1]-notch-rightNotch,size[2]-top)
+                resize.fire()
+                frame()
+                checkSafeLabels()
+                assert(line("ContractTitle")==title and line("ContractProgress")==(goal-1).."/"..goal)
+                assert(line("ContractReward")==expected)
+            end
+            key("B")
+            assert(not find(screen,"MissionCard"))
+            key("B")
+            notify(s)
+            assert(line("ContractReward")==expected and s.cash==mission.cash and s.contract.progress==goal-1)
+        end
+        s=table.clone(s)
+        s.contract=nil
+        notify(s)
+        assert(not find(screen,"MissionCard") and not find(screen,"ContractReward"))
+        key("B")
+        assert(calls==0,"passive contract display sent a request")
+        -- GP-04 choices: the same inventory seq can carry a new generation.
+        local options={
+            {kind="open",risk="An toàn",title="Mở 3 rương ngoài",goal=3,reward=700},
+            {kind="grade2",risk="Khám phá",title="Nhặt 2 món Hạng 2+",goal=2,reward=900},
+            {kind="supply",risk="Tranh chấp",title="Mở 1 Kiện hàng rơi",goal=1,reward=1200},
+        }
+        local function snapshot(gen,progress,event,index)
+            local state=table.clone(s)
+            state.event=event
+            state.contract=table.clone(options[index or 2])
+            local c=state.contract
+            c.selected=true
+            c.generation=gen
+            c.progress=progress
+            c.choices=options
+            notify(state)
+        end
+        snapshot(41,0)
+        key("B")
+        click("Hợp đồng")
+        net.OnClientEvent.fire({effect="reward",msg="Hoàn thành hợp đồng"})
+        assert(not find(screen,"Chọn"),"must dismiss preview when its text is replaced")
+        local function target(label)
+            frame()
+            local b=assert(find(screen,label),label)
+            local size=b.AbsoluteSize
+            assert(size.X>=44 and size.Y>=44,label)
+            checkTarget(b,{{1,1},{size.X-1,size.Y-1}})
+            return b
+        end
+        for _,size in ipairs({{705,338},{874,402,62,0,58},{874,402,0,62,58},{390,844},{1366,768}}) do
+            notch,rightNotch,top=size[3] or 0,size[4] or 0,size[5] or 0
+            setTouch(size[1]<900)
+            screen.AbsoluteSize=r.Vector2.new(size[1]-notch-rightNotch,size[2]-top)
+            resize.fire()
+            target("Hợp đồng")
+            click("Hợp đồng")
+            for i,opt in ipairs(options) do
+                if i>1 then click("Tiếp") end
+                local hint=line("PackHint")
+                assert(hint:find(opt.risk,1,true) and hint:find(opt.title,1,true))
+                assert(hint:find(({"700","900","1.200"})[i].." xu",1,true))
+                target("Tiếp")
+                target("Hủy")
+                if i~=2 then target("Chọn") end
+                checkSafeLabels()
+            end
+            click("Hủy")
+            assert(calls==0 and line("ContractTitle")==options[2].title)
+        end
+        click("Hợp đồng")
+        local stale=target("Chọn")
+        snapshot(42,0)
+        stale.Activated.fire({UserInputType=E.UserInputType.Touch})
+        assert(calls==0 and not find(screen,"Chọn"))
+        click("Hợp đồng")
+        local before=clickCount
+        click("Chọn",E.UserInputType.Touch)
+        stale.Activated.fire({UserInputType=E.UserInputType.Touch})
+        assert(clickCount==before+1 and calls==1 and net.op=="chooseContract")
+        assert(net.cmd.kind=="open" and net.cmd.generation==42 and net.seq==s.seq)
+        for k in net.cmd do assert(k=="kind" or k=="generation") end
+        assert(line("ContractTitle")==options[2].title and line("ContractReward")=="+900 xu")
+        snapshot(42,0,"notice")
+        click("Hợp đồng")
+        click("Tiếp")
+        click("Tiếp")
+        click("Chọn")
+        assert(calls==2 and net.cmd.kind=="supply")
+        snapshot(43,0,"contract",3)
+        assert(line("ContractTitle")==options[3].title and line("ContractReward")=="+1.200 xu")
+        click("Hợp đồng")
+        click("Tiếp")
+        key("B")
+        key("B")
+        assert(calls==2 and not find(screen,"Chọn"))
+        local timeout
+        local oldDelay=env.task.delay
+        env.task.delay=function(seconds,fn)
+            if seconds==2 then timeout=fn end
+        end
+        click("Hợp đồng")
+        click("Tiếp")
+        click("Chọn")
+        assert(calls==3 and net.cmd.kind=="grade2" and net.cmd.generation==43)
+        assert(timeout and not find(screen,"Hợp đồng"))
+        timeout()
+        assert(calls==3 and find(screen,"Hợp đồng"))
+        click("Hợp đồng")
+        click("Tiếp")
+        local expired=timeout
+        click("Chọn")
+        expired()
+        assert(calls==4 and not find(screen,"Hợp đồng"))
+        env.task.delay=oldDelay
+        snapshot(44,0,"contract")
+        click("Hợp đồng")
+        click("Tiếp")
+        assert(find(screen,"Đã chọn").Interactable==false)
+        click("Đã chọn")
+        snapshot(44,1)
+        assert(not find(screen,"Hợp đồng") and not find(screen,"Chọn"))
+        assert(line("ContractProgress"):find("1/2",1,true) and line("ContractProgress"):find("Khám phá",1,true))
+        key("B")
+        key("B")
+        assert(calls==4 and not find(screen,"Hợp đồng"))
+        key("B")
+        print("PASS: contract previews, rotation, cancellation, stale generation, one request, rejection and progress lock")
+        net.FireServer=fire
+        notch,rightNotch,top=oldLeft,oldRight,oldTop
+        screen.AbsoluteSize=oldSize
+        setTouch(oldTouch)
+        resize.fire()
+        notify(mission)
+        print("PASS: five server contract snapshots, same revision, rotation, reopen and removal without requests")
+    end
     local movement=env.require(client.Movement).getState()
     movement.bodycam=true
     -- Rotate with no new server state or guidance update between sizes.

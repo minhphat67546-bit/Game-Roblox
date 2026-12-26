@@ -691,8 +691,11 @@ function Style.new(main,bar,tabs,balance,close,el,text)
             Instance.new("UITextSizeConstraint",f).MaxTextSize=font
         end
         field("ContractTitle",contract.title or "Hợp đồng",inset,0,w-inset*2,white)
-        field("ContractProgress",progress.."/"..goal,inset,half,w/2-inset,hex("8FFFF0"))
-        field("ContractReward","+"..money(contract.reward or 0).." xu",w/2,half,w/2-inset,hex("FFE482"))
+        local status=progress.."/"..goal
+        if contract.risk then status=contract.risk.." • "..status end
+        local split=if contract.risk then math.floor(w*.59) else w/2
+        field("ContractProgress",status,inset,half,split-inset,hex("8FFFF0"))
+        field("ContractReward","+"..money(contract.reward or 0).." xu",split,half,w-split-inset,hex("FFE482"))
     end
     return self
 end
