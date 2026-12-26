@@ -352,6 +352,7 @@ local function transfer(p,cmd,home,t)
         table.insert(p[dst],it)
     end
     table.remove(arr,cmd.i)
+    if src=="bag" and dst=="vault" then p.tripComplete=true end
     if b then
         if b.isDrop then b.claimed[it.order]=true
         elseif b.kind=="Outer" then
@@ -479,6 +480,7 @@ function M.manage(p,op,cmd,home,seq,t)
         if not plan or #plan.sell==0 then return false,"Không có món phù hợp." end
         -- Commit the entire filtered sale at the checked inventory revision.
         p[k]=plan.keep
+        p.tripComplete=true
         p.cash+=plan.total
         p.seq+=1
         return true,"Đã bán "..#plan.sell.." món   •   +"..plan.total.." xu."
@@ -490,6 +492,7 @@ function M.manage(p,op,cmd,home,seq,t)
         end
         if p[k][cmd.i].locked then return false,"Mở khóa trước khi bán." end
         local it=table.remove(p[k],cmd.i)
+        p.tripComplete=true
         p.cash=p.cash+it.value
         p.seq=p.seq+1
         return true,"Đã bán "..it.name.."   •   +"..it.value.." xu."
@@ -592,6 +595,7 @@ function M.manage(p,op,cmd,home,seq,t)
             else table.insert(keep,it) end
         end
         p.bag=keep
+        if n>0 then p.tripComplete=true end
         local pin=p.core
         if pin then p.core=false p.delivered=p.delivered+1 end
         local bonus=0
@@ -726,6 +730,40 @@ local contractPool={
     {kind="use",title="Dùng 1 vật phẩm tiêu hao",goal=1,reward=650},
     {kind="sell",title="Bán đồ kiếm 1.500 xu",goal=1500,reward=1000},
 }
+-- Only these three templates are selectable. Rewards and goals always come
+-- from the same pool as the automatic contracts.
+local risks={open="An toàn",grade2="Khám phá",supply="Tranh chấp"}
+local options={}
+for _,spec in ipairs(contractPool) do
+    if risks[spec.kind] then
+        table.insert(options,{kind=spec.kind,risk=risks[spec.kind],goal=spec.goal,reward=spec.reward,
+            title=if spec.kind=="open" then "Mở 3 rương ngoài" else spec.title})
+    end
+end
+local contractGeneration=0
+local function activate(p,spec,selected)
+    contractGeneration+=1
+    p.contract={kind=spec.kind,title=spec.title,goal=spec.goal,progress=0,reward=spec.reward,
+        generation=contractGeneration,selected=selected,risk=spec.risk,choices=options}
+    return p.contract
+end
+
+function M.chooseContract(p,cmd,seq)
+    local c=p.contract
+    if type(cmd)~="table" or not c or seq~=p.seq or cmd.generation~=c.generation then
+        return false,"Hợp đồng đã thay đổi."
+    end
+    if c.progress>0 then return false,"Hãy hoàn thành hợp đồng đang làm." end
+    for _,option in ipairs(options) do
+        if option.kind==cmd.kind then
+            if c.selected and c.kind==cmd.kind then return false,"Đã chọn hợp đồng này." end
+            activate(p,option,true)
+            return true,option.title
+        end
+    end
+    return false,"Lựa chọn không hợp lệ."
+end
+
 function M.contractEnsure(p,rand,avoidKind)
     if p.contract then return p.contract end
     local r=rand or math.random
@@ -734,8 +772,7 @@ function M.contractEnsure(p,rand,avoidKind)
         if spec.kind~=avoidKind then table.insert(choices,spec) end
     end
     local pick=choices[r(1,#choices)]
-    p.contract={kind=pick.kind,title=pick.title,goal=pick.goal,progress=0,reward=pick.reward}
-    return p.contract
+    return activate(p,pick,false)
 end
 function M.contractProgress(p,kind,amount,rand)
     local c=M.contractEnsure(p,rand)
@@ -762,9 +799,11 @@ function M.view(p,world,t,serverTime)
     local shield=if p.shield and p.shield>0 and (p.shieldUntil or 0)>(serverTime or t) then p.shield else 0
     local s={discovered=p.discovered,autoPack=p.autoPack,canUndo=p.previousLayout~=nil,cash=p.cash,packLv=p.packLv,baseLv=p.baseLv,weapon=p.weapon,owned=p.owned,durability=p.durability,shield=shield,streak=p.streak or 0,contract=p.contract,bag=p.bag,safe=p.safe,vault=p.vault,seq=p.seq,core=p.core,cells=p.cells,delivered=p.delivered,
         active=on,reset=reset,coreNext=coreNext,claimed={},chests={}}
+    s.tripComplete=p.tripComplete==true or (p.delivered or 0)>0
     for index=1,#cfg.labels do
         local key=string.format("Outer_%02d",index)
         s.chests[key]=M.chestState(world,key,t)
+        if p.openedContract and p.openedContract[key]==slot then s.chests[key].opened=true end
     end
     for key,b in pairs(world) do
         if liveBox(b,t) then

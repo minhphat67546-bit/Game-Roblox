@@ -85,6 +85,14 @@ local function advanceContract(plr,p,kind,amount)
         return cmsg
     end
 end
+local function supplyAvailable(p)
+    if p.contract and p.contract.selected and p.contract.kind=="supply" then
+        for _,remaining in pairs(dropExpiry) do
+            if remaining(p.uid)>0 then return true end
+        end
+    end
+    return false
+end
 local function send(plr,msg,special,inspect)
     local p=profiles[plr]
     if not p or plr.Parent~=Players then return end
@@ -96,6 +104,8 @@ local function send(plr,msg,special,inspect)
         if state.resetAt then state.resetAt+=started end
     end
     s.home=isHome(plr)
+    s.supplyAvailable=supplyAvailable(p)
+    p.supplyAvailable=s.supplyAvailable
     s.stall=p.stall
     s.protectedUntil=p.protectedUntil
     if disaster and disaster.slot==Loot.clock(clock()) then
@@ -215,7 +225,8 @@ local function makeDrop(drop,position,owner)
     local dropKey="Drop_"..dropSeq
     -- Vòng đời đồ rơi dùng đồng hồ thực, độc lập với nút tua thử rương.
     local deadline=os.clock()+Loot.lifetime
-    local function remaining()
+    local function remaining(uid)
+        if uid and drop.contracted and drop.contracted[uid] then return 0 end
         if event then return (drop.slot+1)*Loot.period-clock() end
         return deadline-os.clock()
     end
@@ -249,8 +260,8 @@ local function makeDrop(drop,position,owner)
             local ok,msg=Loot.openDrop(p,drop,dropKey,clock())
             if ok then
                 drop.contracted=drop.contracted or {}
-                if not drop.contracted[plr] then
-                    drop.contracted[plr]=true
+                if not drop.contracted[p.uid] then
+                    drop.contracted[p.uid]=true
                     advanceContract(plr,p,"supply",1)
                 end
             end
@@ -396,7 +407,9 @@ local function mount(model,kind)
             p.openedContract=p.openedContract or {}
             if p.openedContract[key]~=cSlot then
                 p.openedContract[key]=cSlot
-                advanceContract(plr,p,"open",1)
+                if kind=="Outer" or not (p.contract and p.contract.selected) then
+                    advanceContract(plr,p,"open",1)
+                end
             end
         end
         send(plr,msg,ok and "search" or "notice")
@@ -507,6 +520,13 @@ net.OnServerEvent:Connect(function(plr,op,i,seq)
     p.request=t
     if not alive(plr) then send(plr,"Hãy đợi hồi sinh.") return end
     if p.training then return end
+    if op=="chooseContract" then
+        if p.nextChoice and t<p.nextChoice then return end
+        p.nextChoice=t+.35
+        local ok,msg=Loot.chooseContract(p,i,seq)
+        send(plr,msg,ok and "contract" or "notice")
+        return
+    end
     if op=="act" then act(plr) return end
     if op=="sample" then
         if Run:IsStudio() and #Players:GetPlayers()==1 and not p.persist and not p.search then
@@ -637,6 +657,7 @@ task.spawn(function()
         for plr,p in pairs(profiles) do
             local root=alive(plr)
             if root and root.Position.Y>0 then p.last=root.Position end
+            if p.supplyAvailable and not supplyAvailable(p) then send(plr) end
             if p.shieldUntil and p.shieldUntil<=workspace:GetServerTimeNow() then
                 p.shield,p.shieldUntil=nil,nil
                 send(plr)
