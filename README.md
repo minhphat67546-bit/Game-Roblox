@@ -1,5 +1,7 @@
 # LastCore
 
+**Development baseline (26/12):** `main` dùng bản Source + `LastCore.rbxlx` đã đồng bộ từ runtime QA `2e2daf7` và quy ước/skill đến `4876db8`. Đây là mốc phát triển, không phải release Roblox. SHA256 place `27F58A169EC80EA07A1366487B88FAF806B05B1EA375B1F189534D18B9E517D7`; 29/29 Source và 8/8 palette khớp. Studio solo/simulator có evidence; hai client, mobile thật và rejoin cách ly còn chờ. Linux `build.py --check` có sai số float rất nhỏ (5 giá trị, tối đa 2.665e-15) so với bản Windows kiểm thử; giữ artifact gốc. Kỹ sư đọc [AGENTS.md](AGENTS.md), làm nhánh riêng từ SHA main được Phát chốt và chờ Astra tích hợp. Không publish.
+
 [Tiến độ thiết kế kiếm và môi trường](ROADMAP.md) · [Xem sáu mẫu kiếm](docs/Swords.png)
 
 [Theo dõi tiến độ giao diện Space Adventure](UI-TODO.md)
