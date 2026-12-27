@@ -63,7 +63,7 @@ end
 
 -- Keep one minimap destination. A suggestion never changes a Journal pin,
 -- chooses a contract, or infers what an unopened chest contains.
-function FlightHUD.route(s,visited,chests,position,target,nearest)
+function FlightHUD.route(s,visited,chests,position,target,nearest,supplyActive)
     if s.core then return nil,nil end
     if s.tripComplete==nil then return target,nearest end -- older snapshots
     if not s.tripComplete then
@@ -82,7 +82,7 @@ function FlightHUD.route(s,visited,chests,position,target,nearest)
     local c=s.contract
     local kind=type(c)=="table" and c.selected==true and type(c.progress)=="number"
         and type(c.goal)=="number" and c.progress>=0 and c.progress<c.goal and c.kind
-    if kind=="supply" and s.supplyAvailable then return nil,nil,"Tìm kiện tiếp tế" end
+    if kind=="supply" and s.supplyAvailable and supplyActive~=false then return nil,nil,"Tìm kiện tiếp tế" end
     local best,dist
     for _,v in ipairs(chests) do
         local state=s.chests and s.chests[v.key]
@@ -384,6 +384,12 @@ local function minimap(self,root,box,label,btn)
         readout.Text=if dest and origin then name.." · "..FlightHUD.distance((dest-origin).Magnitude)
             else name or "Toàn đảo"
     end
+    function self:clearSupplyHint()
+        if title=="Tìm kiện tiếp tế" then
+            title="Chờ kiện"
+            updateFocus()
+        end
+    end
     redraw=function()
         for _,entry in pairs(markers) do place(entry.dot,entry.pos,false) end
         place(player,origin,true)
@@ -423,7 +429,7 @@ local function minimap(self,root,box,label,btn)
         local redDistance=math.huge
         priority=s.core or s.tripComplete==false
         local hint
-        target,nearest,hint=FlightHUD.route(s,self.visited,chests,origin,target,nearest)
+        target,nearest,hint=FlightHUD.route(s,self.visited,chests,origin,target,nearest,self.supplyActive)
         local key=target and target.chest or nearest and nearest.key
         goal,title=nil,if target then "Đã ghim" else "Toàn đảo"
         local function mark(id,pos,color,size,rotation,status)
@@ -696,6 +702,73 @@ local function tripReceipt(ui,goal,el,label,btn,callbacks)
     return receipt
 end
 
+-- One passive cue in the existing event slot. Keep only the latest wave and
+-- its public areas. No pickup, tracking, sound or sync request originates here.
+local function supplyCue(self,alert)
+    local ranks={upcoming=1,active=2,expired=3}
+    local id,phase,deadline,areas,highlightUntil
+    local shown,seconds,bright
+    local function clear()
+        if shown then
+            shown=false
+            alert.Visible=false
+            alert.Text=""
+            alert.BackgroundColor3=ink
+        end
+        deadline=nil
+        highlightUntil=0
+        self.supplyActive=false
+        self:clearSupplyHint()
+    end
+    function self:supplySnapshot(e)
+        if not e or type(e.id)~="number" or not ranks[e.phase] then
+            clear()
+            return
+        end
+        if id and (e.id<id or (e.id==id and ranks[e.phase]<ranks[phase])) then return end
+        local now=workspace:GetServerTimeNow()
+        if id~=e.id or phase~=e.phase then
+            id,phase=e.id,e.phase
+            highlightUntil=if e.notify==true then now+3 else now
+            areas=nil
+        end
+        if phase=="expired" then clear() return end
+        local due=if phase=="upcoming" then e.startsAt else e.endsAt
+        if type(due)~="number" or due<=now then clear() return end
+        if phase=="active" then
+            if type(e.areas)~="table" then clear() return end
+            -- Sites only disappear during a wave, even on a same-tick sync.
+            local remaining={}
+            for _,name in ipairs(e.areas) do
+                if type(name)=="string" and name~="" and (not areas or table.find(areas,name)) then
+                    table.insert(remaining,name)
+                end
+            end
+            areas=remaining
+            if #areas==0 then clear() return end
+        end
+        self.supplyActive=phase=="active"
+        deadline=due
+        seconds=nil
+    end
+    return function(now)
+        if not deadline then return false end
+        now=now or workspace:GetServerTimeNow()
+        if now>=deadline then clear() return false end
+        local left=math.ceil(deadline-now)
+        local flash=now<highlightUntil
+        if seconds~=left or bright~=flash or not shown then
+            seconds,bright,shown=left,flash,true
+            alert.Text=if phase=="upcoming" then "Sắp có tiếp tế\n"..clock(left)
+                else "Tiếp tế  "..clock(left).."\n"..table.concat(areas," · ")
+            alert.TextColor3=if flash then T.gold else cyan
+            alert.BackgroundColor3=if flash then T.card else ink
+            alert.Visible=true
+        end
+        return true
+    end
+end
+
 function FlightHUD.new(ui,el,text,btn,callbacks)
     local self={visited={}}
     local root=el(ui,0,0,0,0,nil)
@@ -749,6 +822,9 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     alert.BackgroundColor3=ink
     alert.BackgroundTransparency=.05
     alert.TextWrapped=true
+    alert.TextScaled=true
+    Instance.new("UITextSizeConstraint",alert).MaxTextSize=14
+    local tickSupply=supplyCue(self,alert)
     round(alert,10)
     alert.Visible=false
     local guide=box(root,0,0,264,44,T.deep,9)
@@ -1169,7 +1245,9 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         end
         sizeFeed(sz,inset,hudWidth,pad,compact,walletSlot)
         guide.Size=UDim2.fromOffset(guideWidth,44)
-        alert.Size=guide.Size
+        -- A one-sided cutout moves the reticle away from the safe midpoint.
+        local clearWidth=centerDot.Position.X.Offset-alert.Position.X.Offset-14
+        alert.Size=if v4 then UDim2.fromOffset(math.min(guideWidth,math.max(1,clearWidth)),44) else guide.Size
         local narrow=guideWidth<204
         lunaIcon.Visible=not narrow
         local indent=if narrow then 6 else 43
@@ -1259,10 +1337,15 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local event=s.disaster and cfg.field.events[s.disaster]
         local untilReset=(s.reset or now)-now
         local untilCore=(s.coreNext or now+1800)-now
+        if tickSupply(now) then
+            guide.Visible=false
+            return
+        end
         alert.Visible=false
+        alert.Text=""
         alert.TextColor3=cyan
         if event then
-            alert.Text=event.name.."  •  Tiếp tế "..clock(untilReset)
+            alert.Text=event.name.."  •  "..clock(untilReset)
             alert.TextColor3=hex(event.color)
             alert.Visible=true
         elseif not intro and (s.active or untilCore<=60 or (pin and pin.chest=="RedDrop")) then
@@ -1313,6 +1396,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     end
     function self:updateMovement(mov,dt)
         tickFeed()
+        tickSupply()
         refreshTimer()
         if hitTimer>0 then
             hitTimer=math.max(0,hitTimer-(dt or 0.016))

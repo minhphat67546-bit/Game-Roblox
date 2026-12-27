@@ -1699,6 +1699,7 @@ net.OnClientEvent:Connect(function(data)
     end
     st=data
     flight.receipt:sync(data.tripSummary)
+    flight:supplySnapshot(data.supplyEvent)
     if not active then index.Visible=true end
     FieldView.weather(data.disaster,data.coreNext)
     if data.event=="market" and data.stall then show("market")
@@ -1711,7 +1712,10 @@ net.OnClientEvent:Connect(function(data)
     elseif active then render() end
     update()
     if not active then flight.receipt:present() end
-    if data.msg and not trade.body.Visible and not flight.receipt.open then
+    -- The scheduled orbital message and the active cue describe the same
+    -- landing. Keep unrelated server notices (including the Studio test drop).
+    local orbital=data.supplyEvent and data.msg and data.msg:find("^Kiện hàng quỹ đạo .- đang rơi tại ")
+    if data.msg and not orbital and not trade.body.Visible and not flight.receipt.open then
         say(if noRoom and sel and sel.space then spaceHelp() else data.msg)
     end
     if pickup and active and tab=="loot" then

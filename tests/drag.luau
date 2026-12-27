@@ -778,3 +778,79 @@ do
     assert(not named.TripReview.Visible and not net.op)
     print("PASS: receipts, stale/replay, loss, safe sizes, Index/Bodycam guards and silent transactions")
 end
+
+-- #55. Two server snapshots may arrive in the same tick. Exercise the
+-- LocalScript + render clock, without relying on the periodic inventory poll.
+do
+    local now=565
+    world.GetServerTimeNow=function() return now end
+    local snap={unit="A",bag={},safe={},vault={},claimed={},cash=700,weapon=0,cells=0,
+        packLv=1,baseLv=1,seq=110,tripComplete=true,contract={kind="supply",selected=true,progress=0,goal=1}}
+    local alert=named.Event
+    local before=clicks
+    local function send(e,msg)
+        snap.supplyEvent=e
+        snap.msg=msg
+        net.OnClientEvent.fire(snap)
+        draw(.016)
+    end
+    local warning={id=2,phase="upcoming",startsAt=600,notify=true,areas={"SECRET"}}
+    send(warning)
+    assert(alert.Visible and alert.Text:find("00:35") and not alert.Text:find("SECRET"),"warning clock")
+    local highlight=alert.BackgroundColor3
+    now=569
+    send(warning)
+    assert(alert.BackgroundColor3~=highlight and alert.Text:find("00:31"),"duplicate pulse")
+    now=600 draw(.016)
+    assert(not alert.Visible,"never infer an active drop")
+    local live={id=2,phase="active",endsAt=720,areas={"Cảng hàng"},notify=true}
+    snap.supplyAvailable=true
+    send(live,"Kiện hàng quỹ đạo (100% nguyên bản) đang rơi tại Cảng hàng!")
+    assert(alert.Visible and alert.Text:find("02:00") and alert.Text:find("Cảng hàng"))
+    assert(alert.BackgroundColor3==highlight and not named.FieldNotice.Visible)
+    assert(named.MapDistance.Text=="Tìm kiện tiếp tế")
+    now=610
+    live.notify=false
+    snap.event="death" send(live) snap.event=nil
+    send(live)
+    assert(alert.BackgroundColor3~=highlight and alert.Text:find("01:50"))
+    now=720 draw(.016)
+    assert(not alert.Visible and alert.Text=="" and named.MapDistance.Text~="Tìm kiện tiếp tế")
+    send(live)
+    assert(not alert.Visible)
+    now=3610
+    local weather={id=12,phase="active",endsAt=3900,areas={"Cảng hàng","Bệnh viện","Trạm xăng"},notify=false}
+    send(weather)
+    assert(alert.Visible and alert.BackgroundColor3~=highlight and alert.Text:find("04:50"))
+    assert(alert.Text:find("Bệnh viện") and alert.Text:find("Trạm xăng"))
+    local prior=table.clone(weather)
+    weather.areas={"Cảng hàng","Trạm xăng"}
+    send(weather)
+    assert(not alert.Text:find("Bệnh viện") and alert.Text:find("Trạm xăng"))
+    send(prior)
+    assert(not alert.Text:find("Bệnh viện"),"depleted site resurrected")
+    local original=services.GuiService.GetGuiInset
+    for i,size in {{1120,684},{705,338},{609,258},{609,258},{874,402},{750,344}} do
+        services.GuiService.GetGuiInset=function()
+            return r.Vector2.new(if i%2==1 then 62 else 0,36),r.Vector2.new(if i%2==1 then 0 else 62,0)
+        end
+        named.PackHUD.AbsoluteSize=r.Vector2.new(size[1],size[2])
+        orientation.fire()
+        local right=alert.Position.X.Offset+alert.Size.X.Offset
+        assert(alert.Position.X.Offset>=0 and right<=size[1]/2-12 and right<named.Minimap.Position.X.Offset)
+        assert(alert.Position.Y.Offset+alert.Size.Y.Offset<size[2]-90)
+        assert(right<=named.CenterDot.Position.X.Offset-12,"cue crosses offset reticle")
+    end
+    services.GuiService.GetGuiInset=original
+    send({id=12,phase="expired",notify=true})
+    assert(not alert.Visible and alert.Text=="" and named.MapDistance.Text~="Tìm kiện tiếp tế")
+    send(prior)
+    assert(not alert.Visible)
+    send({id=14,phase="upcoming",startsAt=3640,notify=false})
+    assert(alert.Visible and alert.Text:find("00:30") and alert.BackgroundColor3~=highlight)
+    send(nil)
+    assert(not alert.Visible and alert.Text=="")
+    send({id=14,phase="active",endsAt=3780,notify=true,areas={}})
+    assert(not alert.Visible and clicks==before and not net.op and snap.contract.progress==0)
+    print("PASS: supply warning, dedup, no toast, late sync, respawn, deadline, depletion and safe areas")
+end
