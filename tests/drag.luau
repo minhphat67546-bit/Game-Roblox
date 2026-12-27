@@ -773,6 +773,25 @@ do
         assert(named.TripStatus.Text==({"Kho đã đầy","Chưa giao đồ"})[i])
         named.TripClose.Activated.fire()
     end
+    -- #66, Phụng's example. The 785 is historical item value, not income.
+    snap.tripSummary={id=6,revision=1,status="success",stored={{value=120},{value=180},{value=200},
+        {value=135},{value=150}},bonus=39,sales=0,earned=39,contractCoins=0,remaining=0}
+    snap.cash=739 snap.cells=1
+    push()
+    assert(named.TripStored.Text=="5" and named.TripValue.Text=="785 xu")
+    assert(named.TripBonus.Text=="39 xu" and named.TripEarned.Text=="39 xu" and named.TripBalance.Text=="739 xu")
+    assert(named.TripAdvice.Text:find("1/2") and named.TripAdvice.Text:find("rương"))
+    snap.cells=2 snap.cash=800
+    push()
+    assert(not named.TripAdvice.Text:find("mảnh") and named.TripBalance.Text=="800 xu")
+    snap.core=true
+    push()
+    assert(named.TripAdvice.Text:find("nhà A"))
+    named.TripClose.Activated.fire()
+    snap.core=false snap.tripSummary.revision=2 snap.tripSummary.stored={{value=785},{}}
+    push()
+    assert(not named.TripSummary.Visible and named.TripValue.Text=="Chưa ghi nhận")
+    print("PASS: stored value vs income and balance, 1/2, 2/2, Core and missing value")
     snap.tripSummary=nil
     push()
     assert(not named.TripReview.Visible and not net.op)
@@ -823,10 +842,29 @@ do
     send(weather)
     assert(alert.Visible and alert.BackgroundColor3~=highlight and alert.Text:find("04:50"))
     assert(alert.Text:find("Bệnh viện") and alert.Text:find("Trạm xăng"))
+    local function selectOption(button)
+        named.SupplyOptions.Activated.fire()
+        assert(named.SupplyFollow.Visible and named.SupplyIgnore.Visible)
+        assert(named.SupplyFollow.Size.Y.Offset>=44 and named.SupplyIgnore.Size.Y.Offset>=44)
+        button.Activated.fire()
+        assert(not named.SupplyFollow.Visible and not named.SupplyIgnore.Visible)
+    end
+    selectOption(named.SupplyFollow)
+    assert(named.MapDistance.Text:find("Cảng hàng") and not net.op)
+    snap.core=true
+    send(weather)
+    assert(named.MapDistance.Text:find("Nhà A"),"core must override voluntary tracking")
+    snap.core=nil
+    send(weather)
     local prior=table.clone(weather)
     weather.areas={"Cảng hàng","Trạm xăng"}
     send(weather)
     assert(not alert.Text:find("Bệnh viện") and alert.Text:find("Trạm xăng"))
+    assert(named.MapDistance.Text:find("Cảng hàng"))
+    weather.areas={"Trạm xăng"}
+    send(weather)
+    assert(named.MapDistance.Text:find("Trạm xăng"))
+    assert(not named.MapDistance.Text:find("Cảng hàng"))
     send(prior)
     assert(not alert.Text:find("Bệnh viện"),"depleted site resurrected")
     local original=services.GuiService.GetGuiInset
@@ -848,9 +886,17 @@ do
     assert(not alert.Visible)
     send({id=14,phase="upcoming",startsAt=3640,notify=false})
     assert(alert.Visible and alert.Text:find("00:30") and alert.BackgroundColor3~=highlight)
+    selectOption(named.SupplyIgnore)
+    send({id=14,phase="active",endsAt=3780,areas={"Bệnh viện"},notify=true})
+    assert(not alert.Visible and not named.MapDistance.Text:find("kiện") and not net.op)
+    send({id=16,phase="upcoming",startsAt=3860,notify=true})
+    assert(alert.Visible and named.SupplyOptions.Visible)
+    named.SupplyOptions.Activated.fire()
+    now+=6 draw(.016)
+    assert(not named.SupplyFollow.Visible and named.SupplyOptions.Visible and alert.TextTransparency==0)
     send(nil)
-    assert(not alert.Visible and alert.Text=="")
-    send({id=14,phase="active",endsAt=3780,notify=true,areas={}})
-    assert(not alert.Visible and clicks==before and not net.op and snap.contract.progress==0)
+    assert(not alert.Visible and alert.Text=="" and not named.SupplyOptions.Visible)
+    send({id=16,phase="active",endsAt=3980,notify=true,areas={}})
+    assert(not alert.Visible and clicks==before+5 and not net.op and snap.contract.progress==0)
     print("PASS: supply warning, dedup, no toast, late sync, respawn, deadline, depletion and safe areas")
 end

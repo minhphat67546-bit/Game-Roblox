@@ -376,17 +376,30 @@ local function minimap(self,root,box,label,btn)
         place(cooldown,best and best.pos,true)
         refreshTimer()
     end
+    local trackedArea,hasJournalTarget,returning
     local function updateFocus()
         local manual=not priority and ping
+        if trackedArea and not manual and not hasJournalTarget and not returning then
+            -- The server publishes a district, never an exact coordinate.
+            focus.Visible=false
+            readout.Text="Tiếp tế · "..trackedArea
+            return
+        end
         local dest=manual or goal
         place(focus,dest,true)
         local name=if manual then "Ghim" else title
         readout.Text=if dest and origin then name.." · "..FlightHUD.distance((dest-origin).Magnitude)
             else name or "Toàn đảo"
     end
+    function self:setSupplyArea(area)
+        if area==trackedArea then return end
+        trackedArea=area
+        updateFocus()
+    end
     function self:clearSupplyHint()
-        if title=="Tìm kiện tiếp tế" then
-            title="Chờ kiện"
+        self:setSupplyArea(nil)
+        if title=="Tìm kiện tiếp tế" or (self.supplyIgnored and title=="Chờ kiện") then
+            title=if self.supplyIgnored then "Khám phá" else "Chờ kiện"
             updateFocus()
         end
     end
@@ -430,6 +443,7 @@ local function minimap(self,root,box,label,btn)
         priority=s.core or s.tripComplete==false
         local hint
         target,nearest,hint=FlightHUD.route(s,self.visited,chests,origin,target,nearest,self.supplyActive)
+        hasJournalTarget,returning=target~=nil,s.core
         local key=target and target.chest or nearest and nearest.key
         goal,title=nil,if target then "Đã ghim" else "Toàn đảo"
         local function mark(id,pos,color,size,rotation,status)
@@ -489,7 +503,7 @@ local function minimap(self,root,box,label,btn)
                 end
             end
         end
-        if hint then title=hint end
+        if hint then title=if self.supplyIgnored and hint=="Chờ kiện" then "Khám phá" else hint end
         if target and target.done then title="Đã lấy đủ" end
         for id,entry in pairs(markers) do
             if not seen[id] then entry.dot:Destroy() markers[id]=nil end
@@ -608,6 +622,9 @@ local function tripReceipt(ui,goal,el,label,btn,callbacks)
     local title=label(card,"TripStatus","",14,4,0,24,18,cyan)
     label(card,"TripTotalLabel","Thu nhập",14,27,78,23,14,T.dim)
     local total=label(card,"TripEarned","",94,27,0,23,17,T.gold)
+    local advice=label(card,"TripAdvice","",12,0,0,23,14,cyan,true)
+    advice.TextScaled=true
+    Instance.new("UITextSizeConstraint",advice).MaxTextSize=15
     local grid=el(card,10,54,0,0,T.slot)
     round(grid,9)
     style.tray(grid,"indigo")
@@ -615,9 +632,12 @@ local function tripReceipt(ui,goal,el,label,btn,callbacks)
     for i,row in ipairs({
         {"Stored","Đã cất"}, {"Sales","Tiền bán"}, {"Remaining","Còn trong ba lô"}, {"Bonus","Thưởng giao"},
         {"Pins","Pin đã giao"}, {"Contracts","Hợp đồng"}, {"Lost","Đã rơi"}, {"Streak","Chuỗi"},
+        {"Value","Giá trị đồ cất"}, {"Balance","Số dư"},
     }) do
         local caption=label(grid,"TripLabel"..i,row[2],0,0,0,15,12,T.dim)
         local value=label(grid,"Trip"..row[1],"",0,0,0,18,15,if i==7 then T.red else T.white)
+        value.TextScaled=true
+        Instance.new("UITextSizeConstraint",value).MaxTextSize=15
         fields[i]={caption,value}
     end
     local receipt={open=false}
@@ -636,21 +656,34 @@ local function tripReceipt(ui,goal,el,label,btn,callbacks)
     style.button(nextTrip,"teal",11,18)
     function receipt:resize(size)
         local w=math.min(492,size.X-16)
-        local h=math.min(300,size.Y-14)
+        local h=math.min(336,size.Y-14)
         card.Size=UDim2.fromOffset(w,h)
         title.Size=UDim2.fromOffset(w-76,24)
         total.Size=UDim2.fromOffset(w-151,23)
         close.Position=UDim2.fromOffset(w-54,5)
         nextTrip.Position=UDim2.fromOffset(12,h-58)
         nextTrip.Size=UDim2.fromOffset(w-24,46)
-        grid.Size=UDim2.fromOffset(w-20,h-118)
+        advice.Position=UDim2.fromOffset(12,h-83)
+        advice.Size=UDim2.fromOffset(w-24,23)
+        grid.Size=UDim2.fromOffset(w-20,h-139)
         local column=(w-20)/2
-        local step=(h-120)/4
+        local step=(h-144)/5
         for i,pair in ipairs(fields) do
-            local x,y=9+((i-1)%2)*column,math.floor((i-1)/2)*step+(step-32)/2
-            for j,t in ipairs(pair) do
-                t.Position=UDim2.fromOffset(x,y+(j-1)*14)
-                t.Size=UDim2.fromOffset(column-15,t.Size.Y.Offset)
+            local x,y=8+((i-1)%2)*column,2+math.floor((i-1)/2)*step
+            local caption,value=pair[1],pair[2]
+            if step>=32 then
+                caption.Position=UDim2.fromOffset(x,y+(step-32)/2)
+                value.Position=UDim2.fromOffset(x,y+(step-32)/2+14)
+                caption.Size=UDim2.fromOffset(column-16,15)
+                value.Size=UDim2.fromOffset(column-16,18)
+                value.TextXAlignment=Enum.TextXAlignment.Left
+            else
+                local split=math.floor(column*.49)
+                caption.Position=UDim2.fromOffset(x,y)
+                value.Position=UDim2.fromOffset(x+split,y)
+                caption.Size=UDim2.fromOffset(split-2,step)
+                value.Size=UDim2.fromOffset(column-split-16,step)
+                value.TextXAlignment=Enum.TextXAlignment.Right
             end
         end
     end
@@ -677,7 +710,18 @@ local function tripReceipt(ui,goal,el,label,btn,callbacks)
     end
     local titles={success="Chuyến đi thành công",partial="Cất được một phần",full="Kho đã đầy",
         empty="Chưa giao đồ",loss="Đã rơi đồ"}
-    function receipt:sync(r)
+    -- Historical value at deposit. Never count this towards earned or cash.
+    local function storedValue(items)
+        if type(items)~="table" then return unknown end
+        local sum=0
+        for _,item in ipairs(items) do
+            if type(item)~="table" or type(item.value)~="number" then return unknown end
+            sum+=item.value
+        end
+        return number(sum," xu")
+    end
+    function receipt:sync(state)
+        local r=state.tripSummary
         if not r then
             self.current=false
             self.pending=false
@@ -686,7 +730,15 @@ local function tripReceipt(ui,goal,el,label,btn,callbacks)
             return
         end
         if type(r.id)~="number" or type(r.revision)~="number" or r.revision<1 then return end
-        if self.id and (r.id<self.id or (r.id==self.id and (not self.current or r.revision<=self.revision))) then return end
+        if self.id and (r.id<self.id or (r.id==self.id and (not self.current or r.revision<self.revision))) then return end
+        -- The wallet and next objective can change without amending a receipt.
+        fields[10][2].Text=number(state.cash," xu")
+        advice.Text=if state.core then "Mang pin lõi về quầy nhà "..state.unit
+            elseif state.cells==1 then "1/2 mảnh pin • Tìm rương ngoài chưa lấy đồ"
+            elseif state.cells>=2 then (if state.active and not state.claimed.Core_01
+                then "Lõi đang mở • Đến rương lõi" else "Đến phòng máy")
+            else "Mở rương ngoài theo bản đồ"
+        if r.id==self.id and r.revision==self.revision then return end
         if r.id~=self.id then self.pending=not self.open end
         self.id,self.revision,self.current=r.id,r.revision,true
         review.Visible=true
@@ -696,18 +748,38 @@ local function tripReceipt(ui,goal,el,label,btn,callbacks)
         fields[2][1].Text=if type(r.sold)=="table" then "Tiền bán ("..#r.sold..")" else "Tiền bán"
         fields[6][1].Text=if type(r.contracts)=="number" then "Hợp đồng ("..number(r.contracts)..")" else "Hợp đồng"
         local values={count(r.stored),number(r.sales," xu"),number(r.remaining),number(r.bonus," xu"),
-            number(r.pins),number(r.contractCoins," xu"),count(r.lost)..(if r.lostPin then " + pin" else ""),number(r.streak)}
+            number(r.pins),number(r.contractCoins," xu"),count(r.lost)..(if r.lostPin then " + pin" else ""),number(r.streak),storedValue(r.stored)}
         for i,value in ipairs(values) do fields[i][2].Text=value end
     end
     return receipt
 end
 
--- One passive cue in the existing event slot. Keep only the latest wave and
--- its public areas. No pickup, tracking, sound or sync request originates here.
-local function supplyCue(self,alert)
+-- Reuse the event slot for the two choices. No automatic pin, sound, or
+-- remote call. A preference lasts for one wave, including phase changes.
+local function supplyCue(self,alert,btn,style)
     local ranks={upcoming=1,active=2,expired=3}
     local id,phase,deadline,areas,highlightUntil
-    local shown,seconds,bright
+    local shown,seconds,bright,choice,menuUntil
+    local function live()
+        return deadline and workspace:GetServerTimeNow()<deadline
+    end
+    local options,follow,ignore
+    local function menu(open)
+        options.Visible=shown==true and not open
+        follow.Visible=open
+        ignore.Visible=open
+        alert.TextTransparency=if open then 1 else 0
+        if not open then menuUntil=nil end
+    end
+    options=btn(alert,"",0,0,0,44,nil,T.white,function()
+        if not live() or self.root.Visible==false then return end
+        menuUntil=workspace:GetServerTimeNow()+5
+        menu(true)
+    end)
+    options.Name="SupplyOptions"
+    options.AutoButtonColor=false
+    options.Size=UDim2.fromScale(1,1)
+    options.Visible=false
     local function clear()
         if shown then
             shown=false
@@ -715,11 +787,33 @@ local function supplyCue(self,alert)
             alert.Text=""
             alert.BackgroundColor3=ink
         end
+        if menuUntil or options.Visible then menu(false) end
         deadline=nil
         highlightUntil=0
         self.supplyActive=false
         self:clearSupplyHint()
     end
+    follow=round(btn(alert,"Theo dõi",0,0,0,44,T.card,T.white,function()
+        if not live() or not menuUntil or self.root.Visible==false then return end
+        choice="follow"
+        self:setSupplyArea(areas and areas[1])
+        menu(false)
+        seconds=nil
+    end),9)
+    follow.Name="SupplyFollow"
+    follow.Size=UDim2.new(.5,-2,0,44)
+    style.button(follow,"teal",9,14)
+    ignore=round(btn(alert,"Bỏ qua",0,0,0,44,T.card,T.white,function()
+        if not live() or not menuUntil or self.root.Visible==false then return end
+        choice="ignore"
+        self.supplyIgnored=true
+        clear()
+    end),9)
+    ignore.Name="SupplyIgnore"
+    ignore.Position=UDim2.new(.5,2,0,0)
+    ignore.Size=follow.Size
+    style.button(ignore,"blue",9,14)
+    menu(false)
     function self:supplySnapshot(e)
         if not e or type(e.id)~="number" or not ranks[e.phase] then
             clear()
@@ -728,11 +822,17 @@ local function supplyCue(self,alert)
         if id and (e.id<id or (e.id==id and ranks[e.phase]<ranks[phase])) then return end
         local now=workspace:GetServerTimeNow()
         if id~=e.id or phase~=e.phase then
+            if id~=e.id then
+                choice=nil
+                self.supplyIgnored=false
+                self:clearSupplyHint()
+            end
+            menu(false)
             id,phase=e.id,e.phase
             highlightUntil=if e.notify==true then now+3 else now
             areas=nil
         end
-        if phase=="expired" then clear() return end
+        if phase=="expired" or choice=="ignore" then clear() return end
         local due=if phase=="upcoming" then e.startsAt else e.endsAt
         if type(due)~="number" or due<=now then clear() return end
         if phase=="active" then
@@ -747,6 +847,7 @@ local function supplyCue(self,alert)
             areas=remaining
             if #areas==0 then clear() return end
         end
+        self:setSupplyArea(choice=="follow" and areas and areas[1] or nil)
         self.supplyActive=phase=="active"
         deadline=due
         seconds=nil
@@ -755,12 +856,15 @@ local function supplyCue(self,alert)
         if not deadline then return false end
         now=now or workspace:GetServerTimeNow()
         if now>=deadline then clear() return false end
+        if menuUntil and now>=menuUntil then menu(false) end
         local left=math.ceil(deadline-now)
         local flash=now<highlightUntil
         if seconds~=left or bright~=flash or not shown then
             seconds,bright,shown=left,flash,true
-            alert.Text=if phase=="upcoming" then "Sắp có tiếp tế\n"..clock(left)
-                else "Tiếp tế  "..clock(left).."\n"..table.concat(areas," · ")
+            local prefix=if choice=="follow" then "Đang theo dõi" elseif phase=="upcoming" then "Sắp có tiếp tế" else "Tiếp tế"
+            alert.Text=prefix..(if phase=="upcoming" then "\n" else "  ")..clock(left).."  ▾"
+                ..(if areas then "\n"..table.concat(areas," · ") else "")
+            options.Visible=not menuUntil
             alert.TextColor3=if flash then T.gold else cyan
             alert.BackgroundColor3=if flash then T.card else ink
             alert.Visible=true
@@ -824,7 +928,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     alert.TextWrapped=true
     alert.TextScaled=true
     Instance.new("UITextSizeConstraint",alert).MaxTextSize=14
-    local tickSupply=supplyCue(self,alert)
+    local tickSupply=supplyCue(self,alert,btn,style)
     round(alert,10)
     alert.Visible=false
     local guide=box(root,0,0,264,44,T.deep,9)

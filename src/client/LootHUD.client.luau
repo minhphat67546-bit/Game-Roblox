@@ -1698,7 +1698,7 @@ net.OnClientEvent:Connect(function(data)
         Movement.setFitness(data.fitness)
     end
     st=data
-    flight.receipt:sync(data.tripSummary)
+    flight.receipt:sync(data)
     flight:supplySnapshot(data.supplyEvent)
     if not active then index.Visible=true end
     FieldView.weather(data.disaster,data.coreNext)
