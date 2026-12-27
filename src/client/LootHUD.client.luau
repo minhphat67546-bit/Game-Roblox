@@ -226,7 +226,7 @@ local archive=makeArchive()
 index.Visible=false
 local ready,actionDelay=0,1
 local function act()
-    if not st or active or press or searching or archive.isOpen() or input:GetFocusedTextBox()
+    if not st or active or flight.receipt.open or press or searching or archive.isOpen() or input:GetFocusedTextBox()
         or (st.fitness and st.fitness.started~=nil) or plr:GetAttribute("OnTreadmill")
         or workspace:GetServerTimeNow()<ready then return end
     net:FireServer("act")
@@ -288,10 +288,12 @@ curtain.Size=UDim2.fromScale(1,1)
 curtain.BackgroundTransparency=.51
 curtain.Visible=false
 -- Release a first-person mouse while any inventory or trading view is open.
-local cursor=el(curtain,0,0,1,1,nil,"TextButton")
-cursor.Text=""
-cursor.Modal=true
-cursor.Selectable=false
+do
+    local cursor=el(curtain,0,0,1,1,nil,"TextButton")
+    cursor.Text=""
+    cursor.Modal=true
+    cursor.Selectable=false
+end
 -- The CoreGui player list draws above every ScreenGui, regardless of
 -- DisplayOrder. Suppress it only for the lifetime of the shared modal layer.
 local setInventoryVisible
@@ -347,6 +349,11 @@ Instance.new("UITextSizeConstraint",toast).MaxTextSize=14
 Instance.new("UICorner",toast).CornerRadius=UDim.new(0,12)
 toast.AnchorPoint=Vector2.new(.5,.5) toast.Position=UDim2.fromScale(.5,.81)
 toast.BackgroundColor3=deep toast.BackgroundTransparency=.05 toast.Visible=false toast.ZIndex=41
+flight.receipt.modal=function(open)
+    panel.Visible=not open
+    if open then toast.Visible=false end
+    setInventoryVisible(open or active)
+end
 local layout,layoutMode
 local function resize()
     -- AbsoluteSize already excludes both insets. InputObject.Position and
@@ -1130,6 +1137,7 @@ stopSweep=function()
     table.clear(queue)
 end
 show=function(k)
+    flight.receipt:close()
     contracts.preview=nil
     trade:hide()
     stopSweep()
@@ -1167,7 +1175,8 @@ close=function(tell)
     active=false
     searching=false
     Movement.setLooting(false)
-    setInventoryVisible(false)
+    flight.receipt:present()
+    setInventoryVisible(flight.receipt.open)
     index.Visible=st~=nil
     sel=nil cancelDrag() scanner=nil
     if tell and st and (st.key or st.stall) then net:FireServer("close") end
@@ -1191,6 +1200,9 @@ toggleJournal=function()
     abortPress()
     journal:show(st.discovered)
 end
+local activePing
+-- Limit the lifetime of input helpers in this large LocalScript.
+do
 local function point(k)
     return k==Enum.UserInputType.MouseButton1 or k==Enum.UserInputType.Touch
 end
@@ -1225,7 +1237,6 @@ local function quick(pos)
     table.insert(queue,it.order)
     drain()
 end
-local activePing
 local function dropPing()
     local camObj=workspace.CurrentCamera
     local ch=plr.Character
@@ -1282,6 +1293,12 @@ end
 input.InputBegan:Connect(function(ev,used)
     -- Processed grid touches and overlays can precede LastInputTypeChanged.
     hintInput(ev.UserInputType,not used)
+    if flight.receipt.open then
+        if ev.KeyCode==Enum.KeyCode.B or ev.UserInputType==Enum.UserInputType.MouseButton2 then
+            flight.receipt:close()
+        end
+        return
+    end
     if trade.body.Visible then
         if ev.KeyCode==Enum.KeyCode.B or ev.UserInputType==Enum.UserInputType.MouseButton2 then close(true) end
         return
@@ -1436,6 +1453,7 @@ input.WindowFocusReleased:Connect(function()
     orbit:clear() stopSweep()
     abortPress()
 end)
+end -- input bindings
 local machines,treads={},{}
 local function refreshMachines()
     for prompt,unit in pairs(machines) do
@@ -1564,6 +1582,7 @@ local function update()
 end
 -- Input only requests an action. An accepted strike or whiff plays once,
 -- including on the originating client. A retransmitted cue cannot restart it.
+do
 local lastSwing=setmetatable({},{__mode="k"})
 local function playAccepted(data)
     local char=data.character
@@ -1679,6 +1698,7 @@ net.OnClientEvent:Connect(function(data)
         Movement.setFitness(data.fitness)
     end
     st=data
+    flight.receipt:sync(data.tripSummary)
     if not active then index.Visible=true end
     FieldView.weather(data.disaster,data.coreNext)
     if data.event=="market" and data.stall then show("market")
@@ -1690,7 +1710,8 @@ net.OnClientEvent:Connect(function(data)
         if data.stall then trade:update(data,false) else close(false) end
     elseif active then render() end
     update()
-    if data.msg and not trade.body.Visible then
+    if not active then flight.receipt:present() end
+    if data.msg and not trade.body.Visible and not flight.receipt.open then
         say(if noRoom and sel and sel.space then spaceHelp() else data.msg)
     end
     if pickup and active and tab=="loot" then
@@ -1718,6 +1739,7 @@ net.OnClientEvent:Connect(function(data)
         end)
     end
 end)
+end -- state listener
 net:FireServer("sync")
 game:GetService("RunService").RenderStepped:Connect(function(dt)
     Feedback.musicStep(dt,musicEnabled)

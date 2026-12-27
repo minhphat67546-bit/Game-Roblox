@@ -103,6 +103,25 @@ luau.load(source,{environment=env,debugName="LootHUD"})()
 local state={event="search",seq=1,unit="A",bag={},safe={},vault={},claimed={},loot={},label="Outer_01",
     key="Outer_01",slot=0,total=1,found=1,cash=0,weapon=0,cells=0,packLv=1,baseLv=1}
 local cases=0
+do
+    local now=101
+    local getTime=world.GetServerTimeNow
+    world.GetServerTimeNow=function() return now end
+    local first=table.clone(state)
+    first.event=nil first.key=nil first.tripComplete=false first.reset=120
+    net.OnClientEvent.fire(first)
+    assert(named.GoalTitle.Text=="Mở rương ngoài" and not named.CompassBar.Visible)
+    assert(not named.Event.Visible and named.FirstBase.Visible and named.FirstBase.Text:find("A") and not named.Coins.Visible and named.Cells.Text=="0/2")
+    assert(named.Vitals.Visible and named.Risk.Text~="" and named.Luna.Visible)
+    now+=59
+    net.OnClientEvent.fire(first)
+    assert(not named.CompassBar.Visible)
+    now+=1
+    net.OnClientEvent.fire(first)
+    assert(named.Home.Visible and named.Coins.Visible and named.CompassBar.Visible and named.GoalTitle.Text=="Tìm mảnh pin")
+    world.GetServerTimeNow=getTime
+    print("PASS: first chest priority, vitals, home, cells and 60s deadline")
+end
 for _,device in {E.UserInputType.MouseButton1,E.UserInputType.Touch} do
     for _,pitch in {28,47.5,59,70} do
         local function layout()
@@ -670,4 +689,92 @@ do
     take.Activated.fire()
     assert(net.op=="move" and net.cmd.quick and clicks==before+1)
     print("PASS: B/E/G load, text fallback, hybrid input, silent orientation cancel and one pickup click")
+end
+
+-- #52. Exercise the real LocalScript and shared button binder, including
+-- the transition out of a locker. No place, network, or profile writes.
+do
+    local now=200
+    world.GetServerTimeNow=function() return now end
+    local snap={unit="A",bag={},safe={},vault={},claimed={},cash=0,weapon=0,cells=0,
+        packLv=1,baseLv=1,seq=100,tripComplete=false}
+    local function push(event)
+        snap.event=event
+        net.OnClientEvent.fire(snap)
+    end
+    push("end")
+    local originalInsets=services.GuiService.GetGuiInset
+    local report={id=2,revision=1,status="partial",stored={{name="A",value=3333}},
+        sold={},lost={},remaining=1,pins=0,sales=0,bonus=0,contracts=0,contractCoins=0,earned=0,streak=0}
+    snap.home=true
+    push("locker")
+    snap.tripSummary=report
+    push("moved")
+    assert(named.TripSummary and not named.TripSummary.Visible,"defer receipt until locker closes")
+    named.ClosePack.Activated.fire()
+    assert(named.TripSummary.Visible and named.TripStatus.Text=="Cất được một phần")
+    assert(named.TripEarned.Text=="0 xu" and named.TripStored.Text=="1")
+    net.op=nil
+    input.MouseBehavior=E.MouseBehavior.LockCenter
+    cameraState.bodycam=true
+    input.InputBegan.fire(clickWorld,false)
+    input.InputBegan.fire(journalKey,false)
+    input.InputBegan.fire({KeyCode=E.KeyCode.One},false)
+    assert(named.TripSummary.Visible and cameraState.blocked and not net.op)
+    local sale=table.clone(report)
+    sale.revision=2 sale.sales=173 sale.sold={{name="B"}} sale.earned=173
+    sale.remaining=0 sale.status="success"
+    snap.tripSummary=sale
+    push()
+    assert(named.TripStatus.Text=="Chuyến đi thành công" and named.TripSales.Text=="173 xu")
+    snap.tripSummary=report
+    push()
+    assert(named.TripEarned.Text=="173 xu","stale revision")
+    local before=clicks
+    named.TripClose.Activated.fire()
+    assert(not named.TripSummary.Visible and not cameraState.blocked and clicks==before+1)
+    snap.tripSummary=sale
+    push()
+    assert(not named.TripSummary.Visible and named.TripReview.Visible)
+    named.TripReview.Activated.fire()
+    for i,size in {{609,258},{609,258},{705,338},{705,338},{750,344},{750,344},{874,402},{874,402},{1120,684},{320,444}} do
+        local gui=named.PackHUD
+        local swapped=i%2==0
+        services.GuiService.GetGuiInset=function()
+            return r.Vector2.new(if swapped then 62 else 0,36),r.Vector2.new(if swapped then 0 else 62,0)
+        end
+        gui.AbsoluteSize=r.Vector2.new(size[1],size[2])
+        orientation.fire()
+        local card=named.TripCard
+        assert(card.Size.X.Offset<=size[1]-8 and card.Size.Y.Offset<=size[2]-8)
+        for _,b in {named.TripClose,named.TripNext} do
+            assert(b.Size.X.Offset>=44 and b.Size.Y.Offset>=44 and b.Position.Y.Offset+b.Size.Y.Offset<=card.Size.Y.Offset)
+        end
+    end
+    services.GuiService.GetGuiInset=originalInsets
+    named.TripNext.Activated.fire()
+    assert(not net.op and not named.TripSummary.Visible and clicks==before+3)
+    sale.revision=3
+    push()
+    assert(not named.TripSummary.Visible,"amendment reopened receipt")
+    snap.tripSummary={id=3,revision=1,status="loss",lost={{name="A"}},lostPin=true}
+    push("death")
+    assert(named.TripSummary.Visible and named.TripEarned.Text=="Chưa ghi nhận")
+    assert(named.TripLost.Text:find("1") and named.TripLost.Text:find("pin"))
+    named.TripClose.Activated.fire()
+    push()
+    assert(not named.TripSummary.Visible,"respawn replay")
+    snap.tripSummary=sale
+    push()
+    assert(not named.TripSummary.Visible and named.TripEarned.Text=="Chưa ghi nhận")
+    for i,status in {"full","empty"} do
+        snap.tripSummary={id=3+i,revision=1,status=status}
+        push()
+        assert(named.TripStatus.Text==({"Kho đã đầy","Chưa giao đồ"})[i])
+        named.TripClose.Activated.fire()
+    end
+    snap.tripSummary=nil
+    push()
+    assert(not named.TripReview.Visible and not net.op)
+    print("PASS: receipts, stale/replay, loss, safe sizes, Index/Bodycam guards and silent transactions")
 end
