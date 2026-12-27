@@ -290,3 +290,19 @@ contractP.bag={{name="Vàng thử",freshLoot=true,value=2000,baseValue=2000,cond
 local extOk,extMsg,extEv=Loot.manage(contractP,"all",nil,true,contractP.seq,10)
 assert(extOk and extEv=="extracted" and contractP.streak==1 and contractP.cash==800)
 print("PASS: item condition percentage, 100% pristine orbital supply drops, consumables, contracts and extraction streak")
+
+-- Blackout uses the same server clock as the packaged place.
+do
+    local sim=require("./server")(true)
+    local grid=sim.grid
+    assert(grid.Phase=="Normal" and grid.Until>=900 and grid.Until<=1200)
+    sim:step(grid.Until)
+    assert(grid.Phase=="Warning")
+    sim:step(grid.Until)
+    assert(grid.Phase=="Dark" and #grid.children==8)
+    sim:step(grid.Until)
+    assert(grid.Phase=="Restored" and #grid.children==0)
+    sim:step(grid.Until)
+    assert(grid.Phase=="Normal")
+    print("PASS: Blackout warning, generators, listeners, timeout and cleanup")
+end
