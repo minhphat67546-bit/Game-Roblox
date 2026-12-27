@@ -31,6 +31,8 @@ local movement = {
     step = voice("Step", "action_jump_land.mp3"),
     click = voice("Click", "action_jump_land.mp3"),
     whoosh = voice("Whoosh", "action_jump.mp3"),
+    attack = voice("Attack", "action_jump.mp3"),
+    impact = voice("Impact", "action_jump_land.mp3"),
 }
 
 task.spawn(function()
@@ -349,6 +351,29 @@ local sfxDefs = {
     ping = {notes={10,15}, step=0.055, gain=0.22},
     reward = {notes={0,4,7,12,16}, step=0.065, gain=0.25},
 }
+
+-- Separate launch and contact timbres using the preloaded, bounded SFX bank.
+local arsenal={
+    [0]={.87,.20,.78,.28},
+    {1.19,.25,1.08,.24,1.65},
+    {.72,.25,.68,.26,2.25},
+    {1.61,.21,1.42,.19,1.22},
+    {1.93,.19,1.68,.22},
+}
+function Feedback.weapon(id,contact,enabled)
+    if not enabled then return end
+    local tone=arsenal[id] or arsenal[0]
+    if not contact then
+        play(movement.attack,tone[1],tone[2])
+        if id==3 then play(movement.impact,1.94,.16) end
+        return
+    end
+    play(movement.impact,tone[3],tone[4])
+    if tone[5] then
+        pingIndex=pingIndex%#pings+1
+        play(pings[pingIndex],tone[5],id==2 and .18 or .12)
+    end
+end
 
 function Feedback.sfx(kind, enabled)
     if enabled == false then return end

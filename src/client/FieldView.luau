@@ -45,11 +45,35 @@ local function pulse(point,color,radius)
     fade(p,.31,{Size=v(radius,radius,radius)})
 end
 
+-- The release also plays on misses. Its origin is the hand, never an invented victim.
+function View.release(char,id)
+    if View.reduced then return end
+    local hand=char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
+    local root=char:FindFirstChild("HumanoidRootPart")
+    if not hand or not root then return end
+    local grip=char:FindFirstChild("HeldRelic")
+    grip=grip and grip:FindFirstChild("Grip")
+    local origin=grip and grip.Position or hand.Position
+    local cam=workspace.CurrentCamera
+    if cam and (cam.CFrame.Position-origin).Magnitude>100 then return end
+    local color=Color3.fromHex((Field.combat[id] or Field.combat[0]).color)
+    if id==2 then
+        pulse(grip and (grip.CFrame*v(0,2.85,0)) or origin,color,1.35)
+    elseif id==3 then
+        local dir=root.CFrame.LookVector
+        for _,s in {-1,1} do line(origin+v(0,s*.33,0),origin+dir*1.65,.07,color,.14) end
+    elseif id==0 then
+        line(origin,origin+root.CFrame.LookVector*.75,.09,color,.09)
+    end
+end
+
 function View.strike(data)
     local action = Field.combat[data.weapon] or Field.outside
     local color = Color3.fromHex(action.color)
     local origin,target = data.from,data.to
-    if data.weapon==1 or data.weapon==4 then
+    if View.reduced then pulse(target,color,1.25) return end
+    if (target-origin).Magnitude<.01 then return end
+    if data.weapon==1 then
         local base = CFrame.lookAt(origin,target)
         local span = data.weapon==4 and 3 or 5
         local last
@@ -58,13 +82,33 @@ function View.strike(data)
             if last then line(last,point,data.weapon==4 and .14 or .18,color,.23) end
             last = point
         end
-    elseif data.weapon>=2 then
-        line(origin,target,.23,color,.3)
-        line(origin,target,.085,white,.15)
+    elseif data.weapon==2 then
+        line(origin,target,.12,color,.19)
+        for i=0,5 do
+            local a=i*math.pi/3
+            local dir=v(math.cos(a),.3,math.sin(a))
+            local shard=neon(CFrame.new(target)*CFrame.Angles(0,-a,.63),v(.19,.62,.19),color)
+            fade(shard,.32,{Position=target+dir*1.8,Size=v(.03,1.18,.03)})
+        end
+    elseif data.weapon==3 then
+        local base=CFrame.lookAt(origin,target)
+        line(origin,target,.09,color,.16)
+        for i=0,7 do
+            local a=i*math.pi/4
+            local b=a+math.pi/4
+            local function rim(t) return target+base.RightVector*math.cos(t)+base.UpVector*math.sin(t) end
+            line(rim(a),rim(b),.085,i%2==0 and color or white,.24)
+        end
+    elseif data.weapon==4 then
+        local side=CFrame.lookAt(origin,target).RightVector
+        for _,s in {-1,1} do
+            local d=side*.63+v(0,s*.8,0)
+            line(target-d,target+d,.11,s==1 and color or white,.13)
+        end
     else
         line(origin,target,.28,color,.14)
     end
-    pulse(target,color,4.5)
+    pulse(target,color,data.weapon==4 and 1.7 or data.weapon==2 and 3.1 or 2.4)
 end
 
 -- The eight existing airlocks all cross the same circular PvP boundary.

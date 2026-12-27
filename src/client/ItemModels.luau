@@ -322,19 +322,20 @@ end
 
 -- The same sample drives the arm, grip and trail. A delayed stop from an
 -- earlier swing must never switch off a later swing on the same grip.
-local function slashTrail(model,grip)
+local function slashTrail(model,grip,weapon)
     local trail=grip:FindFirstChild("Slash")
     if trail then return trail end
     local point=model:FindFirstChild("Point")
-    if not point then return end
+    if weapon==1 and not point then return end
     local base,tip=Instance.new("Attachment",grip),Instance.new("Attachment",grip)
-    base.Position=Vector3.new(0,.8,0)
-    tip.Position=Vector3.new(0,grip.CFrame:PointToObjectSpace(point.Position).Y,0)
+    local y=if weapon==2 then 2.92 elseif weapon==4 then 1.62 else grip.CFrame:PointToObjectSpace(point.Position).Y
+    base.Position=Vector3.new(0,weapon==2 and 2.48 or weapon==4 and .46 or .8,0)
+    tip.Position=Vector3.new(0,y,0)
     trail=Instance.new("Trail")
     trail.Name="Slash"
     trail.Attachment0,trail.Attachment1=base,tip
-    trail.Lifetime=.14
-    trail.Color=ColorSequence.new(point.Color)
+    trail.Lifetime=weapon==4 and .085 or weapon==2 and .19 or .14
+    trail.Color=ColorSequence.new(if weapon==1 then point.Color else Color3.fromHex(weapon==2 and "83E9FF" or "9EEBFF"))
     trail.Transparency=NumberSequence.new(.37,1)
     trail.LightEmission=.8
     trail.Parent=grip
@@ -421,10 +422,22 @@ function Art.beginClip(char,weapon,offset)
                 end
             end
         end
+        -- Add wrist follow-through after contact without changing the grip socket.
+        if not reduced then
+            local contact=({13,24,42,10})[weapon]
+            local t=math.clamp((frame-contact)/(weapon==4 and 8 or 13),0,1)
+            local kick=math.sin(t*math.pi)*(1-t)
+            if weapon==2 then pose*=CFrame.Angles(-.32*kick,0,.13*kick)
+            elseif weapon==3 then pose*=CFrame.Angles(.21*kick,0,-.12*kick)
+            elseif weapon==4 then pose*=CFrame.Angles(.18*kick,0,.44*kick)
+            else pose*=CFrame.Angles(0,0,-.18*kick) end
+        end
         joint.C0=rest:Lerp(pose,w)
         self.lastPose=joint.C0
-        if weapon==1 then
-            if showTrail and not reduced and not self.trail then self.trail=slashTrail(model,grip) end
+        if weapon~=3 then
+            if weapon==2 then showTrail=frame>=15 and frame<29 end
+            if weapon==4 then showTrail=frame>=5 and frame<15 end
+            if showTrail and not reduced and not self.trail then self.trail=slashTrail(model,grip,weapon) end
             if self.trail then self.trail.Enabled=showTrail and not reduced end
         elseif weapon==3 then
             if self.release and self.left~=left then

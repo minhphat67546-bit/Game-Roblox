@@ -153,6 +153,24 @@ for _,kind in {"scan","pickup","sale","inspect"} do
     variants[signature]=true
 end
 table.clear(notes)
+local signatures={}
+for weapon=0,4 do
+    table.clear(notes)
+    fx.weapon(weapon,false,false)
+    fx.weapon(weapon,true,false)
+    assert(#notes==0)
+    fx.weapon(weapon,false,true)
+    local air=#notes
+    assert(air>0)
+    fx.weapon(weapon,true,true)
+    assert(#notes>air)
+    local key=table.concat(notes,"/")
+    assert(not signatures[key])
+    signatures[key]=true
+end
+fx.silence()
+table.clear(notes)
+print("PASS: fist and four weapon SFX, distinct attacks and impacts, mute")
 local voices=services.SoundService
 local initialSize=#voices
 voices.UseDefaultMusic=false
