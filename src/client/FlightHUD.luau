@@ -584,6 +584,118 @@ local function toolbar(parent,btn,label,el,style,callbacks)
     return pack,ps,book,bs,prefs,os
 end
 
+-- A read-only view of the latest server receipt. Keep it outside the inventory
+-- redraw path and share the existing modal/cursor and click owners.
+local function tripReceipt(ui,goal,el,label,btn,callbacks)
+    local style=callbacks.style
+    local layer=el(ui,0,0,0,0,nil)
+    layer.Name="TripSummary"
+    layer.Size=UDim2.fromScale(1,1)
+    layer.Visible=false
+    layer.Active=true
+    layer.ZIndex=52
+    local card=el(layer,0,0,0,0,T.deep)
+    card.Name="TripCard"
+    card.AnchorPoint=Vector2.new(.5,.5)
+    card.Position=UDim2.fromScale(.5,.5)
+    style.shell(card,15)
+    local title=label(card,"TripStatus","",14,4,0,24,18,cyan)
+    label(card,"TripTotalLabel","Thu nhập",14,27,78,23,14,T.dim)
+    local total=label(card,"TripEarned","",94,27,0,23,17,T.gold)
+    local grid=el(card,10,54,0,0,T.slot)
+    round(grid,9)
+    style.tray(grid,"indigo")
+    local fields={}
+    for i,row in ipairs({
+        {"Stored","Đã cất"}, {"Sales","Tiền bán"}, {"Remaining","Còn trong ba lô"}, {"Bonus","Thưởng giao"},
+        {"Pins","Pin đã giao"}, {"Contracts","Hợp đồng"}, {"Lost","Đã rơi"}, {"Streak","Chuỗi"},
+    }) do
+        local caption=label(grid,"TripLabel"..i,row[2],0,0,0,15,12,T.dim)
+        local value=label(grid,"Trip"..row[1],"",0,0,0,18,15,if i==7 then T.red else T.white)
+        fields[i]={caption,value}
+    end
+    local receipt={open=false}
+    function receipt:close()
+        if not self.open then return end
+        self.open=false
+        layer.Visible=false
+        self.modal(false)
+    end
+    local function finish() receipt:close() end
+    local close=round(btn(card,"×",0,5,44,44,T.red,T.white,finish),10)
+    close.Name="TripClose"
+    style.button(close,"coral",10,25)
+    local nextTrip=round(btn(card,"Chuyến tiếp theo",12,0,0,46,T.accent,T.white,finish),11)
+    nextTrip.Name="TripNext"
+    style.button(nextTrip,"teal",11,18)
+    function receipt:resize(size)
+        local w=math.min(492,size.X-16)
+        local h=math.min(300,size.Y-14)
+        card.Size=UDim2.fromOffset(w,h)
+        title.Size=UDim2.fromOffset(w-76,24)
+        total.Size=UDim2.fromOffset(w-151,23)
+        close.Position=UDim2.fromOffset(w-54,5)
+        nextTrip.Position=UDim2.fromOffset(12,h-58)
+        nextTrip.Size=UDim2.fromOffset(w-24,46)
+        grid.Size=UDim2.fromOffset(w-20,h-118)
+        local column=(w-20)/2
+        local step=(h-120)/4
+        for i,pair in ipairs(fields) do
+            local x,y=9+((i-1)%2)*column,math.floor((i-1)/2)*step+(step-32)/2
+            for j,t in ipairs(pair) do
+                t.Position=UDim2.fromOffset(x,y+(j-1)*14)
+                t.Size=UDim2.fromOffset(column-15,t.Size.Y.Offset)
+            end
+        end
+    end
+    function receipt:present(manual)
+        if self.open or not self.current or (not manual and not self.pending) then return end
+        self.pending=false
+        self.open=true
+        layer.Visible=true
+        self.modal(true)
+    end
+    local review=btn(goal,"",0,0,314,82,nil,T.white,function()
+        if goal.Visible and goal.Parent.Visible then receipt:present(true) end
+    end)
+    review.Name="TripReview"
+    review.AutoButtonColor=false
+    review.Visible=false
+    local unknown="Chưa ghi nhận"
+    local function number(n,suffix)
+        if type(n)~="number" then return unknown end
+        return callbacks.money(n)..(suffix or "")
+    end
+    local function count(list)
+        return if type(list)=="table" then tostring(#list) else unknown
+    end
+    local titles={success="Chuyến đi thành công",partial="Cất được một phần",full="Kho đã đầy",
+        empty="Chưa giao đồ",loss="Đã rơi đồ"}
+    function receipt:sync(r)
+        if not r then
+            self.current=false
+            self.pending=false
+            review.Visible=false
+            self:close()
+            return
+        end
+        if type(r.id)~="number" or type(r.revision)~="number" or r.revision<1 then return end
+        if self.id and (r.id<self.id or (r.id==self.id and (not self.current or r.revision<=self.revision))) then return end
+        if r.id~=self.id then self.pending=not self.open end
+        self.id,self.revision,self.current=r.id,r.revision,true
+        review.Visible=true
+        title.Text=titles[r.status] or unknown
+        title.TextColor3=if r.status=="success" then cyan elseif r.status=="partial" then T.gold else T.red
+        total.Text=number(r.earned," xu")
+        fields[2][1].Text=if type(r.sold)=="table" then "Tiền bán ("..#r.sold..")" else "Tiền bán"
+        fields[6][1].Text=if type(r.contracts)=="number" then "Hợp đồng ("..number(r.contracts)..")" else "Hợp đồng"
+        local values={count(r.stored),number(r.sales," xu"),number(r.remaining),number(r.bonus," xu"),
+            number(r.pins),number(r.contractCoins," xu"),count(r.lost)..(if r.lostPin then " + pin" else ""),number(r.streak)}
+        for i,value in ipairs(values) do fields[i][2].Text=value end
+    end
+    return receipt
+end
+
 function FlightHUD.new(ui,el,text,btn,callbacks)
     local self={visited={}}
     local root=el(ui,0,0,0,0,nil)
@@ -611,7 +723,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     purse.Name="Wallet"
     local purseScale=Instance.new("UIScale",purse)
     local gold=hex("FFDA73")
-    label(purse,"CoinGlyph","◉",4,0,15,30,13,gold,true)
+    local coin=label(purse,"CoinGlyph","◉",4,0,15,30,13,gold,true)
     local cash=label(purse,"Coins","0 xu",19,0,40,30,13,gold,true)
     local walletSpace=label(purse,"Capacity","0/30 ô",67,0,53,30,13,gold,true)
     local home=label(purse,"Home","",130,0,46,30,13,gold,true)
@@ -619,7 +731,10 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         entry.TextScaled=true
         Instance.new("UITextSizeConstraint",entry).MaxTextSize=13
     end
-    for _,x in {59,121} do label(purse,"Separator","·",x,0,8,30,14,gold,true) end
+    local walletDetails={coin,cash,walletSpace}
+    for _,x in {59,121} do table.insert(walletDetails,label(purse,"Separator","·",x,0,8,30,14,gold,true)) end
+    local baseLabel=label(purse,"FirstBase","",0,0,180,30,15,cyan,true)
+    baseLabel.Visible=false
     local risk=label(root,"Risk","",0,0,206,24,12,T.white,true)
     risk.BackgroundColor3=ink
     risk.BackgroundTransparency=.09
@@ -808,6 +923,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
     for i=1,2 do
         segments[i]=box(goal,14+(i-1)*145,35,140,8,ink,4)
     end
+    self.receipt=tripReceipt(ui,goal,el,label,btn,callbacks)
     local vitals=el(root,0,0,196,54,nil)
     vitals.Name="Vitals"
     -- One plate behind both live meters. The lower half retains the legacy
@@ -846,6 +962,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         home.Size=UDim2.fromOffset(46,if v4 then 30 else 15)
     end
     function self:resize(sz,inset,touch,topInset,bottomInset,topbar)
+        self.receipt:resize(sz)
         local w,h=sz.X,sz.Y
         local tl=topInset or Vector2.zero
         local br=bottomInset or Vector2.zero
@@ -1010,6 +1127,9 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             at(bodycamBadge,w-x-104,if small then 3 else top-27)
             local g=if small then .62 else 1
             goalScale.Scale=g
+            goalTitle.TextSize=if small then 21 else 18
+            goalHint.TextSize=if small then 20 else 15
+            goalCount.TextSize=goalTitle.TextSize
             local goalX=(w-314*g)/2
             at(goal,goalX,if high then 4 else top)
             local infoX=x+side+10
@@ -1068,7 +1188,7 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         walletSpace.TextColor3=if used>=total then T.red else gold
         local cells=math.clamp(s.cells or 0,0,2)
         goalTitle.Text=if s.core then "Giao pin lõi" elseif cells==2 then "Đến vùng lõi" else "Tìm mảnh pin"
-        goalHint.Text=if s.core then "↑ Về căn cứ của bạn" elseif cells==2 then "↑ Theo dõi vùng lõi trên bản đồ" else "↑ Tìm rương trên bản đồ"
+        goalHint.Text=if s.core then "↑ Về căn cứ của bạn" elseif cells==2 then "↑ Xem lõi trên bản đồ" else "↑ Tìm rương trên bản đồ"
         for i,seg in ipairs(segments) do seg.BackgroundColor3=if cells>=i then cyan else ink end
         cash.Text=callbacks.money(s.cash).." xu"
         cash.TextSize=if #cash.Text>13 then 11 elseif #cash.Text>10 then 13 else 16
@@ -1098,7 +1218,6 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         local stk=s.streak or 0
         hasStreak=stk>0
         if stk>0 then streakBadge.Text="Chuỗi ×"..stk.."  •  +"..(stk*5).."% thưởng kho" end
-        streakBadge.Visible=hasStreak and not compactHUD
         local shield=(s.protectedUntil or 0)-now
         if sh>0 and hasAny then
             risk.Text=(inside and "PvP  •  " or "").."Giáp +"..math.round(sh)
@@ -1116,6 +1235,27 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
         progress.Text=if s.core then "PIN" else math.min(2,s.cells).."/2"
         goalCount.Text=progress.Text
         self.tutorial=FlightHUD.tutorialActive(self.tutorial,s)
+        -- The first minute belongs to a single chest objective. Skip, a
+        -- pickup or an existing profile restores the regular V4 immediately.
+        self.joinedAt=self.joinedAt or now
+        local intro=self.tutorial and s.tripComplete==false and not self.receipt.current
+            and now-self.joinedAt<60
+        local simpleWallet=intro and goal.Visible and s.cash==0 and used==0
+        baseLabel.Visible=simpleWallet
+        baseLabel.Text="Căn cứ "..s.unit
+        home.Visible=not simpleWallet
+        for _,detail in ipairs(walletDetails) do detail.Visible=not simpleWallet end
+        compassBar.Visible=not intro
+        streakBadge.Visible=hasStreak and not compactHUD and not intro
+        if intro then
+            goalTitle.Text="Mở rương ngoài"
+            goalHint.Text="↑ Theo dấu trên bản đồ"
+            advice.Text="Nhặt đồ lấy mảnh pin."
+        elseif self.receipt.current then
+            goalHint.Text="Xem lại tổng kết"
+        else
+            advice.Text="Mở rương và nhặt đồ để lấy mảnh pin."
+        end
         local event=s.disaster and cfg.field.events[s.disaster]
         local untilReset=(s.reset or now)-now
         local untilCore=(s.coreNext or now+1800)-now
@@ -1125,14 +1265,14 @@ function FlightHUD.new(ui,el,text,btn,callbacks)
             alert.Text=event.name.."  •  Tiếp tế "..clock(untilReset)
             alert.TextColor3=hex(event.color)
             alert.Visible=true
-        elseif s.active or untilCore<=60 or (pin and pin.chest=="RedDrop") then
+        elseif not intro and (s.active or untilCore<=60 or (pin and pin.chest=="RedDrop")) then
             alert.Text=if s.active then "Lõi đang mở  •  "..clock(untilReset) else "Lõi mở sau  "..clock(untilCore)
             alert.Visible=true
-        elseif untilReset>0 and untilReset<=30 then
+        elseif not intro and untilReset>0 and untilReset<=30 then
             alert.Text=(if s.chests then "Đổi đợt sau  " else "Rương có đồ mới sau  ")..clock(untilReset)
             alert.Visible=true
         end
-        guide.Visible=self.tutorial and luna and not alert.Visible
+        guide.Visible=self.tutorial and luna and not self.receipt.current and not alert.Visible
     end
     function self:updateCompass(camera,rootPart,markers)
         if not compassBar.Visible or not camera or not root.Visible then return end
