@@ -1,0 +1,55 @@
+place,folder,MarkerId,MarkerType,Zone,Squad,RequiredExtraction,StationId,AllowedSquad,X,Y,Z,sizeX,sizeY,sizeZ,R00,R01,R02,R10,R11,R12,R20,R21,R22
+Lobby,InteractPoints,Interact_Deploy,Interact,Cổng triển khai,,,,,0,2,42,8,4,6,1,0,0,0,1,0,0,0,1
+Lobby,InteractPoints,Interact_Gallery,Interact,Trưng bày,,,,,-1,2,-41,8,4,6,1,0,0,0,1,0,0,0,1
+Lobby,InteractPoints,Interact_Leaderboard,Interact,Bảng xếp hạng,,,,,57,2,23,8,4,6,1,0,0,0,1,0,0,0,1
+Lobby,InteractPoints,Interact_Market,Interact,Chợ,,,,,-57,2,-27,8,4,6,1,0,0,0,1,0,0,0,1
+Lobby,InteractPoints,Interact_Return,Interact,Khu tiếp nhận,,,,,44,2,52,8,4,6,1,0,0,0,1,0,0,0,1
+Lobby,InteractPoints,Interact_Storage,Interact,Kho cá nhân,,,,,-57,2,23,8,4,6,1,0,0,0,1,0,0,0,1
+Lobby,InteractPoints,Interact_Workshop,Interact,Xưởng nâng cấp,,,,,57,2,-27,8,4,6,1,0,0,0,1,0,0,0,1
+Lobby,SquadSpawns,LobbySpawn,Spawn,Spawn,,,,,0,1,9,21,2,12,1,0,0,0,1,0,0,0,1
+Raid,ExtractionPoints,Extraction_A,ExtractionZone,Trạm A,,,A,C,-170,3,-139,28,6,24,1,0,0,0,1,0,0,0,1
+Raid,ExtractionPoints,Extraction_A_Ship,ShipAnchor,Trạm A,,,A,C,-170,0.5,-139,16,5,10,1,0,0,0,1,0,0,0,1
+Raid,ExtractionPoints,Extraction_B,ExtractionZone,Trạm B,,,B,D,170,3,-139,28,6,24,1,0,0,0,1,0,0,0,1
+Raid,ExtractionPoints,Extraction_B_Ship,ShipAnchor,Trạm B,,,B,D,170,0.5,-139,16,5,10,1,0,0,0,1,0,0,0,1
+Raid,ExtractionPoints,Extraction_C,ExtractionZone,Trạm C,,,C,A,-170,3,139,28,6,24,1,0,0,0,1,0,0,0,1
+Raid,ExtractionPoints,Extraction_C_Ship,ShipAnchor,Trạm C,,,C,A,-170,0.5,139,16,5,10,1,0,0,0,1,0,0,0,1
+Raid,ExtractionPoints,Extraction_D,ExtractionZone,Trạm D,,,D,B,170,3,139,28,6,24,1,0,0,0,1,0,0,0,1
+Raid,ExtractionPoints,Extraction_D_Ship,ShipAnchor,Trạm D,,,D,B,170,0.5,139,16,5,10,1,0,0,0,1,0,0,0,1
+Raid,InteractPoints,Extraction_A_Interact,Interact,Trạm A,,,A,C,-170,2,-131,6,4,5,1,0,0,0,1,0,0,0,1
+Raid,InteractPoints,Extraction_B_Interact,Interact,Trạm B,,,B,D,170,2,-131,6,4,5,1,0,0,0,1,0,0,0,1
+Raid,InteractPoints,Extraction_C_Interact,Interact,Trạm C,,,C,A,-170,2,131,6,4,5,1,0,0,0,1,0,0,0,1
+Raid,InteractPoints,Extraction_D_Interact,Interact,Trạm D,,,D,B,170,2,131,6,4,5,1,0,0,0,1,0,0,0,1
+Raid,InteractPoints,Vault_Console,Interact,Hầm ngân hàng,,,,,-25,2,-13,4,4,3,1,0,0,0,1,0,0,0,1
+Raid,LootSpawns,Loot_Apartments_01,LootSpawn,Chung cư,,,,,118,1.5,-1,4,3,4,1,0,0,0,1,0,0,0,1
+Raid,LootSpawns,Loot_Depot_01,LootSpawn,Khu quân sự,,,,,34,1.5,24,4,3,4,1,0,0,0,1,0,0,0,1
+Raid,LootSpawns,Loot_GasStation_01,LootSpawn,Trạm xăng,,,,,112,1.5,-97,4,3,4,1,0,0,0,1,0,0,0,1
+Raid,LootSpawns,Loot_Hospital_01,LootSpawn,Bệnh viện,,,,,1,1.5,-93,4,3,4,1,0,0,0,1,0,0,0,1
+Raid,LootSpawns,Loot_Junkyard_01,LootSpawn,Bãi phế liệu,,,,,-112,1.5,97,4,3,4,1,0,0,0,1,0,0,0,1
+Raid,LootSpawns,Loot_Rail_01,LootSpawn,Ga tàu,,,,,-1,1.5,95,4,3,4,1,0,0,0,1,0,0,0,1
+Raid,LootSpawns,Loot_Residential_01,LootSpawn,Nhà dân,,,,,-112,1.5,-97,4,3,4,1,0,0,0,1,0,0,0,1
+Raid,LootSpawns,Loot_School_01,LootSpawn,Trường học,,,,,112,1.5,97,4,3,4,1,0,0,0,1,0,0,0,1
+Raid,LootSpawns,Loot_Supermarket_01,LootSpawn,Siêu thị,,,,,-120,1.5,1,4,3,4,1,0,0,0,1,0,0,0,1
+Raid,LootSpawns,Loot_Vault_01,LootSpawn,Hầm ngân hàng,,,,,-33,1.5,-24,4,3,4,1,0,0,0,1,0,0,0,1
+Raid,RadiationZones,Radiation_Core,RadiationZone,Core,,,,,1,8,2,109,16,93,1,0,0,0,1,0,0,0,1
+Raid,RadiationZones,Radiation_North,RadiationZone,North,,,,,-1,8,-72,188,16,112,1,0,0,0,1,0,0,0,1
+Raid,RadiationZones,Radiation_South,RadiationZone,South,,,,,0,8,71,194,16,116,1,0,0,0,1,0,0,0,1
+Raid,SquadSpawns,SquadA_01,SquadSpawn,Đội A,A,Extraction_C,,,-174,1,-143,4,1,4,-0.586372375,0,-0.810041606,0,1,0,0.810041606,0,-0.586372375
+Raid,SquadSpawns,SquadA_02,SquadSpawn,Đội A,A,Extraction_C,,,-166,1,-143,4,1,4,-0.586372375,0,-0.810041606,0,1,0,0.810041606,0,-0.586372375
+Raid,SquadSpawns,SquadA_03,SquadSpawn,Đội A,A,Extraction_C,,,-174,1,-135,4,1,4,-0.586372375,0,-0.810041606,0,1,0,0.810041606,0,-0.586372375
+Raid,SquadSpawns,SquadA_04,SquadSpawn,Đội A,A,Extraction_C,,,-166,1,-135,4,1,4,-0.586372375,0,-0.810041606,0,1,0,0.810041606,0,-0.586372375
+Raid,SquadSpawns,SquadB_01,SquadSpawn,Đội B,B,Extraction_D,,,166,1,-143,4,1,4,-0.586372375,0,0.810041606,0,1,0,-0.810041606,0,-0.586372375
+Raid,SquadSpawns,SquadB_02,SquadSpawn,Đội B,B,Extraction_D,,,174,1,-143,4,1,4,-0.586372375,0,0.810041606,0,1,0,-0.810041606,0,-0.586372375
+Raid,SquadSpawns,SquadB_03,SquadSpawn,Đội B,B,Extraction_D,,,166,1,-135,4,1,4,-0.586372375,0,0.810041606,0,1,0,-0.810041606,0,-0.586372375
+Raid,SquadSpawns,SquadB_04,SquadSpawn,Đội B,B,Extraction_D,,,174,1,-135,4,1,4,-0.586372375,0,0.810041606,0,1,0,-0.810041606,0,-0.586372375
+Raid,SquadSpawns,SquadC_01,SquadSpawn,Đội C,C,Extraction_A,,,-174,1,135,4,1,4,0.586372375,0,-0.810041606,0,1,0,0.810041606,0,0.586372375
+Raid,SquadSpawns,SquadC_02,SquadSpawn,Đội C,C,Extraction_A,,,-166,1,135,4,1,4,0.586372375,0,-0.810041606,0,1,0,0.810041606,0,0.586372375
+Raid,SquadSpawns,SquadC_03,SquadSpawn,Đội C,C,Extraction_A,,,-174,1,143,4,1,4,0.586372375,0,-0.810041606,0,1,0,0.810041606,0,0.586372375
+Raid,SquadSpawns,SquadC_04,SquadSpawn,Đội C,C,Extraction_A,,,-166,1,143,4,1,4,0.586372375,0,-0.810041606,0,1,0,0.810041606,0,0.586372375
+Raid,SquadSpawns,SquadD_01,SquadSpawn,Đội D,D,Extraction_B,,,166,1,135,4,1,4,0.586372375,0,0.810041606,0,1,0,-0.810041606,0,0.586372375
+Raid,SquadSpawns,SquadD_02,SquadSpawn,Đội D,D,Extraction_B,,,174,1,135,4,1,4,0.586372375,0,0.810041606,0,1,0,-0.810041606,0,0.586372375
+Raid,SquadSpawns,SquadD_03,SquadSpawn,Đội D,D,Extraction_B,,,166,1,143,4,1,4,0.586372375,0,0.810041606,0,1,0,-0.810041606,0,0.586372375
+Raid,SquadSpawns,SquadD_04,SquadSpawn,Đội D,D,Extraction_B,,,174,1,143,4,1,4,0.586372375,0,0.810041606,0,1,0,-0.810041606,0,0.586372375
+Raid,SupplyPoints,Supply_01,SupplyPoint,Sân trung chuyển,,,,,-1,2,2,10,4,10,1,0,0,0,1,0,0,0,1
+Raid,VaultPoints,Vault_Alarm,Siren,Hầm ngân hàng,,,,,-27,8,-13,2,2,2,1,0,0,0,1,0,0,0,1
+Raid,VaultPoints,Vault_Door,VaultDoor,Hầm ngân hàng,,,,,-33,4,-14,10,8,3,1,0,0,0,1,0,0,0,1
+Raid,VaultPoints,Vault_WarningLight,WarningLight,Hầm ngân hàng,,,,,-39,8,-13,2,2,2,1,0,0,0,1,0,0,0,1
