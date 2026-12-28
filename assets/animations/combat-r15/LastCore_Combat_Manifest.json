@@ -1,0 +1,296 @@
+{
+  "project": "LastCore",
+  "approval": "SW01 v2 approved; four subsequent clips pending review",
+  "authoring_base_sha": "224ed0588ef919328337d03a754dd8773ccdbee8",
+  "observed_main_sha": "68f2777ca85a9270217a4f4096ca92ddf74e41bb",
+  "observed_qa_sha": "1bc1e4298c255424f3922e13150b096f63a825e2",
+  "runtime_changed_files": [],
+  "export": {
+    "format": "FBX 7400",
+    "bone_count": 16,
+    "axis_up": "+Y",
+    "axis_forward": "-Z",
+    "fps": 60,
+    "bake_step": 1,
+    "action_count_per_file": 1,
+    "prop_included": false
+  },
+  "clips": [
+    {
+      "clip_id": "ST01",
+      "weapon_id": 2,
+      "item_id": 15,
+      "weapon_name": "Trượng băng",
+      "rig": "Stock Roblox R15 Blocky",
+      "fps": 60,
+      "start_frame": 0,
+      "end_frame": 45,
+      "sample_count": 46,
+      "duration_seconds": 0.75,
+      "markers": {
+        "Ready": 0,
+        "Anticipation": 12,
+        "Contact": 24,
+        "FollowThrough": 28,
+        "Recover": 37,
+        "End": 45
+      },
+      "contact_frame": 24,
+      "release_frame": null,
+      "preview_only_impact_frame": null,
+      "source_file": "LastCore_Combat_R15_Actions.blend",
+      "animation_fbx": "ST01_R15_60Hz.fbx",
+      "runtime_animation_id": null,
+      "approval_status": "awaiting_phat_asset_review",
+      "runtime_integration": "awaiting adapter and Studio checks",
+      "quality": {
+        "blade_centerline_box_hits_half_frames": [],
+        "standing_foot_drift_studs": 1.2131677684387002e-05,
+        "root_drift_studs": 0.0,
+        "grip_error_studs": 5.364418029785156e-07,
+        "weld_max_step_degrees": 16.908666045121826,
+        "lower_leg_arc_degrees": 30.855143934006236,
+        "bow_draw_peak_studs": 0.0,
+        "prop_tip_min_z_studs": 1.560282588005066,
+        "fbx_roundtrip_max_pos_studs": 4.1343776097744014e-05,
+        "fbx_roundtrip_max_angle_degrees": 0.0,
+        "max_bake_vs_control_matrix_error": 2.384185791015625e-06,
+        "endpoint_joint_matrix_error": 9.000000000258801e-07
+      },
+      "grip": {
+        "socket": "RightHand.RightGripAttachment",
+        "model_axis_roblox": "+Y",
+        "model_axis_blender": "+Z",
+        "scale": 1.0,
+        "rotation_track": "swing_weld_C0",
+        "preview_draw_socket": null
+      },
+      "prop_source": {
+        "preview": "LastCore native fallback",
+        "function": "src/client/ItemModels.luau → nativeModel(15)",
+        "override": "Weapon_15",
+        "override_asset_http_status": 401,
+        "override_fit_status": "blocked"
+      }
+    },
+    {
+      "clip_id": "BW01",
+      "weapon_id": 3,
+      "item_id": 16,
+      "weapon_name": "Cung nhật thực",
+      "rig": "Stock Roblox R15 Blocky",
+      "fps": 60,
+      "start_frame": 0,
+      "end_frame": 60,
+      "sample_count": 61,
+      "duration_seconds": 1.0,
+      "markers": {
+        "Ready": 0,
+        "Anticipation": 13,
+        "Nock": 24,
+        "Hold": 37,
+        "Release": 42,
+        "FollowThrough": 46,
+        "Recover": 53,
+        "End": 60
+      },
+      "contact_frame": null,
+      "release_frame": 42,
+      "preview_only_impact_frame": null,
+      "source_file": "LastCore_Combat_R15_Actions.blend",
+      "animation_fbx": "BW01_R15_60Hz.fbx",
+      "runtime_animation_id": null,
+      "approval_status": "awaiting_phat_asset_review",
+      "runtime_integration": "awaiting adapter and Studio checks",
+      "quality": {
+        "blade_centerline_box_hits_half_frames": [],
+        "standing_foot_drift_studs": 7.440933299786481e-06,
+        "root_drift_studs": 0.0,
+        "grip_error_studs": 6.447228089804631e-07,
+        "weld_max_step_degrees": 30.558587365528037,
+        "lower_leg_arc_degrees": 18.077840751771685,
+        "bow_draw_peak_studs": 0.7761804416070476,
+        "bow_string_box_hits_half_frames": [],
+        "prop_tip_min_z_studs": 0.9803054332733154,
+        "fbx_roundtrip_max_pos_studs": 4.0038718217403125e-05,
+        "fbx_roundtrip_max_angle_degrees": 0.0,
+        "max_bake_vs_control_matrix_error": 2.384185791015625e-06,
+        "endpoint_joint_matrix_error": 4e-07
+      },
+      "grip": {
+        "socket": "RightHand.RightGripAttachment",
+        "model_axis_roblox": "+Y",
+        "model_axis_blender": "+Z",
+        "scale": 1.0,
+        "rotation_track": "swing_weld_C0",
+        "preview_draw_socket": "LeftHand.LeftGripAttachment"
+      },
+      "prop_source": {
+        "preview": "LastCore native fallback",
+        "function": "src/client/ItemModels.luau → nativeModel(16)",
+        "override": "Weapon_16",
+        "override_asset_http_status": 401,
+        "override_fit_status": "blocked"
+      }
+    },
+    {
+      "clip_id": "DG01",
+      "weapon_id": 4,
+      "item_id": 17,
+      "weapon_name": "Dao găm",
+      "rig": "Stock Roblox R15 Blocky",
+      "fps": 60,
+      "start_frame": 0,
+      "end_frame": 21,
+      "sample_count": 22,
+      "duration_seconds": 0.35,
+      "markers": {
+        "Ready": 0,
+        "Anticipation": 5,
+        "Contact": 10,
+        "FollowThrough": 12,
+        "Recover": 16,
+        "End": 21
+      },
+      "contact_frame": 10,
+      "release_frame": null,
+      "preview_only_impact_frame": null,
+      "source_file": "LastCore_Combat_R15_Actions.blend",
+      "animation_fbx": "DG01_R15_60Hz.fbx",
+      "runtime_animation_id": null,
+      "approval_status": "awaiting_phat_asset_review",
+      "runtime_integration": "awaiting adapter and Studio checks",
+      "quality": {
+        "blade_centerline_box_hits_half_frames": [],
+        "standing_foot_drift_studs": 7.5960852441121694e-06,
+        "root_drift_studs": 0.0,
+        "grip_error_studs": 6.848052318737541e-07,
+        "weld_max_step_degrees": 31.859796459023414,
+        "lower_leg_arc_degrees": 21.73309161818488,
+        "bow_draw_peak_studs": 0.0,
+        "prop_tip_min_z_studs": 2.871310234069824,
+        "fbx_roundtrip_max_pos_studs": 3.880144525207527e-05,
+        "fbx_roundtrip_max_angle_degrees": 0.0,
+        "max_bake_vs_control_matrix_error": 1.6689300537109375e-06,
+        "endpoint_joint_matrix_error": 6.999999999646178e-07
+      },
+      "grip": {
+        "socket": "RightHand.RightGripAttachment",
+        "model_axis_roblox": "+Y",
+        "model_axis_blender": "+Z",
+        "scale": 1.0,
+        "rotation_track": "swing_weld_C0",
+        "preview_draw_socket": null
+      },
+      "prop_source": {
+        "preview": "LastCore native fallback",
+        "function": "src/client/ItemModels.luau → nativeModel(17)",
+        "override": "Weapon_17",
+        "override_asset_http_status": 401,
+        "override_fit_status": "blocked"
+      }
+    },
+    {
+      "clip_id": "UN01",
+      "weapon_id": 0,
+      "item_id": null,
+      "weapon_name": "Tay không",
+      "rig": "Stock Roblox R15 Blocky",
+      "fps": 60,
+      "start_frame": 0,
+      "end_frame": 16,
+      "sample_count": 17,
+      "duration_seconds": 0.26666666666666666,
+      "markers": {
+        "Ready": 0,
+        "Anticipation": 4,
+        "ImpactPreview": 8,
+        "FollowThrough": 10,
+        "Recover": 13,
+        "End": 16
+      },
+      "contact_frame": null,
+      "release_frame": null,
+      "preview_only_impact_frame": 8,
+      "source_file": "LastCore_Combat_R15_Actions.blend",
+      "animation_fbx": "UN01_R15_60Hz.fbx",
+      "runtime_animation_id": null,
+      "approval_status": "awaiting_phat_asset_review",
+      "runtime_integration": "asset preview only",
+      "quality": {
+        "blade_centerline_box_hits_half_frames": [],
+        "standing_foot_drift_studs": 8.055673035629608e-06,
+        "root_drift_studs": 0.0,
+        "grip_error_studs": 0.0,
+        "weld_max_step_degrees": 0.0,
+        "lower_leg_arc_degrees": 21.441498889685985,
+        "bow_draw_peak_studs": 0.0,
+        "fbx_roundtrip_max_pos_studs": 3.892546095643201e-05,
+        "fbx_roundtrip_max_angle_degrees": 0.0,
+        "max_bake_vs_control_matrix_error": 1.9073486328125e-06,
+        "endpoint_joint_matrix_error": 3.9999999990047996e-07
+      },
+      "grip": null,
+      "prop_source": null
+    }
+  ],
+  "checks": {
+    "blender": "4.5.18 LTS / 4b433dc91dcc",
+    "clip_build": 0,
+    "fbx_roundtrip": 0,
+    "lune": "0.11.2",
+    "joint_space_preview": 0,
+    "runtime_importer": "BLOCKED: scripts/import_weapon_motion.py absent",
+    "studio_connector": "BLOCKED: no connected Studio session",
+    "scope": "Build and roundtrip results from original pack. No Studio or runtime verification of these animations.",
+    "actions_reopened": "PASS. Compared original and stripped FK and deform pose matrices at all 146 frames, keys and markers for 4 scenes."
+  },
+  "rights": {
+    "movement": "Original LastCore team motion. Skeleton and joint bind data for R15 compatibility.",
+    "excluded": "Stock body meshes, preview props, images, fonts, review scene and video excluded. No third-party geometry or scripts."
+  },
+  "artifacts": [
+    {
+      "file": "ST01_R15_60Hz.fbx",
+      "description": "ST01 animation-only FBX",
+      "sha256": "54ef5e8ac20165c830881482f65d0f7a79931519b75d8dd1c5ef89f0ac74e89c",
+      "bytes": 165388
+    },
+    {
+      "file": "BW01_R15_60Hz.fbx",
+      "description": "BW01 animation-only FBX",
+      "sha256": "40d42e5dacad1b545a504b326f2a7fe8e5b5422644d3ceb12397291ea20c7ce8",
+      "bytes": 181212
+    },
+    {
+      "file": "DG01_R15_60Hz.fbx",
+      "description": "DG01 animation-only FBX",
+      "sha256": "777fd46eff1034682f193508015daf4b69eb36d46387b55ccba98f52a8d9733c",
+      "bytes": 140124
+    },
+    {
+      "file": "UN01_R15_60Hz.fbx",
+      "description": "UN01 animation-only FBX",
+      "sha256": "afa6842b2668561d5a285e0e26eab30705ca2218638d69d1ace4384ccb143fd7",
+      "bytes": 132332
+    },
+    {
+      "file": "LastCore_Combat_JointSpace.json",
+      "description": "CFrame, weld and bow prototype",
+      "sha256": "085f0c9845e692b2914526e0020710101753caa6cf9e4967f98328c3a82d2844",
+      "bytes": 824259
+    },
+    {
+      "file": "LastCore_Combat_R15_Actions.blend",
+      "description": "Rig-only source with FK, planted feet IK and 60 Hz deform actions",
+      "sha256": "332603bdcb203320ce5b31e6de75341afaaf35b95f74c7829c69cd995d5d65bd",
+      "bytes": 2444101
+    },
+    {
+      "file": "README.md",
+      "description": "Technical handoff and test scope",
+      "sha256": "6a69c047e70ada7999f31ed15a7ae2590f52ac8d982a9c0d4616c62c667f4528",
+      "bytes": 3359
+    }
+  ]
+}

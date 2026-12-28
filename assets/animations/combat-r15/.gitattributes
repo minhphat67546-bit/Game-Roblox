@@ -1,0 +1,4 @@
+*.fbx binary
+*.blend binary
+*.json -text -diff
+*.md text eol=lf
