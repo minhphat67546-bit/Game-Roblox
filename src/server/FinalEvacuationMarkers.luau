@@ -1,9 +1,10 @@
 -- Final Evacuation map binding (map handoff 45d7be4). No map edits, coordinates or teleport.
 -- Accepts Workspace.Map.GameplayMarkers, or that GameplayMarkers folder directly.
-local Contract = require(script.Parent.Parent.shared.FinalEvacuationContract)
+local Contract = require(game:GetService("ReplicatedStorage").FinalEvacuationContract)
 local Markers = {}
 
-local EXIT = {"A","B","C","D"}
+local SUPPLY = {"Supply_01"}
+local RADIATION = {"Radiation_Core","Radiation_North","Radiation_South"}
 local LOOT = {"Loot_Apartments_01","Loot_Depot_01","Loot_GasStation_01","Loot_Hospital_01",
     "Loot_Junkyard_01","Loot_Rail_01","Loot_Residential_01","Loot_School_01",
     "Loot_Supermarket_01","Loot_Vault_01"}
@@ -25,7 +26,7 @@ local function specification(place)
                 add("SquadSpawns",string.format("Squad%s_%02d",squad,slot),"SquadSpawn",squad)
             end
         end
-        for _,squad in ipairs(EXIT) do
+        for _,squad in ipairs(Contract.SQUADS) do
             local assigned
             for group,exit in pairs(Contract.EXIT_BY_SQUAD) do
                 if exit=="Extraction_"..squad then assigned=group end
@@ -35,10 +36,10 @@ local function specification(place)
             add("InteractPoints","Extraction_"..squad.."_Interact","Interact",assigned)
         end
         for _,id in ipairs(LOOT) do add("LootSpawns",id,"LootSpawn") end
-        for _,id in ipairs({"Radiation_Core","Radiation_North","Radiation_South"}) do
+        for _,id in ipairs(RADIATION) do
             add("RadiationZones",id,"RadiationZone")
         end
-        add("SupplyPoints","Supply_01","SupplyPoint")
+        add("SupplyPoints",SUPPLY[1],"SupplyPoint")
         add("VaultPoints","Vault_Alarm","Siren")
         add("VaultPoints","Vault_Door","VaultDoor")
         add("VaultPoints","Vault_WarningLight","WarningLight")
@@ -76,9 +77,26 @@ function Markers.bind(input, place, collectionService)
             if marker:GetAttribute("MarkerId") and marker:GetAttribute("MarkerId")~=marker.Name then
                 return nil,"marker_name_attribute_mismatch:"..markerId
             end
-            if collectionService and marker:GetAttribute("MarkerId")
-                and not collectionService:HasTag(marker,"FinalEvacuationMarker") then
-                return nil,"missing_marker_tag:"..markerId
+            -- Real places must carry the full handoff metadata. Name-only fixtures
+            -- are supported exclusively when CollectionService is omitted.
+            if collectionService then
+                if not marker:IsA("BasePart") or not collectionService:HasTag(marker,"FinalEvacuationMarker") then
+                    return nil,"invalid_marker_instance:"..markerId
+                end
+                if marker:GetAttribute("MarkerId")~=markerId or marker:GetAttribute("MarkerType")~=spec.kind then
+                    return nil,"invalid_marker_metadata:"..markerId
+                end
+                if spec.kind=="SquadSpawn" then
+                    if not marker:IsA("SpawnLocation") or marker:GetAttribute("Squad")~=spec.allowedSquad
+                        or marker:GetAttribute("RequiredExtraction")~=Contract.exitForSquad(spec.allowedSquad) then
+                        return nil,"wrong_spawn_assignment:"..markerId
+                    end
+                elseif spec.allowedSquad then
+                    if marker:GetAttribute("AllowedSquad")~=spec.allowedSquad
+                        or marker:GetAttribute("StationId")~=markerId:match("^Extraction_([ABCD])") then
+                        return nil,"wrong_station_assignment:"..markerId
+                    end
+                end
             end
             local markerType=marker:GetAttribute("MarkerType")
             if markerType and markerType~=spec.kind then return nil,"wrong_marker_type:"..markerId end
@@ -143,8 +161,8 @@ end
 function Markers.eventMarkers(registry,kind)
     if registry.place~="Raid" then return nil,"wrong_place" end
     local ids
-    if kind=="supply" then ids={"Supply_01"}
-    elseif kind=="radiation" then ids={"Radiation_Core","Radiation_North","Radiation_South"}
+    if kind=="supply" then ids=SUPPLY
+    elseif kind=="radiation" then ids=RADIATION
     elseif kind=="vault" then ids={"Vault_Alarm","Vault_Door","Vault_WarningLight","Vault_Console"}
     elseif kind=="loot" then ids=LOOT
     else return nil,"unknown_event_kind" end
@@ -154,5 +172,59 @@ function Markers.eventMarkers(registry,kind)
         table.insert(result,registry.byId[id].instance)
     end
     return result
+end
+
+-- Server-only adapter. The host supplies the place kind and Raid object,
+-- never a client clock, squad, or claimed destination. No connections to dispose.
+function Markers.forSession(workspace,place,collectionService,raid)
+    if not collectionService then return nil,"missing_collection_service" end
+    local registry,reason=Markers.bind(workspace,place,collectionService)
+    if not registry then return nil,reason end
+    local session={}
+
+    function session:start()
+        if place~="Raid" then return false,"wrong_place" end
+        return raid:start(workspace:GetServerTimeNow())
+    end
+
+    function session:step()
+        local now=workspace:GetServerTimeNow()
+        if place=="Raid" then raid:tick(now) end
+        return now
+    end
+
+    function session:snapshot(userId)
+        if place=="Lobby" and raid.phase=="raid" then return nil,"wrong_place" end
+        local now=self:step()
+        local state=raid:snapshot(userId,now)
+        if place=="Raid" and state.phase=="raid" then
+            if raid.supplyFired then state.supply.markerIds=table.clone(SUPPLY) end
+            if raid.radiationFired then state.radiation.zoneIds=table.clone(RADIATION) end
+        end
+        return state
+    end
+
+    function session:spawn(userId)
+        self:step()
+        return Markers.spawn(registry,raid,userId)
+    end
+
+    -- Eligibility only. The host must still validate physical presence and
+    -- any approved policy before performing a transaction or boarding.
+    function session:checkInteract(userId,id)
+        if place=="Lobby" then return Markers.checkLobbyInteract(registry,raid,id) end
+        return Markers.checkExtractionInteract(registry,raid,userId,id,self:step())
+    end
+
+    function session:eventMarkers(kind)
+        self:step()
+        if place~="Raid" or raid.phase~="raid" then return nil,"not_in_raid" end
+        if (kind=="supply" and not raid.supplyFired) or (kind=="radiation" and not raid.radiationFired) then
+            return nil,"not_triggered"
+        end
+        return Markers.eventMarkers(registry,kind)
+    end
+
+    return session
 end
 return Markers

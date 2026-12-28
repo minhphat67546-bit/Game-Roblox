@@ -2,7 +2,10 @@
 local fs=require("@lune/fs")
 local luau=require("@lune/luau")
 local c=luau.load(fs.readFile("src/shared/FinalEvacuationContract.luau"))()
-local env={script={Parent={Parent={shared={FinalEvacuationContract="C"}}}},require=function(id) assert(id=="C"); return c end}
+local env={game={GetService=function(_,name)
+        assert(name=="ReplicatedStorage")
+        return {FinalEvacuationContract="C"}
+    end},require=function(id) assert(id=="C"); return c end}
 local M=luau.load(fs.readFile("src/server/FinalEvacuationMarkers.luau"),{environment=env})()
 local Raid=luau.load(fs.readFile("src/server/FinalEvacuationRaid.luau"),{environment=env})()
 local function node(name,kind,attrs)
