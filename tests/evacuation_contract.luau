@@ -1,11 +1,11 @@
 -- Cross-branch probe. Pass a separate #74 checkout as first argument.
 local fs=require("@lune/fs")
 local luau=require("@lune/luau")
-local root=require("@lune/process").args[1] or "."
-local ui=require("../src/client/EvacuationUI")
+local root=require("@lune/process").args[1] or "evacuation"
+local ui=require("../evacuation/src/client/EvacuationUI")
 local contract=luau.load(fs.readFile(root.."/src/shared/FinalEvacuationContract.luau"))()
 local raid=luau.load(fs.readFile(root.."/src/server/FinalEvacuationRaid.luau"),{
-    environment={script={Parent={Parent={shared={FinalEvacuationContract=contract}}}},require=function(k) return k end}
+    environment={game={GetService=function(_,n) assert(n=="ReplicatedStorage"); return {FinalEvacuationContract=contract,WaitForChild=function(_,k) assert(k=="FinalEvacuationContract"); return contract end} end},require=function(k) return k end}
 })()
 local r=raid.new("cross-branch")
 assert(r:prepare())

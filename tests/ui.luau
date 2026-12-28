@@ -17,6 +17,7 @@ if evac then client=client.FinalEvacuationUI end
 local replaced=0
 for _,name in {"FlightHUD","LootHUD","PackStyle","PackMenu","PackLayout","Journal","TradeUI","LootFeedback"} do
     local path="src/client/"..name..(name=="LootHUD" and ".client" or "")..".luau"
+    if evac and name=="LootHUD" then path="evacuation/"..path end
     local source=fs.readFile(path)
     if client[name].Source~=source then
         assert(not packaged and not evac,"Stale packaged UI: "..path)
@@ -266,6 +267,7 @@ env.require=function(obj)
             scope.script.Parent.Name=obj.Parent.Name
             scope.script.Parent.FindFirstChild=function(_,key)return obj.Parent:FindFirstChild(key) end
             local path=(obj.Parent==client and "src/client/" or "src/shared/")..obj.Name
+            if obj.Name=="LootHUD" or obj.Name:match("^Evacuation") then path="evacuation/"..path end
             assert(obj.Source==fs.readFile(path..(obj.Name=="LootHUD" and ".client" or "")..".luau"),obj.Name)
         end
         cache[obj]=luau.load(obj.Source,{debugName=obj.Name,environment=scope})()

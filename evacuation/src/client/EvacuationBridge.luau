@@ -91,6 +91,13 @@ function Bridge.start(host)
     end
     ui.raidMap=function(_,_,s) return locate(s,characterRoot()) end
     local model={}
+    local goal=hud:WaitForChild("CellGoal")
+    local risk=hud:WaitForChild("Risk")
+    function Bridge.afterResize()
+        goal.Visible=not lobby and current~=nil and current.phase=="raid" and current.spawn~=nil
+        risk.Visible=goal.Visible and risk.Text~=""
+        if not goal.Visible then clear() end
+    end
     local function sync(s)
         local pack=model.inventory
         Bridge.balance=s.balance or "—"
@@ -103,9 +110,7 @@ function Bridge.start(host)
         wallet:WaitForChild("Coins").Text=Bridge.balance
         wallet:WaitForChild("Capacity").Text=s.capacity
         wallet:WaitForChild("Home").Text=lobby and "Sảnh" or (s.spawn and "Đội "..s.spawn or "—")
-        hud:WaitForChild("CellGoal").Visible=not lobby and s.phase=="raid" and s.spawn~=nil
-        hud:WaitForChild("Risk").Visible=hud:WaitForChild("CellGoal").Visible
-        if not hud:WaitForChild("CellGoal").Visible then clear() end
+        Bridge.afterResize()
     end
     local lastResult
     ui.accepted=function(s)
@@ -182,6 +187,7 @@ function Bridge.start(host)
     host.screen.Destroying:Connect(function()
         frame:Disconnect()
         resize:Disconnect()
+        Bridge.afterResize=nil
         receive=nil
         current=nil
         view:destroy()

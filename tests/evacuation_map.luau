@@ -1,5 +1,5 @@
-local Map=require("../src/client/EvacuationMap")
-local UI=require("../src/client/EvacuationUI")
+local Map=require("../evacuation/src/client/EvacuationMap")
+local UI=require("../evacuation/src/client/EvacuationUI")
 local fs=require("@lune/fs")
 local roblox=require("@lune/roblox")
 local dir=assert(require("@lune/process").args[1],"pass maps/final-evacuation folder")
@@ -67,7 +67,7 @@ if pm then
     local contract=luau.load(fs.readFile(pm.."/src/shared/FinalEvacuationContract.luau"))()
     local function server(name)
         return luau.load(fs.readFile(pm.."/src/server/FinalEvacuation"..name..".luau"),{
-            environment={script={Parent={Parent={shared={FinalEvacuationContract=contract}}}},require=function(k)return k end}
+            environment={game={GetService=function(_,n) assert(n=="ReplicatedStorage"); return {FinalEvacuationContract=contract,WaitForChild=function(_,k) assert(k=="FinalEvacuationContract"); return contract end} end},require=function(k)return k end}
         })()
     end
     local m=server("Markers")

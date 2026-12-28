@@ -19,6 +19,12 @@ function Contract.isRaidActionAllowed(action)
     return Contract.RAID_ALLOWED_ACTIONS[action] == true
 end
 
+function Contract.visible(raid,now)
+    local start=raid.startedAt
+    return raid.phase=="raid" and raid.extractionAnnounced and start~=nil
+        and now>=start+Contract.TIMINGS.revealSeconds and now<start+Contract.TIMINGS.raidSeconds
+end
+
 function Contract.snapshot(raid, userId, now)
     assert(type(userId) == "number" and type(now) == "number")
     local elapsed = if raid.startedAt then math.clamp(now - raid.startedAt, 0, 360) else 0
@@ -44,9 +50,9 @@ function Contract.snapshot(raid, userId, now)
         supply = {status=if elapsed>=90 and raid.startedAt then "triggered" else "pending", markerIds={}, triggeredAt=raid.startedAt and raid.startedAt+90 or nil},
         radiation = {status=if elapsed>=150 and raid.startedAt then "started" else "pending", zoneIds={}, intensity=nil, startedAt=raid.startedAt and raid.startedAt+150 or nil},
         extraction = {candidates=Contract.EXTRACTIONS, mapping=Contract.EXIT_BY_SQUAD,
-            announced=raid.extractionAnnounced,
+            announced=Contract.visible(raid,now),
             assignedMarkerId=player and Contract.exitForSquad(player.squadId) or nil,
-            activeMarkerId=if player and raid.extractionAnnounced then Contract.exitForSquad(player.squadId) else nil,
+            activeMarkerId=if player and player.connected and Contract.visible(raid,now) then Contract.exitForSquad(player.squadId) else nil,
             boardingPolicy="pending_approval"},
         alerts = {redItem={status="inactive", areaId=nil}, vault={status="inactive", markerId=nil}},
         result = player and player.result or nil,

@@ -46,6 +46,9 @@ return function(place,env,services,screen,find,click,key,resize,clock,touch)
             screen:FindFirstChild(id).AbsoluteSize=safe
         end
         resize.fire()
+        services.UserInputService.LastInputTypeChanged.fire(r.Enum.UserInputType.Touch)
+        assert(not find(screen,"FieldAction"),"legacy action leaked into evacuation")
+        if lobby then assert(not find(screen,"CellGoal") and not find(screen,"Risk"),"empty lobby HUD") end
         if lobby then
             packet(0,"lobby")
             for _,station in markers.InteractPoints:GetChildren() do

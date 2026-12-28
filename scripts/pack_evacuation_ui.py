@@ -46,7 +46,7 @@ def build(data, raid, preview):
         files[name] = (path, source)
         return item(kind, name, '<ProtectedString name="Source">'+escape(source)+'</ProtectedString>')
 
-    client = ''.join(module(f'src/client/{n}.luau', n.split('.')[0],
+    client = ''.join(module(("evacuation/" if n.startswith(("Evacuation","LootHUD")) else "")+f'src/client/{n}.luau' , n.split('.')[0],
                             'LocalScript' if n.endswith('.client') else 'ModuleScript') for n in CLIENT)
     if not raid:
         client += item('Folder', 'OrbitLobby')

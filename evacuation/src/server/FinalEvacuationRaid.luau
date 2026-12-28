@@ -1,5 +1,5 @@
 -- Deterministic isolated raid state machine. Roblox services are injected by adapter later.
-local Contract = require(script.Parent.Parent.shared.FinalEvacuationContract)
+local Contract = require(game:GetService("ReplicatedStorage"):WaitForChild("FinalEvacuationContract"))
 local Raid = {}
 Raid.__index = Raid
 
@@ -28,7 +28,7 @@ end
 
 function Raid:addPlayer(userId)
     assert(type(userId)=="number" and userId%1==0 and userId>0)
-    if self.cleanedUp then return nil, "session_cleaned" end
+    if self.cleanedUp or self.returnedToLobby or self.phase=="cancelled" then return nil, "session_cleaned" end
     if self.players[userId] then return self.players[userId] end
     if self.phase~="lobby" and self.phase~="preparing" then return nil, "late_join_spectator_pending" end
     for _,squadId in ipairs(Contract.SQUADS) do
@@ -46,7 +46,7 @@ end
 
 function Raid:disconnect(userId)
     local p=self.players[userId]
-    if not p or self.cleanedUp then return false end
+    if not p or self.cleanedUp or self.returnedToLobby or self.phase=="cancelled" then return false end
     p.connected=false
     self:emit("disconnected",0)
     return true
@@ -54,14 +54,14 @@ end
 
 function Raid:reconnect(userId)
     local p=self.players[userId]
-    if not p or self.cleanedUp then return nil, "not_a_participant" end
+    if not p or self.cleanedUp or self.returnedToLobby or self.phase=="cancelled" then return nil, "not_a_participant" end
     p.connected=true
     self:emit("reconnected",0)
     return p
 end
 
 function Raid:prepare()
-    if self.phase~="lobby" or self.cleanedUp then return false end
+    if self.phase~="lobby" or self.cleanedUp or self.returnedToLobby then return false end
     self.phase="preparing"
     self:emit("preparing",0)
     return true
@@ -110,7 +110,7 @@ end
 function Raid:canUseExtraction(userId, markerId, now)
     local player=self.players[userId]
     if not player then return false,"not_a_participant" end
-    if self.phase~="raid" or not self.extractionAnnounced or now<self.startedAt+180 then
+    if not player.connected or not Contract.visible(self,now) then
         return false,"extraction_not_available"
     end
     if not Contract.isExitForSquad(player.squadId,markerId) then

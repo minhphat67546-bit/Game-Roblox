@@ -1,9 +1,9 @@
 -- Isolated Lune fixture for Final Evacuation v2. This does not run Studio.
 local fs=require("@lune/fs")
 local luau=require("@lune/luau")
-local c=luau.load(fs.readFile("src/shared/FinalEvacuationContract.luau"))()
-local raid=luau.load(fs.readFile("src/server/FinalEvacuationRaid.luau"), {
-    environment={script={Parent={Parent={shared={FinalEvacuationContract="Contract"}}}},
+local c=luau.load(fs.readFile("evacuation/src/shared/FinalEvacuationContract.luau"))()
+local raid=luau.load(fs.readFile("evacuation/src/server/FinalEvacuationRaid.luau"), {
+    environment={game={GetService=function(_,n) assert(n=="ReplicatedStorage"); return {FinalEvacuationContract="Contract",WaitForChild=function(_,k) assert(k=="FinalEvacuationContract"); return "Contract" end} end},
     require=function(key) assert(key=="Contract"); return c end}
 })()
 local mapping={A="Extraction_C",B="Extraction_D",C="Extraction_A",D="Extraction_B"}
@@ -60,8 +60,14 @@ for _,action in ipairs({"shop","upgrade","trade","persistentStorage"}) do
     assert(not r:canPerformRaidAction(action))
 end
 r:disconnect(1)
+assert(not r:canUseExtraction(1,"Extraction_C",1359),"disconnected member authorized")
+assert(not r:snapshot(1,1359).extraction.activeMarkerId)
+assert(not r:canUseExtraction(2,"Extraction_C",1360),"late request before tick")
+assert(not r:snapshot(2,1360).extraction.activeMarkerId)
+assert(not r:snapshot(200,1359).extraction.activeMarkerId)
 assert(r:reconnect(1) and r.players[1].squadId=="A")
 r:tick(1360)
+assert(not r:snapshot(2,1360).extraction.announced)
 assert(r.phase=="results" and r.players[1].result.status=="pending_resolution")
 assert(not r:canUseExtraction(1,"Extraction_C",1360))
 local total=#r.events
@@ -72,6 +78,7 @@ assert(receipt1 and receipt1.receiptId=="fixture-v2:1")
 assert(r:toLobby())
 assert(r.phase=="lobby")
 assert(r:getReceipt(1)==receipt1)
+assert(not r:prepare() and not r:reconnect(1) and not r:addPlayer(101))
 assert(r:cleanup()) -- cleanup after return-to-lobby is required
 assert(r.cleanedUp and r:getReceipt(1)==receipt1)
 assert(r:cleanup()==false)

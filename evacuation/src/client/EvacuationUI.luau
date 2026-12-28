@@ -220,7 +220,10 @@ function UI.mount(ui)
         -- Never pass the old map's geometry or a list of candidate exits.
         local ready=ui.raidMap and ui.raidMap(s.markers,point,s)
         write(hud:FindFirstChild("Minimap"),"Visible",ready==true)
-        write(hud:FindFirstChild("Risk"),"Text",ready and (s.risk or "") or (ui.mapWaiting or "Chờ bản đồ"))
+        local risk=hud:FindFirstChild("Risk")
+        local message=ready and (s.risk or "") or (ui.mapWaiting or "Chờ bản đồ")
+        write(risk,"Text",message)
+        write(risk,"Visible",message~="")
     end
     local epoch=0
     local function capture(on)

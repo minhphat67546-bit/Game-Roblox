@@ -1,4 +1,4 @@
-local UI=require("../src/client/EvacuationUI")
+local UI=require("../evacuation/src/client/EvacuationUI")
 local sample=require("./evacuation_fixture")
 local now=1000
 local sent,notes,receipts={},{},{}

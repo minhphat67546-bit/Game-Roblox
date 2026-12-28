@@ -1,6 +1,6 @@
 -- Final Evacuation map binding (map handoff 45d7be4). No map edits, coordinates or teleport.
 -- Accepts Workspace.Map.GameplayMarkers, or that GameplayMarkers folder directly.
-local Contract = require(script.Parent.Parent.shared.FinalEvacuationContract)
+local Contract = require(game:GetService("ReplicatedStorage"):WaitForChild("FinalEvacuationContract"))
 local Markers = {}
 
 local EXIT = {"A","B","C","D"}

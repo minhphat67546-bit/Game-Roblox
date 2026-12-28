@@ -37,7 +37,7 @@ end
 local env={Instance={new=node}}
 for _,key in {"Color3","ColorSequence","ColorSequenceKeypoint","UDim","UDim2","Enum","Vector2"} do env[key]=r[key] end
 local function load(name)
-    return luau.load(fs.readFile("src/client/"..name..".luau"),{environment=env,debugName=name})()
+    return luau.load(fs.readFile((if name=="EvacuationUI" then "evacuation/src/client/" else "src/client/")..name..".luau"),{environment=env,debugName=name})()
 end
 local UI=load("EvacuationUI")
 local root=node("Frame")

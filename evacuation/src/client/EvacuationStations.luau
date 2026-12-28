@@ -57,7 +57,8 @@ function Stations.new(ui,map,root)
         if w<530 or h<226 then return end
         local spec=map.stations[station]
         if not opened then
-            button(root,"StationPrompt",spec[1],w/2-96,h-58,192,function()
+            local width=math.clamp(w-462,120,192)
+            button(root,"StationPrompt",spec[1],(w-width)/2,h-58,width,function()
                 opened=true
                 ui.capture(true)
                 draw()

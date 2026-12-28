@@ -1,10 +1,10 @@
 -- Isolated map registry fixture: NOT real Studio or file-byte verification.
 local fs=require("@lune/fs")
 local luau=require("@lune/luau")
-local c=luau.load(fs.readFile("src/shared/FinalEvacuationContract.luau"))()
-local env={script={Parent={Parent={shared={FinalEvacuationContract="C"}}}},require=function(id) assert(id=="C"); return c end}
-local M=luau.load(fs.readFile("src/server/FinalEvacuationMarkers.luau"),{environment=env})()
-local Raid=luau.load(fs.readFile("src/server/FinalEvacuationRaid.luau"),{environment=env})()
+local c=luau.load(fs.readFile("evacuation/src/shared/FinalEvacuationContract.luau"))()
+local env={game={GetService=function(_,n) assert(n=="ReplicatedStorage"); return {FinalEvacuationContract="C",WaitForChild=function(_,k) assert(k=="FinalEvacuationContract"); return "C" end} end},require=function(id) assert(id=="C"); return c end}
+local M=luau.load(fs.readFile("evacuation/src/server/FinalEvacuationMarkers.luau"),{environment=env})()
+local Raid=luau.load(fs.readFile("evacuation/src/server/FinalEvacuationRaid.luau"),{environment=env})()
 local function node(name,kind,attrs)
  local t={Name=name,children={},kind=kind or "Part",attrs=attrs or {}}
  function t:GetAttribute(key) return self.attrs[key] end
