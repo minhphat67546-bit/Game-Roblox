@@ -15,6 +15,8 @@ function Raid.new(raidId)
     self.eventId=raidId..":0"
     self.events={}
     self.extractionAnnounced=false
+    self.cleanedUp=false
+    self.resultReceipts={} -- per-raid immutable pending receipts, retained after session cleanup
     return self
 end
 
@@ -26,6 +28,7 @@ end
 
 function Raid:addPlayer(userId)
     assert(type(userId)=="number" and userId%1==0 and userId>0)
+    if self.cleanedUp then return nil, "session_cleaned" end
     if self.players[userId] then return self.players[userId] end
     if self.phase~="lobby" and self.phase~="preparing" then return nil, "late_join_spectator_pending" end
     for _,squadId in ipairs(Contract.SQUADS) do
@@ -43,7 +46,7 @@ end
 
 function Raid:disconnect(userId)
     local p=self.players[userId]
-    if not p then return false end
+    if not p or self.cleanedUp then return false end
     p.connected=false
     self:emit("disconnected",0)
     return true
@@ -51,14 +54,14 @@ end
 
 function Raid:reconnect(userId)
     local p=self.players[userId]
-    if not p then return nil, "not_a_participant" end
+    if not p or self.cleanedUp then return nil, "not_a_participant" end
     p.connected=true
     self:emit("reconnected",0)
     return p
 end
 
 function Raid:prepare()
-    if self.phase~="lobby" then return false end
+    if self.phase~="lobby" or self.cleanedUp then return false end
     self.phase="preparing"
     self:emit("preparing",0)
     return true
@@ -66,7 +69,7 @@ end
 
 function Raid:start(now)
     assert(type(now)=="number")
-    if self.phase~="preparing" then return false, "invalid_phase" end
+    if self.phase~="preparing" or self.cleanedUp then return false, "invalid_phase" end
     local total=0
     for _,members in pairs(self.squads) do total+=#members end
     if total~=16 then return false, "requires_16_players" end
@@ -90,7 +93,12 @@ function Raid:tick(now)
             elseif kind=="ended" then
                 self.phase="results"
                 for _,p in pairs(self.players) do
-                    p.result={raidId=self.raidId,userId=p.userId,status="pending_resolution",receiptId=self.raidId..":"..p.userId}
+                    local receipt=self.resultReceipts[p.userId]
+                    if not receipt then
+                        receipt={raidId=self.raidId,userId=p.userId,status="pending_resolution",receiptId=self.raidId..":"..p.userId}
+                        self.resultReceipts[p.userId]=receipt
+                    end
+                    p.result=receipt
                 end
             end
             self:emit(kind,self.startedAt+mark)
@@ -118,14 +126,21 @@ function Raid:canPerformRaidAction(action)
 end
 
 function Raid:cancel(at)
-    if self.phase=="results" or self.phase=="cancelled" then return false end
+    if self.cleanedUp or (self.phase~="preparing" and self.phase~="raid") then return false end
     self.phase="cancelled"
     self:emit("cancelled",at)
     return true
 end
 
+-- Finish the session before releasing transient membership; never erase receipts
+-- or an external profile/storage/wallet (not owned by this module).
+-- Single-use lifecycle: results/cancelled -> lobby -> cleanup. Cancel can also
+-- be cleaned directly when no lobby transition is needed.
 function Raid:cleanup()
-    if self.phase~="results" and self.phase~="cancelled" then return false end
+    if self.cleanedUp then return false,"already_cleaned" end
+    if self.phase~="lobby" and self.phase~="cancelled" then return false,"invalid_phase" end
+    if self.phase=="lobby" and not self.returnedToLobby then return false,"not_finished" end
+    self.cleanedUp=true
     self.players={}
     self.squads={A={},B={},C={},D={}}
     self:emit("cleaned_up",self.startedAt and self.startedAt+360 or 0)
@@ -133,10 +148,17 @@ function Raid:cleanup()
 end
 
 function Raid:toLobby()
-    if self.phase~="results" then return false end
+    if self.cleanedUp or (self.phase~="results" and self.phase~="cancelled") then return false end
     self.phase="lobby"
-    self:emit("returned_to_lobby",self.startedAt+360)
+    self.returnedToLobby=true
+    self:emit("returned_to_lobby",self.startedAt and self.startedAt+360 or 0)
     return true
+end
+
+-- Read-only access for a results UI/settlement adapter after temporary squad
+-- state is discarded. This module never grants loot or writes economy data.
+function Raid:getReceipt(userId)
+    return self.resultReceipts[userId]
 end
 
 function Raid:snapshot(userId,now)
