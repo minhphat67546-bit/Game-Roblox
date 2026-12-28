@@ -1,0 +1,154 @@
+-- Local views. Rows, costs, directions and availability come from the host.
+local Stations={}
+local function money(v)
+    return if type(v)=="number" then tostring(v).." xu" else "—"
+end
+
+function Stations.summary(receipt)
+    if not receipt or receipt.status=="pending_resolution" then
+        return "Chờ máy chủ xác nhận", "Chưa có kết quả cuối cùng."
+    end
+    local title=({success="Đã sơ tán",failure="Không kịp sơ tán"})[receipt.outcome]
+    if not title then return "Chờ kết quả","Chưa có biên nhận." end
+    local function list(key)
+        local items=receipt[key]
+        if not items then return "—" end
+        local names={}
+        for _,item in items do table.insert(names,item.name or tostring(item)) end
+        return #names>0 and table.concat(names,", ") or "Không có"
+    end
+    return title,table.concat({"Mang về · "..list("kept"),"Đã mất · "..list("lost"),
+        "Bảo hiểm · "..list("insured"),"Ước tính · "..money(receipt.estimated),
+        "Thực nhận · "..money(receipt.credited),"Số dư · "..money(receipt.balance)},"\n")
+end
+
+function Stations.new(ui,map,root)
+    local t=ui.theme
+    local station,opened,selected,confirm,busy,packet,model
+    local generation=0
+    local draw
+    local function button(parent,id,text,x,y,w,fn,tone)
+        local born=generation
+        local b=ui.btn(parent,text,x,y,w,46,t.card,t.white,function()
+            if born==generation and fn and not ui.blocked() then fn() end
+        end)
+        b.Name=id
+        b.Active=fn~=nil
+        b.Interactable=b.Active
+        ui.style.button(b,fn and (tone or "teal") or "card",10,16,true)
+        return b
+    end
+    local function label(parent,id,text,x,y,w,h,size,color)
+        local b=ui.text(parent,text,x,y,w,h,size,color or t.white,true)
+        b.TextWrapped=true
+        b.Name=id
+        return b
+    end
+    local function close()
+        opened,selected,confirm,busy=false,nil,false,false
+        ui.capture(false)
+        draw()
+    end
+    draw=function()
+        generation+=1
+        root:ClearAllChildren()
+        if not station or ui.blocked() then return end
+        local w,h=root.AbsoluteSize.X,root.AbsoluteSize.Y
+        if w<530 or h<226 then return end
+        local spec=map.stations[station]
+        if not opened then
+            button(root,"StationPrompt",spec[1],w/2-96,h-58,192,function()
+                opened=true
+                ui.capture(true)
+                draw()
+                if ui.stationOpened then ui.stationOpened(station,map.action[station]) end
+            end)
+            return
+        end
+        local width,height=math.min(700,w-18),math.min(392,h-14)
+        local pane=ui.el(root,(w-width)/2,(h-height)/2,width,height,t.deep)
+        pane.Name=station
+        pane.Active=true
+        ui.style.surface(pane,"card",14,5)
+        local x=math.floor(width*.48)
+        local room=width-x-24
+        local top=label(pane,"StationTitle",spec[1],10,4,width-78,44,21,t.accent)
+        ui.style.letter(top,2)
+        button(pane,"Dismiss","×",width-54,5,46,close,"coral").Modal=true
+        local data=model and model.stations and model.stations[station] or {}
+        local rows=data.rows or {}
+        local scroll=Instance.new("ScrollingFrame")
+        scroll.Name="StationList"
+        scroll.Position=UDim2.fromOffset(10,56)
+        scroll.Size=UDim2.fromOffset(x-12,height-68)
+        scroll.BackgroundTransparency=1
+        scroll.BorderSizePixel=0
+        scroll.ScrollBarThickness=4
+        scroll.CanvasSize=UDim2.fromOffset(0,#rows*54)
+        scroll.Parent=pane
+        for i,row in rows do
+            local choose=if spec[2]=="trade" or spec[2]=="upgrade" or spec[2]=="persistentStorage" then
+                function() selected=i confirm=false draw() end else nil
+            local b=button(scroll,"Row"..i,row.title,1,(i-1)*54,x-22,choose,selected==i and "teal" or "blue")
+            if selected==i then ui.style.check(b) end
+        end
+        if #rows==0 then
+            local empty=data.empty or "Chưa có dữ liệu"
+            if station=="Interact_Deploy" and packet and packet.squad then
+                empty="Đội "..(packet.spawn or "—").."  ·  "..#packet.squad.."/4\n4 đội  ·  6 phút"
+            elseif station=="Interact_Gallery" then empty="Bộ sưu tập của bạn"
+            elseif station=="Interact_Return" then empty=Stations.summary(model and model.receipt) end
+            label(scroll,"StationEmpty",empty,4,2,x-26,height-78,16,t.dim)
+        end
+        local row=rows[selected]
+        local description=data.description or "Đang chờ dữ liệu từ máy chủ."
+        local op=spec[2]
+        local verb=spec[3]
+        if station=="Interact_Return" then
+            local _,summary=Stations.summary(model and model.receipt)
+            description=summary
+        elseif op=="index" then description="Tra cứu các vật phẩm đã khám phá."
+        elseif row then description=row.detail or row.title end
+        local price=row and row.price
+        local amount=if price~=nil then money(price) else ""
+        local body=label(pane,"StationDetails",description,x+8,54,room,height-115,15,t.white)
+        body.TextScaled=true
+        local limit=Instance.new("UITextSizeConstraint",body)
+        limit.MinTextSize=12
+        limit.MaxTextSize=17
+        if not op then return end
+        local permitted=op=="index" or (packet and packet.phase=="lobby" and packet.allowed[op]==true
+            and ((op=="deploy" and data.ready==true) or (row and row.id and row.enabled==true
+                and (op=="persistentStorage" or type(price)=="number"))))
+        local function submit()
+            if op=="index" then close() ui.journal() return end
+            if not confirm then confirm=true draw() return end
+            busy=true
+            draw()
+            ui.intent({op=op,station=station,itemId=row and row.id,raidId=packet.raidId,revision=packet.revision})
+        end
+        local text=if busy then "Đang chờ…" elseif not permitted then (row and row.reason or "Chưa khả dụng")
+            else (confirm and "Xác nhận" or verb).."  "..amount
+        button(pane,"StationAction",text,x+8,height-56,room,permitted and not busy and submit or nil,confirm and "orange" or "teal")
+    end
+    local self={}
+    function self:at(id)
+        if id==station then return end
+        station=id
+        close()
+    end
+    function self:update(state,data)
+        packet,model=state,data
+        selected,confirm,busy=nil,false,false
+        draw()
+    end
+    function self:result()
+        station="Interact_Return"
+        opened=true
+        ui.capture(true)
+        draw()
+    end
+    function self:resize() confirm=false draw() end
+    return self
+end
+return Stations

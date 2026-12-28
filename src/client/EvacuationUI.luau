@@ -218,9 +218,9 @@ function UI.mount(ui)
         write(hud:FindFirstChild("HomeBlip",true),"Visible",false)
         local point=destination(s,ui.clock()) and s.extraction or nil
         -- Never pass the old map's geometry or a list of candidate exits.
-        local ready=ui.raidMap and ui.raidMap(s.markers,point)
+        local ready=ui.raidMap and ui.raidMap(s.markers,point,s)
         write(hud:FindFirstChild("Minimap"),"Visible",ready==true)
-        write(hud:FindFirstChild("Risk"),"Text",ready and (s.risk or "") or "Chờ bản đồ")
+        write(hud:FindFirstChild("Risk"),"Text",ready and (s.risk or "") or (ui.mapWaiting or "Chờ bản đồ"))
     end
     local epoch=0
     local function capture(on)
@@ -247,6 +247,7 @@ function UI.mount(ui)
         end)
         b.Name=id
         b.Active=fn~=nil
+        b.Interactable=b.Active
         b.Selectable=b.Active
         style.button(b,fn and (tone or "teal") or "card",10,15,true)
         return b
@@ -298,7 +299,13 @@ function UI.mount(ui)
                 end
                 local caption=if iw<60 and ih<52 then ih elseif iw<60 then 30 else 18
                 label(tile,"Grade",grades[it.grade],0,ih-caption,iw,caption,T.white,12)
-                if c.selected==it.id then style.check(tile) end
+                if c.selected==it.id then
+                    style.check(tile)
+                    local rim=Instance.new("UIStroke",tile)
+                    rim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+                    rim.Color=T.gold
+                    rim.Thickness=2
+                end
             else
                 local scan=it.progress and math.floor(100*math.clamp(it.progress,0,1)).."%"
                 label(tile,"Covered",scan or "?",0,0,iw,ih,T.white,14)
@@ -362,9 +369,10 @@ function UI.mount(ui)
             capture(false)
             return
         end
-        if c.opened and (s.status=="loading" or s.status=="error" or c:remaining()==0 or not s.allowed or not s.allowed.inspect or not s.bag) then c:close() end
+        if c.opened and (c:remaining()==0 or not s.allowed or not s.allowed.inspect or not s.bag) then c:close() end
         capture(c.opened)
-        if not s or s.status=="loading" or s.status=="error" then
+        if ui.stationMode and (ui.lobby or (s and (s.phase=="lobby" or s.phase=="result"))) then return end
+        if not s or ((s.status=="loading" or s.status=="error") and not s.chest) then
             c:close()
             capture(false)
             label(root,"Status",s and messages[s.status] or messages.loading,0,10,w,46)
@@ -422,6 +430,7 @@ function UI.mount(ui)
         end
         draw()
     end)
+    if ui.input.WindowFocusReleased then bind(ui.input.WindowFocusReleased,function() if drag then draw() end end) end
     bind(root:GetPropertyChangedSignal("AbsoluteSize"),draw)
     bind(ui.step,function()
         if root.Visible==ui.blocked() then draw() return end
@@ -437,6 +446,8 @@ function UI.mount(ui)
     local handle={}
     function handle:update(s)
         if not c:update(s) then return false end
+        releaseBag()
+        if ui.accepted then ui.accepted(s) end
         draw()
         return true
     end
