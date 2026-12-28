@@ -8,16 +8,18 @@ local args=require("@lune/process").args
 local packaged=args[1]=="--packaged"
 local noAtlas=table.find(args,"--no-atlas")~=nil
 local dump=args[1+(packaged and 1 or 0)+(noAtlas and 1 or 0)]
-local place=r.deserializePlace(fs.readFile("LastCore.rbxlx"))
+local evac=args[1]=="--evacuation-place"
+local place=r.deserializePlace(fs.readFile(if evac then args[2] else "LastCore.rbxlx"))
 local extra=place.ReplicatedStorage:FindFirstChild("ExtraItemArt")
 local client=place.StarterPlayer.StarterPlayerScripts
+if evac then client=client.FinalEvacuationUI end
 -- Compare the exact UI modules under review. Never write back to the place.
 local replaced=0
 for _,name in {"FlightHUD","LootHUD","PackStyle","PackMenu","PackLayout","Journal","TradeUI","LootFeedback"} do
     local path="src/client/"..name..(name=="LootHUD" and ".client" or "")..".luau"
     local source=fs.readFile(path)
     if client[name].Source~=source then
-        assert(not packaged,"Stale packaged UI: "..path)
+        assert(not packaged and not evac,"Stale packaged UI: "..path)
         client[name].Source=source
         replaced+=1
     end
@@ -62,6 +64,10 @@ local function new(class,parent)
             props[k]=v
         end,
     })
+    if evac then
+        function t:WaitForChild(id) return assert(self:FindFirstChild(id),id) end
+        if class=="BindableEvent" then t.Event=signal() t.Fire=function(_,p)t.Event.fire(p)end end
+    end
     if class=="Sound" then
         t.Ended=signal()
         t.IsLoaded=true
@@ -84,8 +90,14 @@ local function new(class,parent)
         end
         return all
     end
-    function t:FindFirstChild(name)
+    function t:FindFirstChild(name,recursive)
         for _,child in ipairs(self.children) do if child.Name==name then return child end end
+        if recursive then
+            for _,child in self.children do
+                local result=child:FindFirstChild(name,true)
+                if result then return result end
+            end
+        end
     end
     function t:FindFirstChildOfClass(kind)
         for _,child in self.children do if child.ClassName==kind then return child end end
@@ -219,7 +231,7 @@ local deferred={}
 env.task={spawn=function()end,delay=function()end,defer=function(fn) table.insert(deferred,fn) end}
 env.os={clock=function()return now end}
 local cache={
-    [client.FieldView]={reduceMotion=function()end,weather=function()end},
+    [evac and "unusedFieldView" or client.FieldView]={reduceMotion=function()end,weather=function()end},
     [client.ItemModels]={model=function(id)
         assert(id>=14 and id<=17)
         local model=new("Model")
@@ -250,9 +262,21 @@ env.require=function(obj)
     if not cache[obj] then
         local scope=table.clone(env)
         scope.script={Parent=wrap(obj.Parent)}
+        if evac then
+            scope.script.Parent.Name=obj.Parent.Name
+            scope.script.Parent.FindFirstChild=function(_,key)return obj.Parent:FindFirstChild(key) end
+            local path=(obj.Parent==client and "src/client/" or "src/shared/")..obj.Name
+            assert(obj.Source==fs.readFile(path..(obj.Name=="LootHUD" and ".client" or "")..".luau"),obj.Name)
+        end
         cache[obj]=luau.load(obj.Source,{debugName=obj.Name,environment=scope})()
     end
     return cache[obj]
+end
+if evac then
+    services.RunService.IsStudio=function() return false end
+    services.Players.LocalPlayer.Character=nil
+    env.workspace=wrap({Map=wrap({GameplayMarkers=place.Workspace.Map.GameplayMarkers})})
+    env.workspace.GetServerTimeNow=function()return now end
 end
 local cfg=env.require(place.ReplicatedStorage.Gear)
 env.require(client.LootHUD)
@@ -340,6 +364,10 @@ local function key(code)
     input.InputBegan.fire({KeyCode=E.KeyCode[code],UserInputType=E.UserInputType.Keyboard},false)
     -- Layout cases use shortcuts to reach a screen, then resume touch input.
     if input.TouchEnabled then input.LastInputTypeChanged.fire(E.UserInputType.Touch) end
+end
+if evac then
+    require("./evacuation_places")(place,env,services,screen,find,click,key,resize,function(t) now=t end,setTouch)
+    return
 end
 local function specimen(id,x,y)
     local entry=cfg.byIcon[id]
