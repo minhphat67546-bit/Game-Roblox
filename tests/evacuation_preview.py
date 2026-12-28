@@ -15,6 +15,9 @@ with sync_playwright() as pw:
             page.select_option('#state',index=0)
             for mode in ('lobby','raid','chest'):
                 page.click('nav [data-mode='+mode+']')
+                assert page.locator('#stations').count()==int(mode=='lobby')
+                if mode=='raid':
+                    assert page.locator('#crew button').all_inner_texts()==['Ba lô','Index','Tùy chọn']
                 assert page.evaluate("""()=>{
                     const a=document.querySelector('#safe').getBoundingClientRect()
                     return [...document.querySelectorAll('#safe button,article,section')].every(e=>{
@@ -37,5 +40,11 @@ with sync_playwright() as pw:
                 page.click(f'[data-at="{t}"]')
                 assert page.inner_text('time')==label
             print('PASS',i,side)
+    page.click('[data-at="150"]')
+    assert 'điểm tàu' not in page.inner_text('#safe')
+    page.click('[data-at="180"]')
+    for a,b in zip("ABCD","CDAB"):
+        page.select_option('#squad',a)
+        assert page.inner_text('#clock p')=='Tới điểm tàu '+b
     assert not failures,failures
     browser.close()
