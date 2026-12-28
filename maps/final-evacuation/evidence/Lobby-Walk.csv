@@ -1,0 +1,15 @@
+Station,Device,Path_studs,Play_s,ErrorToApproach_studs,DistanceToMarker_studs,Jumps,CamSamples
+Deploy,KPC,33,2.0,0.04,0.04,0,5
+Deploy,KMob,33,2.0,0.16,0.16,0,5
+Gallery,KPC,45.51,2.82,0.1,5.1,0,7
+Gallery,KMob,45.51,2.78,0.1,5.1,0,7
+Market,KPC,64.88,4.0,0.09,5.04,0,9
+Market,KMob,64.88,4.03,0.22,5.11,0,9
+Workshop,KPC,64.88,3.98,0.08,5.04,0,9
+Workshop,KMob,64.88,4.02,0.08,5.04,0,9
+Storage,KPC,61.01,3.77,0.11,5.0,0,9
+Storage,KMob,61.01,3.77,0.15,5.01,0,9
+Leaderboard,KPC,61.1,3.77,0.21,4.99,0,9
+Leaderboard,KMob,61.1,3.77,0.04,5.0,0,9
+Return,KPC,73.61,4.48,0.22,4.98,0,10
+Return,KMob,73.61,4.48,0.19,4.98,0,10
