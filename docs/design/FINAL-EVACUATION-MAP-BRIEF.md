@@ -5,6 +5,8 @@
 **Mốc kỹ thuật tham chiếu:** [main `68f2777`](https://github.com/minhphat67546-bit/Game-Roblox/commit/68f2777ca85a9270217a4f4096ca92ddf74e41bb). Chỉ tham chiếu hợp đồng kỹ thuật và tài nguyên được phép, không lấy bố cục map cũ.  
 **Phạm vi:** concept, greybox, environment, marker và kiểm thử bản đồ. Chưa duyệt art hoàn chỉnh hoặc thay đổi runtime.
 
+**Cập nhật 28/12 — Phát chốt:** 4 điểm xuất phát và 4 điểm sơ tán đối diện. A → C, C → A, B → D, D → B; mỗi đội được rút ở điểm đối diện spawn của mình. Bỏ quy tắc cũ chọn ngẫu nhiên 1 trong 3 điểm. Map thực tế Phát đang dựng chưa lên Git, vì vậy giữ marker và đo trên map đó khi nhận bàn giao; không yêu cầu dựng lại.
+
 ## 1. Nhiệm vụ
 
 Bạn là kỹ sư Level Designer và Environment Artist của dự án LastCore. Hãy dựng **hai bản đồ mới hoàn toàn** trong Roblox Studio:
@@ -82,10 +84,10 @@ Phong cách:
 | Người chơi | 16 người, 4 đội × 4 người |
 | Thời lượng | 6 phút |
 | Spawn | 4 nhóm, mỗi nhóm 4 vị trí |
-| Sơ tán | 3 điểm có sẵn, chỉ 1 điểm được kích hoạt mỗi trận |
+| Sơ tán | 4 điểm A/B/C/D; mỗi đội rút tại điểm đối diện spawn (A↔C, B↔D), không chọn ngẫu nhiên |
 | 1:30 | Tiếp tế xuất hiện |
 | 2:30 | Phóng xạ bắt đầu |
-| 3:00 | Công bố điểm tàu sơ tán |
+| 3:00 | Mốc công bố/mở điểm sơ tán đối diện của từng đội; điều kiện lên tàu chi tiết chờ contract |
 | 6:00 | Kết thúc trận |
 | Đồ Đỏ | Người sở hữu bị đánh dấu bằng hệ thống gameplay |
 | Hầm ngân hàng | Vị trí mở hầm và cảnh báo còi |
@@ -164,24 +166,20 @@ Thiết kế một thành phố có cấu trúc rõ, không nhất thiết dùng
 Ví dụ sơ đồ chức năng ban đầu:
 
 ```
-                    BẮC
-┌────────────────────────────────────────┐
-│ Spawn A   Trường học         Spawn B   │
-│ Nhà dân   Bệnh viện          Trạm xăng │
-│                                        │
-│ Bãi đáp 1    SIÊU THỊ       Chung cư    │
-│         HẦM NGÂN HÀNG                 │
-│         CĂN CỨ QUÂN SỰ HƯ CẤU          │
-│                                        │
-│ Bãi phế liệu     Ga tàu     Bãi đáp 2   │
-│ Spawn C         Bãi đáp 3   Spawn D   │
-└────────────────────────────────────────┘
-                    NAM
+                  A (spawn / exit)
+                        │
+             Vòng ngoài / giữa
+ D (spawn / exit) ─── LÕI ─── B (spawn / exit)
+             Vòng ngoài / giữa
+                        │
+                  C (spawn / exit)
+
+A → C • C → A • B → D • D → B
 ```
 
 Sơ đồ chỉ mô tả quan hệ giữa các khu vực. Phụng phải tự thiết kế tuyến đường, hình khối, địa hình và kiến trúc mới theo kích thước quy định. Bổ sung công trình phụ nếu cần bản sắc nhưng không biến chúng thành khu vực gameplay mới chưa duyệt.
 
-**Trình bày 3 phương án top-down thực sự khác nhau** cho cùng 10 khu vực, 4 nhóm spawn và 3 điểm sơ tán. Mỗi phương án nêu ưu/nhược điểm về công bằng, nhịp 6 phút, điều hướng, bản sắc và hiệu năng mobile. Chọn phương án khuyến nghị để Phát duyệt. Chỉ dựng greybox một phương án được chọn, không dựng cả ba thành bản art.
+**Trình bày 3 phương án top-down thực sự khác nhau** cho cùng 10 khu vực, 4 nhóm spawn và 4 điểm sơ tán đối diện. Mỗi phương án nêu ưu/nhược điểm về công bằng, nhịp 6 phút, điều hướng, bản sắc và hiệu năng mobile. Chọn phương án khuyến nghị để Phát duyệt. Chỉ dựng greybox một phương án được chọn, không dựng cả ba thành bản art.
 
 ## 8. Thiết kế đường đi và spawn
 
@@ -194,19 +192,20 @@ Sơ đồ chỉ mô tả quan hệ giữa các khu vực. Phụng phải tự th
 - Có đường đi thay thế tới điểm sơ tán đang hoạt động; không để một tuyến duy nhất trở thành điểm nghẽn.
 - Đo thời gian bằng đường đi thực tế với tốc độ nhân vật trong prototype, không chỉ đo khoảng cách thẳng.
 
-## 9. Ba khu sơ tán
+## 9. Bốn khu sơ tán đối diện
 
-Tạo ba điểm khác nhau về hình ảnh:
+Tạo bốn điểm khác nhau về hình ảnh nhưng công bằng về khả năng tiếp cận:
 
 - **Extraction A:** bãi đáp sơ tán ngoài trời.
 - **Extraction B:** trạm vận tải hoặc nhà ga sơ tán.
 - **Extraction C:** khu tiếp nhận tàu khẩn cấp.
+- **Extraction D:** bệ vận chuyển sơ tán.
 
 Mỗi nơi có đủ diện tích cho nhiều người chơi, hướng tiếp cận rõ, vị trí tàu, điểm tương tác và vùng sơ tán được đánh dấu riêng.
 
-Chỉ đặt marker. Pmy sẽ xử lý việc chọn một điểm và công bố lúc 3:00. Không tự lập trình cơ chế mới.
+Chỉ đặt marker. Pmy sẽ xử lý mapping cố định theo squad spawn: A → C, C → A, B → D, D → B. Mỗi đội chỉ rút ở điểm đối diện của chính đội mình; không rút ở điểm spawn hoặc hai điểm bên cạnh. Giữ mốc 3:00 đã chốt; chi tiết điều kiện boarding do Pmy/Phát xác định. Không tự lập trình hoặc thay đổi map theo tọa độ cũ.
 
-Kiểm đường từ cả bốn nhóm spawn và các cụm loot tới **từng** điểm sơ tán, giả định chỉ điểm đó mở. Từ phương án phóng xạ thử nghiệm, kiểm xem người chơi có đủ thời gian đến điểm hợp lệ trước phút 6 hay không. Phóng xạ bắt đầu lúc 2:30, nhưng mức độ và cách lan do gameplay owner quyết định sau kiểm thử.
+Kiểm bốn cặp spawn → exit đối diện và các cụm loot tới điểm được phép của từng đội; đo tuyến chính và ít nhất một tuyến thay thế, so chênh lệch thời gian thực tế. Người chơi có thể né người khác hoặc tranh loot, không bị buộc đi một tuyến duy nhất. Từ phương án phóng xạ thử nghiệm, kiểm xem người chơi có đủ thời gian đến điểm hợp lệ trước phút 6 hay không. Phóng xạ bắt đầu lúc 2:30, nhưng mức độ và cách lan do gameplay owner quyết định sau kiểm thử.
 
 ---
 
@@ -246,7 +245,7 @@ Map
 
 Đặt tên thống nhất, ví dụ `SquadA_01`, `Loot_Hospital_01`, `Extraction_A`, `Supply_01`. Tạo manifest ghi ID, loại marker, khu vực, vị trí/CFrame, kích thước vùng và ý nghĩa để Pmy và Astra tích hợp, tránh hardcode tọa độ. ID phải ổn định giữa các bản greybox và art.
 
-Lobby đặt marker tương tác riêng cho chợ, xưởng, kho, trưng bày, bảng xếp hạng, triển khai và tiếp nhận. Raid đặt đủ 16 spawn, 3 điểm tàu, marker tiếp tế, vùng phóng xạ, rương và hầm. Không gán loot rate, thưởng, damage hoặc giờ sự kiện trong các model trang trí.
+Lobby đặt marker tương tác riêng cho chợ, xưởng, kho, trưng bày, bảng xếp hạng, triển khai và tiếp nhận. Raid đặt đủ 16 spawn, 4 điểm tàu, marker tiếp tế, vùng phóng xạ, rương và hầm. Không gán loot rate, thưởng, damage hoặc giờ sự kiện trong các model trang trí.
 
 ## 12. Sử dụng Blender và tài nguyên sẵn có
 
@@ -273,8 +272,8 @@ Lobby đặt marker tương tác riêng cho chợ, xưởng, kho, trưng bày, b
 2. Ba concept sơ đồ Raid Map 400 × 350 studs, đề xuất một để duyệt.
 3. Bản phối cảnh toàn cảnh hai map.
 4. Hai file greybox Roblox Studio riêng, có thể mở độc lập sau khi chọn concept.
-5. Manifest vị trí 16 spawn, rương, tiếp tế, phóng xạ, hầm và 3 điểm sơ tán.
-6. Bảng đo thời gian di chuyển từ bốn đội spawn tới các khu loot và từng điểm tàu.
+5. Manifest vị trí 16 spawn, rương, tiếp tế, phóng xạ, hầm và 4 điểm sơ tán.
+6. Bảng đo thời gian di chuyển từ bốn đội spawn tới các khu loot và điểm tàu đối diện được phép của từng đội.
 7. Danh sách asset tái sử dụng và asset tạo mới.
 8. Báo cáo kiểm thử collision, camera, mobile và các phần cần Pmy tích hợp, ghi PASS / FAIL / BLOCKED với SHA hoặc phiên bản file, ảnh/log và điều kiện thử.
 
