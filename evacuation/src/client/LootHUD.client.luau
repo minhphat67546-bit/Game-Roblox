@@ -1475,7 +1475,7 @@ if evacuation then
         el=el,text=text,btn=btn,drawItem=drawItem,input=input,notice=say,
         journal=toggleJournal,blocked=function() return active end,
         capture=function(on)
-            if on then abortPress() end
+            if on then abortPress() toast.Visible=false end
             Movement.setBlocked(on or active)
             hud.Visible=not (on or active)
         end,
