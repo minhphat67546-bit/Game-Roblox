@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LastCore · Final Evacuation</title>
+<style>
+*{box-sizing:border-box}
+body{--deep:#2D2852;--card:#4A437A;--slot:#3B3566;--cyan:#59E6F6;--fg:#F6FCFF;--dim:#B6CCE5;--warn:#FF967D;--gold:#FFBF55;background:#100f20;color:var(--fg);font:600 15px/1.3 system-ui;margin:12px auto;max-width:1366px}
+nav,footer,header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+nav,footer{margin:12px 0}
+header{justify-content:space-between;color:var(--dim);font-size:13px;letter-spacing:1px}
+button,select{border:2px solid #160f2b;border-radius:12px;min-height:44px;min-width:44px;padding:4px 12px;background:linear-gradient(var(--card),var(--slot));box-shadow:inset 0 -4px #160f2b66,inset 0 1px #ffffff44;color:inherit;font:inherit;cursor:pointer}
+button:hover{filter:brightness(1.18)}
+[aria-pressed=true],.primary{background:linear-gradient(#a5fff2,var(--cyan));color:#160f2b}
+button:disabled{opacity:.55;cursor:default}
+option{background:var(--deep)}
+#stage{margin:auto}
+#frame{isolation:isolate;position:relative;transform-origin:top left;overflow:hidden;background:radial-gradient(ellipse 55% 80% at 56% 117%,#101f42 71%,#59719e 73%,#94eafd 74%,#355681 75%,transparent 83%),radial-gradient(#615698,#191731 75%);border-radius:20px}
+#safe{position:absolute;inset:var(--top) var(--r) 12px var(--l)}
+#frame:before{content:"LASTCORE   /   FINAL EVACUATION";position:absolute;left:var(--l);top:13px;font-size:13px;letter-spacing:3px;color:var(--dim)}
+section,article{position:absolute;background:linear-gradient(140deg,var(--card),var(--deep) 80%);border:2px solid #160f2b;border-radius:16px;padding:12px;box-shadow:0 4px #160f2b,inset 0 2px #ffffff21}
+article{width:min(760px,100%);left:50%;top:50%;transform:translate(-50%,-50%);padding:10px}
+h2,h3,p{margin:0}h2{font-size:20px}h3{color:var(--cyan);font-size:15px}
+small{color:var(--dim);font-size:14px}
+b,time{color:var(--gold)}time{font:800 24px monospace}
+/* V4 reference a9dd03b. Existing rail and commands are inert in this flow preview. */
+#crew{left:0;top:0;padding:0;display:grid;gap:6px;background:none;box-shadow:none;border:none}
+#crew small{padding:5px 9px;background:var(--deep);border-radius:12px}
+#crew button{width:119px;text-align:left;opacity:1;color:white;text-shadow:0 1px 3px #160f2b}
+#crew .pack{background:linear-gradient(#d4abff,#9151d7)}
+#crew .index{background:linear-gradient(#73f2e4,#098f93)}
+#crew .settings{background:linear-gradient(#86aeff,#3659ae)}
+#stations{display:grid;gap:8px;position:absolute;left:0;top:50%;transform:translateY(-50%);width:142px}
+#clock small{display:block}
+#frame.wide #crew{grid-template-columns:repeat(3,max-content)}
+#frame.wide #crew small{grid-row:2;grid-column:1 / span 2}
+#frame.wide #crew .settings{width:48px;font-size:0;text-align:center}
+#frame.wide #crew .settings::after{content:'⚙';font-size:20px}
+#clock{left:50%;transform:translateX(-50%);text-align:center;top:0;padding:6px 16px}
+#map{right:0;top:0;text-align:center;font-size:14px}
+#vitals{bottom:0;left:21%;padding:8px;font-size:14px}
+#action{position:absolute;bottom:0;right:22%}
+#dot{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:21px}
+#lobby{width:min(390px,65%);right:0;top:50%;transform:translateY(-50%);padding:16px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.inset{background:#1f1b3d;border-radius:12px;padding:10px;margin:10px 0}
+.loot{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.grid button{padding:0;background:#211d42;color:var(--grade);border-color:currentColor;font-size:14px}
+.grid button[aria-pressed=true]{background:var(--card);outline:2px solid white}
+.grid button.mask{background:#55566b;color:white;border-color:#83869c}
+#detail{font-size:14px;align-self:center}
+#status{color:var(--warn)}
+@media(max-width:900px){body{margin:0}nav,header,footer{padding:0 6px}}
+</style>
+<header>LASTCORE　/　M1 + M2 <span>GIAO DIỆN MẪU · KHÔNG KẾT NỐI MÁY CHỦ</span></header>
+<nav><select id="device" aria-label="Kích thước"><option>705 × 338</option><option>874 × 402</option><option>1366 × 768</option></select>
+<button id="flip">Đảo chiều</button><button data-mode="lobby">Sảnh</button><button data-mode="raid">Trận đấu</button><button data-mode="chest">Soi rương</button>
+<select id="squad" aria-label="Đội"><option value="A">Đội A</option><option value="B">Đội B</option><option value="C">Đội C</option><option value="D">Đội D</option></select>
+<select id="state" aria-label="Trạng thái"><option>Sẵn sàng</option><option>Đang tải</option><option>Rương trống</option><option>Thiếu chỗ</option><option>Đã khóa</option><option>Lỗi kết nối</option></select></nav>
+<div id="stage"><div id="frame"><div id="safe"></div></div></div>
+<footer>Mốc mẫu <button data-at="0">00:00</button><button data-at="90">01:30</button><button data-at="150">02:30</button><button data-at="180">03:00</button><button data-at="360">06:00</button><button id="scan">Soi xong</button><small id="log" role="status"></small></footer>
+<script>
+const $=s=>document.getElementById(s), grades=['Trắng','Xanh lá','Xanh dương','Tím','Vàng','Đỏ'], colors=['D2DFE6','63E6A5','58B5FF','CE91FF','FFD064','FF515C']
+const sample=['Dây đồng','Mạch nguồn','Chip giải mã','Mắt bão','Hạt sao băng','Mẫu đỏ']
+let mode='lobby',flip=false,at=0,selected=-1,done=false
+function layout(){
+ const [w,h,l,r,t]=[[705,338,44,12,46],[874,402,62,12,58],[1366,768,24,24,54]][$('device').selectedIndex]
+ const scale=Math.min(1,document.body.clientWidth/w)
+ $('frame').style.cssText='width:'+w+'px;height:'+h+'px;transform:scale('+scale+');--top:'+t+'px;--l:'+(flip?r:l)+'px;--r:'+(flip?l:r)+'px'
+ $('frame').classList.toggle('wide',w>980)
+ $('stage').style.cssText='width:'+w*scale+'px;height:'+h*scale+'px'
+}
+function render(){
+ const k=$('state').selectedIndex, msg=['','Đang tải dữ liệu…','Rương trống','Ba lô không đủ chỗ','Chưa có quyền thao tác','Mất kết nối · chờ đồng bộ'][k]
+ const disabled=k?'disabled':'', status='<small id="status">'+msg+'</small>'
+ document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode))
+ $('scan').disabled=mode!=='chest'||done||!!k
+ const clock=new Date((360-at)*1000).toISOString().slice(14,19)
+ const team=$('squad').value, target=({A:'C',C:'A',B:'D',D:'B'})[team]
+ const goal=({0:'Thu hồi vật phẩm',90:'Tiếp tế đã đến',150:'Phóng xạ bắt đầu',180:'Tới điểm tàu '+target,360:'Chờ kết quả'})[at]
+ const known=i=>done||i<5
+ const grid=Array.from({length:6},(_,i)=>k===2?'':known(i)?'<button data-id="'+i+'" aria-pressed="'+(selected===i)+'" style="--grade:#'+colors[i]+'">'+grades[i]+'</button>':'<button data-id="5" class="mask">Soi 65%</button>').join('')
+ $('safe').innerHTML=k===1||k===5?'<article>'+status+'</article>':mode==='lobby'?
+ '<div id="stations"><button>Chợ</button><button>Xưởng</button><button>Giao dịch</button><button>Kho</button></div><section id="lobby"><h3>TRẠM QUỸ ĐẠO　 /　 04 × 04</h3><h2>Chuẩn bị xuống Trái Đất</h2><div class="inset">Đội '+team+'　·　An　Minh　Lam　Tú<br><small>Ba lô 0 / 6 ô　·　Chờ bảo hiểm</small></div>'+status+'<div class="row"><button>Trang bị</button><button class="primary" '+disabled+'>Vào trận　→</button></div></section>':
+ mode==='raid'?'<section id="crew"><small>0 / 6 ô　·　Đội '+team+'</small><button disabled class="pack">Ba lô</button><button disabled class="index">Index</button><button disabled class="settings">Tùy chọn</button></section><section id="clock"><time>'+clock+'</time>　<b>4/4</b><p>'+goal+'</p></section><section id="map">Bản đồ<br><small>Chờ marker</small></section><div id="dot">＋</div><section id="vitals">♥ 86　⚡ 72<br><small>Ba lô 0 / 6</small></section><button id="action" data-mode="chest" '+(at===360?'disabled':'')+'>Mở rương</button>':
+ '<article><div class="row"><h2>Rương tiếp tế</h2>'+status+'<button data-mode="raid" aria-label="Đóng">×</button></div><div class="loot"><div><h3>Rương</h3><div class="grid">'+grid+'</div></div><div><h3>Ba lô · 0 / 6</h3><div class="grid">'+Array(6).fill('<button disabled>·</button>').join('')+'</div></div><div id="detail">'+(selected<0?'Chọn món đã soi':sample[selected]+'<br><b>'+grades[selected]+' · 1 × 1</b><br>Giá trị mẫu · '+[200,800,3200,12800,51200,'—'][selected]+'<br>Trao đổi')+'</div></div><div class="row"><button '+disabled+'>Xếp gọn</button><button '+disabled+'>Nhặt tất cả</button><button class="primary" '+(selected<0?'disabled':disabled)+'>Nhặt</button></div></article>'
+}
+function change(m){if(m==='chest'&&at===360)at=0;mode=m;selected=-1;$('log').textContent='';render()}
+document.onclick=e=>{
+ const b=e.target.closest('button');if(!b||b.disabled)return
+ if(b.dataset.mode){if(b.dataset.mode==='raid'&&mode!=='chest')at=0;change(b.dataset.mode)}
+ else if(b.id==='flip'){flip=!flip;layout()}
+ else if(b.dataset.at){at=+b.dataset.at;$('state').selectedIndex=0;change('raid')}
+ else if(b.id==='scan'){done=true;render()}
+ else if(b.dataset.id){const i=+b.dataset.id;selected=i===5&&!done?-1:i;render()}
+ else $('log').textContent='Ý định mẫu · '+b.textContent+' · chờ máy chủ'
+}
+$('squad').onchange=render
+$('state').onchange=()=>{done=false;change([2,3,4].includes($('state').selectedIndex)?'chest':mode)}
+$('device').onchange=window.onresize=layout
+layout();render()
+</script></html>

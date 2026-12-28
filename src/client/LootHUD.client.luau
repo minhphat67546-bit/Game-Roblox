@@ -4,11 +4,13 @@ local RS=game:GetService("ReplicatedStorage")
 local input=game:GetService("UserInputService")
 local guiService=game:GetService("GuiService")
 local prompts=game:GetService("ProximityPromptService")
-local net=RS:WaitForChild("LastCoreEvents")
+-- Only the isolated UI build for #75 has this parent. Never wait for legacy remotes in it.
+local evacuation=script.Parent.Name=="FinalEvacuationUI" and require(script.Parent:WaitForChild("EvacuationBridge"))
+local net=evacuation or RS:WaitForChild("LastCoreEvents")
 local cfg=require(RS:WaitForChild("Gear"))
 local Grid=require(RS:WaitForChild("SlotGrid"))
 local Art=require(script.Parent:WaitForChild("ItemModels"))
-local FieldView=require(script.Parent:WaitForChild("FieldView"))
+local FieldView=not evacuation and require(script.Parent:WaitForChild("FieldView"))
 local Feedback=require(script.Parent:WaitForChild("LootFeedback"))
 local Menu=require(script.Parent:WaitForChild("PackMenu"))
 local PackStyle=require(script.Parent:WaitForChild("PackStyle"))
@@ -518,7 +520,7 @@ local menu=Menu.new(panel,{
         reduced=not reduced
         PackStyle.reduceMotion(reduced)
         Art.reduceMotion(reduced)
-        FieldView.reduceMotion(reduced)
+        if FieldView then FieldView.reduceMotion(reduced) end
         Movement.reduceMotion(reduced)
         if reduced then glints:ClearAllChildren() end
         render()
@@ -1034,6 +1036,7 @@ render=function()
     if not st.key then searching=false end
     if not searching or not st.scan or (coveredOrder and st.found>=coveredOrder) then coveredOrder=nil end
     glints.Visible=searching and tab=="loot"
+    if evacuation then tabs.vault.Visible=false end
     tabs.loot.Visible=searching
     if tab=="loot" and not searching then tab="safe" end
     resize()
@@ -1085,6 +1088,11 @@ render=function()
         title.Text="Kho "..st.unit.." cấp "..st.baseLv.."  •  "..filled.."/"..((st.baseLv+1)*30).." ô"..(st.home and "" or "  •  Chỉ xem")
         grid(left,"vault",6,5,(page-1)*5)
     end
+    if evacuation then
+        tabs.vault.Visible=false
+        leftBottom.Text=evacuation.inventoryNote
+        balance.Text=evacuation.balance
+    end
     if reuse then
         table.insert(grids,bagPlane)
     else
@@ -1095,6 +1103,7 @@ render=function()
     if sel and press and press.last then preview(press.last) end
 end
 selectTab=function(k)
+    if evacuation and k=="vault" then return end
     if k=="loot" and (not searching or not st.key) then say(input.TouchEnabled and "Đến gần rương và giữ nút mở." or "Hãy tới gần rương và giữ E.") return end
     if press then sel=nil cancelDrag() end
     if sel and sel.src~="bag" then sel=nil end
@@ -1291,6 +1300,7 @@ if input.GetPropertyChangedSignal then
     ui.Destroying:Connect(function() changed:Disconnect() end)
 end
 input.InputBegan:Connect(function(ev,used)
+    if evacuation and evacuation.captured then return end
     -- Processed grid touches and overlays can precede LastInputTypeChanged.
     hintInput(ev.UserInputType,not used)
     if flight.receipt.open then
@@ -1334,7 +1344,7 @@ input.InputBegan:Connect(function(ev,used)
         quick(mouse)
         return
     end
-    if not active and not used and not input:GetFocusedTextBox() then
+    if not evacuation and not active and not used and not input:GetFocusedTextBox() then
         if ev.UserInputType==Enum.UserInputType.MouseButton1 then
             if not Movement.getState().bodycam or input.MouseBehavior~=Enum.MouseBehavior.LockCenter then
                 for _,gui in playerGui:GetGuiObjectsAtPosition(ev.Position.X,ev.Position.Y) do
@@ -1454,6 +1464,46 @@ input.WindowFocusReleased:Connect(function()
     abortPress()
 end)
 end -- input bindings
+
+if evacuation then
+    action.Visible=false
+    index.Visible=true
+    resize()
+    evacuation.start({
+        screen=ui,flight=flight,theme=theme,style=PackStyle,grid=Grid,colors=cfg.colors,
+        el=el,text=text,btn=btn,drawItem=drawItem,input=input,notice=say,
+        journal=toggleJournal,blocked=function() return active end,
+        capture=function(on)
+            if on then abortPress() end
+            Movement.setBlocked(on or active)
+            hud.Visible=not (on or active)
+        end,
+        sync=function(state)
+            st=state
+            abortPress()
+            sel=nil
+            if active and journal.overlay.Visible then journal:show(st.discovered)
+            elseif active then render() end
+        end,
+        bagGrid=function(revision)
+            if active or not st or st.seq~=revision then return nil end
+            right:ClearAllChildren()
+            bagPlane,bagRevision=nil,nil
+            grids={}
+            grid(right,"bag",6,4+st.packLv,0)
+            return grids[1].f
+        end,
+        frame=function(dt,character,rp)
+            local mov=if Movement.bound then Movement.getState() else Movement.step(dt)
+            flight:updateMovement(mov,dt)
+            if rp then
+                flight:health(character:FindFirstChildOfClass("Humanoid"))
+                flight:updateCompass(workspace.CurrentCamera,rp,{})
+            end
+        end,
+    })
+    return
+end
 local machines,treads={},{}
 local function refreshMachines()
     for prompt,unit in pairs(machines) do
