@@ -3,6 +3,7 @@ local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local RS=game:GetService("ReplicatedStorage")
 local Raid=require(script.Parent.FinalEvacuationRaid)
+local Admission=require(script.Parent.FinalEvacuationAdmission)
 local Markers=require(script.Parent.FinalEvacuationMarkers)
 local place=script.Parent:FindFirstChild("LobbyHost") and "Lobby" or "Raid"
 local registry,reason=Markers.bind(workspace,place,game:GetService("CollectionService"))
@@ -13,6 +14,8 @@ local session={raid=raid,place=place,count=registry.count}
 local roster,connections,lastRequest,spawnHooks={},{},{},{}
 local running=false
 local lastRevision=-1
+local controller,receive,heartbeat
+local checking={}
 local function now() return workspace:GetServerTimeNow() end
 
 local function position(player)
@@ -36,14 +39,15 @@ end
 
 function session.step()
     if not running or place=="Lobby" then return end
-    if raid.phase=="preparing" then
-        local ready=0
-        for _,p in raid.players do if p.connected then ready+=1 end end
-        if ready==16 and raid:start(now()) then
-            for player in roster do position(player) end
-        end
+    if session.status=="prestart_expired" then return end
+    session.status=controller:step()
+    if session.status=="prestart_expired" then
+        if heartbeat then heartbeat:Disconnect() heartbeat=nil end
+        return
     end
-    raid:tick(now())
+    if session.status=="started" then
+        for player in roster do position(player) end
+    end
     if lastRevision~=raid.revision then
         lastRevision=raid.revision
         for player in roster do send(player,true) end
@@ -87,12 +91,19 @@ local function request(player,msg)
 end
 
 local function join(player)
-    if roster[player] then return end
-    local id=player.UserId
-    if Run:IsStudio() and id<=0 then id=2^40-id end
-    roster[player]=id
+    if not running or roster[player] or checking[player] or player.Parent~=Players then return end
     if place=="Raid" then
-        if raid.players[id] then raid:reconnect(id) else raid:addPlayer(id) end
+        if session.status=="prestart_expired" or not raid.players[player.UserId] then return end
+        -- Only server-side verification may consume a ticket. It can yield.
+        local token={}
+        checking[player]=token
+        local ok,verified=pcall(receive,player)
+        if checking[player]~=token then return end
+        checking[player]=nil
+        if not ok or not running or player.Parent~=Players or not controller:join(player,verified) then return end
+    end
+    roster[player]=player.UserId
+    if place=="Raid" then
         spawnHooks[player]=player.CharacterAdded:Connect(function()
             if running and roster[player] then position(player) end
         end)
@@ -102,39 +113,54 @@ local function join(player)
 end
 
 local function leave(player)
+    checking[player]=nil
     if spawnHooks[player] then spawnHooks[player]:Disconnect() spawnHooks[player]=nil end
-    if place=="Raid" and roster[player] then raid:disconnect(roster[player]) end
+    if place=="Raid" and roster[player] then controller:leave(player) end
     roster[player],lastRequest[player]=nil,nil
 end
 
-function session.start()
-    if running or raid.cleanedUp then return end
+-- A trusted server bootstrap supplies the reserved manifest and a verified
+-- receive(player) callback. Local places have neither. Never infer seats.
+function session.start(admission)
+    if running or raid.cleanedUp then return false,"inactive" end
+    if place=="Raid" then
+        if type(admission)~="table" or type(admission.receive)~="function" then
+            session.status="missing_admission"
+            return false,session.status
+        end
+        local opened,reason=Admission.open(Raid,admission.manifest,now)
+        if not opened then session.status=reason return false,reason end
+        controller,receive=opened,admission.receive
+        raid=controller.raid
+        session.raid=raid
+        session.status="waiting"
+    end
     running=true
-    if place=="Raid" then assert(raid:prepare()) end
     table.insert(connections,remote.OnServerEvent:Connect(request))
     table.insert(connections,Players.PlayerAdded:Connect(join))
     table.insert(connections,Players.PlayerRemoving:Connect(leave))
-    for _,player in Players:GetPlayers() do join(player) end
     if place=="Raid" then
         local nextTick=0
-        table.insert(connections,Run.Heartbeat:Connect(function()
+        heartbeat=Run.Heartbeat:Connect(function()
             if now()>=nextTick then nextTick=now()+.1 session.step() end
-        end))
+        end)
     end
+    for _,player in Players:GetPlayers() do join(player) end
+    return true
 end
 
 function session.stop()
     if not running then return end
     running=false
+    if heartbeat then heartbeat:Disconnect() heartbeat=nil end
+    table.clear(checking)
     for _,conn in connections do conn:Disconnect() end
     for _,conn in spawnHooks do conn:Disconnect() end
     table.clear(roster)
     table.clear(lastRequest)
     table.clear(connections)
     table.clear(spawnHooks)
-    if place=="Raid" then
-        if raid.phase=="results" then raid:toLobby() else raid:cancel(now()) end
-        raid:cleanup()
-    end
+    if controller then controller:close() end
+    receive=nil
 end
 return session

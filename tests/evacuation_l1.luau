@@ -18,7 +18,7 @@ local function signal()
 end
 
 -- Exercise the actual Session callbacks. Player, clock and network are local fixtures.
-local function fixture()
+local function fixture(mode)
     local t, packets = 1000, {}
     local players = {PlayerAdded=signal(), PlayerRemoving=signal(), GetPlayers=function() return {} end}
     local remote = {OnServerEvent=signal()}
@@ -45,12 +45,23 @@ local function fixture()
         workspace = {Name="Workspace", GetServerTimeNow=function() return t end,
             FindFirstChild=function(_, key) assert(key=="Map") return map end},
     }
-    for _, name in {"Raid","Markers","Session"} do
+    for _, name in {"Raid","Markers","Admission","Session"} do
         local key = "FinalEvacuation"..name
         parent[key] = luau.load(fs.readFile(base.."server/"..key..".luau"), {environment=env})()
     end
     local session = parent.FinalEvacuationSession
-    session.start()
+    local seats={A={1,2,3,4},B={5,6,7,8},C={9,10,11,12},D={13,14,15,16}}
+    local manifest=assert(parent.FinalEvacuationAdmission.issue("fixed",seats,1020))
+    local function receive(player)
+        if mode=="wrong" then return "other" end
+        if mode=="error" then error("ledger offline") end
+        return "fixed"
+    end
+    if mode=="missing" then
+        assert(not session.start() and not players.PlayerAdded.fn)
+        return
+    end
+    session.start({manifest=manifest,receive=receive})
     assert(session.place=="Raid" and session.count==46)
     local users = {}
     local function add(id)
@@ -100,7 +111,7 @@ for _, elapsed in {179.999,180,359.999,360} do
         leave(3)
         assert(not raid:canUseExtraction(3,"Extraction_C",1180))
         add(17)
-        assert(not packets[17].squad and not packets[17].extraction.activeMarkerId)
+        assert(not packets[17] and not raid.players[17] and not users[17].RespawnLocation)
         add(3)
         assert(packets[3].squad.id==first[3] and users[3].RespawnLocation.Name=="SquadA_03")
         for _, op in {"trade","shop","upgrade","persistentStorage"} do
@@ -143,18 +154,37 @@ depart(2)
 arrive(16)
 advance(1)
 arrive(17)
+advance(19.999)
+assert(r.phase=="preparing" and not r.startedAt)
+advance(20)
+local deadlineRevision=r.revision
 advance(601)
 local connected = 0
 for _, member in r.players do if member.connected then connected+=1 end end
-print("OBS pre-start leave, replacement: phase="..r.phase.." connected="..connected.." replacementAssigned="..tostring(views[17].squad~=nil))
--- Observe a long wait, do not assume a replacement or timeout policy.
-if r.phase=="preparing" then
-    arrive(2)
-    advance(602)
-    assert(r.phase=="raid" and views[2].squad.id==first[2])
-    print("PASS original returns, session starts")
-end
+print("OBS pre-start leave, replacement: phase="..r.phase.." connected="..connected.." replacementAssigned="..tostring(views[17]~=nil))
+arrive(2)
+advance(602)
+gate(third.status=="prestart_expired" and not r.startedAt and r.revision==deadlineRevision
+    and not views[17] and not r:getReceipt(2),"deadline holds, no late start, replacement or payout")
 third.stop()
+assert(r.cleanedUp)
+fixture("missing")
+for _,mode in {"wrong","error"} do
+    local host,round,enter,_,_,states=fixture(mode)
+    enter(1)
+    assert(not states[1] and not round.players[1].connected)
+    host.stop()
+end
+local h,round,enter,quit,at,states = fixture()
+for uid=16,1,-1 do enter(uid) end
+quit(6)
+at(18)
+assert(not round.startedAt)
+enter(6)
+at(19)
+assert(round.startedAt==1019 and states[6].squad.id=="B" and states[6].squad.slot==2)
+h.stop()
+print("PASS missing manifest, failed verification, verified rejoin before deadline")
 
 local core = Raid.new("isolated-core")
 assert(core:prepare())

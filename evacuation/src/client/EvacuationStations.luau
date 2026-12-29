@@ -24,7 +24,11 @@ end
 
 function Stations.new(ui,map,root)
     local t=ui.theme
-    local station,opened,selected,confirm,busy,packet,model
+    local station,opened,selected,confirm,packet,model
+    local pending={}
+    local lastRaid,lastRevision
+    local list
+    local resumeResult=false
     local generation=0
     local draw
     local function button(parent,id,text,x,y,w,fn,tone)
@@ -45,16 +49,30 @@ function Stations.new(ui,map,root)
         return b
     end
     local function close()
-        opened,selected,confirm,busy=false,nil,false,false
+        opened,selected,confirm,resumeResult=false,nil,false,false
         ui.capture(false)
         draw()
     end
     draw=function()
         generation+=1
+        local scrollY=list and list.CanvasPosition.Y or 0
+        list=nil
         root:ClearAllChildren()
-        if not station or ui.blocked() then return end
+        if not station then return end
         local w,h=root.AbsoluteSize.X,root.AbsoluteSize.Y
-        if w<530 or h<226 then return end
+        if ui.blocked() or w<530 or h<226 then
+            -- A hidden panel must never consume input during rotation.
+            if opened then
+                resumeResult=station=="Interact_Return" and packet and packet.phase=="result"
+                opened,selected,confirm=false,nil,false
+                ui.capture(false)
+            end
+            return
+        end
+        if resumeResult and packet and packet.phase=="result" then
+            resumeResult,opened=false,true
+            ui.capture(true)
+        end
         local spec=map.stations[station]
         if not opened then
             local width=math.clamp(w-462,120,192)
@@ -87,6 +105,8 @@ function Stations.new(ui,map,root)
         scroll.ScrollBarThickness=4
         scroll.CanvasSize=UDim2.fromOffset(0,#rows*54)
         scroll.Parent=pane
+        list=scroll
+        scroll.CanvasPosition=Vector2.new(0,math.clamp(scrollY,0,math.max(0,#rows*54-(height-68))))
         for i,row in rows do
             local choose=if spec[2]=="trade" or spec[2]=="upgrade" or spec[2]=="persistentStorage" then
                 function() selected=i confirm=false draw() end else nil
@@ -121,10 +141,12 @@ function Stations.new(ui,map,root)
         local permitted=op=="index" or (packet and packet.phase=="lobby" and packet.allowed[op]==true
             and ((op=="deploy" and data.ready==true) or (row and row.id and row.enabled==true
                 and (op=="persistentStorage" or type(price)=="number"))))
+        -- Reopening the same station does not acknowledge a request.
+        local busy=pending[station]
         local function submit()
             if op=="index" then close() ui.journal() return end
             if not confirm then confirm=true draw() return end
-            busy=true
+            pending[station]=true
             draw()
             ui.intent({op=op,station=station,itemId=row and row.id,raidId=packet.raidId,revision=packet.revision})
         end
@@ -134,16 +156,25 @@ function Stations.new(ui,map,root)
     end
     local self={}
     function self:at(id)
+        if id and (not packet or packet.phase~="lobby") then return end
         if id==station then return end
         station=id
         close()
     end
     function self:update(state,data)
-        packet,model=state,data
-        selected,confirm,busy=nil,false,false
+        if lastRaid==state.raidId and lastRevision and state.revision<=lastRevision then return end
+        -- No transaction acknowledgement exists in v2. A sync cannot unblock a sale.
+        if lastRaid~=state.raidId then table.clear(pending) end
+        local reset=lastRaid~=state.raidId or (packet and packet.phase~=state.phase)
+        lastRaid,lastRevision=state.raidId,state.revision
+        packet,model=table.clone(state),data
+        if reset then station=nil close() return end
+        if state.phase~="result" then resumeResult=false end
+        selected,confirm=nil,false
         draw()
     end
     function self:result()
+        if not packet or packet.phase~="result" then return end
         station="Interact_Return"
         opened=true
         ui.capture(true)
