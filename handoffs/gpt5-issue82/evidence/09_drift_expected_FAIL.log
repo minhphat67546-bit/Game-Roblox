@@ -1,0 +1,17 @@
+Traceback (most recent call last):
+  File "/workspace/scratch/8926b4cac351/lastcore82/tools/blender_pipeline.py", line 182, in main
+    elif a.mode=="export": export(a.manifest,a.out)
+                           ~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/8926b4cac351/lastcore82/tools/blender_pipeline.py", line 110, in export
+    poses,drift=collect(scene,obj,start,end,rig["translation_anchors"],tol)
+                ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/8926b4cac351/lastcore82/tools/blender_pipeline.py", line 70, in collect
+    require(maxdrift<=tol,f"root translation drift {maxdrift} > {tol}; reject, no motion removal")
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/8926b4cac351/lastcore82/tools/contracts.py", line 15, in require
+    if not cond: raise Invalid(msg)
+                 ^^^^^^^^^^^^^^^^^^
+contracts.Invalid: root translation drift 0.20000000298023224 > 0.0001; reject, no motion removal
+Blender 4.3.2
+Read blend: "/workspace/scratch/8926b4cac351/negative82/drift.blend"
+FAIL export

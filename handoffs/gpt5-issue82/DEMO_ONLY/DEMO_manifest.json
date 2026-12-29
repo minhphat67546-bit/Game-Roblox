@@ -1,0 +1,217 @@
+{
+  "schema_version": 1,
+  "mode": "demo",
+  "fps": 60,
+  "baseline": {
+    "base": "68f2777ca85a9270217a4f4096ca92ddf74e41bb",
+    "pr79_head": "1849ad6879481a45e32c5ddcec8c15a56f169f9f",
+    "pr80_reference": "c0588d7b61cc70abe75b4efd0bfaf3e79ea7c46f"
+  },
+  "rig": {
+    "blend": {
+      "path": "DEMO_ONLY_poses.blend",
+      "sha256": "a75879042c0db5cb341761504c39d93f53ba8219ab21dc1b4cae22daabd05be8"
+    },
+    "armature": "DEMO_Mannequin_NOT_R15",
+    "hierarchy": {
+      "FX_root": null,
+      "FX_hips": "FX_root",
+      "FX_spine": "FX_hips",
+      "FX_head": "FX_spine",
+      "FX_arm_R": "FX_spine",
+      "FX_fore_R": "FX_arm_R",
+      "FX_hand_R": "FX_fore_R",
+      "FX_arm_L": "FX_spine",
+      "FX_fore_L": "FX_arm_L",
+      "FX_hand_L": "FX_fore_L",
+      "FX_thigh_R": "FX_hips",
+      "FX_shin_R": "FX_thigh_R",
+      "FX_foot_R": "FX_shin_R",
+      "FX_thigh_L": "FX_hips",
+      "FX_shin_L": "FX_thigh_L",
+      "FX_foot_L": "FX_shin_L"
+    },
+    "translation_anchors": [
+      "FX_root",
+      "FX_hips"
+    ],
+    "translation_tolerance": 0.0001,
+    "pose_tolerance": 0.002
+  },
+  "asset_provenance": {
+    "license": "ORIGINAL_SYNTHETIC_DEMO",
+    "description": "Original procedural pose sketches; synthetic FX skeleton, no external asset."
+  },
+  "clips": [
+    {
+      "id": "idle",
+      "action": "DEMO_idle",
+      "start_frame": 1,
+      "end_frame": 73,
+      "priority": "Idle",
+      "loop": true,
+      "runtime_markers": null,
+      "demo_cues": [
+        {
+          "name": "DEMO_POSE_NOTE",
+          "frame_60": 36,
+          "time_seconds": 0.6,
+          "parameter": "idle"
+        }
+      ]
+    },
+    {
+      "id": "equip",
+      "action": "DEMO_equip",
+      "start_frame": 1,
+      "end_frame": 41,
+      "priority": "Action",
+      "loop": false,
+      "runtime_markers": null,
+      "demo_cues": [
+        {
+          "name": "DEMO_POSE_NOTE",
+          "frame_60": 13,
+          "time_seconds": 0.21666666666666667,
+          "parameter": "equip"
+        }
+      ]
+    },
+    {
+      "id": "light_1",
+      "action": "DEMO_light_1",
+      "start_frame": 1,
+      "end_frame": 33,
+      "priority": "Action",
+      "loop": false,
+      "runtime_markers": null,
+      "demo_cues": [
+        {
+          "name": "DEMO_POSE_NOTE",
+          "frame_60": 8,
+          "time_seconds": 0.13333333333333333,
+          "parameter": "light_1"
+        }
+      ]
+    },
+    {
+      "id": "light_2",
+      "action": "DEMO_light_2",
+      "start_frame": 1,
+      "end_frame": 35,
+      "priority": "Action",
+      "loop": false,
+      "runtime_markers": null,
+      "demo_cues": [
+        {
+          "name": "DEMO_POSE_NOTE",
+          "frame_60": 9,
+          "time_seconds": 0.15,
+          "parameter": "light_2"
+        }
+      ]
+    },
+    {
+      "id": "light_3",
+      "action": "DEMO_light_3",
+      "start_frame": 1,
+      "end_frame": 40,
+      "priority": "Action",
+      "loop": false,
+      "runtime_markers": null,
+      "demo_cues": [
+        {
+          "name": "DEMO_POSE_NOTE",
+          "frame_60": 11,
+          "time_seconds": 0.18333333333333332,
+          "parameter": "light_3"
+        }
+      ]
+    },
+    {
+      "id": "heavy",
+      "action": "DEMO_heavy",
+      "start_frame": 1,
+      "end_frame": 59,
+      "priority": "Action",
+      "loop": false,
+      "runtime_markers": null,
+      "demo_cues": [
+        {
+          "name": "DEMO_POSE_NOTE",
+          "frame_60": 19,
+          "time_seconds": 0.31666666666666665,
+          "parameter": "heavy"
+        }
+      ]
+    },
+    {
+      "id": "block",
+      "action": "DEMO_block",
+      "start_frame": 1,
+      "end_frame": 61,
+      "priority": "Action",
+      "loop": true,
+      "runtime_markers": null,
+      "demo_cues": [
+        {
+          "name": "DEMO_POSE_NOTE",
+          "frame_60": 30,
+          "time_seconds": 0.5,
+          "parameter": "block"
+        }
+      ]
+    },
+    {
+      "id": "parry",
+      "action": "DEMO_parry",
+      "start_frame": 1,
+      "end_frame": 27,
+      "priority": "Action",
+      "loop": false,
+      "runtime_markers": null,
+      "demo_cues": [
+        {
+          "name": "DEMO_POSE_NOTE",
+          "frame_60": 7,
+          "time_seconds": 0.11666666666666667,
+          "parameter": "parry"
+        }
+      ]
+    },
+    {
+      "id": "dodge",
+      "action": "DEMO_dodge",
+      "start_frame": 1,
+      "end_frame": 39,
+      "priority": "Action",
+      "loop": false,
+      "runtime_markers": null,
+      "demo_cues": [
+        {
+          "name": "DEMO_POSE_NOTE",
+          "frame_60": 10,
+          "time_seconds": 0.16666666666666666,
+          "parameter": "dodge"
+        }
+      ]
+    },
+    {
+      "id": "hit_reaction",
+      "action": "DEMO_hit_reaction",
+      "start_frame": 1,
+      "end_frame": 31,
+      "priority": "Action",
+      "loop": false,
+      "runtime_markers": null,
+      "demo_cues": [
+        {
+          "name": "DEMO_POSE_NOTE",
+          "frame_60": 7,
+          "time_seconds": 0.11666666666666667,
+          "parameter": "hit_reaction"
+        }
+      ]
+    }
+  ]
+}
