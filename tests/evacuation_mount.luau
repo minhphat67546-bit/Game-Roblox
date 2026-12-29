@@ -171,3 +171,143 @@ for _,d in {{705,338,44,12,46},{705,338,62,34,68},{874,402,62,12,58},{1366,768,2
         print("PASS mount, tap, redraw, rotate, drop, close, Index gate, expiry",d[1],left)
     end
 end
+
+-- Reuse the renderer harness above. No live inventory, network or Studio needed.
+local client=if fs.isFile("src/client/EvacuationStations.luau") then "src/client/" else "evacuation/src/client/"
+local Stations=luau.load(fs.readFile(client.."EvacuationStations.luau"),{environment=env})()
+local map=luau.load(fs.readFile(client.."EvacuationMap.luau"),{environment=env})()
+local function market(w,h)
+    root.AbsoluteSize=V.new(w,h)
+    root.AbsolutePosition=V.zero
+    sent={}
+    local panel=Stations.new(host,map,root)
+    local state={phase="lobby",raidId="mock",revision=4,allowed={trade=true}}
+    local rows={}
+    for i=1,12 do rows[i]={id=i,title="Dây đồng "..i,enabled=true,price=90} end
+    local ext={stations={Interact_Market={rows=rows}}}
+    panel:update(state,ext)
+    panel:at("Interact_Market")
+    get("StationPrompt").press()
+    assert(captured)
+    return panel,state,ext
+end
+local failures=0
+local function probe(name,test)
+    local ok,err=pcall(test)
+    if not ok then failures+=1 end
+    print(ok and "PASS" or "FAIL",name,err or "")
+end
+probe("narrow safe area releases invisible input capture",function()
+    local panel=market(649,280)
+    get("Row1").press()
+    get("StationAction").press()
+    local stale=get("StationAction")
+    root.AbsoluteSize=V.new(320,640)
+    panel:resize()
+    assert(not captured and not find(root,"Dismiss"))
+    stale.press()
+    root.AbsoluteSize=V.new(649,280)
+    panel:resize()
+    get("StationPrompt").press()
+    assert(not get("StationAction").Active and #sent==0)
+    get("Dismiss").press()
+end)
+probe("preserve scroll on selection and confirmation",function()
+    for _,size in {{649,280},{609,258},{800,332},{1318,702}} do
+        local panel=market(size[1],size[2])
+        local list=get("StationList")
+        local y=list.CanvasSize.Y.Offset-list.AbsoluteSize.Y
+        list.CanvasPosition=V.new(0,y)
+        get("Row12").press()
+        assert(get("StationList").CanvasPosition.Y==y)
+        get("StationAction").press()
+        assert(get("StationList").CanvasPosition.Y==y)
+        for _,id in {"Dismiss","StationAction","Row12"} do
+            local b=get(id)
+            assert(b.AbsoluteSize.Y>=44 and b.AbsoluteSize.X>=44)
+        end
+        panel:at(nil)
+        panel:at("Interact_Market")
+        get("StationPrompt").press()
+        assert(get("StationList").CanvasPosition.Y==0)
+        get("Dismiss").press()
+    end
+end)
+probe("same pending sale cannot repeat after reopening",function()
+    local panel,state,ext=market(649,280)
+    for i=1,2 do
+        if i==2 then get("Dismiss").press() get("StationPrompt").press() end
+        get("Row1").press()
+        get("StationAction").press()
+        get("StationAction").press()
+    end
+    assert(#sent==1 and sent[1].op=="trade" and sent[1].itemId==1 and not sent[1].price)
+    panel:update(state,ext)
+    get("Row1").press()
+    assert(not get("StationAction").Active)
+    state.revision+=1
+    panel:update(state,ext)
+    get("Row1").press()
+    assert(not get("StationAction").Active,"revision is not an acknowledgement")
+    local stale=get("StationAction")
+    state.phase="raid"
+    state.revision+=1 -- a real phase transition carries a new revision
+    panel:update(state,ext)
+    stale.press()
+    assert(not captured and not find(root,"StationAction") and #sent==1)
+end)
+probe("phase, resize and stale revision cannot reopen or submit",function()
+    local panel,state,ext=market(649,280)
+    get("Row1").press()
+    get("StationAction").press()
+    local old=get("StationAction")
+    panel:update({phase="preparing",revision=5,raidId="mock",allowed={}}, {})
+    panel:update(state,ext)
+    panel:at("Interact_Market")
+    old.press()
+    assert(not captured and not find(root,"StationPrompt") and #sent==0)
+end)
+probe("blocked station releases capture on redraw",function()
+    local panel=market(649,280)
+    blocked=true
+    panel:resize()
+    blocked=false
+    assert(not captured and not find(root,"Dismiss"))
+end)
+probe("read-only snapshots and isolated clients",function()
+    local a,state,ext=market(649,280)
+    get("Row1").press()
+    get("StationAction").press()
+    get("StationAction").press()
+    assert(#sent==1)
+    get("Dismiss").press()
+    local other=node("Frame")
+    other.AbsoluteSize=V.new(1318,702)
+    local b=Stations.new(host,map,other)
+    b:update(state,{})
+    b:at("Interact_Market")
+    find(other,"StationPrompt").press()
+    assert(not find(other,"StationAction").Active)
+    b:update({phase="lobby",raidId="mock",revision=5,allowed={shop=true}},ext)
+    find(other,"Row1").press()
+    assert(not find(other,"StationAction").Active and #sent==1)
+    b:update({phase="lobby",raidId="mock",revision=6,allowed={trade=true}},ext)
+    find(other,"Row1").press()
+    assert(find(other,"StationAction").Active)
+    find(other,"Dismiss").press()
+    get("StationPrompt").press()
+    get("Row1").press()
+    assert(not get("StationAction").Active)
+    get("Dismiss").press()
+    a:update({phase="result",raidId="mock",revision=6},{})
+    a:result()
+    root.AbsoluteSize=V.new(320,640)
+    a:resize()
+    assert(not captured)
+    root.AbsoluteSize=V.new(649,280)
+    a:resize()
+    assert(captured and get("Interact_Return"))
+    get("Dismiss").press()
+    assert(not captured and #sent==1)
+end)
+assert(failures==0,"station regressions: "..failures)

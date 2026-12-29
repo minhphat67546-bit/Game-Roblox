@@ -71,7 +71,16 @@ function Raid:start(now)
     assert(type(now)=="number")
     if self.phase~="preparing" or self.cleanedUp then return false, "invalid_phase" end
     local total=0
-    for _,members in pairs(self.squads) do total+=#members end
+    for squadId,members in pairs(self.squads) do
+        if #members~=4 then return false, "requires_16_players" end
+        for slot,id in ipairs(members) do
+            local p=self.players[id]
+            if not p or not p.connected or p.squadId~=squadId or p.slot~=slot then
+                return false,"requires_16_players"
+            end
+            total+=1
+        end
+    end
     if total~=16 then return false, "requires_16_players" end
     self.phase="raid"
     self.startedAt=now

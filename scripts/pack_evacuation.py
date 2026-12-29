@@ -28,7 +28,7 @@ def pack(name):
         expected[key] = source
         return item(kind, key, '<ProtectedString name="Source">'+escape(source)+'</ProtectedString>')
 
-    server = ''.join(module('server/FinalEvacuation'+n) for n in ('Raid','Markers','Session'))
+    server = ''.join(module('server/FinalEvacuation'+n) for n in ('Raid','Markers','Admission','Session'))
     server += module('server/Host.server','Script')
     if not raid:
         server += item('Folder','LobbyHost')
@@ -57,7 +57,7 @@ def pack(name):
             continue
         if expected.pop(key)!=node.findtext('Properties/ProtectedString[@name="Source"]'):
             raise ValueError(key)
-    if expected or len(sources)!=26:
+    if expected or len(sources)!=27:
         raise ValueError(expected)
     return xml.encode(), sources
 

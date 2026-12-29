@@ -9,7 +9,5 @@ end)
 bridge.StationOpened:Connect(function(id)
     remote:FireServer({op="inspectStation",station=id})
 end)
-bridge.Requested:Connect(function(request)
-    remote:FireServer(request)
-end)
+-- V2 is read-only. Do not forward inventory or station transaction intents.
 remote:FireServer({op="sync"})
