@@ -1,0 +1,11 @@
+phase,authority,required_context,style,sfx_key,actual_marker,frame60,status
+trail_on,accepted attack + approved #82 marker,real two attachments on actor,amber sword ribbon or pale fist ribbon,, , ,BLOCKED #82
+trail_off,accepted attack + approved #82 marker,none,clear ribbon,, , ,BLOCKED #82
+swing,accepted attack + approved #82 marker,actor hand,trail only if explicitly opened,sword_swing|fist_swing, , ,BLOCKED #82
+outcome hit,authoritative hit + approved #82 marker,confirmed impact position,6-line starburst,sword_hit|fist_hit, , ,BLOCKED #82 and result adapter
+outcome heavy hit,authoritative hit + approved heavy action + #82 marker,confirmed impact position,larger starburst,heavy_hit, , ,BLOCKED #82 and result adapter
+outcome miss,authoritative miss + approved #82 marker,actor hand only,2 air streaks,miss, , ,BLOCKED #82 and result adapter
+outcome block,authoritative block + approved #82 marker,confirmed block position,blue guard ticks,block, , ,BLOCKED explicit authority
+outcome parry,authoritative parry + approved #82 marker,confirmed parry position,mint cross burst,parry, , ,BLOCKED explicit authority
+outcome overlap,authoritative overlap + approved #82 marker,confirmed overlap position,neutral paired ticks,overlap, , ,BLOCKED explicit authority
+equip,accepted equip + approved #82 marker,actor hand,small pale latch ticks,equip, , ,BLOCKED equip authority + #82

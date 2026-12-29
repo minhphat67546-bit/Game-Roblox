@@ -1,0 +1,66 @@
+SYNTAX Lua 5.4: demo/MockStudio.client.luau
+SYNTAX Lua 5.4: src/client/MeleeFX83.luau
+SYNTAX Lua 5.4: src/client/MeleeFX83CueCore.luau
+SYNTAX Lua 5.4: src/client/MeleeFX83CueManifest.luau
+SYNTAX Lua 5.4: src/client/MeleeFX83Pool.luau
+SYNTAX Lua 5.4: src/client/MeleeFX83SoundManifest.luau
+SYNTAX Lua 5.4: tests/core83.luau
+SYNTAX Lua 5.4: tests/mock_manifest.luau
+PASS fixture: live empty manifest fail closed
+PASS fixture: live rejects mock manifest
+PASS fixture: cue before acceptance rejected
+PASS fixture: accepted sword fixture
+PASS fixture: duplicate acceptance
+PASS fixture: unknown marker
+PASS fixture: exact trail on
+PASS fixture: exact swing
+PASS fixture: dedup swing
+PASS fixture: explicit hit
+PASS fixture: dedup outcome
+PASS fixture: exact trail off
+PASS fixture: no trail replay
+PASS fixture: explicit fist miss
+PASS fixture: explicit fist block
+PASS fixture: explicit fist parry
+PASS fixture: explicit fist overlap
+PASS fixture: supersession cancels prior sequence
+PASS fixture: heavy authored by manifest
+PASS fixture: equip cue
+PASS fixture: no authoritative outcome: no play
+PASS fixture: late outcome cannot replay marker
+PASS fixture: accept pending outcome
+PASS fixture: authority result before cue
+PASS fixture: conflicting outcome rejected
+PASS fixture: reordered stop prevents trail
+PASS fixture: out-of-order acceptance rejected
+PASS fixture: character swap/death cancels old
+PASS fixture: new character newer sequence
+PASS fixture: old character cancellation not cancel new
+PASS fixture: explicit death/interrupt
+PASS fixture: before timeout
+PASS fixture: watchdog expiry
+PASS fixture: old map scope rejected
+PASS fixture: new scope fresh sequences
+PASS fixture: nonfinite actor rejected
+PASS fixture: nonfinite sequence rejected
+PASS fixture: unknown outcome rejected
+PASS fixture: destroy disables ingress
+PASS fixture: 4 synthetic actors; admission/pool bounded (NOT FPS)
+PASS fixture: pool expires 4
+PASS fixture: old lease cancellation safe 4
+PASS fixture: pool cancel/reuse 4
+PASS fixture: 8 synthetic actors; admission/pool bounded (NOT FPS)
+PASS fixture: pool expires 8
+PASS fixture: old lease cancellation safe 8
+PASS fixture: pool cancel/reuse 8
+PASS fixture: 16 synthetic actors; admission/pool bounded (NOT FPS)
+PASS fixture: pool expires 16
+PASS fixture: old lease cancellation safe 16
+PASS fixture: pool cancel/reuse 16
+PASS fixture: 40 synthetic actors; admission/pool bounded (NOT FPS)
+PASS fixture: pool expires 40
+PASS fixture: old lease cancellation safe 40
+PASS fixture: pool cancel/reuse 40
+PASS fixture: live missing frame metadata rejected
+TOTAL fixture assertions: 56
+exit=0
