@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "mode": "production",
+  "fps": 60,
+  "baseline": {
+    "base": "68f2777ca85a9270217a4f4096ca92ddf74e41bb",
+    "pr79_head": "1849ad6879481a45e32c5ddcec8c15a56f169f9f",
+    "pr80_reference": "c0588d7b61cc70abe75b4efd0bfaf3e79ea7c46f"
+  },
+  "reviewer": null,
+  "source_revision": null,
+  "rig": {
+    "blend": {
+      "path": null,
+      "sha256": null
+    },
+    "armature": null,
+    "hierarchy": null,
+    "translation_anchors": null,
+    "translation_tolerance": null,
+    "pose_tolerance": null,
+    "studio": {
+      "rig_type": "R15",
+      "export_or_inventory": {
+        "path": null,
+        "sha256": null
+      },
+      "bone_to_motor_or_pose": null
+    }
+  },
+  "asset_provenance": {
+    "license": null,
+    "description": null,
+    "source_url_or_origin": null,
+    "license_evidence": {
+      "path": null,
+      "sha256": null
+    }
+  },
+  "marker_evidence": {
+    "path": null,
+    "sha256": null
+  },
+  "clips": [
+    {
+      "id": "idle",
+      "action": null,
+      "start_frame": null,
+      "end_frame": null,
+      "loop": null,
+      "priority": null,
+      "runtime_markers": null,
+      "demo_cues": null
+    },
+    {
+      "id": "equip",
+      "action": null,
+      "start_frame": null,
+      "end_frame": null,
+      "loop": null,
+      "priority": null,
+      "runtime_markers": null,
+      "demo_cues": null
+    },
+    {
+      "id": "light_1",
+      "action": null,
+      "start_frame": null,
+      "end_frame": null,
+      "loop": null,
+      "priority": null,
+      "runtime_markers": null,
+      "demo_cues": null
+    },
+    {
+      "id": "light_2",
+      "action": null,
+      "start_frame": null,
+      "end_frame": null,
+      "loop": null,
+      "priority": null,
+      "runtime_markers": null,
+      "demo_cues": null
+    },
+    {
+      "id": "light_3",
+      "action": null,
+      "start_frame": null,
+      "end_frame": null,
+      "loop": null,
+      "priority": null,
+      "runtime_markers": null,
+      "demo_cues": null
+    },
+    {
+      "id": "heavy",
+      "action": null,
+      "start_frame": null,
+      "end_frame": null,
+      "loop": null,
+      "priority": null,
+      "runtime_markers": null,
+      "demo_cues": null
+    },
+    {
+      "id": "block",
+      "action": null,
+      "start_frame": null,
+      "end_frame": null,
+      "loop": null,
+      "priority": null,
+      "runtime_markers": null,
+      "demo_cues": null
+    },
+    {
+      "id": "parry",
+      "action": null,
+      "start_frame": null,
+      "end_frame": null,
+      "loop": null,
+      "priority": null,
+      "runtime_markers": null,
+      "demo_cues": null
+    },
+    {
+      "id": "dodge",
+      "action": null,
+      "start_frame": null,
+      "end_frame": null,
+      "loop": null,
+      "priority": null,
+      "runtime_markers": null,
+      "demo_cues": null
+    },
+    {
+      "id": "hit_reaction",
+      "action": null,
+      "start_frame": null,
+      "end_frame": null,
+      "loop": null,
+      "priority": null,
+      "runtime_markers": null,
+      "demo_cues": null
+    }
+  ]
+}

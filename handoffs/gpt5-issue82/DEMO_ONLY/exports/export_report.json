@@ -1,0 +1,332 @@
+{
+  "status": "PASS",
+  "scope": "demo Blender export only",
+  "blender": "4.3.2",
+  "manifest_sha256": "e5e6d997009ce88262f11f3da0a6fa61bb0911dd12344d60bf566bfed3a8eb9c",
+  "blend_sha256": "a75879042c0db5cb341761504c39d93f53ba8219ab21dc1b4cae22daabd05be8",
+  "rest_heads": {
+    "FX_root": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "FX_hips": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "FX_spine": [
+      0.0,
+      0.0,
+      1.2200000286102295
+    ],
+    "FX_head": [
+      0.0,
+      0.0,
+      1.5700000524520874
+    ],
+    "FX_arm_R": [
+      0.20000000298023224,
+      0.0,
+      1.5199999809265137
+    ],
+    "FX_fore_R": [
+      0.5299999713897705,
+      0.0,
+      1.350000023841858
+    ],
+    "FX_hand_R": [
+      0.75,
+      0.0,
+      1.2000000476837158
+    ],
+    "FX_arm_L": [
+      -0.20000000298023224,
+      0.0,
+      1.5199999809265137
+    ],
+    "FX_fore_L": [
+      -0.5299999713897705,
+      0.0,
+      1.350000023841858
+    ],
+    "FX_hand_L": [
+      -0.75,
+      0.0,
+      1.2000000476837158
+    ],
+    "FX_thigh_R": [
+      0.12999999523162842,
+      0.0,
+      1.0
+    ],
+    "FX_shin_R": [
+      0.15000000596046448,
+      0.0,
+      0.550000011920929
+    ],
+    "FX_foot_R": [
+      0.15000000596046448,
+      0.0,
+      0.11999999731779099
+    ],
+    "FX_thigh_L": [
+      -0.12999999523162842,
+      0.0,
+      1.0
+    ],
+    "FX_shin_L": [
+      -0.15000000596046448,
+      0.0,
+      0.550000011920929
+    ],
+    "FX_foot_L": [
+      -0.15000000596046448,
+      0.0,
+      0.11999999731779099
+    ]
+  },
+  "records": [
+    {
+      "id": "idle",
+      "action": "DEMO_idle",
+      "file": "DEMO_idle.fbx",
+      "sha256": "43e0d6b650843c0b25ed019ff12275093ac11921e9a411d9d4323f59c737c1ed",
+      "samples": "DEMO_idle.samples.json",
+      "samples_sha256": "68a17800203de5f84dac97c00632b5c51d10af14db1df58e9edda933f540826b",
+      "duration_seconds": 1.2,
+      "sample_count": 73,
+      "max_anchor_drift": 0,
+      "priority": "Idle",
+      "loop": true,
+      "bind_witness": "Synthetic skinned witness, not a gameplay mesh",
+      "marker_transport": "SIDECAR_ONLY; Studio events must be independently verified",
+      "runtime_markers": null,
+      "demo_cues": [
+        {
+          "name": "DEMO_POSE_NOTE",
+          "frame_60": 36,
+          "time_seconds": 0.6,
+          "parameter": "idle"
+        }
+      ]
+    },
+    {
+      "id": "equip",
+      "action": "DEMO_equip",
+      "file": "DEMO_equip.fbx",
+      "sha256": "65b22d97120b3fed91cff50260d4edfbfe7459b029dce7d7d093efeadc899012",
+      "samples": "DEMO_equip.samples.json",
+      "samples_sha256": "e3ece4a48db4a86a8b5b874ed162c1846c63dd10f7466402898d01ce5c1f86b6",
+      "duration_seconds": 0.6666666666666666,
+      "sample_count": 41,
+      "max_anchor_drift": 0,
+      "priority": "Action",
+      "loop": false,
+      "bind_witness": "Synthetic skinned witness, not a gameplay mesh",
+      "marker_transport": "SIDECAR_ONLY; Studio events must be independently verified",
+      "runtime_markers": null,
+      "demo_cues": [
+        {
+          "name": "DEMO_POSE_NOTE",
+          "frame_60": 13,
+          "time_seconds": 0.21666666666666667,
+          "parameter": "equip"
+        }
+      ]
+    },
+    {
+      "id": "light_1",
+      "action": "DEMO_light_1",
+      "file": "DEMO_light_1.fbx",
+      "sha256": "6d0bc02e902b525efc75b6401e4cad269b4fdec782cec8df31d03ca0e0dfc1be",
+      "samples": "DEMO_light_1.samples.json",
+      "samples_sha256": "1baebb4058d43f1b115a5926e586572acd6b6f66ea30d4ee8003dd86560a0bfd",
+      "duration_seconds": 0.5333333333333333,
+      "sample_count": 33,
+      "max_anchor_drift": 0,
+      "priority": "Action",
+      "loop": false,
+      "bind_witness": "Synthetic skinned witness, not a gameplay mesh",
+      "marker_transport": "SIDECAR_ONLY; Studio events must be independently verified",
+      "runtime_markers": null,
+      "demo_cues": [
+        {
+          "name": "DEMO_POSE_NOTE",
+          "frame_60": 8,
+          "time_seconds": 0.13333333333333333,
+          "parameter": "light_1"
+        }
+      ]
+    },
+    {
+      "id": "light_2",
+      "action": "DEMO_light_2",
+      "file": "DEMO_light_2.fbx",
+      "sha256": "8e663bece94baf91fb925f46cfa8ef18fc59cc8468ea26549085bec9d2141ea5",
+      "samples": "DEMO_light_2.samples.json",
+      "samples_sha256": "335d0cfdbf4cc3bce485b33bda9510cf947e8f3aca1cc97dcf9ec76b08ee1c57",
+      "duration_seconds": 0.5666666666666667,
+      "sample_count": 35,
+      "max_anchor_drift": 0,
+      "priority": "Action",
+      "loop": false,
+      "bind_witness": "Synthetic skinned witness, not a gameplay mesh",
+      "marker_transport": "SIDECAR_ONLY; Studio events must be independently verified",
+      "runtime_markers": null,
+      "demo_cues": [
+        {
+          "name": "DEMO_POSE_NOTE",
+          "frame_60": 9,
+          "time_seconds": 0.15,
+          "parameter": "light_2"
+        }
+      ]
+    },
+    {
+      "id": "light_3",
+      "action": "DEMO_light_3",
+      "file": "DEMO_light_3.fbx",
+      "sha256": "3cf1883d6b375988918fb6ac545a9b55f52eb4d7c8e61dd6d4a0249e6755d734",
+      "samples": "DEMO_light_3.samples.json",
+      "samples_sha256": "a92e58562156984faf2beb17f88fd0528bb691289884e65091d89f37c3c33cd0",
+      "duration_seconds": 0.65,
+      "sample_count": 40,
+      "max_anchor_drift": 0,
+      "priority": "Action",
+      "loop": false,
+      "bind_witness": "Synthetic skinned witness, not a gameplay mesh",
+      "marker_transport": "SIDECAR_ONLY; Studio events must be independently verified",
+      "runtime_markers": null,
+      "demo_cues": [
+        {
+          "name": "DEMO_POSE_NOTE",
+          "frame_60": 11,
+          "time_seconds": 0.18333333333333332,
+          "parameter": "light_3"
+        }
+      ]
+    },
+    {
+      "id": "heavy",
+      "action": "DEMO_heavy",
+      "file": "DEMO_heavy.fbx",
+      "sha256": "a9a852de18980175e00e27f915a2ffd7e0e98e0bd985e9ce64133fe527879ceb",
+      "samples": "DEMO_heavy.samples.json",
+      "samples_sha256": "beb5cc38b54e72fe1a3c4263bf4572c2273d8465b28877c84ce67aa5d37953d5",
+      "duration_seconds": 0.9666666666666667,
+      "sample_count": 59,
+      "max_anchor_drift": 0,
+      "priority": "Action",
+      "loop": false,
+      "bind_witness": "Synthetic skinned witness, not a gameplay mesh",
+      "marker_transport": "SIDECAR_ONLY; Studio events must be independently verified",
+      "runtime_markers": null,
+      "demo_cues": [
+        {
+          "name": "DEMO_POSE_NOTE",
+          "frame_60": 19,
+          "time_seconds": 0.31666666666666665,
+          "parameter": "heavy"
+        }
+      ]
+    },
+    {
+      "id": "block",
+      "action": "DEMO_block",
+      "file": "DEMO_block.fbx",
+      "sha256": "09a34a9be6845666df245d12301a8eb6ce05ed22c3fb34dd38dddd50f65d5557",
+      "samples": "DEMO_block.samples.json",
+      "samples_sha256": "7cfd935905748d2517f9d0ede6c4d8d179203078979a9f9f18fed9375c41e3cb",
+      "duration_seconds": 1.0,
+      "sample_count": 61,
+      "max_anchor_drift": 0,
+      "priority": "Action",
+      "loop": true,
+      "bind_witness": "Synthetic skinned witness, not a gameplay mesh",
+      "marker_transport": "SIDECAR_ONLY; Studio events must be independently verified",
+      "runtime_markers": null,
+      "demo_cues": [
+        {
+          "name": "DEMO_POSE_NOTE",
+          "frame_60": 30,
+          "time_seconds": 0.5,
+          "parameter": "block"
+        }
+      ]
+    },
+    {
+      "id": "parry",
+      "action": "DEMO_parry",
+      "file": "DEMO_parry.fbx",
+      "sha256": "206ac066b176d3c21d4421acc0f2f0422b8591463199c6274bf9ce3795dafcb5",
+      "samples": "DEMO_parry.samples.json",
+      "samples_sha256": "bbdb8927568f0f04350746d7cb149cd84153a9f25e63b220bbae1b8953f75a47",
+      "duration_seconds": 0.43333333333333335,
+      "sample_count": 27,
+      "max_anchor_drift": 0,
+      "priority": "Action",
+      "loop": false,
+      "bind_witness": "Synthetic skinned witness, not a gameplay mesh",
+      "marker_transport": "SIDECAR_ONLY; Studio events must be independently verified",
+      "runtime_markers": null,
+      "demo_cues": [
+        {
+          "name": "DEMO_POSE_NOTE",
+          "frame_60": 7,
+          "time_seconds": 0.11666666666666667,
+          "parameter": "parry"
+        }
+      ]
+    },
+    {
+      "id": "dodge",
+      "action": "DEMO_dodge",
+      "file": "DEMO_dodge.fbx",
+      "sha256": "9a3e27c456e37d4332d8e2f4e88f1abca96888fb07e20a8ecbc9eb77d9d36fc2",
+      "samples": "DEMO_dodge.samples.json",
+      "samples_sha256": "35540592da7813ed95bb95701cfaee94fc5caa388ba3ae2db7d4b3eafa77d3c4",
+      "duration_seconds": 0.6333333333333333,
+      "sample_count": 39,
+      "max_anchor_drift": 0,
+      "priority": "Action",
+      "loop": false,
+      "bind_witness": "Synthetic skinned witness, not a gameplay mesh",
+      "marker_transport": "SIDECAR_ONLY; Studio events must be independently verified",
+      "runtime_markers": null,
+      "demo_cues": [
+        {
+          "name": "DEMO_POSE_NOTE",
+          "frame_60": 10,
+          "time_seconds": 0.16666666666666666,
+          "parameter": "dodge"
+        }
+      ]
+    },
+    {
+      "id": "hit_reaction",
+      "action": "DEMO_hit_reaction",
+      "file": "DEMO_hit_reaction.fbx",
+      "sha256": "fbee0bc616dba8d43ab5b2464ec75fd1beb4b9613afe4610a0c5e8f3deb43920",
+      "samples": "DEMO_hit_reaction.samples.json",
+      "samples_sha256": "c94cbfafc79ccf50bdd0049c978d19ce3547da28004f9802f9a7e724a29d3bfe",
+      "duration_seconds": 0.5,
+      "sample_count": 31,
+      "max_anchor_drift": 0,
+      "priority": "Action",
+      "loop": false,
+      "bind_witness": "Synthetic skinned witness, not a gameplay mesh",
+      "marker_transport": "SIDECAR_ONLY; Studio events must be independently verified",
+      "runtime_markers": null,
+      "demo_cues": [
+        {
+          "name": "DEMO_POSE_NOTE",
+          "frame_60": 7,
+          "time_seconds": 0.11666666666666667,
+          "parameter": "hit_reaction"
+        }
+      ]
+    }
+  ],
+  "studio": "BLOCKED"
+}

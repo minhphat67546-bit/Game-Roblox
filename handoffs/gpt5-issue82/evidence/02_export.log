@@ -1,0 +1,45 @@
+
+FBX export starting... '/workspace/scratch/8926b4cac351/lastcore82/DEMO_ONLY/exports/DEMO_idle.fbx'
+(bpy.data.armatures['SyntheticDemoSkeleton'], 'POSE')
+export finished in 0.0693 sec.
+
+FBX export starting... '/workspace/scratch/8926b4cac351/lastcore82/DEMO_ONLY/exports/DEMO_equip.fbx'
+(bpy.data.armatures['SyntheticDemoSkeleton'], 'POSE')
+export finished in 0.0472 sec.
+
+FBX export starting... '/workspace/scratch/8926b4cac351/lastcore82/DEMO_ONLY/exports/DEMO_light_1.fbx'
+(bpy.data.armatures['SyntheticDemoSkeleton'], 'POSE')
+export finished in 0.0428 sec.
+
+FBX export starting... '/workspace/scratch/8926b4cac351/lastcore82/DEMO_ONLY/exports/DEMO_light_2.fbx'
+(bpy.data.armatures['SyntheticDemoSkeleton'], 'POSE')
+export finished in 0.0500 sec.
+
+FBX export starting... '/workspace/scratch/8926b4cac351/lastcore82/DEMO_ONLY/exports/DEMO_light_3.fbx'
+(bpy.data.armatures['SyntheticDemoSkeleton'], 'POSE')
+export finished in 0.0490 sec.
+
+FBX export starting... '/workspace/scratch/8926b4cac351/lastcore82/DEMO_ONLY/exports/DEMO_heavy.fbx'
+(bpy.data.armatures['SyntheticDemoSkeleton'], 'POSE')
+export finished in 0.0561 sec.
+
+FBX export starting... '/workspace/scratch/8926b4cac351/lastcore82/DEMO_ONLY/exports/DEMO_block.fbx'
+(bpy.data.armatures['SyntheticDemoSkeleton'], 'POSE')
+export finished in 0.0616 sec.
+
+FBX export starting... '/workspace/scratch/8926b4cac351/lastcore82/DEMO_ONLY/exports/DEMO_parry.fbx'
+(bpy.data.armatures['SyntheticDemoSkeleton'], 'POSE')
+export finished in 0.0487 sec.
+
+FBX export starting... '/workspace/scratch/8926b4cac351/lastcore82/DEMO_ONLY/exports/DEMO_dodge.fbx'
+(bpy.data.armatures['SyntheticDemoSkeleton'], 'POSE')
+export finished in 0.0694 sec.
+
+FBX export starting... '/workspace/scratch/8926b4cac351/lastcore82/DEMO_ONLY/exports/DEMO_hit_reaction.fbx'
+(bpy.data.armatures['SyntheticDemoSkeleton'], 'POSE')
+export finished in 0.0411 sec.
+PASS export
+Blender 4.3.2
+Read blend: "/workspace/scratch/8926b4cac351/lastcore82/DEMO_ONLY/DEMO_ONLY_poses.blend"
+
+Blender quit

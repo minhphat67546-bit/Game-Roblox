@@ -1,0 +1,98 @@
+{
+  "status": "PASS",
+  "scope": "demo Blender FBX reimport only",
+  "blender": "4.3.2",
+  "checks": [
+    {
+      "id": "idle",
+      "status": "PASS",
+      "samples": 73,
+      "max_position_error": 8.221336736758782e-07,
+      "max_rotation_error_rad": 0.0,
+      "max_anchor_drift": 0.0,
+      "duration_seconds": 1.2
+    },
+    {
+      "id": "equip",
+      "status": "PASS",
+      "samples": 41,
+      "max_position_error": 6.42653067494864e-07,
+      "max_rotation_error_rad": 0.0,
+      "max_anchor_drift": 0.0,
+      "duration_seconds": 0.6666666666666666
+    },
+    {
+      "id": "light_1",
+      "status": "PASS",
+      "samples": 33,
+      "max_position_error": 6.295630387746575e-07,
+      "max_rotation_error_rad": 0.0,
+      "max_anchor_drift": 0.0,
+      "duration_seconds": 0.5333333333333333
+    },
+    {
+      "id": "light_2",
+      "status": "PASS",
+      "samples": 35,
+      "max_position_error": 6.398829982752767e-07,
+      "max_rotation_error_rad": 0.0,
+      "max_anchor_drift": 0.0,
+      "duration_seconds": 0.5666666666666667
+    },
+    {
+      "id": "light_3",
+      "status": "PASS",
+      "samples": 40,
+      "max_position_error": 7.570317861962639e-07,
+      "max_rotation_error_rad": 0.0,
+      "max_anchor_drift": 0.0,
+      "duration_seconds": 0.65
+    },
+    {
+      "id": "heavy",
+      "status": "PASS",
+      "samples": 59,
+      "max_position_error": 8.134450950596441e-07,
+      "max_rotation_error_rad": 0.0,
+      "max_anchor_drift": 0.0,
+      "duration_seconds": 0.9666666666666667
+    },
+    {
+      "id": "block",
+      "status": "PASS",
+      "samples": 61,
+      "max_position_error": 6.22290760809812e-07,
+      "max_rotation_error_rad": 0.0,
+      "max_anchor_drift": 0.0,
+      "duration_seconds": 1.0
+    },
+    {
+      "id": "parry",
+      "status": "PASS",
+      "samples": 27,
+      "max_position_error": 6.750077994409874e-07,
+      "max_rotation_error_rad": 0.0,
+      "max_anchor_drift": 0.0,
+      "duration_seconds": 0.43333333333333335
+    },
+    {
+      "id": "dodge",
+      "status": "PASS",
+      "samples": 39,
+      "max_position_error": 7.077659420393656e-07,
+      "max_rotation_error_rad": 0.0,
+      "max_anchor_drift": 0.0,
+      "duration_seconds": 0.6333333333333333
+    },
+    {
+      "id": "hit_reaction",
+      "status": "PASS",
+      "samples": 31,
+      "max_position_error": 6.776342988551899e-07,
+      "max_rotation_error_rad": 0.0,
+      "max_anchor_drift": 0.0,
+      "duration_seconds": 0.5
+    }
+  ],
+  "studio": "BLOCKED"
+}

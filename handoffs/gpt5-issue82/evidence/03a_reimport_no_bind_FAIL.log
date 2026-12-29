@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "/workspace/scratch/8926b4cac351/lastcore82/tools/blender_pipeline.py", line 159, in main
+    elif a.mode=="verify": verify(a.manifest,a.exports,a.out)
+                           ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/8926b4cac351/lastcore82/tools/blender_pipeline.py", line 150, in verify
+    require(max_pos<=tol and max_rot<=tol and anchor_drift<=d["rig"]["translation_tolerance"],f"roundtrip pose/anchor mismatch {c['id']} pos={max_pos} rot={max_rot} drift={anchor_drift}")
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/8926b4cac351/lastcore82/tools/contracts.py", line 15, in require
+    if not cond: raise Invalid(msg)
+                 ^^^^^^^^^^^^^^^^^^
+contracts.Invalid: roundtrip pose/anchor mismatch idle pos=6.258487701416016e-07 rot=1.6808419227600098 drift=0.0
+Blender 4.3.2
+FBX version: 7400
+FAIL verify

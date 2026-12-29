@@ -1,0 +1,21 @@
+test_blank_production_blocked (__main__.ContractTests.test_blank_production_blocked) ... ok
+test_cycle (__main__.ContractTests.test_cycle) ... ok
+test_demo_cannot_be_runtime (__main__.ContractTests.test_demo_cannot_be_runtime) ... ok
+test_explicit_empty_markers (__main__.ContractTests.test_explicit_empty_markers) ... ok
+test_fps (__main__.ContractTests.test_fps) ... ok
+test_hash_mismatch (__main__.ContractTests.test_hash_mismatch) ... ok
+test_marker_frame_outside (__main__.ContractTests.test_marker_frame_outside) ... ok
+test_marker_namespace (__main__.ContractTests.test_marker_namespace) ... ok
+test_missing_action (__main__.ContractTests.test_missing_action) ... ok
+test_missing_clip (__main__.ContractTests.test_missing_clip) ... ok
+test_priority (__main__.ContractTests.test_priority) ... ok
+test_production_demo_namespace (__main__.ContractTests.test_production_demo_namespace) ... ok
+test_protected_action (__main__.ContractTests.test_protected_action) ... ok
+test_unverified_marker_null (__main__.ContractTests.test_unverified_marker_null) ... ok
+test_valid_demo (__main__.ContractTests.test_valid_demo) ... ok
+test_wrong_time (__main__.ContractTests.test_wrong_time) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 0.037s
+
+OK
