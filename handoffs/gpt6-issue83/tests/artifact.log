@@ -1,0 +1,2 @@
+PASS: 10 unique WAVs, PCM format, peak, edges, manifest hashes; inert defaults; 5 flat modules; MP4 decode
+exit=0

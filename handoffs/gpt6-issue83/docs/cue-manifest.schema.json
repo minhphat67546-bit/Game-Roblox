@@ -1,0 +1,27 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema",
+ "title":"Proposed #82 -> #83 approved marker manifest (not existing project protocol)",
+ "type":"object",
+ "required":["status","issue","revision","sourceSHA","actions"],
+ "properties":{
+   "status":{"const":"APPROVED"},
+   "issue":{"const":82},
+   "revision":{"type":"string","minLength":1,"maxLength":128},
+   "sourceSHA":{"type":"string","pattern":"^[0-9a-fA-F]{40}$"},
+   "actions":{"type":"object","minProperties":1,"additionalProperties":{
+     "type":"object","required":["weapon","heavy","clip","markers"],
+     "properties":{
+       "weapon":{"enum":["sword","fist"]},
+       "heavy":{"type":"boolean"},
+       "clip":{"type":"string","minLength":1,"maxLength":128},
+       "markers":{"type":"object","minProperties":1,"additionalProperties":false,
+         "properties":{"trail_on":{"$ref":"#/$defs/marker"},"trail_off":{"$ref":"#/$defs/marker"},
+           "swing":{"$ref":"#/$defs/marker"},"outcome":{"$ref":"#/$defs/marker"},"equip":{"$ref":"#/$defs/marker"}}}
+     }
+   }}
+ },
+ "$defs":{"marker":{"type":"object","required":["name","frame60"],"properties":{
+   "name":{"type":"string","minLength":1,"maxLength":128},
+   "frame60":{"type":"integer","minimum":0}
+ }}}
+}

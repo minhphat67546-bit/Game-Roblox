@@ -1,0 +1,171 @@
+{
+  "issue": 83,
+  "revision": "R1",
+  "baseSHA": "68f2777ca85a9270217a4f4096ca92ddf74e41bb",
+  "qaReferenceSHA": "c0588d7b61cc70abe75b4efd0bfaf3e79ea7c46f",
+  "reviewedPR68Head": "deded18226b6146646f7ab0e83024ae107947bf9",
+  "newHeadSHA": null,
+  "integration": "BLOCKED",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 11213,
+      "sha256": "4d92bbf7efd89ff0f4c0056ed701bbf061c42e31828b924049898b1a32ff96e5"
+    },
+    {
+      "path": "assets/sfx/block.wav",
+      "bytes": 24740,
+      "sha256": "0239a593ce18dce827e14b7f79b1bab413d9f5d66a5c20b6e2bab5ce96ba9152"
+    },
+    {
+      "path": "assets/sfx/equip.wav",
+      "bytes": 15920,
+      "sha256": "5d9fe5e20ecf6488d1485416589eed335f3ce8768fa5b906f8d21feb68e3ffa6"
+    },
+    {
+      "path": "assets/sfx/fist_hit.wav",
+      "bytes": 19448,
+      "sha256": "476e48fa4ceccf7eee89bbbcb81c4773b6ca04fab6dc751350756c4cf393abde"
+    },
+    {
+      "path": "assets/sfx/fist_swing.wav",
+      "bytes": 15920,
+      "sha256": "eb208c295a78d5bfb1cfd5efc22bce6bb53b7bcba7b40301ed05a0b0dc70777d"
+    },
+    {
+      "path": "assets/sfx/heavy_hit.wav",
+      "bytes": 34442,
+      "sha256": "f5dbc4d208093be75ffe8665067efe880a3ec03cf1dde6e967fe0d326fba054b"
+    },
+    {
+      "path": "assets/sfx/manifest.json",
+      "bytes": 5787,
+      "sha256": "77ae5462924148edad913ea5e375e64dc67fadfce39ecda473b221e4e285525b"
+    },
+    {
+      "path": "assets/sfx/miss.wav",
+      "bytes": 14156,
+      "sha256": "2d876f4e41d3952e21211631a6c2f84ba5e8cc1d6fa95c2784a4aa7019965383"
+    },
+    {
+      "path": "assets/sfx/overlap.wav",
+      "bytes": 16802,
+      "sha256": "88c57a1cc0822f835da8d9269036790840b2a52566dfe1c3fb9dfa9c44fad993"
+    },
+    {
+      "path": "assets/sfx/parry.wav",
+      "bytes": 28268,
+      "sha256": "c8f6ba03f5c3d99f049e8458e2dca46cb1cfac71a701f2231848db9d93d959fa"
+    },
+    {
+      "path": "assets/sfx/sword_hit.wav",
+      "bytes": 24740,
+      "sha256": "674a7afed0d3760b7ee1a6f3dd49290e9ac4ab9b07b296a3f7f2ff6f577cc3fc"
+    },
+    {
+      "path": "assets/sfx/sword_swing.wav",
+      "bytes": 23858,
+      "sha256": "8053b313b89fa0de52f457b85e23b1e79284af2e5dc7ff7fde3e572452512c4f"
+    },
+    {
+      "path": "demo/MockStudio.client.luau",
+      "bytes": 2388,
+      "sha256": "2c95287523df0cfc98e196eecc335b860ef2088fff6c7ce26db90d8ea83aef3d"
+    },
+    {
+      "path": "demo/Offline-Concept-MOCK.mp4",
+      "bytes": 109223,
+      "sha256": "ab4ea4d23815736c821e5faa37a4fe879099e0a286ae1bae42cbf8f56116e264"
+    },
+    {
+      "path": "docs/LICENSE.md",
+      "bytes": 1174,
+      "sha256": "bbd50408852a097810a899db13c3ad76fefdf265aed9e5e239f3d5b2a7cb2a4a"
+    },
+    {
+      "path": "docs/SOURCE-REVIEW.md",
+      "bytes": 4083,
+      "sha256": "d34815833da7f4b917e8f2848a5ffcf7f4a8d21b23549a44c89a834cef697775"
+    },
+    {
+      "path": "docs/TEST-REPORT.md",
+      "bytes": 2835,
+      "sha256": "7d3925eb7467ac9975e64c287e374547c9651e8aa8c10aafbd80f559a2cdbb99"
+    },
+    {
+      "path": "docs/cue-manifest.schema.json",
+      "bytes": 1244,
+      "sha256": "9d3538988be446e55281d151cba0c909e4be03b37e5e6b9a25a15e62e893c682"
+    },
+    {
+      "path": "docs/cue-mapping.csv",
+      "bytes": 1386,
+      "sha256": "96a9ebf67d0d402686e7da5ab4a1de2d8354e56a34ff8454134c857132a4987d"
+    },
+    {
+      "path": "src/client/MeleeFX83.luau",
+      "bytes": 16245,
+      "sha256": "6b2d4ab43740545583ac0eb057e67b21e80a17bd9cf86d2fb01ef870b7e198cc"
+    },
+    {
+      "path": "src/client/MeleeFX83CueCore.luau",
+      "bytes": 7347,
+      "sha256": "eab37bc31bc201eb2f0edd87c7f31d712f019eff66682300c34505d100001c68"
+    },
+    {
+      "path": "src/client/MeleeFX83CueManifest.luau",
+      "bytes": 201,
+      "sha256": "e1aace1b538fea24a929f7823bb53433e65fa7e5769521a62e7d3a901fd865d8"
+    },
+    {
+      "path": "src/client/MeleeFX83Pool.luau",
+      "bytes": 1463,
+      "sha256": "d035afe52d4e9fa8c19fff803a05d3c66d6034a68295ec71da9fb2520c06159c"
+    },
+    {
+      "path": "src/client/MeleeFX83SoundManifest.luau",
+      "bytes": 157,
+      "sha256": "acf6cd49de629c75f2bfde43a8b461d999902619e917dcf833eb24cde53f43e3"
+    },
+    {
+      "path": "tests/artifact.log",
+      "bytes": 114,
+      "sha256": "2858846a9adadff662623bc00bf5b5709365826154e20ef43fe25816ebda2432"
+    },
+    {
+      "path": "tests/core83.luau",
+      "bytes": 6471,
+      "sha256": "7a0f2d7e1b85e8374c3bf3882dddd0d59919b5cef2b5004bc7806c3edc9cbc9f"
+    },
+    {
+      "path": "tests/fixture.log",
+      "bytes": 2625,
+      "sha256": "32d05ed6b6cbfc9d797c09db6a821d5d9ae329f23c6d6bbaf9ae161d0846658b"
+    },
+    {
+      "path": "tests/mock_manifest.luau",
+      "bytes": 553,
+      "sha256": "dc85c832758d1be19bfb22725469617b2f14488cf279aace864bb0245c185dfb"
+    },
+    {
+      "path": "tools/generate_sfx.py",
+      "bytes": 3582,
+      "sha256": "68c7b6f74f8c0321e44bb69af3d8f23bc1468932956f95f5102525bdc6cf6e6b"
+    },
+    {
+      "path": "tools/render_preview.py",
+      "bytes": 3643,
+      "sha256": "834c8871e46ad3d75a23920cc4ac4f93f27c2d776e09cf2757d69e808ea5ee44"
+    },
+    {
+      "path": "tools/run_fixture.py",
+      "bytes": 1460,
+      "sha256": "94d67a01311abdb1db25f27a9e6825cdeabccba01b4551940347d8eb3984fac5"
+    },
+    {
+      "path": "tools/validate_package.py",
+      "bytes": 1735,
+      "sha256": "acae4e1559cd22e11d027bd0a1bd71b18a32fe6802dde67738478fb01ffda5dc"
+    }
+  ]
+}
