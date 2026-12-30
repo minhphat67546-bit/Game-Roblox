@@ -1,5 +1,7 @@
 # Final Evacuation · Bàn giao map 2026-12-28
 
+**Bản phát triển mới trên nhánh này** · [Mở Raid 07 và Lobby Orbit đã ghép gameplay L1](raid07/README.md). Phần bên dưới mô tả hai bản gốc ngày 28/12.
+
 Phụng · Bản Studio độc lập · Base `main` tại [68f2777](https://github.com/minhphat67546-bit/Game-Roblox/commit/68f2777ca85a9270217a4f4096ca92ddf74e41bb). Mở từng file bằng **File → Open from File** trong Roblox Studio, rồi chọn **Play**. Nếu xem trên GitHub, chọn **Download raw file** trước. Hãy làm việc trên bản sao. Hai place chưa ghép với server và HUD v2, chưa publish.
 
 | Bản đã kiểm thử | Byte | SHA-256 |

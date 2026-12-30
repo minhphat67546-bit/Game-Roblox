@@ -6,8 +6,32 @@ local dir=assert(require("@lune/process").args[1],"pass maps/final-evacuation fo
 local function markers(filename)
     return roblox.deserializePlace(fs.readFile(dir.."/"..filename..".rbxlx")).Workspace.Map.GameplayMarkers
 end
-local lobby=markers("Lobby-Orbit-UIverse")
-local raid=markers("Raid-AC-BD-Mini")
+local v7=fs.isFile(dir.."/Raid-560-07-Orbit-L1.rbxlx")
+local lobby=markers(if v7 then "Lobby-Orbit-L1" else "Lobby-Orbit-UIverse")
+local raid=markers(if v7 then "Raid-560-07-Orbit-L1" else "Raid-AC-BD-Mini")
+if v7 then
+    local map=raid.Parent
+    local seen={}
+    for _,zone in {"HOME","GAS","JUNK","MARKET","HOSP","RAIL","BANK","APT","BASE","SCHOOL"} do
+        if zone~="SCHOOL" then
+            assert(map.Geometry[zone]["FE-06-"..zone]:IsA("Model"))
+        end
+        local cache=map.Aftermath[zone]:FindFirstChild("Sealed case",true)
+        local art=cache.Parent["Loot_"..zone]
+        local outline=assert(art:FindFirstChildWhichIsA("Highlight",true))
+        assert(outline.Enabled and outline.DepthMode==roblox.Enum.HighlightDepthMode.Occluded,zone)
+        local match
+        for _,marker in raid.LootSpawns:GetChildren() do
+            if (marker.CFrame.Position-cache.CFrame.Position).Magnitude<.05 then
+                assert(not match and not seen[marker.Name],zone)
+                match=marker.Name
+            end
+        end
+        seen[assert(match,zone)]=true
+    end
+    assert(#raid.LootSpawns:GetChildren()==10)
+    print("PASS Raid 07: nine districts, ten distinct cases, occluded outlines and loot marker alignment")
+end
 local count=0
 for _,station in lobby.InteractPoints:GetChildren() do
     assert(Map.stations[station.Name])
@@ -86,6 +110,12 @@ if pm then
     for uid=1,16 do
         local pin=assert(Map.target(raid,UI.fromV2(round:snapshot(uid,1180)),1180))
         assert(m.checkExtractionInteract(registry,round,uid,pin.Name,1180))
+        for _,id in {"A","B","C","D"} do
+            local other="Extraction_"..id.."_Interact"
+            if other~=pin.Name then
+                assert(not m.checkExtractionInteract(registry,round,uid,other,1180))
+            end
+        end
     end
-    print("PASS #76 real marker binding: 8+46, seven actions, 16 squad-specific interaction IDs")
+    print("PASS #76 real marker binding: 8+46, seven actions, 16 assigned exits, 48 rejected mismatches")
 end

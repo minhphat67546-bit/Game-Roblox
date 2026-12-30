@@ -1,0 +1,72 @@
+PASS Lobby-Orbit-L1.rbxlx 47ec109f257fc276f30d0c3cc607998cd115b68760e99d755fd82a69f3c3e0a8 27 tracked sources
+PASS Raid-560-07-Orbit-L1.rbxlx ae32df78993c043134b77fcef1be0036c338a56c04b24005687c77f82f46c3ea 28 tracked sources
+lune run tests/finalEvacuation.luau
+PASS: v2 4x4 squads, all 4 opposite exits, wrong-exit denied, 90/150/180/360, scope, reconnect, exactly-once cleanup, preserved receipts, cancel, late ticks
+lune run tests/finalEvacuationMarkers.luau
+PASS mock map fixture: 8/46 IDs; 16 spawns; opposite exits; before/wrong/end/rejoin/cancel; lobby-only
+lune run tests/finalEvacuationAdmission.luau
+PASS evacuation server seats x16, reverse arrival, stale leave, rejoin, no-show deadline, receipts, cleanup
+lune run tests/finalEvacuationSettlement.luau
+PASS settlement 32 outcome/coverage cases, owner/UID, pending, full storage retry, immutable replay and conflicting transactions
+lune run tests/evacuation_ui.luau
+PASS raid deadlines, events, rejoin, masking, depletion, intents, receipts
+PASS early, four opposite exits, wrong points, late join
+PASS v2 unknown values, no fabricated rewards, late spectator blocked
+PASS lobby-only station allowlist even when raid permissions are malformed
+PASS event replay, server time regression, raid rollover, obsolete manifest
+lune run tests/evacuation_mount.luau
+PASS mount, tap, redraw, rotate, drop, close, Index gate, expiry 705 44
+PASS mount, tap, redraw, rotate, drop, close, Index gate, expiry 705 12
+PASS mount, tap, redraw, rotate, drop, close, Index gate, expiry 705 62
+PASS mount, tap, redraw, rotate, drop, close, Index gate, expiry 705 34
+PASS mount, tap, redraw, rotate, drop, close, Index gate, expiry 874 62
+PASS mount, tap, redraw, rotate, drop, close, Index gate, expiry 874 12
+PASS mount, tap, redraw, rotate, drop, close, Index gate, expiry 1366 24
+PASS mount, tap, redraw, rotate, drop, close, Index gate, expiry 1366 24
+PASS narrow safe area releases invisible input capture
+PASS preserve scroll on selection and confirmation
+PASS same pending sale cannot repeat after reopening
+PASS phase, resize and stale revision cannot reopen or submit
+PASS blocked station releases capture on redraw
+PASS read-only snapshots and isolated clients
+lune run tests/evacuation_wire.luau
+PASS real Transport.client only sync + inspectStation, first snapshot quiet, live thereafter
+lune run tests/evacuation_contract.luau
+PASS #74 v2 x #75, 16 simulated memberships, 5 server times, replay and invalid exit
+lune run tests/finalEvacuationTransport.luau evacuation evacuation evacuation
+PASS transport mock both directions, place gates, server-only hints, async/sync failure, stale callback, replay, cap, expiry, cleanup
+PASS changed destination access and expiry blocked on retry
+PASS evacuation 16 mock round trips, claimed tickets, reverse admission, retained receipts, single insured return
+lune run tests/evacuation_l1.luau --handoff
+   0.083369600s  WARN rbx_xml::deserializer: Unknown value type name "AssetContentMap" in Roblox XML model file. Found in property Terrain.VoxelGridAssetContentMap.
+PASS 16 simulated, 16 distinct spawns, 256 exit decisions, disconnect, rejoin, late, lobby guards, 16 pending receipts
+PASS same roster, permuted arrivals: 0/16 changed squad, id=2 A -> A
+OBS pre-start leave, replacement: phase=preparing connected=15 replacementAssigned=false
+PASS deadline holds, no late start, replacement or payout
+PASS missing manifest, failed verification, verified rejoin before deadline
+PASS core.start rejects 15 connected / 16 occupied (host has a separate guard)
+lune run tests/evacuation_map.luau maps/final-evacuation evacuation
+   0.083559600s  WARN rbx_xml::deserializer: Unknown value type name "AssetContentMap" in Roblox XML model file. Found in property Terrain.VoxelGridAssetContentMap.
+   1.102232100s  WARN rbx_xml::deserializer: Unknown value type name "AssetContentMap" in Roblox XML model file. Found in property Terrain.VoxelGridAssetContentMap.
+PASS 7 real stations, 4 squad pins, 64 map projections, denied early/expired/mismatch/no team
+PASS 54/54 markers vs CSV: type, position, dimensions and rotation
+PASS #76 real marker binding: 8+46, seven actions, 16 assigned exits, 48 rejected mismatches
+lune run tests/evacuation_map.luau maps/final-evacuation/raid07 evacuation
+   0.076441700s  WARN rbx_xml::deserializer: Unknown value type name "AssetContentMap" in Roblox XML model file. Found in property Terrain.VoxelGridAssetContentMap.
+   1.099898300s  WARN rbx_xml::deserializer: Unknown value type name "AssetContentMap" in Roblox XML model file. Found in property Terrain.VoxelGridAssetContentMap.
+PASS Raid 07: nine districts, ten distinct cases, occluded outlines and loot marker alignment
+PASS 7 real stations, 4 squad pins, 64 map projections, denied early/expired/mismatch/no team
+PASS 54/54 markers vs CSV: type, position, dimensions and rotation
+PASS #76 real marker binding: 8+46, seven actions, 16 assigned exits, 48 rejected mismatches
+lune run tests/ui.luau --evacuation-place maps/final-evacuation/raid07/Lobby-Orbit-L1.rbxlx
+   0.174025000s  WARN rbx_xml::deserializer: Unknown value type name "AssetContentMap" in Roblox XML model file. Found in property Terrain.VoxelGridAssetContentMap.
+PACKAGED UI: all eight modules match
+PASS place UI mock Lobby 1366 768
+PASS place UI mock Lobby 705 338
+PASS place UI mock Lobby 874 402
+lune run tests/ui.luau --evacuation-place maps/final-evacuation/raid07/Raid-560-07-Orbit-L1.rbxlx
+   0.164542200s  WARN rbx_xml::deserializer: Unknown value type name "AssetContentMap" in Roblox XML model file. Found in property Terrain.VoxelGridAssetContentMap.
+PACKAGED UI: all eight modules match
+PASS place UI mock Raid 1366 768
+PASS place UI mock Raid 705 338
+PASS place UI mock Raid 874 402

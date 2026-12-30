@@ -1,0 +1,675 @@
+{
+  "base": "1dbe59d0455eb3f3eaa511d60c071afa05e2ce30",
+  "places": {
+    "Raid-560-07-Orbit-L1.rbxlx": "ae32df78993c043134b77fcef1be0036c338a56c04b24005687c77f82f46c3ea",
+    "Lobby-Orbit-L1.rbxlx": "47ec109f257fc276f30d0c3cc607998cd115b68760e99d755fd82a69f3c3e0a8"
+  },
+  "reopened": {
+    "APT": {
+      "outline": "Enum.HighlightDepthMode.Occluded",
+      "model": "Loot_APT",
+      "marker": "Loot_Apartments_01",
+      "integrated": true,
+      "gap": 0.020000457763671875,
+      "parts": 66
+    },
+    "GAS": {
+      "outline": "Enum.HighlightDepthMode.Occluded",
+      "model": "Loot_GAS",
+      "marker": "Loot_GasStation_01",
+      "integrated": true,
+      "gap": 0.019999980926513672,
+      "parts": 46
+    },
+    "RAIL": {
+      "outline": "Enum.HighlightDepthMode.Occluded",
+      "model": "Loot_RAIL",
+      "marker": "Loot_Rail_01",
+      "integrated": true,
+      "gap": 0.019999980926513672,
+      "parts": 53
+    },
+    "HOME": {
+      "outline": "Enum.HighlightDepthMode.Occluded",
+      "model": "Loot_HOME",
+      "marker": "Loot_Residential_01",
+      "integrated": true,
+      "gap": 0.019999980926513672,
+      "parts": 65
+    },
+    "MARKET": {
+      "outline": "Enum.HighlightDepthMode.Occluded",
+      "model": "Loot_MARKET",
+      "marker": "Loot_Supermarket_01",
+      "integrated": true,
+      "gap": 0.019999980926513672,
+      "parts": 53
+    },
+    "JUNK": {
+      "outline": "Enum.HighlightDepthMode.Occluded",
+      "model": "Loot_JUNK",
+      "marker": "Loot_Junkyard_01",
+      "integrated": true,
+      "gap": 0.01999950408935547,
+      "parts": 84
+    },
+    "BASE": {
+      "outline": "Enum.HighlightDepthMode.Occluded",
+      "model": "Loot_BASE",
+      "marker": "Loot_Depot_01",
+      "integrated": true,
+      "gap": 0.019999980926513672,
+      "parts": 65
+    },
+    "BANK": {
+      "outline": "Enum.HighlightDepthMode.Occluded",
+      "model": "Loot_BANK",
+      "marker": "Loot_Vault_01",
+      "integrated": true,
+      "gap": 0.019999980926513672,
+      "parts": 68
+    },
+    "SCHOOL": {
+      "outline": "Enum.HighlightDepthMode.Occluded",
+      "model": "Loot_SCHOOL",
+      "marker": "Loot_School_01",
+      "integrated": true,
+      "gap": 0.020000457763671875,
+      "parts": 54
+    },
+    "HOSP": {
+      "outline": "Enum.HighlightDepthMode.Occluded",
+      "model": "Loot_HOSP",
+      "marker": "Loot_Hospital_01",
+      "integrated": true,
+      "gap": 0.01999950408935547,
+      "parts": 49
+    }
+  },
+  "device": "Studio samsung_galaxy_a06 LandscapeLeft, 705 x 338, Automatic",
+  "routeMethod": "Pivot to door, Humanoid.MoveTo through waypoints, ray to case. Not human input. JUNK uses authored staircase waypoints. MARKET1 used a wider turn after the first failed walk. Lengths in studs. sec includes positioning delay.",
+  "autoNavStudsZeroMeansNoPath": {
+    "APT": [
+      73.9,
+      56.7,
+      52.8
+    ],
+    "BANK": [
+      40.7,
+      46.7,
+      54.8
+    ],
+    "RAIL": [
+      47.2,
+      15.8,
+      63,
+      83.4
+    ],
+    "HOME": [
+      14.9,
+      25,
+      19.4
+    ],
+    "MARKET": [
+      28.9,
+      34.4,
+      29.8
+    ],
+    "JUNK": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "GAS": [
+      33.6,
+      31.1,
+      17
+    ],
+    "BASE": [
+      35,
+      26.5,
+      27,
+      61.8
+    ],
+    "SCHOOL": [
+      5.9
+    ],
+    "HOSP": [
+      56.8,
+      56.5,
+      69.9
+    ]
+  },
+  "firstTryMarketPC": {
+    "ok": false,
+    "n": 7,
+    "ray": "Ration aisles",
+    "dist": 9.37,
+    "stuck": 5,
+    "sec": 2.65,
+    "travel": 19.7,
+    "pos": "-159.19813537597656, 4.199183464050293, 0.061531178653240204"
+  },
+  "PC": {
+    "GAS1": {
+      "ok": true,
+      "n": 8,
+      "ray": "Reinforced lid",
+      "dist": 5.65,
+      "stuck": 0,
+      "sec": 2.45,
+      "travel": 33,
+      "pos": "168.99880981445312, 4.199428081512451, -133.11737060546875"
+    },
+    "MARKET3": {
+      "ok": true,
+      "n": 8,
+      "ray": "Reinforced lid",
+      "dist": 5.4,
+      "stuck": 0,
+      "sec": 2.25,
+      "travel": 27.8,
+      "pos": "-153.9999237060547, 4.199428558349609, -2.9966158866882324"
+    },
+    "HOME1": {
+      "ok": true,
+      "n": 14,
+      "ray": "Reinforced lid",
+      "dist": 5.3,
+      "stuck": 0,
+      "sec": 3.75,
+      "travel": 53.8,
+      "pos": "-163.9797821044922, 4.199430465698242, -141.483154296875"
+    },
+    "GAS2": {
+      "ok": true,
+      "n": 8,
+      "ray": "Reinforced lid",
+      "dist": 5.57,
+      "stuck": 0,
+      "sec": 2.25,
+      "travel": 28.6,
+      "pos": "168.99639892578125, 4.199358940124512, -133.02877807617188"
+    },
+    "MARKET1": {
+      "ok": true,
+      "n": 5,
+      "ray": "Reinforced lid",
+      "dist": 4.87,
+      "stuck": 0,
+      "sec": 2.46,
+      "travel": 26.4,
+      "pos": "-153.99984741210938, 4.199429512023926, -3.6336934566497803"
+    },
+    "HOME2": {
+      "ok": true,
+      "n": 6,
+      "ray": "Reinforced lid",
+      "dist": 5.72,
+      "stuck": 0,
+      "sec": 2,
+      "travel": 24.3,
+      "pos": "-163.8452606201172, 4.199399471282959, -140.45590209960938"
+    },
+    "MARKET2": {
+      "ok": true,
+      "n": 9,
+      "ray": "Reinforced lid",
+      "dist": 5.39,
+      "stuck": 0,
+      "sec": 2.63,
+      "travel": 33,
+      "pos": "-154.00082397460938, 4.199427604675293, -3.0158655643463135"
+    },
+    "GAS3": {
+      "ok": true,
+      "n": 5,
+      "ray": "Reinforced lid",
+      "dist": 5.64,
+      "stuck": 0,
+      "sec": 1.65,
+      "travel": 16.7,
+      "pos": "168.99449157714844, 4.199420928955078, -133.10606384277344"
+    },
+    "HOME3": {
+      "ok": true,
+      "n": 5,
+      "ray": "Reinforced lid",
+      "dist": 5.61,
+      "stuck": 0,
+      "sec": 1.55,
+      "travel": 18.6,
+      "pos": "-163.9713897705078, 4.1994309425354, -140.4936981201172"
+    },
+    "BASE1": {
+      "ok": true,
+      "n": 9,
+      "ray": "Reinforced lid",
+      "dist": 5.6,
+      "stuck": 0,
+      "sec": 2.65,
+      "travel": 34.5,
+      "pos": "57.470951080322266, 4.199429512023926, 40.48332595825195"
+    },
+    "BASE4": {
+      "ok": true,
+      "n": 17,
+      "ray": "Reinforced lid",
+      "dist": 5.7,
+      "stuck": 0,
+      "sec": 4.3,
+      "travel": 60.6,
+      "pos": "57.37434768676758, 4.199429512023926, 40.429908752441406"
+    },
+    "BANK2": {
+      "ok": true,
+      "n": 11,
+      "ray": "Reinforced lid",
+      "dist": 5.77,
+      "stuck": 0,
+      "sec": 3.25,
+      "travel": 45.9,
+      "pos": "-55.30092239379883, 4.1994309425354, -45.029144287109375"
+    },
+    "BASE2": {
+      "ok": true,
+      "n": 6,
+      "ray": "Reinforced lid",
+      "dist": 5.67,
+      "stuck": 0,
+      "sec": 2,
+      "travel": 25.8,
+      "pos": "57.38974380493164, 4.1994309425354, 40.461769104003906"
+    },
+    "JUNK1": {
+      "ok": true,
+      "n": 7,
+      "ray": "Reinforced lid",
+      "dist": 4.39,
+      "stuck": 0,
+      "sec": 2.85,
+      "travel": 38.6,
+      "pos": "-145.0738525390625, 13.999430656433105, 127.47542572021484"
+    },
+    "JUNK4": {
+      "ok": true,
+      "n": 15,
+      "ray": "Reinforced lid",
+      "dist": 4.27,
+      "stuck": 0,
+      "sec": 5.15,
+      "travel": 74.9,
+      "pos": "-144.92478942871094, 13.999430656433105, 127.44161987304688"
+    },
+    "BASE3": {
+      "ok": true,
+      "n": 7,
+      "ray": "Reinforced lid",
+      "dist": 5.71,
+      "stuck": 0,
+      "sec": 2,
+      "travel": 25.8,
+      "pos": "57.35451126098633, 4.199429512023926, 40.446380615234375"
+    },
+    "BANK1": {
+      "ok": true,
+      "n": 10,
+      "ray": "Reinforced lid",
+      "dist": 6.23,
+      "stuck": 0,
+      "sec": 3.1,
+      "travel": 40.5,
+      "pos": "-54.77719497680664, 4.199429512023926, -44.6781005859375"
+    },
+    "BANK3": {
+      "ok": true,
+      "n": 12,
+      "ray": "Reinforced lid",
+      "dist": 5.65,
+      "stuck": 0,
+      "sec": 3.85,
+      "travel": 54.6,
+      "pos": "-55.4351806640625, 4.199429512023926, -44.97113037109375"
+    },
+    "JUNK3": {
+      "ok": true,
+      "n": 17,
+      "ray": "Reinforced lid",
+      "dist": 4.33,
+      "stuck": 0,
+      "sec": 5.45,
+      "travel": 76.5,
+      "pos": "-145.00421142578125, 13.999430656433105, 127.4611587524414"
+    },
+    "JUNK2": {
+      "ok": true,
+      "n": 14,
+      "ray": "Reinforced lid",
+      "dist": 4.38,
+      "stuck": 0,
+      "sec": 4.8,
+      "travel": 68.6,
+      "pos": "-145.06422424316406, 13.999430656433105, 127.47321319580078"
+    },
+    "APT3": {
+      "ok": true,
+      "n": 12,
+      "ray": "Reinforced lid",
+      "dist": 5.7,
+      "stuck": 0,
+      "sec": 3.65,
+      "travel": 51.1,
+      "pos": "170.3443145751953, 14.479430198669434, 7.46045446395874"
+    },
+    "RAIL3": {
+      "ok": true,
+      "n": 15,
+      "ray": "Reinforced lid",
+      "dist": 5.73,
+      "stuck": 0,
+      "sec": 4.3,
+      "travel": 61.7,
+      "pos": "14.49401569366455, 4.199430465698242, 136.2865447998047"
+    },
+    "RAIL1": {
+      "ok": true,
+      "n": 11,
+      "ray": "Reinforced lid",
+      "dist": 5.6,
+      "stuck": 0,
+      "sec": 3.4,
+      "travel": 45.9,
+      "pos": "14.498852729797363, 4.1994309425354, 136.43704223632812"
+    },
+    "HOSP2": {
+      "ok": true,
+      "n": 13,
+      "ray": "Reinforced lid",
+      "dist": 5.64,
+      "stuck": 0,
+      "sec": 5,
+      "travel": 55.5,
+      "pos": "-9.92292594909668, 15.5394287109375, -123.11414337158203"
+    },
+    "HOSP3": {
+      "ok": true,
+      "n": 20,
+      "ray": "Reinforced lid",
+      "dist": 5.34,
+      "stuck": 0,
+      "sec": 5.25,
+      "travel": 72.1,
+      "pos": "-10.39191722869873, 15.537583351135254, -123.15493774414062"
+    },
+    "RAIL2": {
+      "ok": true,
+      "n": 4,
+      "ray": "Reinforced lid",
+      "dist": 5.42,
+      "stuck": 0,
+      "sec": 1.3,
+      "travel": 15.2,
+      "pos": "15.00100040435791, 4.1994309425354, 136.52125549316406"
+    },
+    "HOSP1": {
+      "ok": true,
+      "n": 15,
+      "ray": "Reinforced lid",
+      "dist": 5.42,
+      "stuck": 0,
+      "sec": 4.15,
+      "travel": 56,
+      "pos": "-10.385209083557129, 15.537792205810547, -123.28095245361328"
+    },
+    "RAIL4": {
+      "ok": true,
+      "n": 20,
+      "ray": "Reinforced lid",
+      "dist": 5.65,
+      "stuck": 0,
+      "sec": 5.65,
+      "travel": 82,
+      "pos": "14.4971923828125, 4.199430465698242, 136.38282775878906"
+    },
+    "APT2": {
+      "ok": true,
+      "n": 13,
+      "ray": "Reinforced lid",
+      "dist": 5.73,
+      "stuck": 0,
+      "sec": 4.35,
+      "travel": 55,
+      "pos": "170.31227111816406, 14.479430198669434, 7.452915668487549"
+    },
+    "APT1": {
+      "ok": true,
+      "n": 17,
+      "ray": "Reinforced lid",
+      "dist": 5.68,
+      "stuck": 0,
+      "sec": 4.85,
+      "travel": 71.3,
+      "pos": "170.363037109375, 14.479430198669434, 7.465317726135254"
+    }
+  },
+  "A06": {
+    "GAS1": {
+      "ok": true,
+      "n": 8,
+      "ray": "Reinforced lid",
+      "dist": 6.3,
+      "stuck": 0,
+      "sec": 2.45,
+      "travel": 32.6,
+      "pos": "168.9949493408203, 4.199427604675293, -133.88131713867188"
+    },
+    "BANK1": {
+      "ok": true,
+      "n": 10,
+      "ray": "Reinforced lid",
+      "dist": 5.65,
+      "stuck": 0,
+      "sec": 2.9,
+      "travel": 41,
+      "pos": "-55.43232727050781, 4.199429512023926, -44.96985626220703"
+    },
+    "HOME1": {
+      "ok": true,
+      "n": 14,
+      "ray": "Reinforced lid",
+      "dist": 5.29,
+      "stuck": 0,
+      "sec": 3.85,
+      "travel": 53.9,
+      "pos": "-163.99012756347656, 4.199430465698242, -141.49176025390625"
+    },
+    "RAIL1": {
+      "ok": true,
+      "n": 11,
+      "ray": "Reinforced lid",
+      "dist": 5.67,
+      "stuck": 0,
+      "sec": 3.55,
+      "travel": 46.4,
+      "pos": "14.496641159057617, 4.199430465698242, 136.3553009033203"
+    },
+    "JUNK1": {
+      "ok": true,
+      "n": 7,
+      "ray": "Reinforced lid",
+      "dist": 4.41,
+      "stuck": 0,
+      "sec": 2.85,
+      "travel": 38.3,
+      "pos": "-145.09515380859375, 13.999430656433105, 127.47880554199219"
+    },
+    "HOSP1": {
+      "ok": true,
+      "n": 15,
+      "ray": "Reinforced lid",
+      "dist": 5.36,
+      "stuck": 0,
+      "sec": 4.1,
+      "travel": 55.8,
+      "pos": "-10.378067970275879, 15.536993980407715, -123.17440795898438"
+    },
+    "APT1": {
+      "ok": true,
+      "n": 17,
+      "ray": "Reinforced lid",
+      "dist": 5.65,
+      "stuck": 0,
+      "sec": 4.85,
+      "travel": 71.4,
+      "pos": "170.39675903320312, 14.479430198669434, 7.473989963531494"
+    },
+    "BASE1": {
+      "ok": true,
+      "n": 9,
+      "ray": "Reinforced lid",
+      "dist": 5.64,
+      "stuck": 0,
+      "sec": 2.75,
+      "travel": 34.5,
+      "pos": "57.43437194824219, 4.199429512023926, 40.46208953857422"
+    },
+    "MARKET1": {
+      "ok": true,
+      "n": 5,
+      "ray": "Reinforced lid",
+      "dist": 5.45,
+      "stuck": 0,
+      "sec": 2.45,
+      "travel": 26,
+      "pos": "-153.99256896972656, 4.199429512023926, -2.937755584716797"
+    }
+  },
+  "school": {
+    "pc": {
+      "visible": true,
+      "dist": 3.2964205741882324,
+      "travel": 5.06658935546875,
+      "hp": 100,
+      "position": "153.87594604492188, 17.699430465698242, 152.632080078125",
+      "eye": "149.77272033691406, 20.55667495727539, 149.662109375",
+      "screen": "459.616455078125, 427.02783203125, 7.7705230712890625",
+      "head": 1,
+      "avatar": 1
+    },
+    "a06": {
+      "visible": true,
+      "dist": 3.281460762023926,
+      "travel": 5.06658935546875,
+      "hp": 100,
+      "position": "153.8983154296875, 17.699430465698242, 152.6529541015625",
+      "eye": "147.5105743408203, 21.01116371154785, 150.43612670898438",
+      "screen": "395.6268005371094, 285.8567199707031, 9.113800048828125",
+      "head": 1,
+      "avatar": 1
+    },
+    "away": {
+      "1": 0,
+      "2": 0,
+      "3": "156, 5.439430236816406, 170"
+    }
+  },
+  "lobby": {
+    "pc": {
+      "Leaderboard": {
+        "distance": 0.86,
+        "prompt": "Bảng xếp hạng",
+        "position": "57, 4.109429359436035, 27.856220245361328"
+      },
+      "Storage": {
+        "distance": 0.86,
+        "prompt": "Kho cá nhân",
+        "position": "-57, 4.109429359436035, 27.856220245361328"
+      },
+      "Return": {
+        "distance": 0.92,
+        "prompt": "Khu tiếp nhận",
+        "position": "44, 4.109429359436035, 56.91661834716797"
+      },
+      "Market": {
+        "distance": 0.86,
+        "prompt": "Chợ",
+        "position": "-57, 4.109429359436035, -22.14377212524414"
+      },
+      "Deploy": {
+        "distance": 0.86,
+        "prompt": "Triển khai",
+        "position": "1.3137139376340201e-08, 3.9394302368164062, 41.14383316040039"
+      },
+      "Gallery": {
+        "distance": 0.92,
+        "prompt": "Trưng bày",
+        "position": "-0.9999999403953552, 4.109429359436035, -36.08338165283203"
+      },
+      "Workshop": {
+        "distance": 0.92,
+        "prompt": "Xưởng nâng cấp",
+        "position": "57, 4.109429359436035, -22.083330154418945"
+      }
+    },
+    "a06": {
+      "Leaderboard": {
+        "distance": 0.79,
+        "prompt": "Bảng xếp hạng",
+        "position": "57, 4.109429359436035, 27.78333854675293"
+      },
+      "Storage": {
+        "distance": 0.92,
+        "prompt": "Kho cá nhân",
+        "position": "-57, 4.109429359436035, 27.916671752929688"
+      },
+      "Return": {
+        "distance": 0.92,
+        "prompt": "Khu tiếp nhận",
+        "position": "44, 4.109429359436035, 56.91661834716797"
+      },
+      "Deploy": {
+        "distance": 0.92,
+        "prompt": "Triển khai",
+        "position": "-1.438087338101468e-08, 3.9394302368164062, 41.08338165283203"
+      },
+      "Market": {
+        "distance": 0.73,
+        "prompt": "Chợ",
+        "position": "-57, 4.109429359436035, -22.2771053314209"
+      },
+      "Gallery": {
+        "distance": 0.79,
+        "prompt": "Trưng bày",
+        "position": "-0.9999999403953552, 4.109429359436035, -36.21671676635742"
+      },
+      "Workshop": {
+        "distance": 0.92,
+        "prompt": "Xưởng nâng cấp",
+        "position": "57, 4.109429359436035, -22.083330154418945"
+      }
+    },
+    "scope": "Proximity prompt only. StationAction inactive in solo Play."
+  },
+  "serverFixtureOnly": {
+    "routes": {
+      "A": "C",
+      "D": "B",
+      "C": "A",
+      "B": "D"
+    },
+    "denied": 48,
+    "markerCount": 46,
+    "pending": 16,
+    "allowed": 16,
+    "matched": 16
+  },
+  "unverified": [
+    "real phone FPS",
+    "multiplayer admission",
+    "live deployment",
+    "loot transactions",
+    "boarding",
+    "payouts"
+  ]
+}
