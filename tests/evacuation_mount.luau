@@ -310,4 +310,66 @@ probe("read-only snapshots and isolated clients",function()
     get("Dismiss").press()
     assert(not captured and #sent==1)
 end)
+probe("deploy double tap, redraw, queue change and intentional cancellation",function()
+    root.AbsoluteSize=V.new(609,258)
+    sent,now={},1000
+    local panel=Stations.new(host,map,root)
+    local state={phase="lobby",raidId="q",revision=1,allowed={deploy=true}}
+    local dep={ready=true,queued=false}
+    local ext={stations={Interact_Deploy=dep}}
+    panel:update(state,ext)
+    panel:at("Interact_Deploy")
+    get("StationPrompt").press()
+    get("StationAction").press()
+    local stale=get("StationAction")
+    stale.press()
+    stale.press()
+    assert(#sent==1 and sent[1].op=="deploy")
+    assert(not get("StationAction").Active)
+    dep.queued=true
+    state.revision=2
+    panel:update(state,ext)
+    panel:resize()
+    get("StationAction").press()
+    assert(not get("StationAction").Active and #sent==1)
+    now+=1
+    panel:at("Interact_Deploy")
+    assert(get("StationAction").Active and #sent==1)
+    get("StationAction").press()
+    assert(#sent==1,"queue cancellation needs its own confirmation")
+    get("StationAction").press()
+    assert(#sent==2 and sent[2].revision==2)
+    get("Dismiss").press()
+end)
+probe("board uses current permission, timer and a single press per cooldown",function()
+    root.AbsoluteSize=V.new(1318,702)
+    sent,now={},1200
+    local panel=Stations.new(host,map,root)
+    local state={phase="raid",raidId="r",revision=1,allowed={board=true},extraction="C",endsAt=1360}
+    panel:update(state,{})
+    panel:at("ReturnShip")
+    local stale=get("BoardShip")
+    stale.press()
+    stale.press()
+    panel:at(nil)
+    panel:at("ReturnShip")
+    get("BoardShip").press()
+    assert(#sent==1 and sent[1].station=="Extraction_C_Interact")
+    now+=1
+    panel:at("ReturnShip")
+    assert(get("BoardShip").Active and #sent==1,"no automatic retry")
+    state.revision=2
+    state.allowed={board=false}
+    panel:update(state,{})
+    assert(not find(root,"BoardShip"))
+    stale.press()
+    state.revision=3
+    state.allowed={board=true}
+    panel:update(state,{})
+    panel:at("ReturnShip")
+    now=1360
+    get("BoardShip").press()
+    assert(#sent==1,"expired or revoked button submitted")
+    panel:at(nil)
+end)
 assert(failures==0,"station regressions: "..failures)
