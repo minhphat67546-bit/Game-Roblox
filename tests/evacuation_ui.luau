@@ -100,7 +100,7 @@ do
     now=1180
     local v=UI.controller(host)
     local raw={schemaVersion=2,markerManifestVersion=2,revision=1,raidId="join",startedAt=1000,serverNow=now,
-        phase="raid",squad={id="B",members={1,2,3,4}},supply={status="triggered"},
+        phase="raid",squad={id="B",members={1,2,3}},supply={status="triggered"},
         radiation={status="started"},extraction={announced=true,activeMarkerId="Extraction_D",assignedMarkerId="Extraction_D"}}
     local count=#notes
     assert(v:update(UI.fromV2(raw)) and v:clock()=="03:00" and #notes==count)

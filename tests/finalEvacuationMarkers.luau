@@ -52,16 +52,16 @@ bad:FindFirstChild("ExtractionPoints"):FindFirstChild("Extraction_A").attrs.Mark
 local _,reason=M.bind(bad,"Raid");assert(reason=="wrong_marker_type:Extraction_A")
 local r=Raid.new("fixture-map")
 assert(r:prepare())
-for uid=1,16 do assert(r:addPlayer(uid)) end
+for uid=1,12 do assert(r:addPlayer(uid)) end
 assert(r:start(1000))
-for uid=1,16 do
+for uid=1,12 do
  local spawn,id=M.spawn(raid,r,uid)
  assert(spawn and id)
  local target=c.exitForSquad(r.players[uid].squadId)
  assert(not M.checkExtractionInteract(raid,r,uid,target.."_Interact",1179))
 end
 r:tick(1180)
-for uid=1,16 do
+for uid=1,12 do
  local target=c.exitForSquad(r.players[uid].squadId)
  assert(M.checkExtractionInteract(raid,r,uid,target.."_Interact",1180))
  assert(not M.checkExtractionInteract(raid,r,uid,target.."_Ship",1180))
@@ -93,4 +93,4 @@ assert(M.checkLobbyInteract(lobby,r,"Interact_Market"))
 local cancelled=Raid.new("cancel-map")
 assert(cancelled:prepare() and cancelled:cancel(0) and cancelled:cleanup())
 assert(not M.checkExtractionInteract(raid,cancelled,1,"Extraction_C_Interact",5000))
-print("PASS mock map fixture: 8/46 IDs; 16 spawns; opposite exits; before/wrong/end/rejoin/cancel; lobby-only")
+print("PASS mock map fixture: 8/46 IDs; 12 spawns; opposite exits; before/wrong/end/rejoin/cancel; lobby-only")

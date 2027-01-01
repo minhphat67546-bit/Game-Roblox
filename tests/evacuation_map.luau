@@ -104,10 +104,10 @@ if pm then
         assert(ok and Map.action[id]==action,id)
     end
     assert(round:prepare())
-    for uid=1,16 do assert(round:addPlayer(uid)) end
+    for uid=1,12 do assert(round:addPlayer(uid)) end
     assert(round:start(1000))
     round:tick(1180)
-    for uid=1,16 do
+    for uid=1,12 do
         local pin=assert(Map.target(raid,UI.fromV2(round:snapshot(uid,1180)),1180))
         assert(m.checkExtractionInteract(registry,round,uid,pin.Name,1180))
         for _,id in {"A","B","C","D"} do
@@ -117,5 +117,5 @@ if pm then
             end
         end
     end
-    print("PASS #76 real marker binding: 8+46, seven actions, 16 assigned exits, 48 rejected mismatches")
+    print("PASS #76 real marker binding: 8+46, seven actions, 12 assigned exits, 36 rejected mismatches")
 end

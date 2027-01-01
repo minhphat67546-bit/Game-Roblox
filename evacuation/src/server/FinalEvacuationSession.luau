@@ -1,4 +1,4 @@
--- Read-only place integration. No grants, settlement, teleports or persistence.
+-- Authoritative lifecycle. Travel is injected by Host, never by a remote.
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local RS=game:GetService("ReplicatedStorage")
@@ -6,12 +6,14 @@ local Raid=require(script.Parent.FinalEvacuationRaid)
 local Admission=require(script.Parent.FinalEvacuationAdmission)
 local Markers=require(script.Parent.FinalEvacuationMarkers)
 local place=script.Parent:FindFirstChild("LobbyHost") and "Lobby" or "Raid"
+if Run:IsStudio() and game.PlaceId==0 and workspace:GetAttribute("LoopScene")=="Raid" then place="Raid" end
 local registry,reason=Markers.bind(workspace,place,game:GetService("CollectionService"))
 assert(registry,reason)
 local raid=Raid.new(game:GetService("HttpService"):GenerateGUID(false))
 local remote=RS.EvacuationV2
 local session={raid=raid,place=place,count=registry.count}
 local roster,connections,lastRequest,spawnHooks={},{},{},{}
+local hooks
 local running=false
 local lastRevision=-1
 local controller,receive,heartbeat
@@ -19,7 +21,7 @@ local checking={}
 local function now() return workspace:GetServerTimeNow() end
 
 local function position(player)
-    local spawn=Markers.spawn(registry,raid,roster[player])
+    local spawn=if place=="Lobby" then registry.byId.LobbySpawn.instance else Markers.spawn(registry,raid,roster[player])
     if not spawn then return end
     player.RespawnLocation=spawn
     local char=player.Character
@@ -34,7 +36,14 @@ local function send(player,live)
         if raid.supplyFired then state.supply.markerIds={"Supply_01"} end
         if raid.radiationFired then state.radiation.zoneIds={"Radiation_Core","Radiation_North","Radiation_South"} end
     end
-    remote:FireClient(player,state,live)
+    local extension=hooks and hooks.describe(player,state)
+    remote:FireClient(player,state,live,extension)
+end
+
+function session.refresh()
+    if not running then return end
+    raid:emit("travel",now())
+    for player in roster do send(player,false) end
 end
 
 function session.step()
@@ -43,14 +52,20 @@ function session.step()
     session.status=controller:step()
     if session.status=="prestart_expired" then
         if heartbeat then heartbeat:Disconnect() heartbeat=nil end
+        if hooks then hooks.finish("cancelled",roster) end
         return
     end
     if session.status=="started" then
-        for player in roster do position(player) end
+        if hooks and hooks.started then hooks.started(raid) end
+        for player in roster do
+            position(player)
+            if hooks and hooks.loadCharacter then hooks.loadCharacter(player) end
+        end
     end
     if lastRevision~=raid.revision then
         lastRevision=raid.revision
         for player in roster do send(player,true) end
+        if hooks and raid.phase=="results" then hooks.finish("expired",roster) end
     end
 end
 
@@ -78,8 +93,12 @@ end
 local function request(player,msg)
     if not roster[player] or type(msg)~="table" then return end
     local t=now()
-    if t<(lastRequest[player] or 0) then return end
-    lastRequest[player]=t+.15
+    local limits=lastRequest[player] or {}
+    lastRequest[player]=limits
+    local action=msg.op=="deploy" or msg.op=="board"
+    local channel=if action then "travel" else "inspect"
+    if t<(limits[channel] or 0) then return end
+    limits[channel]=t+(if action then .4 else .12)
     if msg.op=="sync" then
         send(player,false)
     elseif msg.op=="inspectStation" then
@@ -87,28 +106,47 @@ local function request(player,msg)
         if ok then send(player,false) end
         if Run:IsStudio() then print("Evacuation inspect",ok,route) end
     end
-    -- No authoritative business, inventory or boarding adapter has been approved.
+    if not hooks or not action or msg.raidId~=raid.raidId then return end
+    if msg.revision~=raid.revision then send(player,false) return end
+    if msg.op=="deploy" and (place~="Lobby" or msg.station~="Interact_Deploy") then return end
+    if msg.op=="board" and place~="Raid" then return end
+    local ok=session.inspect(player,msg.station)
+    if ok and msg.revision==raid.revision then hooks.action(player,msg.op) end
 end
 
 local function join(player)
     if not running or roster[player] or checking[player] or player.Parent~=Players then return end
+    if hooks and hooks.awaitPresence then
+        local token={}
+        checking[player]=token
+        hooks.awaitPresence(player)
+        if not running or checking[player]~=token or player.Parent~=Players then return end
+        checking[player]=nil
+    end
     if place=="Raid" then
-        if session.status=="prestart_expired" or not raid.players[player.UserId] then return end
+        if session.status=="prestart_expired" or not raid.players[player.UserId] then
+            if hooks and hooks.reject then hooks.reject(player) end
+            return
+        end
         -- Only server-side verification may consume a ticket. It can yield.
         local token={}
         checking[player]=token
         local ok,verified=pcall(receive,player)
         if checking[player]~=token then return end
         checking[player]=nil
-        if not ok or not running or player.Parent~=Players or not controller:join(player,verified) then return end
+        if not ok or not running or player.Parent~=Players or not controller:join(player,verified) then
+            if hooks and hooks.reject then hooks.reject(player) end
+            return
+        end
     end
     roster[player]=player.UserId
-    if place=="Raid" then
+    if hooks or place=="Raid" then
         spawnHooks[player]=player.CharacterAdded:Connect(function()
             if running and roster[player] then position(player) end
         end)
         position(player)
     end
+    if hooks and hooks.arrived then hooks.arrived(player) end
     send(player,false)
 end
 
@@ -117,11 +155,12 @@ local function leave(player)
     if spawnHooks[player] then spawnHooks[player]:Disconnect() spawnHooks[player]=nil end
     if place=="Raid" and roster[player] then controller:leave(player) end
     roster[player],lastRequest[player]=nil,nil
+    if hooks and hooks.depart then hooks.depart(player) end
 end
 
--- A trusted server bootstrap supplies the reserved manifest and a verified
--- receive(player) callback. Local places have neither. Never infer seats.
-function session.start(admission)
+-- The bootstrap supplies the manifest and a verified receive(player) callback.
+function session.start(admission,adapter)
+    if adapter and not running then hooks=adapter end
     if running or raid.cleanedUp then return false,"inactive" end
     if place=="Raid" then
         if type(admission)~="table" or type(admission.receive)~="function" then
@@ -134,6 +173,7 @@ function session.start(admission)
         raid=controller.raid
         session.raid=raid
         session.status="waiting"
+        if hooks and hooks.ready then hooks.ready(controller) end
     end
     running=true
     table.insert(connections,remote.OnServerEvent:Connect(request))
@@ -145,7 +185,7 @@ function session.start(admission)
             if now()>=nextTick then nextTick=now()+.1 session.step() end
         end)
     end
-    for _,player in Players:GetPlayers() do join(player) end
+    for _,player in Players:GetPlayers() do task.spawn(join,player) end
     return true
 end
 
@@ -161,6 +201,15 @@ function session.stop()
     table.clear(connections)
     table.clear(spawnHooks)
     if controller then controller:close() end
-    receive=nil
+    controller,receive,hooks=nil,nil,nil
+end
+-- Only the offline Studio runner can switch the active map in one DataModel.
+function session.rebind(kind)
+    assert(Run:IsStudio() and game.PlaceId==0 and not running)
+    place=kind
+    registry=assert(Markers.bind(workspace,place,game:GetService("CollectionService")))
+    raid=Raid.new(game:GetService("HttpService"):GenerateGUID(false))
+    lastRevision=-1
+    session.raid,session.place,session.count,session.status=raid,place,registry.count,nil
 end
 return session

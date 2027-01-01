@@ -33,7 +33,7 @@ function Raid:addPlayer(userId)
     if self.phase~="lobby" and self.phase~="preparing" then return nil, "late_join_spectator_pending" end
     for _,squadId in ipairs(Contract.SQUADS) do
         local members=self.squads[squadId]
-        if #members<4 then
+        if #members<Contract.PER_SQUAD then
             local player={userId=userId,squadId=squadId,slot=#members+1,connected=true,result=nil}
             table.insert(members,userId)
             self.players[userId]=player
@@ -72,16 +72,16 @@ function Raid:start(now)
     if self.phase~="preparing" or self.cleanedUp then return false, "invalid_phase" end
     local total=0
     for squadId,members in pairs(self.squads) do
-        if #members~=4 then return false, "requires_16_players" end
+        if #members~=Contract.PER_SQUAD then return false, "requires_12_players" end
         for slot,id in ipairs(members) do
             local p=self.players[id]
             if not p or not p.connected or p.squadId~=squadId or p.slot~=slot then
-                return false,"requires_16_players"
+                return false,"requires_12_players"
             end
             total+=1
         end
     end
-    if total~=16 then return false, "requires_16_players" end
+    if total~=Contract.CAPACITY then return false, "requires_12_players" end
     self.phase="raid"
     self.startedAt=now
     self:emit("raid_started",now)
@@ -115,7 +115,7 @@ function Raid:tick(now)
     end
 end
 
--- Authorization checks marker ownership only. Boarding outcomes are deliberately not implemented.
+-- The session also checks the living character and exact interaction volume.
 function Raid:canUseExtraction(userId, markerId, now)
     local player=self.players[userId]
     if not player then return false,"not_a_participant" end
@@ -125,7 +125,7 @@ function Raid:canUseExtraction(userId, markerId, now)
     if not Contract.isExitForSquad(player.squadId,markerId) then
         return false,"wrong_squad_extraction"
     end
-    return true,"marker_authorized_boarding_pending"
+    return true,"marker_authorized"
 end
 
 function Raid:canPerformRaidAction(action)

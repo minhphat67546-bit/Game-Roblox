@@ -50,7 +50,7 @@ local function fixture(mode)
         parent[key] = luau.load(fs.readFile(base.."server/"..key..".luau"), {environment=env})()
     end
     local session = parent.FinalEvacuationSession
-    local seats={A={1,2,3,4},B={5,6,7,8},C={9,10,11,12},D={13,14,15,16}}
+    local seats={A={1,2,3},B={4,5,6},C={7,8,9},D={10,11,12}}
     local manifest=assert(parent.FinalEvacuationAdmission.issue("fixed",seats,1020))
     local function receive(player)
         if mode=="wrong" then return "other" end
@@ -81,14 +81,14 @@ local function fixture(mode)
 end
 
 local session, raid, add, leave, step, packets, users, Raid = fixture()
-for id=1,16 do add(id) end
+for id=1,12 do add(id) end
 step(0)
 assert(raid.phase=="raid")
 local occupied, first = {}, {}
-for id=1,16 do
+for id=1,12 do
     local p = packets[id].squad
     first[id] = p.id
-    assert(#p.members==4 and p.members[p.slot]==id)
+    assert(#p.members==3 and p.members[p.slot]==id)
     local name = string.format("Squad%s_%02d",p.id,p.slot)
     assert(users[id].RespawnLocation.Name==name and not occupied[name])
     occupied[name] = true
@@ -98,7 +98,7 @@ local checks = 0
 for _, elapsed in {179.999,180,359.999,360} do
     step(elapsed)
     local active = elapsed>=180 and elapsed<360
-    for id=1,16 do
+    for id=1,12 do
         local expected = "Extraction_"..opposite[first[id]]
         for _, exit in {"A","B","C","D"} do
             local marker = "Extraction_"..exit
@@ -123,13 +123,13 @@ step(400)
 session.stop()
 session.stop()
 local receipts = {}
-for id=1,16 do
+for id=1,12 do
     local r = assert(raid:getReceipt(id))
     assert(r.status=="pending_resolution" and not receipts[r.receiptId])
     receipts[r.receiptId]=true
 end
 assert(not raid:getReceipt(17))
-print("PASS 16 simulated, 16 distinct spawns, "..checks.." exit decisions, disconnect, rejoin, late, lobby guards, 16 pending receipts")
+print("PASS 12 simulated, 12 distinct spawns, "..checks.." exit decisions, disconnect, rejoin, late, lobby guards, 12 pending receipts")
 if not handoff then return end
 
 local failures = 0
@@ -139,19 +139,19 @@ local function gate(ok, label)
 end
 -- A fixed reference roster, identical people. Interleave arrivals across squads.
 local second, _, join, _, tick, out = fixture()
-for slot=1,4 do for group=0,3 do join(4*group+slot) end end
+for slot=1,3 do for group=0,3 do join(3*group+slot) end end
 tick(0)
 local changed = 0
-for id=1,16 do if out[id].squad.id~=first[id] then changed+=1 end end
-gate(changed==0,"same roster, permuted arrivals: "..changed.."/16 changed squad, id=2 "..first[2].." -> "..out[2].squad.id)
+for id=1,12 do if out[id].squad.id~=first[id] then changed+=1 end end
+gate(changed==0,"same roster, permuted arrivals: "..changed.."/12 changed squad, id=2 "..first[2].." -> "..out[2].squad.id)
 second.stop()
 
 local third, r, arrive, depart, advance, views = fixture()
-for id=1,15 do arrive(id) end
+for id=1,11 do arrive(id) end
 advance(0)
 assert(r.phase=="preparing")
 depart(2)
-arrive(16)
+arrive(12)
 advance(1)
 arrive(17)
 advance(19.999)
@@ -176,19 +176,19 @@ for _,mode in {"wrong","error"} do
     host.stop()
 end
 local h,round,enter,quit,at,states = fixture()
-for uid=16,1,-1 do enter(uid) end
+for uid=12,1,-1 do enter(uid) end
 quit(6)
 at(18)
 assert(not round.startedAt)
 enter(6)
 at(19)
-assert(round.startedAt==1019 and states[6].squad.id=="B" and states[6].squad.slot==2)
+assert(round.startedAt==1019 and states[6].squad.id=="B" and states[6].squad.slot==3)
 h.stop()
 print("PASS missing manifest, failed verification, verified rejoin before deadline")
 
 local core = Raid.new("isolated-core")
 assert(core:prepare())
-for id=1,16 do assert(core:addPlayer(id)) end
+for id=1,12 do assert(core:addPlayer(id)) end
 assert(core:disconnect(2))
-gate(not core:start(1000),"core.start rejects 15 connected / 16 occupied (host has a separate guard)")
+gate(not core:start(1000),"core.start rejects 11 connected / 12 occupied (host has a separate guard)")
 assert(failures==0, tostring(failures).." unresolved handoff gates")

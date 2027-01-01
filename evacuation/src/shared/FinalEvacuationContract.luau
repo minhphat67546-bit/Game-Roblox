@@ -1,6 +1,8 @@
 -- Final Evacuation read-only snapshot v2. No currency, prices or boarding policy here.
 local Contract = {}
 Contract.VERSION = 2
+Contract.PER_SQUAD = 3
+Contract.CAPACITY = 12
 Contract.MARKERS = {"SquadSpawns", "LootSpawns", "ExtractionPoints", "SupplyPoints", "RadiationZones", "VaultPoints"}
 Contract.PHASES = {"lobby", "preparing", "raid", "results"}
 Contract.TIMINGS = {raidSeconds=360, supplySeconds=90, radiationSeconds=150, revealSeconds=180}
@@ -40,7 +42,7 @@ function Contract.snapshot(raid, userId, now)
         remainingSeconds = if raid.startedAt then math.max(0, 360 - elapsed) else 360,
         phase = raid.phase,
         squad = player and {id=player.squadId, slot=player.slot, members=raid.squads[player.squadId]} or nil,
-        raidCapacity = {total=16, squads=4, perSquad=4},
+        raidCapacity = {total=Contract.CAPACITY, squads=#Contract.SQUADS, perSquad=Contract.PER_SQUAD},
         profile = {status="not_connected", data=nil},
         storage = {status="not_connected", items={}},
         wallet = {status="not_connected", balance=nil},
@@ -53,7 +55,7 @@ function Contract.snapshot(raid, userId, now)
             announced=Contract.visible(raid,now),
             assignedMarkerId=player and Contract.exitForSquad(player.squadId) or nil,
             activeMarkerId=if player and player.connected and Contract.visible(raid,now) then Contract.exitForSquad(player.squadId) else nil,
-            boardingPolicy="pending_approval"},
+            boardingPolicy="interact_at_assigned_exit"},
         alerts = {redItem={status="inactive", areaId=nil}, vault={status="inactive", markerId=nil}},
         result = player and player.result or nil,
         markerManifestVersion = 2,

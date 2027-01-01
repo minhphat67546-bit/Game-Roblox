@@ -1,0 +1,298 @@
+{
+  "method": "Studio solo, simulated seats (11). Walk from Lobby spawn to gate, click the prompt, enter and confirm. Read RespawnLocation on server. After reveal place character 9 studs off each tested station and walk the final approach. Submit an invalid board intent with actual raidId + revision at a wrong station. Click the real board button at the assigned station. Read Lobby HUD after arrival. No cross-place TeleportAsync in this test.",
+  "sha256": "131270f9b281a28c97074950de9e4cbe8b9c2ca4e9eb2c3bab300f8a4107b7a3",
+  "trips": [
+    {
+      "device": "PC",
+      "team": "A",
+      "target": "C",
+      "bad": "B",
+      "walk": {
+        "1": true,
+        "2": "-0.052104026079177856, 3.9394302368164062, 41.305824279785156"
+      },
+      "arrive": {
+        "pos": "-242, 3.9394302368164062, -199",
+        "presence": "Enum.PlayerPresence.Connected",
+        "scene": "Raid",
+        "buttons": [
+          ""
+        ]
+      },
+      "before": {
+        "MapDistance": "",
+        "CellGoal": true,
+        "Home": "Đội A",
+        "Minimap": false
+      },
+      "spawn": {
+        "name": "SquadA_01",
+        "pos": "-242, 3.939453125, -199"
+      },
+      "reveal": {
+        "pos": "-242, 3.9394302368164062, -199",
+        "presence": "Enum.PlayerPresence.Connected",
+        "scene": "Raid",
+        "buttons": [
+          "Tàu C · 386 stud"
+        ]
+      },
+      "wrong": {
+        "squad": "A",
+        "assigned": "Extraction_C",
+        "after": "Raid",
+        "capacity": {
+          "total": 12,
+          "squads": 4,
+          "perSquad": 3
+        }
+      },
+      "atShip": {
+        "pos": "-238, 3.9394302368164062, 186.26654052734375",
+        "presence": "Enum.PlayerPresence.Connected",
+        "scene": "Raid",
+        "buttons": [
+          "Tàu C · 2 stud",
+          [
+            "BoardShip",
+            "Lên tàu C",
+            true
+          ]
+        ]
+      },
+      "back": {
+        "pos": "-2.0558559299388435e-09, 3.9394302368164062, 9",
+        "presence": "Enum.PlayerPresence.Connected",
+        "scene": "Lobby",
+        "buttons": [
+          ""
+        ]
+      },
+      "hud": {
+        "MapDistance": "",
+        "CellGoal": false,
+        "Home": "Sảnh",
+        "Minimap": false
+      }
+    },
+    {
+      "device": "PC",
+      "team": "B",
+      "target": "D",
+      "bad": "A",
+      "walk": {
+        "1": true,
+        "2": "-0.0000023359039005299564, 3.9394302368164062, 41.30571365356445"
+      },
+      "arrive": {
+        "pos": "234, 3.9394302368164062, -199",
+        "presence": "Enum.PlayerPresence.Connected",
+        "scene": "Raid",
+        "buttons": [
+          ""
+        ]
+      },
+      "before": {
+        "MapDistance": "",
+        "CellGoal": true,
+        "Home": "Đội B",
+        "Minimap": false
+      },
+      "spawn": {
+        "name": "SquadB_01",
+        "pos": "234, 3.939453125, -199"
+      },
+      "reveal": {
+        "pos": "234, 3.9394302368164062, -199",
+        "presence": "Enum.PlayerPresence.Connected",
+        "scene": "Raid",
+        "buttons": [
+          "Tàu D · 386 stud"
+        ]
+      },
+      "wrong": {
+        "squad": "B",
+        "assigned": "Extraction_D",
+        "after": "Raid",
+        "capacity": {
+          "total": 12,
+          "squads": 4,
+          "perSquad": 3
+        }
+      },
+      "atShip": {
+        "pos": "238, 3.9394302368164062, 186.26654052734375",
+        "presence": "Enum.PlayerPresence.Connected",
+        "scene": "Raid",
+        "buttons": [
+          "Tàu D · 2 stud",
+          [
+            "BoardShip",
+            "Lên tàu D",
+            true
+          ]
+        ]
+      },
+      "back": {
+        "pos": "-4.970388545189053e-10, 3.9394302368164062, 9",
+        "presence": "Enum.PlayerPresence.Connected",
+        "scene": "Lobby",
+        "buttons": [
+          ""
+        ]
+      },
+      "hud": {
+        "MapDistance": "",
+        "CellGoal": false,
+        "Home": "Sảnh",
+        "Minimap": false
+      }
+    },
+    {
+      "device": "Galaxy A06 Studio 705x338",
+      "team": "C",
+      "target": "A",
+      "bad": "D",
+      "walk": {
+        "1": true,
+        "2": "-0.0000023536267690360546, 3.9394302368164062, 41.30571365356445"
+      },
+      "arrive": {
+        "pos": "-242, 3.9394302368164062, 191",
+        "presence": "Enum.PlayerPresence.Connected",
+        "scene": "Raid",
+        "buttons": [
+          ""
+        ]
+      },
+      "before": {
+        "MapDistance": "",
+        "CellGoal": true,
+        "Home": "Đội C",
+        "Minimap": false
+      },
+      "spawn": {
+        "name": "SquadC_01",
+        "pos": "-242, 3.939453125, 191"
+      },
+      "reveal": {
+        "pos": "-242, 3.9394302368164062, 191",
+        "presence": "Enum.PlayerPresence.Connected",
+        "scene": "Raid",
+        "buttons": [
+          "Tàu A · 378 stud"
+        ]
+      },
+      "wrong": {
+        "squad": "C",
+        "assigned": "Extraction_A",
+        "after": "Raid",
+        "capacity": {
+          "total": 12,
+          "squads": 4,
+          "perSquad": 3
+        }
+      },
+      "atShip": {
+        "pos": "-238, 3.9394302368164062, -186.26654052734375",
+        "presence": "Enum.PlayerPresence.Connected",
+        "scene": "Raid",
+        "buttons": [
+          "Tàu A · 2 stud",
+          [
+            "BoardShip",
+            "Lên tàu A",
+            true
+          ]
+        ]
+      },
+      "back": {
+        "pos": "-5.82986103836447e-10, 3.9394302368164062, 9",
+        "presence": "Enum.PlayerPresence.Connected",
+        "scene": "Lobby",
+        "buttons": [
+          ""
+        ]
+      },
+      "hud": {
+        "MapDistance": "",
+        "CellGoal": false,
+        "Home": "Sảnh",
+        "Minimap": false
+      }
+    },
+    {
+      "device": "Galaxy A06 Studio 705x338",
+      "team": "D",
+      "target": "B",
+      "bad": "C",
+      "walk": {
+        "1": true,
+        "2": "-0.000002831014626281103, 3.9394302368164062, 41.17237854003906"
+      },
+      "arrive": {
+        "pos": "234, 3.9394302368164062, 191",
+        "presence": "Enum.PlayerPresence.Connected",
+        "scene": "Raid",
+        "buttons": [
+          ""
+        ]
+      },
+      "before": {
+        "MapDistance": "",
+        "CellGoal": true,
+        "Home": "Đội D",
+        "Minimap": false
+      },
+      "spawn": {
+        "name": "SquadD_01",
+        "pos": "234, 3.939453125, 191"
+      },
+      "reveal": {
+        "pos": "234, 3.9394302368164062, 191",
+        "presence": "Enum.PlayerPresence.Connected",
+        "scene": "Raid",
+        "buttons": [
+          "Tàu B · 378 stud"
+        ]
+      },
+      "wrong": {
+        "squad": "D",
+        "assigned": "Extraction_B",
+        "after": "Raid",
+        "capacity": {
+          "total": 12,
+          "squads": 4,
+          "perSquad": 3
+        }
+      },
+      "atShip": {
+        "pos": "238, 3.9394302368164062, -186.26654052734375",
+        "presence": "Enum.PlayerPresence.Connected",
+        "scene": "Raid",
+        "buttons": [
+          "Tàu B · 2 stud",
+          [
+            "BoardShip",
+            "Lên tàu B",
+            true
+          ]
+        ]
+      },
+      "back": {
+        "pos": "4.4798298404202797e-10, 3.9394302368164062, 9",
+        "presence": "Enum.PlayerPresence.Connected",
+        "scene": "Lobby",
+        "buttons": [
+          ""
+        ]
+      },
+      "hud": {
+        "MapDistance": "",
+        "CellGoal": false,
+        "Home": "Sảnh",
+        "Minimap": false
+      }
+    }
+  ]
+}

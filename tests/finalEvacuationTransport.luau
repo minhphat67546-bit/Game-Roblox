@@ -43,7 +43,7 @@ local function adapter(host,cfg)
 end
 local function ticket(id,uid,source,target)
     records[id]={id=id,userId=uid,raidId="round",expiresAt=120,source=source,target=target,
-        accessCode="server-only",privateServerId="reserved"}
+        privateServerId="reserved"}
 end
 assert(not adapter(world(0),config))
 assert(not adapter(lobby,{}))
@@ -69,7 +69,7 @@ assert(#service.calls==1 and not out:send(p,"out"))
 service.fail=false
 assert(out:retry(p,"out"))
 local call=service.calls[2]
-assert(call.target==202 and call.opts.ReservedServerAccessCode=="server-only")
+assert(call.target==202 and call.opts.ReservedServerId=="reserved")
 local hint=call.opts:GetTeleportData()
 for key in hint do assert(key=="transferId" or key=="attempt") end
 assert(hint.attempt==2 and not out:retry(p,"out"))
@@ -91,7 +91,7 @@ assert(not back:send(p,"back"))
 raid.PrivateServerId="reserved"
 assert(back:send(p,"back"))
 local first=home.calls[1]
-assert(first.target==101 and first.opts.ReservedServerAccessCode==nil)
+assert(first.target==101 and first.opts.ReservedServerId==nil)
 local clone=options()
 clone:SetTeleportData(first.opts.data)
 home.TeleportInitFailed.fire(p,nil,"async",101,clone)
@@ -124,12 +124,12 @@ local testHost,testService=world(101)
 local sender=assert(adapter(testHost))
 testService.fail=true
 now=100
-for index,field in {"accessCode","expiresAt"} do
+for index,field in {"privateServerId","expiresAt"} do
     local passenger={UserId=100+index,Parent=testHost.Players}
     local key="changed"..index
     ticket(key,passenger.UserId,101,202)
     assert(not sender:send(passenger,key) and sender:status(passenger)=="failed")
-    records[key][field]=if field=="accessCode" then "changed" else 130
+    records[key][field]=if field=="privateServerId" then "changed" else 130
     local before=#testService.calls
     assert(not sender:retry(passenger,key) and sender:status(passenger)=="blocked"
         and #testService.calls==before, "mutated "..field.." accepted on retry")
@@ -151,7 +151,7 @@ local Raid=load(args[3],"server/FinalEvacuationRaid",{
     game={GetService=function() return rs end},require=function(mod) return mod end,
 })
 now=100
-local seats={A={1,2,3,4},B={5,6,7,8},C={9,10,11,12},D={13,14,15,16}}
+local seats={A={1,2,3},B={4,5,6},C={7,8,9},D={10,11,12}}
 local manifest=assert(Admission.issue("round",seats,120))
 local session=assert(Admission.open(Raid,manifest,function() return now end))
 local escrow=Settlement.new()
@@ -174,16 +174,16 @@ local function move(uid,source,target,sender,receiver,svc)
     assert(not receiver:receive(arrival))
     return arrival,verified
 end
-for uid=16,1,-1 do
+for uid=12,1,-1 do
     assert(session:join(move(uid,l,r,fromLobby,fromRaid,ls)))
 end
 assert(session:step()=="started")
 now+=180
 session:step()
-assert(session.raid:snapshot(16,now).extraction.activeMarkerId=="Extraction_B")
+assert(session.raid:snapshot(12,now).extraction.activeMarkerId=="Extraction_B")
 now+=180
 assert(session:step()=="results" and session:close())
-for uid=1,16 do
+for uid=1,12 do
     local receipt=session.raid:getReceipt(uid)
     local id="item-"..uid
     assert(escrow:stage(receipt,{},{{instanceId=id,ownerId=uid}},{[id]=true}))
@@ -194,4 +194,4 @@ for uid=1,16 do
     assert(#result.storage==1 and result.storage[1].instanceId==id)
 end
 assert(fromLobby:close() and fromRaid:close())
-print("PASS",args[3],"16 mock round trips, claimed tickets, reverse admission, retained receipts, single insured return")
+print("PASS",args[3],"12 mock round trips, claimed tickets, reverse admission, retained receipts, single insured return")

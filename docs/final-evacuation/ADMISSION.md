@@ -1,5 +1,7 @@
 # Admission and v2 handoff · #74 / #75
 
+> Historical handoff. The current [4 × 3 admission and travel path](TRAVEL-4x3.md) has 12 seats.
+
 Cloud parent `41d3216eacda9e5327ddd3dec1b824fb8f36e852`. Comparison target [QA #80](https://github.com/minhphat67546-bit/Game-Roblox/blob/c0588d7b61cc70abe75b4efd0bfaf3e79ea7c46f/evacuation/src/server/FinalEvacuationSession.luau). QA already owns the station checks, spawns, clock, heartbeat, snapshots and cleanup. Its join path allocates seats in arrival order and its prestart loop waits indefinitely.
 
 ## Integration points for Astra

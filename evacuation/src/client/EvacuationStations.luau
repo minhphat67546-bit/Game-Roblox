@@ -73,6 +73,14 @@ function Stations.new(ui,map,root)
             resumeResult,opened=false,true
             ui.capture(true)
         end
+        if station=="ReturnShip" then
+            local width=math.clamp(w-462,120,192)
+            button(root,"BoardShip","Lên tàu "..packet.extraction,(w-width)/2,h-58,width,function()
+                ui.intent({op="board",station="Extraction_"..packet.extraction.."_Interact",
+                    raidId=packet.raidId,revision=packet.revision})
+            end,"orange")
+            return
+        end
         local spec=map.stations[station]
         if not opened then
             local width=math.clamp(w-462,120,192)
@@ -115,8 +123,8 @@ function Stations.new(ui,map,root)
         end
         if #rows==0 then
             local empty=data.empty or "Chưa có dữ liệu"
-            if station=="Interact_Deploy" and packet and packet.squad then
-                empty="Đội "..(packet.spawn or "—").."  ·  "..#packet.squad.."/4\n4 đội  ·  6 phút"
+            if station=="Interact_Deploy" and not data.empty and packet and packet.squad then
+                empty="Đội "..(packet.spawn or "—").."  ·  "..#packet.squad.."/3\n4 đội  ·  6 phút"
             elseif station=="Interact_Gallery" then empty="Bộ sưu tập của bạn"
             elseif station=="Interact_Return" then empty=Stations.summary(model and model.receipt) end
             label(scroll,"StationEmpty",empty,4,2,x-26,height-78,16,t.dim)
@@ -124,7 +132,7 @@ function Stations.new(ui,map,root)
         local row=rows[selected]
         local description=data.description or "Đang chờ dữ liệu từ máy chủ."
         local op=spec[2]
-        local verb=spec[3]
+        local verb=if op=="deploy" and data.queued then "Rời hàng" else spec[3]
         if station=="Interact_Return" then
             local _,summary=Stations.summary(model and model.receipt)
             description=summary
@@ -146,7 +154,7 @@ function Stations.new(ui,map,root)
         local function submit()
             if op=="index" then close() ui.journal() return end
             if not confirm then confirm=true draw() return end
-            pending[station]=true
+            pending[station]=op~="deploy"
             draw()
             ui.intent({op=op,station=station,itemId=row and row.id,raidId=packet.raidId,revision=packet.revision})
         end
@@ -156,7 +164,9 @@ function Stations.new(ui,map,root)
     end
     local self={}
     function self:at(id)
-        if id and (not packet or packet.phase~="lobby") then return end
+        if id=="ReturnShip" then
+            if not packet or packet.phase~="raid" or not packet.extraction then return end
+        elseif id and (not packet or packet.phase~="lobby") then return end
         if id==station then return end
         station=id
         close()

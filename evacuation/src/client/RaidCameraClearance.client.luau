@@ -6,11 +6,15 @@ local player = Players.LocalPlayer
 local map = workspace:WaitForChild("Map")
 local filter = RaycastParams.new()
 filter.FilterType = Enum.RaycastFilterType.Include
-filter.FilterDescendantsInstances = {
-    map:WaitForChild("Geometry"), map:WaitForChild("Interiors"),
-    map:WaitForChild("Aftermath"), map:WaitForChild("Landmarks"),
-    map:WaitForChild("ArtPass"), map:WaitForChild("Cover"),
-}
+local function includeDistricts()
+    local list = {}
+    for _, key in {"Geometry","Interiors","Aftermath","Landmarks","ArtPass","Cover"} do
+        local group = map:FindFirstChild(key)
+        if group then table.insert(list, group) end
+    end
+    filter.FilterDescendantsInstances = list
+end
+includeDistricts()
 filter.RespectCanCollide = true
 filter.IgnoreWater = true
 
@@ -37,7 +41,7 @@ end
 -- In the archive aisle, the stock orbit can pull up against the back of the
 -- cabinet. Hide only the local character while looking into the narrow alcove.
 -- Check the actual wall occlusion first. Do not change the orbit, aim or controls.
-local aftermath = map:WaitForChild("Aftermath")
+local aftermath = map:FindFirstChild("Aftermath")
 local schoolCase
 local function viewOfArchive(character, eye, look)
     local root = character:FindFirstChild("HumanoidRootPart")
@@ -81,6 +85,14 @@ local function fadeNearCamera(character, eyeDistance, archive)
 end
 
 local function update(dt)
+    local active = workspace:FindFirstChild("Map")
+    if not active then return end
+    if active ~= map or not aftermath then
+        if not active:FindFirstChild("Aftermath") then return end
+        map, aftermath, schoolCase = active, active.Aftermath, nil
+        includeDistricts()
+        limit = math.huge
+    end
     local camera = workspace.CurrentCamera
     local character = player.Character
     local head = character and character:FindFirstChild("Head")

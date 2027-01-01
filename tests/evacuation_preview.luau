@@ -13,7 +13,7 @@ return function(bridge,lobby)
         local phase=if lobby then "lobby" elseif elapsed>=360 then "results" else "raid"
         local raw={schemaVersion=2,markerManifestVersion=2,phase=phase,startedAt=now-elapsed,serverNow=now,
             raidId="studio-preview",revision=revision,eventId="preview/"..revision,
-            squad=exit and {id=team,members={1,2,3,4}},extraction={assignedMarkerId=assigned,
+            squad=exit and {id=team,members={1,2,3}},extraction={assignedMarkerId=assigned,
                 announced=elapsed>=180,activeMarkerId=elapsed>=180 and assigned or nil},
             supply={status=elapsed>=90 and "triggered" or "pending"},
             radiation={status=elapsed>=150 and "started" or "pending"}}

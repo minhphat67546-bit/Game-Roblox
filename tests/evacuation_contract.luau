@@ -11,7 +11,7 @@ local r=raid.new("cross-branch")
 assert(r:prepare())
 local viewers={}
 local now=1000
-for i=1,16 do
+for i=1,12 do
     assert(r:addPlayer(i))
     local notes={}
     viewers[i]={notes=notes,client=ui.controller({
@@ -43,4 +43,4 @@ for _,t in {0,90,150,180,360} do
         assert(not client:can("persistentStorage"))
     end
 end
-print("PASS #74 v2 x #75, 16 simulated memberships, 5 server times, replay and invalid exit")
+print("PASS #74 v2 x #75, 12 simulated memberships, 5 server times, replay and invalid exit")

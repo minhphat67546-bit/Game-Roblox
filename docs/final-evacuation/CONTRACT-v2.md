@@ -1,5 +1,7 @@
 # Final Evacuation — M1/M2 contract v2 (Pmy #74 → Ptpt #75)
 
+> [Raid 07 update](TRAVEL-4x3.md) overrides earlier seat limits and the read-only travel restrictions on this branch.
+
 Base: `68f2777ca85a9270217a4f4096ca92ddf74e41bb`. Breaking change from provisional v1: **no random extraction and no three-point candidate set**. `schemaVersion=2`. There are four stable markers `Extraction_A`, `Extraction_B`, `Extraction_C`, `Extraction_D`.
 
 | Squad spawn | Allowed exit from 180s | All other exits |

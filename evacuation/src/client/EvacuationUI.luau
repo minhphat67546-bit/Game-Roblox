@@ -211,7 +211,7 @@ function UI.mount(ui)
         write(timer,"Text",c:clock())
         write(goal:FindFirstChild("GoalHint"),"Text",c:goal())
         local count=goal:FindFirstChild("Cells") or goal:FindFirstChild("GoalCount")
-        write(count,"Text",#s.squad.."/4")
+        write(count,"Text",#s.squad.."/3")
         write(wallet:FindFirstChild("Capacity"),"Text",s.capacity.." ô")
         write(wallet:FindFirstChild("Home"),"Text","Đội "..s.spawn)
         write(wallet:FindFirstChild("Coins"),"Text",s.balance or "—")
@@ -394,7 +394,7 @@ function UI.mount(ui)
             label(p,"Title","Chuẩn bị xuống Trái Đất",8,6,364,40,T.accent,21)
             label(p,"Team",table.concat(s.squad,"  ·  "),8,48,364,28)
             label(p,"Loadout","Ba lô "..s.capacity.." ô   ·   "..(s.insurance or "Chờ bảo hiểm"),8,78,364,30)
-            label(p,"Status",messages[s.status] or "4 đội × 4   ·   6 phút",8,108,364,34,T.gold)
+            label(p,"Status",messages[s.status] or "4 đội × 3   ·   6 phút",8,108,364,34,T.gold)
             action(p,"loadout","Trang bị",10,150,176)
             action(p,"deploy","Vào trận",194,150,176)
         elseif s.phase=="raid" then
@@ -450,6 +450,7 @@ function UI.mount(ui)
     function handle:update(s)
         if not c:update(s) then return false end
         releaseBag()
+        restore() -- Release last raid HUD fields before the new snapshot takes ownership.
         if ui.accepted then ui.accepted(s) end
         draw()
         return true

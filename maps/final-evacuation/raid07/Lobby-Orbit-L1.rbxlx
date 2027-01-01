@@ -295234,14 +295234,23 @@ ZSBGUkVFIExPQkJZIE1BUCBLSVQhLnJieG0=]]></BinaryString>
 local bridge=require(script.Parent:WaitForChild("EvacuationBridge"))
 local remote=game:GetService("ReplicatedStorage"):WaitForChild("EvacuationV2")
 local synced=false
-remote.OnClientEvent:Connect(function(snapshot,live)
-    bridge.push(snapshot,nil,synced and live)
+remote.OnClientEvent:Connect(function(snapshot,live,extension)
+    bridge.push(snapshot,extension,synced and live)
     synced=true
 end)
 bridge.StationOpened:Connect(function(id)
     remote:FireServer({op="inspectStation",station=id})
 end)
--- V2 is read-only. Do not forward inventory or station transaction intents.
+-- Forward a narrow travel intent. The server still checks the living player,
+-- station, phase, own assigned exit and current revision.
+bridge.Requested:Connect(function(msg)
+    if type(msg)~="table" or type(msg.station)~="string"
+        or type(msg.revision)~="number" or type(msg.raidId)~="string" then return end
+    if (msg.op=="deploy" and msg.station=="Interact_Deploy")
+        or (msg.op=="board" and msg.station:match("^Extraction_[ABCD]_Interact$")) then
+        remote:FireServer({op=msg.op,station=msg.station,raidId=msg.raidId,revision=msg.revision})
+    end
+end)
 remote:FireServer({op="sync"})
 </ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBXA97EC774E27CF1007DA9F2C25DCFFBA5"><Properties><string name="Name">EvacuationBridge</string><ProtectedString name="Source">-- Loaded only by the FinalEvacuationUI copy. No remote, Team lookup or local grant.
 local folder=script.Parent
@@ -295362,6 +295371,7 @@ function Bridge.start(host)
         current=s
         sync(s)
         stations:update(s,model)
+        if model.travelNote and host.notice then host.notice(model.travelNote) end
         if s.phase=="result" then
             local key=s.raidId.."/"..tostring(model.receipt and model.receipt.id or "pending")
             if lastResult~=key then lastResult=key stations:result() end
@@ -295370,6 +295380,10 @@ function Bridge.start(host)
     local view=UI.mount(ui)
     receive=function(raw,extra,live)
         local state=UI.fromV2(raw,live)
+        if state and extra and extra.studioLoop and Run:IsStudio() and game.PlaceId==0 then
+            lobby=state.phase=="lobby"
+            ui.lobby=lobby
+        end
         if not state or (lobby and state.phase=="raid") or (not lobby and state.phase=="lobby") then return false end
         if state.phase=="raid" and (type(state.spawn)~="string" or not state.spawn:match("^[ABCD]$")) then
             state.status="blocked"
@@ -295397,6 +295411,7 @@ function Bridge.start(host)
         if state.chest and state.chest.status then state.status=state.chest.status end
         if not state.spawn and state.phase=="raid" then state.allowed={} end
         if not view:update(state) then model=prior return false end
+        if lobby then clear() end
         return true
     end
     sync({phase="loading",capacity="—",revision=-1})
@@ -295406,6 +295421,10 @@ function Bridge.start(host)
     local mapElapsed=1
     local frame=Run.RenderStepped:Connect(function(dt)
         local rp=characterRoot()
+        local mapRoot=workspace:FindFirstChild("Map")
+        if not mapRoot then return end
+        markers=mapRoot:FindFirstChild("GameplayMarkers")
+        if not markers then return end
         host.frame(dt,player.Character,rp)
         if not lobby and current and not host.blocked() and not Bridge.captured then
             mapElapsed+=dt
@@ -295416,7 +295435,20 @@ function Bridge.start(host)
                 locate(current,rp)
             end
         end
-        if lobby then
+        if not lobby and current and current.phase=="raid" then
+            elapsed+=dt
+            if elapsed&gt;=.1 then
+                elapsed=0
+                local anchor=rp and not host.blocked() and current.allowed.board and Map.target(markers,current,ui.clock())
+                local near=false
+                if anchor then
+                    local d=anchor.CFrame:PointToObjectSpace(rp.Position)
+                    local h=anchor.Size*.5
+                    near=math.abs(d.X)&lt;=h.X and math.abs(d.Z)&lt;=h.Z and math.abs(d.Y)&lt;=h.Y+2
+                end
+                stations:at(near and "ReturnShip" or nil)
+            end
+        elseif lobby then
             elapsed+=dt
             if elapsed&gt;=.1 then
                 elapsed=0
@@ -295571,6 +295603,14 @@ function Stations.new(ui,map,root)
             resumeResult,opened=false,true
             ui.capture(true)
         end
+        if station=="ReturnShip" then
+            local width=math.clamp(w-462,120,192)
+            button(root,"BoardShip","Lên tàu "..packet.extraction,(w-width)/2,h-58,width,function()
+                ui.intent({op="board",station="Extraction_"..packet.extraction.."_Interact",
+                    raidId=packet.raidId,revision=packet.revision})
+            end,"orange")
+            return
+        end
         local spec=map.stations[station]
         if not opened then
             local width=math.clamp(w-462,120,192)
@@ -295613,8 +295653,8 @@ function Stations.new(ui,map,root)
         end
         if #rows==0 then
             local empty=data.empty or "Chưa có dữ liệu"
-            if station=="Interact_Deploy" and packet and packet.squad then
-                empty="Đội "..(packet.spawn or "—").."  ·  "..#packet.squad.."/4\n4 đội  ·  6 phút"
+            if station=="Interact_Deploy" and not data.empty and packet and packet.squad then
+                empty="Đội "..(packet.spawn or "—").."  ·  "..#packet.squad.."/3\n4 đội  ·  6 phút"
             elseif station=="Interact_Gallery" then empty="Bộ sưu tập của bạn"
             elseif station=="Interact_Return" then empty=Stations.summary(model and model.receipt) end
             label(scroll,"StationEmpty",empty,4,2,x-26,height-78,16,t.dim)
@@ -295622,7 +295662,7 @@ function Stations.new(ui,map,root)
         local row=rows[selected]
         local description=data.description or "Đang chờ dữ liệu từ máy chủ."
         local op=spec[2]
-        local verb=spec[3]
+        local verb=if op=="deploy" and data.queued then "Rời hàng" else spec[3]
         if station=="Interact_Return" then
             local _,summary=Stations.summary(model and model.receipt)
             description=summary
@@ -295644,7 +295684,7 @@ function Stations.new(ui,map,root)
         local function submit()
             if op=="index" then close() ui.journal() return end
             if not confirm then confirm=true draw() return end
-            pending[station]=true
+            pending[station]=op~="deploy"
             draw()
             ui.intent({op=op,station=station,itemId=row and row.id,raidId=packet.raidId,revision=packet.revision})
         end
@@ -295654,7 +295694,9 @@ function Stations.new(ui,map,root)
     end
     local self={}
     function self:at(id)
-        if id and (not packet or packet.phase~="lobby") then return end
+        if id=="ReturnShip" then
+            if not packet or packet.phase~="raid" or not packet.extraction then return end
+        elseif id and (not packet or packet.phase~="lobby") then return end
         if id==station then return end
         station=id
         close()
@@ -295895,7 +295937,7 @@ function UI.mount(ui)
         write(timer,"Text",c:clock())
         write(goal:FindFirstChild("GoalHint"),"Text",c:goal())
         local count=goal:FindFirstChild("Cells") or goal:FindFirstChild("GoalCount")
-        write(count,"Text",#s.squad.."/4")
+        write(count,"Text",#s.squad.."/3")
         write(wallet:FindFirstChild("Capacity"),"Text",s.capacity.." ô")
         write(wallet:FindFirstChild("Home"),"Text","Đội "..s.spawn)
         write(wallet:FindFirstChild("Coins"),"Text",s.balance or "—")
@@ -296078,7 +296120,7 @@ function UI.mount(ui)
             label(p,"Title","Chuẩn bị xuống Trái Đất",8,6,364,40,T.accent,21)
             label(p,"Team",table.concat(s.squad,"  ·  "),8,48,364,28)
             label(p,"Loadout","Ba lô "..s.capacity.." ô   ·   "..(s.insurance or "Chờ bảo hiểm"),8,78,364,30)
-            label(p,"Status",messages[s.status] or "4 đội × 4   ·   6 phút",8,108,364,34,T.gold)
+            label(p,"Status",messages[s.status] or "4 đội × 3   ·   6 phút",8,108,364,34,T.gold)
             action(p,"loadout","Trang bị",10,150,176)
             action(p,"deploy","Vào trận",194,150,176)
         elseif s.phase=="raid" then
@@ -296134,6 +296176,7 @@ function UI.mount(ui)
     function handle:update(s)
         if not c:update(s) then return false end
         releaseBag()
+        restore() -- Release last raid HUD fields before the new snapshot takes ownership.
         if ui.accepted then ui.accepted(s) end
         draw()
         return true
@@ -304229,6 +304272,8 @@ end]]></ProtectedString>
 		</Properties><Item class="ModuleScript" referent="RBX5F82E5F8ECFB05971829A073ACC49FDD"><Properties><string name="Name">FinalEvacuationContract</string><ProtectedString name="Source">-- Final Evacuation read-only snapshot v2. No currency, prices or boarding policy here.
 local Contract = {}
 Contract.VERSION = 2
+Contract.PER_SQUAD = 3
+Contract.CAPACITY = 12
 Contract.MARKERS = {"SquadSpawns", "LootSpawns", "ExtractionPoints", "SupplyPoints", "RadiationZones", "VaultPoints"}
 Contract.PHASES = {"lobby", "preparing", "raid", "results"}
 Contract.TIMINGS = {raidSeconds=360, supplySeconds=90, radiationSeconds=150, revealSeconds=180}
@@ -304268,7 +304313,7 @@ function Contract.snapshot(raid, userId, now)
         remainingSeconds = if raid.startedAt then math.max(0, 360 - elapsed) else 360,
         phase = raid.phase,
         squad = player and {id=player.squadId, slot=player.slot, members=raid.squads[player.squadId]} or nil,
-        raidCapacity = {total=16, squads=4, perSquad=4},
+        raidCapacity = {total=Contract.CAPACITY, squads=#Contract.SQUADS, perSquad=Contract.PER_SQUAD},
         profile = {status="not_connected", data=nil},
         storage = {status="not_connected", items={}},
         wallet = {status="not_connected", balance=nil},
@@ -304281,7 +304326,7 @@ function Contract.snapshot(raid, userId, now)
             announced=Contract.visible(raid,now),
             assignedMarkerId=player and Contract.exitForSquad(player.squadId) or nil,
             activeMarkerId=if player and player.connected and Contract.visible(raid,now) then Contract.exitForSquad(player.squadId) else nil,
-            boardingPolicy="pending_approval"},
+            boardingPolicy="interact_at_assigned_exit"},
         alerts = {redItem={status="inactive", areaId=nil}, vault={status="inactive", markerId=nil}},
         result = player and player.result or nil,
         markerManifestVersion = 2,
@@ -304765,7 +304810,7 @@ function Raid:addPlayer(userId)
     if self.phase~="lobby" and self.phase~="preparing" then return nil, "late_join_spectator_pending" end
     for _,squadId in ipairs(Contract.SQUADS) do
         local members=self.squads[squadId]
-        if #members&lt;4 then
+        if #members&lt;Contract.PER_SQUAD then
             local player={userId=userId,squadId=squadId,slot=#members+1,connected=true,result=nil}
             table.insert(members,userId)
             self.players[userId]=player
@@ -304804,16 +304849,16 @@ function Raid:start(now)
     if self.phase~="preparing" or self.cleanedUp then return false, "invalid_phase" end
     local total=0
     for squadId,members in pairs(self.squads) do
-        if #members~=4 then return false, "requires_16_players" end
+        if #members~=Contract.PER_SQUAD then return false, "requires_12_players" end
         for slot,id in ipairs(members) do
             local p=self.players[id]
             if not p or not p.connected or p.squadId~=squadId or p.slot~=slot then
-                return false,"requires_16_players"
+                return false,"requires_12_players"
             end
             total+=1
         end
     end
-    if total~=16 then return false, "requires_16_players" end
+    if total~=Contract.CAPACITY then return false, "requires_12_players" end
     self.phase="raid"
     self.startedAt=now
     self:emit("raid_started",now)
@@ -304847,7 +304892,7 @@ function Raid:tick(now)
     end
 end
 
--- Authorization checks marker ownership only. Boarding outcomes are deliberately not implemented.
+-- The session also checks the living character and exact interaction volume.
 function Raid:canUseExtraction(userId, markerId, now)
     local player=self.players[userId]
     if not player then return false,"not_a_participant" end
@@ -304857,7 +304902,7 @@ function Raid:canUseExtraction(userId, markerId, now)
     if not Contract.isExitForSquad(player.squadId,markerId) then
         return false,"wrong_squad_extraction"
     end
-    return true,"marker_authorized_boarding_pending"
+    return true,"marker_authorized"
 end
 
 function Raid:canPerformRaidAction(action)
@@ -304930,6 +304975,7 @@ local function specification(place)
         for _,id in ipairs(LOBBY) do add("InteractPoints",id,"Interact") end
     elseif place=="Raid" then
         for _,squad in ipairs(Contract.SQUADS) do
+            -- Slot 04 is a disabled art marker preserved for map compatibility.
             for slot=1,4 do
                 add("SquadSpawns",string.format("Squad%s_%02d",squad,slot),"SquadSpawn",squad)
             end
@@ -305008,7 +305054,7 @@ end
 function Markers.spawn(registry,raid,userId)
     if registry.place~="Raid" or raid.phase~="raid" then return nil,"not_in_raid" end
     local player=raid.players[userId]
-    if not player or not player.connected then return nil,"not_connected_participant" end
+    if not player or not player.connected or player.slot&gt;Contract.PER_SQUAD then return nil,"not_connected_participant" end
     local id=string.format("Squad%s_%02d",player.squadId,player.slot)
     local marker=registry.byId[id]
     if not marker or marker.kind~="SquadSpawn" then return nil,"spawn_marker_missing" end
@@ -305031,7 +305077,7 @@ function Markers.checkExtractionInteract(registry,raid,userId,interactId,now)
     end
     local ok,reason=raid:canUseExtraction(userId,zoneId,now)
     if not ok then return false,reason end
-    return true,"boarding_policy_pending"
+    return true,"return_authorized"
 end
 
 local STATION_ACTION = {
@@ -305083,7 +305129,7 @@ function Admission.issue(raidId, squads, deadline)
         local slots=squads[squad]
         if type(slots)~="table" then return nil,"missing_squad" end
         local row={}
-        for slot=1,4 do
+        for slot=1,3 do
             local id=slots[slot]
             if not positive(id) or id%1~=0 or seen[id] then return nil,"invalid_member" end
             seen[id]=true
@@ -305104,10 +305150,10 @@ function Admission.open(Raid, record, clock)
     if not positive(now) or now&gt;=manifest.deadline then return nil,"prestart_expired" end
     local raid=Raid.new(manifest.raidId)
     assert(raid:prepare())
-    -- Both existing cores allocate A1..D4. Reserve every seat before exposing
+    -- Both existing cores allocate A1..D3. Reserve every seat before exposing
     -- this fresh raid to the host. Only actual arrivals are connected.
     for _,squad in {"A","B","C","D"} do
-        for slot=1,4 do
+        for slot=1,3 do
             local p=raid:addPlayer(manifest.squads[squad][slot])
             if not p or p.squadId~=squad or p.slot~=slot then return nil,"seat_layout_mismatch" end
             p.connected=false
@@ -305157,7 +305203,7 @@ function Admission:step()
     local now,reason=self:_advance()
     if not now then return reason end
     if self.raid.phase~="preparing" then return self.raid.phase end
-    if self.count~=16 then return "waiting" end
+    if self.count~=12 then return "waiting" end
     if not self.raid:start(now) then return "start_rejected" end
     return "started"
 end
@@ -305175,7 +305221,7 @@ function Admission:close()
 end
 
 return Admission
-</ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX98202F534EC548C2C72EB3C04636AFD6"><Properties><string name="Name">FinalEvacuationSession</string><ProtectedString name="Source">-- Read-only place integration. No grants, settlement, teleports or persistence.
+</ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX98202F534EC548C2C72EB3C04636AFD6"><Properties><string name="Name">FinalEvacuationSession</string><ProtectedString name="Source">-- Authoritative lifecycle. Travel is injected by Host, never by a remote.
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local RS=game:GetService("ReplicatedStorage")
@@ -305183,12 +305229,14 @@ local Raid=require(script.Parent.FinalEvacuationRaid)
 local Admission=require(script.Parent.FinalEvacuationAdmission)
 local Markers=require(script.Parent.FinalEvacuationMarkers)
 local place=script.Parent:FindFirstChild("LobbyHost") and "Lobby" or "Raid"
+if Run:IsStudio() and game.PlaceId==0 and workspace:GetAttribute("LoopScene")=="Raid" then place="Raid" end
 local registry,reason=Markers.bind(workspace,place,game:GetService("CollectionService"))
 assert(registry,reason)
 local raid=Raid.new(game:GetService("HttpService"):GenerateGUID(false))
 local remote=RS.EvacuationV2
 local session={raid=raid,place=place,count=registry.count}
 local roster,connections,lastRequest,spawnHooks={},{},{},{}
+local hooks
 local running=false
 local lastRevision=-1
 local controller,receive,heartbeat
@@ -305196,7 +305244,7 @@ local checking={}
 local function now() return workspace:GetServerTimeNow() end
 
 local function position(player)
-    local spawn=Markers.spawn(registry,raid,roster[player])
+    local spawn=if place=="Lobby" then registry.byId.LobbySpawn.instance else Markers.spawn(registry,raid,roster[player])
     if not spawn then return end
     player.RespawnLocation=spawn
     local char=player.Character
@@ -305211,7 +305259,14 @@ local function send(player,live)
         if raid.supplyFired then state.supply.markerIds={"Supply_01"} end
         if raid.radiationFired then state.radiation.zoneIds={"Radiation_Core","Radiation_North","Radiation_South"} end
     end
-    remote:FireClient(player,state,live)
+    local extension=hooks and hooks.describe(player,state)
+    remote:FireClient(player,state,live,extension)
+end
+
+function session.refresh()
+    if not running then return end
+    raid:emit("travel",now())
+    for player in roster do send(player,false) end
 end
 
 function session.step()
@@ -305220,14 +305275,20 @@ function session.step()
     session.status=controller:step()
     if session.status=="prestart_expired" then
         if heartbeat then heartbeat:Disconnect() heartbeat=nil end
+        if hooks then hooks.finish("cancelled",roster) end
         return
     end
     if session.status=="started" then
-        for player in roster do position(player) end
+        if hooks and hooks.started then hooks.started(raid) end
+        for player in roster do
+            position(player)
+            if hooks and hooks.loadCharacter then hooks.loadCharacter(player) end
+        end
     end
     if lastRevision~=raid.revision then
         lastRevision=raid.revision
         for player in roster do send(player,true) end
+        if hooks and raid.phase=="results" then hooks.finish("expired",roster) end
     end
 end
 
@@ -305255,8 +305316,12 @@ end
 local function request(player,msg)
     if not roster[player] or type(msg)~="table" then return end
     local t=now()
-    if t&lt;(lastRequest[player] or 0) then return end
-    lastRequest[player]=t+.15
+    local limits=lastRequest[player] or {}
+    lastRequest[player]=limits
+    local action=msg.op=="deploy" or msg.op=="board"
+    local channel=if action then "travel" else "inspect"
+    if t&lt;(limits[channel] or 0) then return end
+    limits[channel]=t+(if action then .4 else .12)
     if msg.op=="sync" then
         send(player,false)
     elseif msg.op=="inspectStation" then
@@ -305264,28 +305329,47 @@ local function request(player,msg)
         if ok then send(player,false) end
         if Run:IsStudio() then print("Evacuation inspect",ok,route) end
     end
-    -- No authoritative business, inventory or boarding adapter has been approved.
+    if not hooks or not action or msg.raidId~=raid.raidId then return end
+    if msg.revision~=raid.revision then send(player,false) return end
+    if msg.op=="deploy" and (place~="Lobby" or msg.station~="Interact_Deploy") then return end
+    if msg.op=="board" and place~="Raid" then return end
+    local ok=session.inspect(player,msg.station)
+    if ok and msg.revision==raid.revision then hooks.action(player,msg.op) end
 end
 
 local function join(player)
     if not running or roster[player] or checking[player] or player.Parent~=Players then return end
+    if hooks and hooks.awaitPresence then
+        local token={}
+        checking[player]=token
+        hooks.awaitPresence(player)
+        if not running or checking[player]~=token or player.Parent~=Players then return end
+        checking[player]=nil
+    end
     if place=="Raid" then
-        if session.status=="prestart_expired" or not raid.players[player.UserId] then return end
+        if session.status=="prestart_expired" or not raid.players[player.UserId] then
+            if hooks and hooks.reject then hooks.reject(player) end
+            return
+        end
         -- Only server-side verification may consume a ticket. It can yield.
         local token={}
         checking[player]=token
         local ok,verified=pcall(receive,player)
         if checking[player]~=token then return end
         checking[player]=nil
-        if not ok or not running or player.Parent~=Players or not controller:join(player,verified) then return end
+        if not ok or not running or player.Parent~=Players or not controller:join(player,verified) then
+            if hooks and hooks.reject then hooks.reject(player) end
+            return
+        end
     end
     roster[player]=player.UserId
-    if place=="Raid" then
+    if hooks or place=="Raid" then
         spawnHooks[player]=player.CharacterAdded:Connect(function()
             if running and roster[player] then position(player) end
         end)
         position(player)
     end
+    if hooks and hooks.arrived then hooks.arrived(player) end
     send(player,false)
 end
 
@@ -305294,11 +305378,12 @@ local function leave(player)
     if spawnHooks[player] then spawnHooks[player]:Disconnect() spawnHooks[player]=nil end
     if place=="Raid" and roster[player] then controller:leave(player) end
     roster[player],lastRequest[player]=nil,nil
+    if hooks and hooks.depart then hooks.depart(player) end
 end
 
--- A trusted server bootstrap supplies the reserved manifest and a verified
--- receive(player) callback. Local places have neither. Never infer seats.
-function session.start(admission)
+-- The bootstrap supplies the manifest and a verified receive(player) callback.
+function session.start(admission,adapter)
+    if adapter and not running then hooks=adapter end
     if running or raid.cleanedUp then return false,"inactive" end
     if place=="Raid" then
         if type(admission)~="table" or type(admission.receive)~="function" then
@@ -305311,6 +305396,7 @@ function session.start(admission)
         raid=controller.raid
         session.raid=raid
         session.status="waiting"
+        if hooks and hooks.ready then hooks.ready(controller) end
     end
     running=true
     table.insert(connections,remote.OnServerEvent:Connect(request))
@@ -305322,7 +305408,7 @@ function session.start(admission)
             if now()&gt;=nextTick then nextTick=now()+.1 session.step() end
         end)
     end
-    for _,player in Players:GetPlayers() do join(player) end
+    for _,player in Players:GetPlayers() do task.spawn(join,player) end
     return true
 end
 
@@ -305338,13 +305424,468 @@ function session.stop()
     table.clear(connections)
     table.clear(spawnHooks)
     if controller then controller:close() end
-    receive=nil
+    controller,receive,hooks=nil,nil,nil
+end
+-- Only the offline Studio runner can switch the active map in one DataModel.
+function session.rebind(kind)
+    assert(Run:IsStudio() and game.PlaceId==0 and not running)
+    place=kind
+    registry=assert(Markers.bind(workspace,place,game:GetService("CollectionService")))
+    raid=Raid.new(game:GetService("HttpService"):GenerateGUID(false))
+    lastRevision=-1
+    session.raid,session.place,session.count,session.status=raid,place,registry.count,nil
 end
 return session
-</ProtectedString></Properties></Item><Item class="Script" referent="RBX96AFC61548B64CE8F3FEF8E6719CF007"><Properties><string name="Name">Host</string><ProtectedString name="Source">local session=require(script.Parent.FinalEvacuationSession)
-local started,reason=session.start()
-if not started then warn("Final Evacuation held:",reason) end
-game:BindToClose(session.stop)
+</ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX9F75F4B8028F68F9C9D6D7EAA49F5FA0"><Properties><string name="Name">FinalEvacuationConfig</string><ProtectedString name="Source">-- Supply all three numeric IDs for two places in ONE approved experience.
+-- Never put a reserved server, ticket, credential or user ID in this file.
+return table.freeze({
+    approved=false, gameId=0, lobbyPlaceId=0, raidPlaceId=0,
+    maxAttempts=3, admissionSeconds=120, returnSeconds=120,
+})
+</ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBXE7D7DDC0BB31F662A095A1D7C44112D4"><Properties><string name="Name">FinalEvacuationQueue</string><ProtectedString name="Source">-- FIFO, local to one Lobby server. Nothing here yields.
+local Queue={}
+Queue.__index=Queue
+function Queue.new()
+    return setmetatable({line={}},Queue)
+end
+function Queue:remove(player)
+    local i=table.find(self.line,player)
+    if not i then return false end
+    table.remove(self.line,i)
+    return true
+end
+function Queue:toggle(player)
+    if self:remove(player) then return nil end
+    table.insert(self.line,player)
+    if #self.line&lt;12 then return nil end
+    local batch=self.line
+    self.line={}
+    return batch
+end
+function Queue.seats(batch)
+    if #batch~=12 then return nil end
+    local rows={A={},B={},C={},D={}}
+    for i,p in ipairs(batch) do
+        local team=({"A","B","C","D"})[math.ceil(i/3)]
+        table.insert(rows[team],p.UserId)
+    end
+    return rows
+end
+return Queue
+</ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBXB5FDFC0EBC98D5AE67547A91B2F246F8"><Properties><string name="Name">FinalEvacuationLedger</string><ProtectedString name="Source">-- MemoryStoreHashMap, scoped to the experience. No purchases or inventory.
+local Ledger={}
+Ledger.__index=Ledger
+
+function Ledger.new(store,clock,guid)
+    return setmetatable({store=store,clock=clock,guid=guid},Ledger)
+end
+
+function Ledger:reserve(serverId,manifest)
+    local ttl=math.ceil(manifest.deadline-self.clock())
+    assert(ttl&gt;0)
+    self.store:SetAsync("round:"..serverId,manifest,ttl)
+end
+
+function Ledger:manifest(serverId)
+    return self.store:GetAsync("round:"..serverId)
+end
+
+function Ledger:issue(uid,raidId,source,target,serverId,deadline,reason)
+    local ttl=math.ceil(deadline-self.clock())
+    assert(ttl&gt;0)
+    local id=self.guid()
+    self.store:SetAsync("leg:"..id,{id=id,userId=uid,raidId=raidId,source=source,
+        target=target,privateServerId=serverId,expiresAt=deadline,reason=reason},ttl)
+    return id
+end
+
+function Ledger:get(id)
+    if type(id)~="string" or #id&gt;64 then return nil end
+    return self.store:GetAsync("leg:"..id)
+end
+
+function Ledger:claim(id,uid,expected,at)
+    if expected.id~=id or expected.userId~=uid or at&gt;=expected.expiresAt then return false end
+    local nonce=self.guid()
+    local row=self.store:UpdateAsync("leg:"..id,function(current)
+        if not current or current.claimed or self.clock()&gt;=expected.expiresAt then return nil end
+        for _,key in {"id","userId","raidId","source","target","privateServerId","expiresAt","reason"} do
+            if current[key]~=expected[key] then return nil end
+        end
+        current.claimed=nonce
+        return current
+    end,math.max(1,math.ceil(expected.expiresAt-at)))
+    return row~=nil and row.claimed==nonce
+end
+return Ledger
+</ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX6EC786470D7CA750465F6A7FD499BAE5"><Properties><string name="Name">FinalEvacuationTransport</string><ProtectedString name="Source">-- Server-only cross-place adapter. A trusted ledger owns transfer records.
+-- No reservation, credit, reward, squad or inventory is accepted from TeleportData.
+local Transport={}
+Transport.__index=Transport
+
+local function validId(n)
+    return type(n)=="number" and n&gt;0 and n%1==0
+end
+local function key(s)
+    return type(s)=="string" and #s&gt;0 and #s&lt;=128
+end
+
+function Transport.new(config,ledger,host,makeOptions)
+    host=host or game
+    local run=host:GetService("RunService")
+    if not run:IsServer() or run:IsStudio() or config.approved~=true then return nil,"staging_disabled" end
+    local lobby,raid=config.lobbyPlaceId,config.raidPlaceId
+    if not validId(lobby) or not validId(raid) or lobby==raid or not validId(config.gameId)
+        or host.GameId~=config.gameId or (host.PlaceId~=lobby and host.PlaceId~=raid)
+        or not validId(config.maxAttempts) then return nil,"invalid_config" end
+    if not ledger or type(ledger.get)~="function" or type(ledger.claim)~="function" then
+        return nil,"missing_ledger"
+    end
+    local self=setmetatable({
+        ledger=ledger, host=host, players=host:GetService("Players"), clock=host:GetService("Workspace"),
+        service=host:GetService("TeleportService"), makeOptions=makeOptions or function()
+            return Instance.new("TeleportOptions")
+        end,
+        lobby=lobby, raid=raid, other=if host.PlaceId==lobby then raid else lobby,
+        cap=config.maxAttempts, pending={}, used={},
+    },Transport)
+    self.connection=self.service.TeleportInitFailed:Connect(function(player,_,_,target,options)
+        local job=self.pending[player]
+        if not job or target~=self.other or not options then return end
+        local hint=options:GetTeleportData()
+        if type(hint)=="table" and hint.transferId==job.id and hint.attempt==job.attempt
+            and (job.state=="sending" or job.state=="submitted") then
+            self:_failed(job)
+        end
+    end)
+    return self
+end
+
+function Transport:_failed(job)
+    job.state=if job.attempt&gt;=self.cap then "exhausted" else "failed"
+end
+
+-- get is a server-side read. A ticket is unique per user and leg. Its immutable
+-- reserved server binding is shared by the whole squad across all retries.
+function Transport:_record(player,id,source,target)
+    if self.closed or player.Parent~=self.players or not key(id) then return nil end
+    local ok,t=pcall(self.ledger.get,self.ledger,id)
+    if not ok or type(t)~="table" or t.id~=id or not key(t.raidId) or t.claimed
+        or t.userId~=player.UserId or t.source~=source or t.target~=target
+        or type(t.expiresAt)~="number" or not (self.clock:GetServerTimeNow()&lt;t.expiresAt and t.expiresAt&lt;math.huge)
+        or self.closed or player.Parent~=self.players then return nil end
+    if not key(t.privateServerId) then return nil end
+    if self.host.PlaceId==self.raid and t.privateServerId~=self.host.PrivateServerId then return nil end
+    if target==self.raid then
+        if #t.privateServerId&gt;64 then return nil end
+    end
+    return t
+end
+
+function Transport:_attempt(player,job)
+    job.state="checking"
+    local t=self:_record(player,job.id,self.host.PlaceId,self.other)
+    if self.pending[player]~=job then return false,"detached" end
+    if not t then
+        if job.attempt==0 then self.pending[player]=nil else job.state="blocked" end
+        return false,"invalid_ticket"
+    end
+    if job.attempt==0 then
+        if self.used[job.id] then self.pending[player]=nil return false,"replay" end
+        self.used[job.id]=t.expiresAt
+        job.raidId,job.server=t.raidId,t.privateServerId
+        job.expiresAt=t.expiresAt
+    elseif job.raidId~=t.raidId or job.server~=t.privateServerId
+        or job.expiresAt~=t.expiresAt then
+        job.state="blocked"
+        return false,"ticket_changed"
+    end
+    job.attempt+=1
+    job.state="sending"
+    local ok=pcall(function()
+        local opts=self.makeOptions()
+        if self.other==self.raid then opts.ReservedServerId=t.privateServerId end
+        opts:SetTeleportData({transferId=job.id,attempt=job.attempt})
+        self.service:TeleportAsync(self.other,{player},opts)
+    end)
+    if self.pending[player]~=job then return false,"detached" end
+    if job.state=="sending" then
+        if ok then job.state="submitted" else self:_failed(job) end
+    end
+    return job.state=="submitted",job.state
+end
+
+function Transport:send(player,id)
+    if self.closed or not key(id) or self.pending[player] or self.used[id] then return false,"unavailable" end
+    local at=self.clock:GetServerTimeNow()
+    for key,expiry in self.used do if expiry&lt;=at then self.used[key]=nil end end
+    local job={id=id,attempt=0}
+    self.pending[player]=job
+    return self:_attempt(player,job)
+end
+
+-- The host schedules retries. A submitted request is never retried on silence.
+function Transport:retry(player,id)
+    local job=self.pending[player]
+    if not job or job.id~=id or job.state~="failed" then return false,"not_retryable" end
+    return self:_attempt(player,job)
+end
+
+function Transport:receive(player)
+    if self.closed or player.Parent~=self.players then return nil,"absent" end
+    local ok,data=pcall(player.GetJoinData,player)
+    if not ok or type(data)~="table" or data.SourceGameId~=self.host.GameId
+        or data.SourcePlaceId~=self.other or type(data.TeleportData)~="table" then
+        return nil,"wrong_source"
+    end
+    local id=data.TeleportData.transferId
+    local t=self:_record(player,id,self.other,self.host.PlaceId)
+    if not t then return nil,"invalid_ticket" end
+    -- claim must atomically compare owner, raid, route, destination and expiry,
+    -- consuming the ticket once. A hint alone never authorizes a seat.
+    local success,claimed=pcall(self.ledger.claim,self.ledger,id,player.UserId,t,self.clock:GetServerTimeNow())
+    if not success or claimed~=true or self.closed or player.Parent~=self.players then
+        return nil,"claim_rejected"
+    end
+    return t.raidId
+end
+
+function Transport:status(player)
+    local job=self.pending[player]
+    return job and job.state
+end
+
+function Transport:forget(player)
+    local job=self.pending[player]
+    self.pending[player]=nil
+    return job~=nil
+end
+
+function Transport:close()
+    if self.closed then return false end
+    self.closed=true
+    self.connection:Disconnect()
+    table.clear(self.pending)
+    table.clear(self.used)
+    return true
+end
+return Transport
+</ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX5C7DD35EA06E2B263744C9B8AE82814A"><Properties><string name="Name">FinalEvacuationTravel</string><ProtectedString name="Source">-- One queue per Lobby. Only server state chooses a route and issues a ticket.
+local Players=game:GetService("Players")
+local Run=game:GetService("RunService")
+local Http=game:GetService("HttpService")
+local Admission=require(script.Parent.FinalEvacuationAdmission)
+local Queue=require(script.Parent.FinalEvacuationQueue)
+local Transport=require(script.Parent.FinalEvacuationTransport)
+local Ledger=require(script.Parent.FinalEvacuationLedger)
+local cfg=require(script.Parent.FinalEvacuationConfig)
+local Travel={}
+
+local function now() return workspace:GetServerTimeNow() end
+local function guid() return Http:GenerateGUID(false) end
+
+function Travel.run(session,preview)
+    local lobby=session.place=="Lobby"
+    local localTest=preview~=nil
+    local online=not Run:IsStudio() and cfg.approved and game.PlaceId==(if lobby then cfg.lobbyPlaceId else cfg.raidPlaceId)
+    local wire,ledger
+    if localTest then
+        assert(Run:IsStudio() and game.PlaceId==0 and game.GameId==0)
+    elseif online then
+        ledger=Ledger.new(game:GetService("MemoryStoreService"):GetHashMap("FinalEvacuation.trip.v1"),now,guid)
+        wire=assert(Transport.new(cfg,ledger))
+    end
+
+    local ui,notes,pending={},{},{}
+    local active=true
+    local queue=Queue.new()
+    local function condition(p)
+        return active and p.Parent==Players
+    end
+    function ui.awaitPresence(p)
+        while condition(p) and p.Presence~=Enum.PlayerPresence.Connected do task.wait(.2) end
+    end
+    function ui.reject(p)
+        if condition(p) then p:Kick("Vé trận không hợp lệ hoặc đã hết hạn. Hãy vào lại sảnh.") end
+    end
+    function ui.describe(p,state)
+        local queued=table.find(queue.line,p)~=nil
+        local available=(localTest or wire~=nil) and not pending[p]
+        local info=if localTest then "Studio · 1 người, 11 ghế mô phỏng. Sau 5 giây, đi theo bản đồ tới trạm rút, rồi bấm Lên tàu."
+            elseif not wire then "Chưa cấu hình chuyển place. Mở bản Studio Loop để chơi thử."
+            elseif queued then "Đang chờ đủ 12 người. Bấm Rời hàng để hủy."
+            else "Vành phố · 4 đội × 3 người. Cùng xuất phát khi đủ 12 người."
+        local dep={ready=available,queued=queued,description=notes[p] or info,
+            empty=if localTest then "Vành phố\nChơi thử trong Studio\n4 đội × 3 người" else "Vành phố\n"..#queue.line.."/12 người chờ\n4 đội × 3 người"}
+        return {revision=state.revision,raidId=state.raidId,studioLoop=localTest,
+            allowed={deploy=lobby and available,board=not lobby and available},
+            travelNote=notes[p],stations={Interact_Deploy=dep}}
+    end
+    function ui.depart(p)
+        if wire then wire:forget(p) end
+        notes[p],pending[p]=nil,nil
+        if queue:remove(p) then session.refresh() end
+    end
+    function ui.arrived(p)
+        if lobby and wire then
+            local id=wire:receive(p)
+            if id and condition(p) then notes[p]="Đã trở về sảnh. Có thể tham gia trận mới." session.refresh() end
+        end
+    end
+    function ui.loadCharacter(p)
+        if not localTest and condition(p) and not p.Character then
+            task.spawn(function()
+                while condition(p) and not pending[p] and session.raid.phase=="raid" do
+                    if not pcall(p.LoadCharacterAsync,p) then ui.reject(p) return end
+                    local character=p.Character
+                    local hum=character and character:FindFirstChildOfClass("Humanoid")
+                    if not hum then return end
+                    while condition(p) and p.Character==character and hum.Health&gt;0
+                        and session.raid.phase=="raid" do task.wait(.5) end
+                    task.wait(Players.RespawnTime)
+                end
+            end)
+        end
+    end
+
+    -- Retry explicit failures only. Silent submissions stay locked until removal.
+    local function failure(p)
+        if not condition(p) then return end
+        wire:forget(p)
+        pending[p]=nil
+        notes[p]="Chuyển thất bại. Hãy thử lại."
+        session.refresh()
+        if not lobby and (session.raid.phase=="results" or session.status=="prestart_expired") then
+            p:Kick("Chưa chuyển được về sảnh. Hãy vào lại.")
+        end
+    end
+    local function transfer(p,id)
+        if not condition(p) then return end
+        wire:send(p,id)
+        local delay=1
+        while condition(p) and pending[p] do
+            local status=wire:status(p)
+            if status=="failed" then
+                task.wait(delay)
+                delay*=2
+                if condition(p) then wire:retry(p,id) end
+            elseif status=="submitted" then
+                task.wait(.75)
+            else
+                failure(p)
+                return
+            end
+        end
+    end
+    local function dispatch(batch)
+        local tickets={}
+        local ok=pcall(function()
+            local rid,serverId,deadline=guid(),guid(),now()+cfg.admissionSeconds
+            local manifest=assert(Admission.issue(rid,Queue.seats(batch),deadline))
+            ledger:reserve(serverId,manifest)
+            for _,p in batch do
+                assert(condition(p))
+                tickets[p]=ledger:issue(p.UserId,rid,cfg.lobbyPlaceId,cfg.raidPlaceId,serverId,deadline,"deploy")
+            end
+            for _,p in batch do assert(condition(p)) end
+        end)
+        -- Issue all 12 before the first teleport. Unused tickets expire.
+        for _,p in batch do
+            if ok then task.spawn(transfer,p,tickets[p]) else failure(p) end
+        end
+    end
+    local function home(p,reason)
+        if pending[p] or not condition(p) then return end
+        pending[p]=true
+        notes[p]="Đang về sảnh…"
+        if localTest then
+            task.defer(preview.swap,"Lobby",p)
+            return
+        end
+        task.spawn(function()
+            local ok,id=pcall(ledger.issue,ledger,p.UserId,session.raid.raidId,cfg.raidPlaceId,
+                cfg.lobbyPlaceId,game.PrivateServerId,now()+cfg.returnSeconds,reason)
+            if ok then transfer(p,id) else failure(p) end
+        end)
+    end
+    function ui.action(p,op)
+        if pending[p] or not (localTest or wire) then return end
+        if localTest and #Players:GetPlayers()~=1 then
+            notes[p]="Bản thử này cần một người trong Studio." session.refresh() return
+        end
+        if lobby and op=="deploy" then
+            notes[p]=nil
+            if localTest then
+                pending[p]=true
+                task.defer(preview.swap,"Raid",p)
+                return
+            end
+            local batch=queue:toggle(p)
+            if batch then
+                for _,member in batch do
+                    pending[member]=true
+                    notes[member]="Đã đủ 12 người. Đang chuyển tới Vành phố…"
+                end
+                task.defer(dispatch,batch)
+            end
+        elseif not lobby and op=="board" then
+            home(p,"extracted")
+        end
+        session.refresh()
+    end
+    local finished=false
+    function ui.finish(reason,players)
+        if finished then return end
+        finished=true
+        for p in players do home(p,reason) end
+    end
+    local admission
+    if not lobby then
+        if localTest then
+            admission=preview.admission(ui)
+        elseif wire then
+            assert(game.PrivateServerId~="" and game.PrivateServerOwnerId==0,"Reserved Raid only")
+            local record=assert(ledger:manifest(game.PrivateServerId),"No reserved roster")
+            admission={manifest=record,receive=function(p) return wire:receive(p) end}
+        else
+            return nil,"unconfigured_raid"
+        end
+    end
+    local started,reason=session.start(admission,ui)
+    if not started then if wire then wire:close() end return nil,reason end
+    return function()
+        active=false
+        session.stop()
+        if wire then wire:close() end
+    end
+end
+return Travel
+</ProtectedString></Properties></Item><Item class="Script" referent="RBX96AFC61548B64CE8F3FEF8E6719CF007"><Properties><string name="Name">Host</string><ProtectedString name="Source">local root=script.Parent
+local players=game:GetService("Players")
+local run=game:GetService("RunService")
+local localOnly=run:IsStudio() and game.PlaceId==0 and game.GameId==0
+local raid=not root:FindFirstChild("LobbyHost")
+if raid and not localOnly then players.CharacterAutoLoads=false end
+local session=require(root.FinalEvacuationSession)
+local travel=require(root.FinalEvacuationTravel)
+local loop=root:FindFirstChild("StudioLoop")
+local ok,stop,reason=pcall(function()
+    if loop then
+        assert(localOnly,"Studio demo is offline only")
+        return require(loop)(session,travel)
+    end
+    return travel.run(session)
+end)
+if ok and stop then
+    game:BindToClose(stop)
+else
+    warn("Final Evacuation held",if ok then reason else "host_setup_failed")
+    if not localOnly then
+        local function unavailable(p) p:Kick("Phiên chưa sẵn sàng. Hãy vào lại sảnh.") end
+        players.PlayerAdded:Connect(unavailable)
+        for _,p in players:GetPlayers() do unavailable(p) end
+    end
+end
 </ProtectedString></Properties></Item><Item class="Folder" referent="RBXCF5EDF44D372084F4CFB8F450A1D6D4A"><Properties><string name="Name">LobbyHost</string></Properties></Item>
 	</Item>
 	<Item class="ServerStorage" referent="RBX378D8C7286B64DDB86D92C52C64B8854">

@@ -117,6 +117,7 @@ function Bridge.start(host)
         current=s
         sync(s)
         stations:update(s,model)
+        if model.travelNote and host.notice then host.notice(model.travelNote) end
         if s.phase=="result" then
             local key=s.raidId.."/"..tostring(model.receipt and model.receipt.id or "pending")
             if lastResult~=key then lastResult=key stations:result() end
@@ -125,6 +126,10 @@ function Bridge.start(host)
     local view=UI.mount(ui)
     receive=function(raw,extra,live)
         local state=UI.fromV2(raw,live)
+        if state and extra and extra.studioLoop and Run:IsStudio() and game.PlaceId==0 then
+            lobby=state.phase=="lobby"
+            ui.lobby=lobby
+        end
         if not state or (lobby and state.phase=="raid") or (not lobby and state.phase=="lobby") then return false end
         if state.phase=="raid" and (type(state.spawn)~="string" or not state.spawn:match("^[ABCD]$")) then
             state.status="blocked"
@@ -152,6 +157,7 @@ function Bridge.start(host)
         if state.chest and state.chest.status then state.status=state.chest.status end
         if not state.spawn and state.phase=="raid" then state.allowed={} end
         if not view:update(state) then model=prior return false end
+        if lobby then clear() end
         return true
     end
     sync({phase="loading",capacity="—",revision=-1})
@@ -161,6 +167,10 @@ function Bridge.start(host)
     local mapElapsed=1
     local frame=Run.RenderStepped:Connect(function(dt)
         local rp=characterRoot()
+        local mapRoot=workspace:FindFirstChild("Map")
+        if not mapRoot then return end
+        markers=mapRoot:FindFirstChild("GameplayMarkers")
+        if not markers then return end
         host.frame(dt,player.Character,rp)
         if not lobby and current and not host.blocked() and not Bridge.captured then
             mapElapsed+=dt
@@ -171,7 +181,20 @@ function Bridge.start(host)
                 locate(current,rp)
             end
         end
-        if lobby then
+        if not lobby and current and current.phase=="raid" then
+            elapsed+=dt
+            if elapsed>=.1 then
+                elapsed=0
+                local anchor=rp and not host.blocked() and current.allowed.board and Map.target(markers,current,ui.clock())
+                local near=false
+                if anchor then
+                    local d=anchor.CFrame:PointToObjectSpace(rp.Position)
+                    local h=anchor.Size*.5
+                    near=math.abs(d.X)<=h.X and math.abs(d.Z)<=h.Z and math.abs(d.Y)<=h.Y+2
+                end
+                stations:at(near and "ReturnShip" or nil)
+            end
+        elseif lobby then
             elapsed+=dt
             if elapsed>=.1 then
                 elapsed=0

@@ -31,4 +31,10 @@ assert(#sent==2,"unapproved action reached EvacuationV2")
 remote.OnClientEvent.fire(1,true)
 remote.OnClientEvent.fire(2,true)
 assert(#received==2 and not received[1][2] and received[2][2])
-print("PASS real Transport.client only sync + inspectStation, first snapshot quiet, live thereafter")
+for _,m in {{op="board",station="Interact_Deploy"},{op="deploy",station="Interact_Market"},
+    {op="deploy",station="Interact_Deploy"},{op="board",station="Extraction_C_Interact"}} do
+    m.raidId="r" m.revision=7 m.spoof="ignore"
+    bridge.Requested.fire(m)
+end
+assert(#sent==4 and sent[3].op=="deploy" and sent[4].op=="board" and not sent[4].spoof)
+print("PASS Transport sync, inspection and scoped travel only")

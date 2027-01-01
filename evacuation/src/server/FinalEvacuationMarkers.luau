@@ -21,6 +21,7 @@ local function specification(place)
         for _,id in ipairs(LOBBY) do add("InteractPoints",id,"Interact") end
     elseif place=="Raid" then
         for _,squad in ipairs(Contract.SQUADS) do
+            -- Slot 04 is a disabled art marker preserved for map compatibility.
             for slot=1,4 do
                 add("SquadSpawns",string.format("Squad%s_%02d",squad,slot),"SquadSpawn",squad)
             end
@@ -99,7 +100,7 @@ end
 function Markers.spawn(registry,raid,userId)
     if registry.place~="Raid" or raid.phase~="raid" then return nil,"not_in_raid" end
     local player=raid.players[userId]
-    if not player or not player.connected then return nil,"not_connected_participant" end
+    if not player or not player.connected or player.slot>Contract.PER_SQUAD then return nil,"not_connected_participant" end
     local id=string.format("Squad%s_%02d",player.squadId,player.slot)
     local marker=registry.byId[id]
     if not marker or marker.kind~="SquadSpawn" then return nil,"spawn_marker_missing" end
@@ -122,7 +123,7 @@ function Markers.checkExtractionInteract(registry,raid,userId,interactId,now)
     end
     local ok,reason=raid:canUseExtraction(userId,zoneId,now)
     if not ok then return false,reason end
-    return true,"boarding_policy_pending"
+    return true,"return_authorized"
 end
 
 local STATION_ACTION = {

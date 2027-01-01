@@ -1,0 +1,60 @@
+PASS: v2 4x3 squads, all 4 opposite exits, wrong-exit denied, 90/150/180/360, scope, reconnect, exactly-once cleanup, preserved receipts, cancel, late ticks
+PASS mock map fixture: 8/46 IDs; 12 spawns; opposite exits; before/wrong/end/rejoin/cancel; lobby-only
+PASS evacuation server seats x12, reverse arrival, stale leave, rejoin, no-show deadline, receipts, cleanup
+PASS settlement 32 outcome/coverage cases, owner/UID, pending, full storage retry, immutable replay and conflicting transactions
+PASS raid deadlines, events, rejoin, masking, depletion, intents, receipts
+PASS early, four opposite exits, wrong points, late join
+PASS v2 unknown values, no fabricated rewards, late spectator blocked
+PASS lobby-only station allowlist even when raid permissions are malformed
+PASS event replay, server time regression, raid rollover, obsolete manifest
+PASS mount, tap, redraw, rotate, drop, close, Index gate, expiry 705 44
+PASS mount, tap, redraw, rotate, drop, close, Index gate, expiry 705 12
+PASS mount, tap, redraw, rotate, drop, close, Index gate, expiry 705 62
+PASS mount, tap, redraw, rotate, drop, close, Index gate, expiry 705 34
+PASS mount, tap, redraw, rotate, drop, close, Index gate, expiry 874 62
+PASS mount, tap, redraw, rotate, drop, close, Index gate, expiry 874 12
+PASS mount, tap, redraw, rotate, drop, close, Index gate, expiry 1366 24
+PASS mount, tap, redraw, rotate, drop, close, Index gate, expiry 1366 24
+PASS narrow safe area releases invisible input capture
+PASS preserve scroll on selection and confirmation
+PASS same pending sale cannot repeat after reopening
+PASS phase, resize and stale revision cannot reopen or submit
+PASS blocked station releases capture on redraw
+PASS read-only snapshots and isolated clients
+PASS Transport sync, inspection and scoped travel only
+PASS #74 v2 x #75, 12 simulated memberships, 5 server times, replay and invalid exit
+PASS transport mock both directions, place gates, server-only hints, async/sync failure, stale callback, replay, cap, expiry, cleanup
+PASS changed destination access and expiry blocked on retry
+PASS evacuation 12 mock round trips, claimed tickets, reverse admission, retained receipts, single insured return
+   0.063797700s  WARN rbx_xml::deserializer: Unknown value type name "AssetContentMap" in Roblox XML model file. Found in property Terrain.VoxelGridAssetContentMap.
+PASS 12 simulated, 12 distinct spawns, 192 exit decisions, disconnect, rejoin, late, lobby guards, 12 pending receipts
+PASS same roster, permuted arrivals: 0/12 changed squad, id=2 A -> A
+OBS pre-start leave, replacement: phase=preparing connected=11 replacementAssigned=false
+PASS deadline holds, no late start, replacement or payout
+PASS missing manifest, failed verification, verified rejoin before deadline
+PASS core.start rejects 11 connected / 12 occupied (host has a separate guard)
+   0.073364200s  WARN rbx_xml::deserializer: Unknown value type name "AssetContentMap" in Roblox XML model file. Found in property Terrain.VoxelGridAssetContentMap.
+   1.105125000s  WARN rbx_xml::deserializer: Unknown value type name "AssetContentMap" in Roblox XML model file. Found in property Terrain.VoxelGridAssetContentMap.
+PASS Raid 07: nine districts, ten distinct cases, occluded outlines and loot marker alignment
+PASS 7 real stations, 4 squad pins, 64 map projections, denied early/expired/mismatch/no team
+PASS 54/54 markers vs CSV: type, position, dimensions and rotation
+PASS #76 real marker binding: 8+46, seven actions, 12 assigned exits, 36 rejected mismatches
+   0.071572000s  WARN rbx_xml::deserializer: Unknown value type name "AssetContentMap" in Roblox XML model file. Found in property Terrain.VoxelGridAssetContentMap.
+   1.085957500s  WARN rbx_xml::deserializer: Unknown value type name "AssetContentMap" in Roblox XML model file. Found in property Terrain.VoxelGridAssetContentMap.
+   3.923861800s  WARN rbx_xml::deserializer: Unknown value type name "AssetContentMap" in Roblox XML model file. Found in property Terrain.VoxelGridAssetContentMap.
+PASS full session+travel mock: 12 FIFO, cancellation, no 11-player start, 12 reversed arrivals, 36 wrong exits, 36 remote distances, 12 dead, 11 extractions, 1 timeout, 11 cancelled returns
+   0.174626600s  WARN rbx_xml::deserializer: Unknown value type name "AssetContentMap" in Roblox XML model file. Found in property Terrain.VoxelGridAssetContentMap.
+PACKAGED UI: all eight modules match
+PASS place UI mock Lobby 1366 768
+PASS place UI mock Lobby 705 338
+PASS place UI mock Lobby 874 402
+   0.167619600s  WARN rbx_xml::deserializer: Unknown value type name "AssetContentMap" in Roblox XML model file. Found in property Terrain.VoxelGridAssetContentMap.
+PACKAGED UI: all eight modules match
+PASS place UI mock Raid 1366 768
+PASS place UI mock Raid 705 338
+PASS place UI mock Raid 874 402
+   0.208894600s  WARN rbx_xml::deserializer: Unknown value type name "AssetContentMap" in Roblox XML model file. Found in property Terrain.VoxelGridAssetContentMap.
+PACKAGED UI: all eight modules match
+PASS place UI mock Lobby 1366 768
+PASS place UI mock Lobby 705 338
+PASS place UI mock Lobby 874 402

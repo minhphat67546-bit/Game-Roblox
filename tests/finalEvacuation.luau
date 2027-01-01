@@ -17,24 +17,24 @@ end
 assert(#c.EXTRACTIONS==4 and c.VERSION==2)
 local r=raid.new("fixture-v2")
 assert(r:prepare())
-for uid=1,16 do assert(r:addPlayer(uid)) end
-assert(r:addPlayer(17)==nil)
-for _,members in pairs(r.squads) do assert(#members==4) end
+for uid=1,12 do assert(r:addPlayer(uid)) end
+assert(r:addPlayer(13)==nil)
+for _,members in pairs(r.squads) do assert(#members==3) end
 assert(r:start(1000))
-assert(r:addPlayer(17)==nil)
+assert(r:addPlayer(13)==nil)
 assert(r:snapshot(1,1089).remainingSeconds==271)
 assert(not r:snapshot(1,1089).extraction.announced)
 r:tick(1089)
-assert(#r.events==18)
+assert(#r.events==14)
 r:tick(1090)
 assert(r:snapshot(1,1090).supply.status=="triggered")
 r:tick(1150)
 assert(r:snapshot(1,1150).radiation.status=="started")
-for uid=1,16 do assert(not r:canUseExtraction(uid,mapping[r.players[uid].squadId],1179)) end
+for uid=1,12 do assert(not r:canUseExtraction(uid,mapping[r.players[uid].squadId],1179)) end
 r:tick(1180)
 assert(r.extractionAnnounced)
 local seen={}
-for uid=1,16 do
+for uid=1,12 do
     local squad=r.players[uid].squadId
     local snapshot=r:snapshot(uid,1180)
     assert(snapshot.schemaVersion==2 and snapshot.squad.id==squad)
@@ -112,4 +112,4 @@ assert(premature:cleanup()==false)
 assert(premature:cancel(0))
 assert(premature:toLobby())
 assert(premature:cleanup())
-print("PASS: v2 4x4 squads, all 4 opposite exits, wrong-exit denied, 90/150/180/360, scope, reconnect, exactly-once cleanup, preserved receipts, cancel, late ticks")
+print("PASS: v2 4x3 squads, all 4 opposite exits, wrong-exit denied, 90/150/180/360, scope, reconnect, exactly-once cleanup, preserved receipts, cancel, late ticks")

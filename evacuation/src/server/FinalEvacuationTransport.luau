@@ -1,4 +1,4 @@
--- Server-only, opt-in staging adapter. A trusted ledger owns transfer records.
+-- Server-only cross-place adapter. A trusted ledger owns transfer records.
 -- No reservation, credit, reward, squad or inventory is accepted from TeleportData.
 local Transport={}
 Transport.__index=Transport
@@ -57,7 +57,7 @@ function Transport:_record(player,id,source,target)
     if not key(t.privateServerId) then return nil end
     if self.host.PlaceId==self.raid and t.privateServerId~=self.host.PrivateServerId then return nil end
     if target==self.raid then
-        if source==self.host.PlaceId and (type(t.accessCode)~="string" or t.accessCode=="") then return nil end
+        if #t.privateServerId>64 then return nil end
     end
     return t
 end
@@ -72,11 +72,11 @@ function Transport:_attempt(player,job)
     end
     if job.attempt==0 then
         if self.used[job.id] then self.pending[player]=nil return false,"replay" end
-        self.used[job.id]=true
+        self.used[job.id]=t.expiresAt
         job.raidId,job.server=t.raidId,t.privateServerId
-        job.expiresAt,job.accessCode=t.expiresAt,t.accessCode
+        job.expiresAt=t.expiresAt
     elseif job.raidId~=t.raidId or job.server~=t.privateServerId
-        or job.expiresAt~=t.expiresAt or job.accessCode~=t.accessCode then
+        or job.expiresAt~=t.expiresAt then
         job.state="blocked"
         return false,"ticket_changed"
     end
@@ -84,7 +84,7 @@ function Transport:_attempt(player,job)
     job.state="sending"
     local ok=pcall(function()
         local opts=self.makeOptions()
-        if self.other==self.raid then opts.ReservedServerAccessCode=t.accessCode end
+        if self.other==self.raid then opts.ReservedServerId=t.privateServerId end
         opts:SetTeleportData({transferId=job.id,attempt=job.attempt})
         self.service:TeleportAsync(self.other,{player},opts)
     end)
@@ -97,6 +97,8 @@ end
 
 function Transport:send(player,id)
     if self.closed or not key(id) or self.pending[player] or self.used[id] then return false,"unavailable" end
+    local at=self.clock:GetServerTimeNow()
+    for key,expiry in self.used do if expiry<=at then self.used[key]=nil end end
     local job={id=id,attempt=0}
     self.pending[player]=job
     return self:_attempt(player,job)

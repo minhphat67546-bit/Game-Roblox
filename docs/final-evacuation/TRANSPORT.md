@@ -1,5 +1,7 @@
 # Server transfer adapter · #74
 
+> Historical proposal. For the active branch use [Raid 07 travel for 4 × 3](TRAVEL-4x3.md), including its updated server reservation and transport contract.
+
 Cloud base `41d3216eacda9e5327ddd3dec1b824fb8f36e852`. QA #80 `c0588d7b61cc70abe75b4efd0bfaf3e79ea7c46f` has no transport in its server host. Both local places have PlaceId 0. No live path is enabled.
 
 ## Staging requirements

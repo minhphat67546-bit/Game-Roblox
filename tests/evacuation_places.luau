@@ -20,7 +20,7 @@ return function(place,env,services,screen,find,click,key,resize,clock,touch)
         revision+=1
         clock(1000+t)
         local raw={schemaVersion=2,markerManifestVersion=2,phase=phase,raidId=raidId,revision=revision,
-            eventId="p/"..revision,serverNow=1000+t,startedAt=1000,squad=if squad=="none" then nil else {id=squad or "A",members={1,2,3,4}},
+            eventId="p/"..revision,serverNow=1000+t,startedAt=1000,squad=if squad=="none" then nil else {id=squad or "A",members={1,2,3}},
             extraction={announced=t>=180,assignedMarkerId="Extraction_C",activeMarkerId=exit}}
         local f=fixture(revision)
         f.chest.items[6].revealed=false

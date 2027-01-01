@@ -11,7 +11,7 @@ local Raid = luau.load(fs.readFile(root.."/src/server/FinalEvacuationRaid.luau")
     environment={game={GetService=function(_,service) assert(service=="ReplicatedStorage") return rs end},
         require=function(mod) assert(mod==contract) return mod end}
 })()
-local seats = {A={8,3,11,2}, B={7,9,12,15}, C={10,5,14,1}, D={13,16,6,4}}
+local seats = {A={8,3,11}, B={7,9,12}, C={10,5,1}, D={2,6,4}}
 local admission = require("../evacuation/src/server/FinalEvacuationAdmission")
 local now = 100
 local function clock() return now end
@@ -20,7 +20,7 @@ local function open()
     return assert(admission.open(Raid,manifest,clock))
 end
 local bad = table.clone(seats)
-for _,row in {{1,2,3,4},{8,3,11},{8,3,11,2,19},{8,3,11,1.5},{8,3,11,0}} do
+for _,row in {{1,2,3},{8,3},{8,3,11,2},{8,3,1.5},{8,3,0}} do
     bad.A=row
     assert(not admission.issue("bad",bad,120))
 end
@@ -32,7 +32,7 @@ assert(not s:join({UserId=99},"m1"))
 seats.A[1]=8
 assert(not s:join({UserId=1},"another-raid") and not s:join({UserId=1}))
 local players={}
-for uid=16,1,-1 do
+for uid=12,1,-1 do
     players[uid]={UserId=uid}
     assert(s:join(players[uid],"m1"))
 end
@@ -61,14 +61,14 @@ assert(s.raid:getReceipt(8).status=="pending_resolution")
 assert(s:close() and not s:close() and s.raid.cleanedUp and s.raid:getReceipt(8))
 now=100
 local waiting=open()
-for id=1,15 do assert(waiting:join(players[id],"m1")) end
+for id=1,11 do assert(waiting:join(players[id],"m1")) end
 assert(waiting:step()=="waiting")
 now=120
-assert(not waiting:join(players[16],"m1"))
+assert(not waiting:join(players[12],"m1"))
 assert(waiting:step()=="prestart_expired")
 local rev=waiting.raid.revision
 now=1e6
 assert(waiting:step()=="prestart_expired" and waiting.raid.revision==rev)
 assert(not waiting.raid.startedAt and not waiting.raid:getReceipt(3))
 assert(waiting:close() and not waiting:join(players[2],"m1"))
-print("PASS",root,"server seats x16, reverse arrival, stale leave, rejoin, no-show deadline, receipts, cleanup")
+print("PASS",root,"server seats x12, reverse arrival, stale leave, rejoin, no-show deadline, receipts, cleanup")

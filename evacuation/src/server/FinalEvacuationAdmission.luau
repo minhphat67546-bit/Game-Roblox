@@ -16,7 +16,7 @@ function Admission.issue(raidId, squads, deadline)
         local slots=squads[squad]
         if type(slots)~="table" then return nil,"missing_squad" end
         local row={}
-        for slot=1,4 do
+        for slot=1,3 do
             local id=slots[slot]
             if not positive(id) or id%1~=0 or seen[id] then return nil,"invalid_member" end
             seen[id]=true
@@ -37,10 +37,10 @@ function Admission.open(Raid, record, clock)
     if not positive(now) or now>=manifest.deadline then return nil,"prestart_expired" end
     local raid=Raid.new(manifest.raidId)
     assert(raid:prepare())
-    -- Both existing cores allocate A1..D4. Reserve every seat before exposing
+    -- Both existing cores allocate A1..D3. Reserve every seat before exposing
     -- this fresh raid to the host. Only actual arrivals are connected.
     for _,squad in {"A","B","C","D"} do
-        for slot=1,4 do
+        for slot=1,3 do
             local p=raid:addPlayer(manifest.squads[squad][slot])
             if not p or p.squadId~=squad or p.slot~=slot then return nil,"seat_layout_mismatch" end
             p.connected=false
@@ -90,7 +90,7 @@ function Admission:step()
     local now,reason=self:_advance()
     if not now then return reason end
     if self.raid.phase~="preparing" then return self.raid.phase end
-    if self.count~=16 then return "waiting" end
+    if self.count~=12 then return "waiting" end
     if not self.raid:start(now) then return "start_rejected" end
     return "started"
 end

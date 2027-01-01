@@ -5,7 +5,7 @@ from pathlib import Path
 import json
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape
-from pack_evacuation import pack, MAP, ROOT
+from pack_evacuation import pack, MAP, ROOT, item
 
 PAIR = MAP / 'raid07'
 RAID = 'Raid-560-07-Orbit-L1.rbxlx'
@@ -51,6 +51,14 @@ def generate(name):
     expected['RaidCameraClearance'] = src
     manifest[CAMERA] = digest(src.encode())
     template = (PAIR/name).read_bytes()
+    slots = scripts(ET.fromstring(template))
+    for key in sorted(expected.keys()-slots.keys()):
+        if not key.startswith('FinalEvacuation'):
+            raise ValueError('missing script '+key)
+        node = item('ModuleScript',key,'<ProtectedString name="Source">'+escape(expected[key])+'</ProtectedString>')
+        anchor = template.index(b'<Item class="ServerScriptService" ')
+        end = template.index(b'</Properties>',anchor)+len(b'</Properties>')
+        template = template[:end]+node.encode()+template[end:]
     slots = scripts(ET.fromstring(template))
     if slots.keys() != expected.keys():
         raise ValueError('unexpected script set in '+name)
