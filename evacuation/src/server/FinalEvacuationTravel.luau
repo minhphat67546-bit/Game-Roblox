@@ -125,6 +125,13 @@ function Travel.run(session,preview)
     local function home(p,reason)
         if pending[p] or not condition(p) then return end
         pending[p]=true
+        if not lobby and session.settle then
+            if reason=="extracted" then
+                session.settle(p,"success")
+            elseif reason=="expired" then
+                session.settle(p,"failure")
+            end
+        end
         notes[p]="Đang về sảnh…"
         if localTest then
             task.defer(preview.swap,"Lobby",p)

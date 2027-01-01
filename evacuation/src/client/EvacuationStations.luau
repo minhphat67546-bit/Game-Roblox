@@ -25,7 +25,15 @@ end
 function Stations.new(ui,map,root)
     local t=ui.theme
     local station,opened,selected,confirm,packet,model
-    local pending={}
+    local pending,pendingReq={},{}
+    local reqCounter=0
+    -- Travel is a toggle or a transfer, never an automatically retried purchase.
+    -- Keep taps across redraws apart beyond the server's 0.4 s travel limit.
+    local travelUntil
+    local function canBoard()
+        return packet and packet.phase=="raid" and packet.allowed and packet.allowed.board==true
+            and packet.extraction and packet.endsAt and ui.clock()<packet.endsAt
+    end
     local lastRaid,lastRevision
     local list
     local resumeResult=false
@@ -74,11 +82,18 @@ function Stations.new(ui,map,root)
             ui.capture(true)
         end
         if station=="ReturnShip" then
+            if not canBoard() then return end
             local width=math.clamp(w-462,120,192)
-            button(root,"BoardShip","Lên tàu "..packet.extraction,(w-width)/2,h-58,width,function()
-                ui.intent({op="board",station="Extraction_"..packet.extraction.."_Interact",
-                    raidId=packet.raidId,revision=packet.revision})
-            end,"orange")
+            local function board()
+                if travelUntil or not canBoard() then return end
+                travelUntil=ui.clock()+0.6
+                local request={op="board",station="Extraction_"..packet.extraction.."_Interact",
+                    raidId=packet.raidId,revision=packet.revision}
+                draw()
+                ui.intent(request)
+            end
+            local caption=if travelUntil then "Đang gửi…" else "Lên tàu "..packet.extraction
+            button(root,"BoardShip",caption,(w-width)/2,h-58,width,if travelUntil then nil else board,"orange")
             return
         end
         local spec=map.stations[station]
@@ -150,13 +165,22 @@ function Stations.new(ui,map,root)
             and ((op=="deploy" and data.ready==true) or (row and row.id and row.enabled==true
                 and (op=="persistentStorage" or type(price)=="number"))))
         -- Reopening the same station does not acknowledge a request.
-        local busy=pending[station]
+        local busy=pending[station] or (op=="deploy" and travelUntil~=nil)
         local function submit()
             if op=="index" then close() ui.journal() return end
             if not confirm then confirm=true draw() return end
-            pending[station]=op~="deploy"
+            local reqId
+            if op=="deploy" then
+                travelUntil=ui.clock()+0.6
+                confirm=false
+            else
+                reqCounter+=1
+                reqId="st-"..reqCounter
+                pending[station]=true
+                pendingReq[station]=reqId
+            end
             draw()
-            ui.intent({op=op,station=station,itemId=row and row.id,raidId=packet.raidId,revision=packet.revision})
+            ui.intent({op=op,station=station,itemId=row and row.id,raidId=packet.raidId,revision=packet.revision,requestId=reqId})
         end
         local text=if busy then "Đang chờ…" elseif not permitted then (row and row.reason or "Chưa khả dụng")
             else (confirm and "Xác nhận" or verb).."  "..amount
@@ -164,21 +188,34 @@ function Stations.new(ui,map,root)
     end
     local self={}
     function self:at(id)
+        -- The bridge polls proximity every 100 ms. No delayed callback outlives the UI.
+        local expired=travelUntil and ui.clock()>=travelUntil
+        if expired then travelUntil=nil end
         if id=="ReturnShip" then
-            if not packet or packet.phase~="raid" or not packet.extraction then return end
+            if not canBoard() then id=nil end
         elseif id and (not packet or packet.phase~="lobby") then return end
-        if id==station then return end
+        if id==station then
+            if expired and (id=="ReturnShip" or id=="Interact_Deploy") then draw() end
+            return
+        end
         station=id
         close()
     end
     function self:update(state,data)
         if lastRaid==state.raidId and lastRevision and state.revision<=lastRevision then return end
-        -- No transaction acknowledgement exists in v2. A sync cannot unblock a sale.
-        if lastRaid~=state.raidId then table.clear(pending) end
+        -- A plain sync cannot unblock a sale; only a matching server ack unlocks it.
+        if lastRaid~=state.raidId then table.clear(pending) table.clear(pendingReq) end
+        local ack=data and data.ack
+        if type(ack)=="table" and type(ack.station)=="string" and pending[ack.station] then
+            if not ack.requestId or ack.requestId==pendingReq[ack.station] then
+                pending[ack.station]=nil
+                pendingReq[ack.station]=nil
+            end
+        end
         local reset=lastRaid~=state.raidId or (packet and packet.phase~=state.phase)
         lastRaid,lastRevision=state.raidId,state.revision
         packet,model=table.clone(state),data
-        if reset then station=nil close() return end
+        if reset then travelUntil=nil station=nil close() return end
         if state.phase~="result" then resumeResult=false end
         selected,confirm=nil,false
         draw()

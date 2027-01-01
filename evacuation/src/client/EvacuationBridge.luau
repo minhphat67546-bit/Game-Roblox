@@ -18,12 +18,21 @@ function Bridge.push(raw,extension,live)
 end
 local inventoryOps={sort=true,move=true,lock=true,auto=true,undo=true}
 local current
+local reqSeq=0
+local function withReq(msg)
+    if type(msg)=="table" and not msg.requestId then
+        reqSeq+=1
+        msg=table.clone(msg)
+        msg.requestId="req-"..reqSeq
+    end
+    return msg
+end
 function Bridge:FireServer(op,value,revision)
     -- Compatibility with the V4 UI callbacks. No legacy endpoint is used.
     if not current or not inventoryOps[op] or current.revision~=revision
         or not current.allowed[op] or current.phase~="raid" then return end
     if op=="move" and (type(value)~="table" or value.src=="vault" or value.dst=="vault") then return end
-    requests:Fire({op=op,raidId=current.raidId,revision=revision,selection=value})
+    requests:Fire(withReq({op=op,raidId=current.raidId,revision=revision,selection=value}))
 end
 function Bridge.start(host)
     local markers=workspace:WaitForChild("Map"):WaitForChild("GameplayMarkers")
@@ -41,7 +50,7 @@ function Bridge.start(host)
     ui.lobby=lobby
     ui.step=Run.RenderStepped
     ui.clock=function() return workspace:GetServerTimeNow() end
-    ui.intent=function(request) requests:Fire(request) end
+    ui.intent=function(request) requests:Fire(withReq(request)) end
     ui.receipt=function() end -- Result panel below consumes the same accepted snapshot.
     ui.mapWaiting="Chờ điểm tàu"
     local holding={}
@@ -112,12 +121,21 @@ function Bridge.start(host)
         wallet:WaitForChild("Home").Text=lobby and "Sảnh" or (s.spawn and "Đội "..s.spawn or "—")
         Bridge.afterResize()
     end
-    local lastResult
+    local lastResult,lastAckId,activeChest,lastChestRaid,chestRetryAt
     ui.accepted=function(s)
+        if lastChestRaid~=s.raidId or s.phase~="raid" then
+            activeChest=nil
+            chestRetryAt=nil
+            lastChestRaid=s.raidId
+        end
         current=s
         sync(s)
         stations:update(s,model)
         if model.travelNote and host.notice then host.notice(model.travelNote) end
+        if model.ack and model.ack.message and host.notice then
+            local ak=model.ack.requestId or (tostring(s.revision)..":"..tostring(model.ack.op))
+            if ak~=lastAckId then lastAckId=ak host.notice(model.ack.message) end
+        end
         if s.phase=="result" then
             local key=s.raidId.."/"..tostring(model.receipt and model.receipt.id or "pending")
             if lastResult~=key then lastResult=key stations:result() end
@@ -142,7 +160,7 @@ function Bridge.start(host)
         state.allowed=model.allowed or {}
         state.balance=if type(model.balance)=="number" then tostring(model.balance).." xu" else nil
         if not model.receipt then model=table.clone(model) model.receipt=raw.result end
-        if model.receipt and model.receipt.raidId and model.receipt.raidId~=raw.raidId then
+        if state.phase~="lobby" and model.receipt and model.receipt.raidId and model.receipt.raidId~=raw.raidId then
             model=table.clone(model)
             model.receipt=nil
         end
@@ -193,6 +211,33 @@ function Bridge.start(host)
                     near=math.abs(d.X)<=h.X and math.abs(d.Z)<=h.Z and math.abs(d.Y)<=h.Y+2
                 end
                 stations:at(near and "ReturnShip" or nil)
+                local lootFolder=markers:FindFirstChild("LootSpawns")
+                local nearChest
+                if rp and lootFolder and not host.blocked() and current.spawn then
+                    local bestDist=10
+                    for _,part in lootFolder:GetChildren() do
+                        if part:IsA("BasePart") then
+                            local dist=(part.CFrame.Position-rp.Position).Magnitude
+                            if dist<=bestDist then bestDist=dist nearChest=part.Name end
+                        end
+                    end
+                end
+                local nowT=ui.clock()
+                local serverChestId=current.chest and current.chest.id or nil
+                if nearChest~=activeChest then
+                    if activeChest then
+                        requests:Fire(withReq({op="closeChest",chestId=activeChest,raidId=current.raidId,revision=current.revision}))
+                    end
+                    activeChest=nearChest
+                    chestRetryAt=nil
+                    if nearChest then
+                        chestRetryAt=nowT+0.6
+                        requests:Fire(withReq({op="openChest",chestId=nearChest,raidId=current.raidId,revision=current.revision}))
+                    end
+                elseif nearChest and serverChestId~=nearChest and (not chestRetryAt or nowT>=chestRetryAt) then
+                    chestRetryAt=nowT+0.6
+                    requests:Fire(withReq({op="openChest",chestId=nearChest,raidId=current.raidId,revision=current.revision}))
+                end
             end
         elseif lobby then
             elapsed+=dt
